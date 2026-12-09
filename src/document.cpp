@@ -48,31 +48,7 @@ private:
 
 Propriete *trouverPropriete(Calque &k, const QString &id)
 {
-    if (Propriete *p = k.propriete(id))
-        return p;
-    // effets : « effet<i>/<param> », masques : « masque<i>/<param> »
-    const int b = id.indexOf('/');
-    if (b > 0) {
-        const QString tete = id.left(b), param = id.mid(b + 1);
-        if (tete.startsWith(QLatin1String("effet"))) {
-            const int i = tete.mid(5).toInt();
-            if (i >= 0 && i < k.effets.size())
-                return k.effets[i].param(param);
-        } else if (tete.startsWith(QLatin1String("anim"))) {
-            const int i = tete.mid(4).toInt();
-            if (i >= 0 && i < k.animations_texte.size())
-                return k.animations_texte[i].propriete(param);
-        } else if (tete.startsWith(QLatin1String("masque"))) {
-            const int i = tete.mid(6).toInt();
-            if (i >= 0 && i < k.masques.size()) {
-                Masque &m = k.masques[i];
-                if (param == "contour") return &m.contour;
-                if (param == "opacite") return &m.opacite;
-                if (param == "expansion") return &m.expansion;
-            }
-        }
-    }
-    return nullptr;
+    return proprieteParChemin(k, id);
 }
 
 QVector<ValeurNommee> valeursNommees(Calque &k)

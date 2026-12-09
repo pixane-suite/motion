@@ -224,6 +224,21 @@ In **Add an effect > Layer styles**:
 
 Like all effects, they stack in order (for example Gradient, then Bevel, then Contour) and can be animated.
 
+## Published values
+
+A composition (a title, credits, a lower third) can show a few settings outside, to reuse it without opening it:
+
+1. In the composition, choose a layer, **Publish a value** button: its **text**, its **colour** or any value
+   (position, size, an effect's value…), then give it a name (“Title”, “Banner colour”).
+2. Place this composition in another one: the layer shows a **Composition settings** box with these values. Each
+   placed copy can have its own text and colours. **Original values** goes back to the composition's own. An
+   animated value keeps its animation, simply shifted.
+3. **Composition > Composition settings**: list of **published values** (double-click to rename, **Remove**), and
+   **protected start** / **protected end**: if the composition is placed longer or shorter than its duration, the
+   intro and the outro keep their speed, only the middle stretches.
+
+Pixane Video reads these values too: right-click a Pixane Motion project in MEDIA.
+
 ## Parent
 
 In PROPERTIES, **Parent**: the layer follows the movement, scale and rotation of another one. Example: a moon

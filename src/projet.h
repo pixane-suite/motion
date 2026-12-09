@@ -167,6 +167,7 @@ struct Calque {
     double entree = 0, sortie = 10;     // partie visible (temps de la composition)
     bool visible = true, son = true, solo = false, verrou = false, ouvert = false;
     bool flou_mouvement = false;
+    QJsonObject reglages;               // composition imbriquée : valeurs choisies pour ses valeurs publiées (par nom)
     Fusion fusion = Fusion::Normal;
     Cache cache = Cache::Aucun;
     QColor etiquette;                   // couleur dans la ligne de temps
@@ -229,6 +230,13 @@ struct Calque {
 };
 
 // ------------------------------------------------------------------ compositions et projet
+// Valeur publiée d'une composition : réglable depuis la composition parente (ou depuis Pixane Video) sans l'ouvrir
+struct Publiee {
+    QString nom;                        // nom montré (unique dans la composition)
+    QString calque;                     // id du calque
+    QString chemin;                     // « texte », « couleur » ou une valeur animable (« position », « effet0/force »…)
+};
+
 struct Composition {
     QString id;
     QString nom;
@@ -237,8 +245,14 @@ struct Composition {
     double duree = 10;                  // secondes
     QColor fond{0, 0, 0};
     QVector<Calque> calques;            // le premier est en haut (dessiné en dernier)
+    QVector<Publiee> publiees;          // valeurs réglables de l'extérieur
+    // début et fin protégés (secondes) : si la composition est posée plus longue ou plus courte que sa durée, ces
+    // parties gardent leur vitesse (animations d'entrée et de sortie intactes) ; seul le milieu s'étire
+    double protege_debut = 0, protege_fin = 0;
 
     int indice(const QString &idCalque) const;
+    // temps dans la composition quand elle est jouée sur une longueur donnée (début et fin protégés)
+    double tempsAjuste(double s, double longueur) const;
     const Calque *calque(const QString &idCalque) const;
     double image(double t) const;       // temps -> numéro d'image (arrondi au plus proche)
     double temps(qint64 image) const { return image / ips; }
@@ -268,6 +282,12 @@ struct Projet {
 };
 
 QString nouvelId(const QString &prefixe);
+// Valeur animable d'un calque par son chemin (« position », « effet0/force », « masque1/opacite », « anim0/debut »)
+Propriete *proprieteParChemin(Calque &k, const QString &chemin);
+// Valeur actuelle d'une valeur publiée : texte, couleur « #rrggbb » ou tableau de nombres (1re image clé si animée)
+QJsonValue valeurPubliee(const Composition &c, const Publiee &p);
+// La composition avec les valeurs choisies (par nom) : une valeur animée garde son animation, décalée
+Composition avecReglages(const Composition &c, const QJsonObject &reglages);
 QString nomGenre(Genre g);
 QString nomPropriete(const QString &id);
 int dimensions(const QString &idPropriete);

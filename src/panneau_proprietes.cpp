@@ -15,6 +15,10 @@
 #include <QGroupBox>
 #include <QHash>
 #include <QHBoxLayout>
+#include <QInputDialog>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QLineEdit>
 #include <QLabel>
 #include <QMenu>
 #include <QPlainTextEdit>
@@ -94,6 +98,12 @@ QString PanneauProprietes::signature() const
     }
     s += QString::number(k->masques.size());
     s += QStringLiteral("|d%1%2").arg(k->copies.actif).arg(int(k->copies.disposition));
+    if (k->genre == Genre::Composition) {     // valeurs publiées de la composition et réglages choisis
+        if (const Composition *ci = d->projet.composition(k->fichier))
+            for (const Publiee &p : ci->publiees)
+                s += QStringLiteral("|p") + p.nom + p.chemin;
+        s += QString::fromUtf8(QJsonDocument(k->reglages).toJson(QJsonDocument::Compact));
+    }
     for (const ValeurNommee &v : valeursNommees(const_cast<Calque &>(*k)))   // comportements (annuler les remet)
         for (const Modulateur &m : v.propriete->modulateurs)
             s += QStringLiteral("|m") + v.chemin + QString::number(int(m.genre)) + QString::number(int(m.forme)) +
@@ -812,6 +822,70 @@ void PanneauProprietes::reconstruire()
             }
     }
 
+    // ---- composition imbriquée : ses valeurs publiées
+    if (k.genre == Genre::Composition)
+        if (const Composition *ci = d->projet.composition(k.fichier); ci && !ci->publiees.isEmpty()) {
+            groupe(tr("Réglages de la composition"), &f);
+            for (const Publiee &pu : ci->publiees) {
+                const QString nom = pu.nom;
+                const QJsonValue v = k.reglages.contains(nom) ? k.reglages[nom] : valeurPubliee(*ci, pu);
+                auto poser = [d, id, nom](const QJsonValue &nv) {
+                    surCalque(d, tr("Réglage de la composition"), id, [&](Calque &kk) { kk.reglages[nom] = nv; });
+                };
+                if (pu.chemin == QLatin1String("texte")) {
+                    auto *e = new QLineEdit(v.toString());
+                    const QString avant = v.toString();
+                    connect(e, &QLineEdit::editingFinished, this, [e, poser, avant] {
+                        if (e->text() != avant)
+                            poser(e->text());
+                    });
+                    f->addRow(nom, e);
+                } else if (pu.chemin == QLatin1String("couleur")) {
+                    const QColor c0(v.toString());
+                    auto *b = boutonCouleur(c0);
+                    connect(b, &QPushButton::clicked, this, [this, c0, poser] {
+                        const QColor c = QColorDialog::getColor(c0, this, tr("Couleur"));
+                        if (c.isValid())
+                            poser(c.name());
+                    });
+                    f->addRow(nom, b);
+                } else {
+                    const QJsonArray a = v.toArray();
+                    auto *w = new QWidget;
+                    auto *h = new QHBoxLayout(w);
+                    h->setContentsMargins(0, 0, 0, 0);
+                    h->setSpacing(4);
+                    QVector<QDoubleSpinBox *> champs;
+                    for (int j = 0; j < a.size(); ++j) {
+                        auto *s = new QDoubleSpinBox;
+                        s->setRange(-1e7, 1e7);
+                        s->setDecimals(2);
+                        s->setButtonSymbols(QAbstractSpinBox::NoButtons);
+                        s->setMinimumWidth(s->fontMetrics().horizontalAdvance(QStringLiteral("-00000.00")));
+                        s->setValue(a[j].toDouble());
+                        s->setKeyboardTracking(false);
+                        champs.append(s);
+                        h->addWidget(s);
+                    }
+                    for (QDoubleSpinBox *s : champs)
+                        connect(s, &QDoubleSpinBox::valueChanged, this, [champs, poser] {
+                            QJsonArray nv;
+                            for (QDoubleSpinBox *x : champs)
+                                nv.append(x->value());
+                            poser(nv);
+                        });
+                    f->addRow(nom, w);
+                }
+            }
+            auto *orig = new QPushButton(tr("Valeurs d'origine"));
+            orig->setEnabled(!k.reglages.isEmpty());
+            orig->setToolTip(tr("Reprend les valeurs choisies dans la composition elle-même"));
+            connect(orig, &QPushButton::clicked, this, [d, id] {
+                surCalque(d, tr("Valeurs d'origine"), id, [&](Calque &kk) { kk.reglages = {}; });
+            });
+            f->addRow(orig);
+        }
+
     // ---- duplicateur
     if (k.genre != Genre::Son && k.genre != Genre::Nul && k.genre != Genre::Ajustement) {
         groupe(tr("Copies (duplicateur)"), &f);
@@ -979,6 +1053,47 @@ void PanneauProprietes::reconstruire()
         bComp->setMenu(mc);
         bComp->setToolTip(tr("Fait bouger le calque sans images clés : osciller, flotter, trembler, tourner, tomber…"));
         m_pile->addWidget(bComp);
+    }
+    {
+        // publier une valeur : réglable depuis la composition parente et depuis Pixane Video
+        auto *bPub = new QPushButton(tr("Publier une valeur"));
+        auto *mp = new QMenu(bPub);
+        const QString idComp = comp->id;
+        auto publier = [this, d, id, idComp](const QString &chemin, const QString &nomValeur) {
+            const Calque *kk = d->calqueChoisi();
+            if (!kk)
+                return;
+            bool ok = false;
+            const QString nom = QInputDialog::getText(this, tr("Publier une valeur"),
+                                                      tr("Nom montré dans la composition parente et dans Pixane Video :"),
+                                                      QLineEdit::Normal, kk->nom + QStringLiteral(" · ") + nomValeur, &ok)
+                                    .trimmed();
+            if (!ok || nom.isEmpty())
+                return;
+            d->modifier(tr("Publier une valeur"), [&](Projet &p) {
+                Composition *c = p.composition(idComp);
+                if (!c)
+                    return;
+                QString n = nom;
+                for (int i = 2; std::any_of(c->publiees.begin(), c->publiees.end(), [&](const Publiee &x) { return x.nom == n; }); ++i)
+                    n = nom + QStringLiteral(" %1").arg(i);
+                c->publiees.append({n, id, chemin});
+            });
+        };
+        if (k.genre == Genre::Texte)
+            mp->addAction(tr("Texte"), this, [publier] { publier(QStringLiteral("texte"), tr("Texte")); });
+        if (k.genre == Genre::Texte || k.genre == Genre::Couleur || k.genre == Genre::Forme)
+            mp->addAction(tr("Couleur"), this, [publier] { publier(QStringLiteral("couleur"), tr("Couleur")); });
+        mp->addSeparator();
+        Calque copie = k;
+        for (const ValeurNommee &v : valeursNommees(copie)) {
+            const QString chemin = v.chemin, nomV = v.nom;
+            mp->addAction(nomV, this, [publier, chemin, nomV] { publier(chemin, nomV); });
+        }
+        bPub->setMenu(mp);
+        bPub->setToolTip(tr("Rend cette valeur réglable sans ouvrir la composition : depuis la composition où elle est "
+                            "posée, ou depuis Pixane Video (titre, couleur, logo…)"));
+        m_pile->addWidget(bPub);
     }
     if (k.genre == Genre::Texte) {
         // animations du texte : préréglages d'entrée et de sortie, ou une animation vide à régler

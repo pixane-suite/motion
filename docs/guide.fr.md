@@ -236,6 +236,22 @@ Dans **Ajouter un effet > Styles de calque** :
 
 Comme tous les effets, ils s'empilent dans l'ordre (par exemple Dégradé, puis Biseau, puis Contour) et s'animent.
 
+## Valeurs publiées
+
+Une composition (un titre, un générique, un bandeau) peut montrer quelques réglages à l'extérieur, pour la réutiliser
+sans l'ouvrir :
+
+1. Dans la composition, choisir un calque, bouton **Publier une valeur** : son **texte**, sa **couleur** ou n'importe
+   quelle valeur (position, taille, valeur d'un effet…), puis lui donner un nom (« Titre », « Couleur du bandeau »).
+2. Poser cette composition dans une autre : le calque montre un cadre **Réglages de la composition** avec ces valeurs.
+   Chaque copie posée peut avoir son propre texte et ses couleurs. **Valeurs d'origine** reprend celles de la
+   composition. Une valeur animée garde son animation, simplement décalée.
+3. **Composition > Réglages de la composition** : liste des **valeurs publiées** (double-clic pour renommer,
+   **Retirer**), et **début protégé** / **fin protégée** : si la composition est posée plus longue ou plus courte
+   que sa durée, l'entrée et la sortie gardent leur vitesse, seul le milieu s'étire.
+
+Pixane Video lit aussi ces valeurs : clic droit sur un projet Pixane Motion dans MÉDIAS.
+
 ## Parent
 
 Dans PROPRIÉTÉS, **Parent** : le calque suit les déplacements, l'échelle et la rotation d'un autre. Exemple : une

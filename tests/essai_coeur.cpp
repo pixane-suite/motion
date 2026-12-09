@@ -9,6 +9,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QGuiApplication>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QPainter>
 
@@ -768,6 +769,84 @@ int main(int argc, char **argv)
             appliquerEffet(x, nouvelEffet(ty), 0, 1);
             std::printf("      %s en HD : %lld ms\n", qUtf8Printable(ty), qlonglong(ch.elapsed()));
         }
+    }
+
+    // ---- valeurs publiées, début et fin protégés
+    {
+        Composition in;
+        in.id = "titre";
+        in.largeur = 200;
+        in.hauteur = 100;
+        in.duree = 4;
+        in.fond = Qt::transparent;
+        in.protege_debut = 1;
+        in.protege_fin = 1;
+        Calque fond = nouveauCalque(Genre::Couleur, in);
+        fond.id = "fond";
+        fond.largeur = 200;
+        fond.hauteur = 100;
+        fond.position.valeur = {100, 50};
+        fond.couleur = QColor(255, 0, 0);
+        Calque tx = nouveauCalque(Genre::Texte, in);
+        tx.id = "tx";
+        tx.texte = "Bonjour";
+        tx.position.ajouterCle(0, {0, 50});
+        tx.position.ajouterCle(4, {200, 50});
+        in.calques = {tx, fond};
+        in.publiees = {{"Titre", "tx", "texte"}, {"Fond", "fond", "couleur"}, {"Place", "tx", "position"},
+                       {"Opacité", "fond", "opacite"}};
+        verifier(std::abs(in.tempsAjuste(0.5, 8) - 0.5) < 1e-9 && std::abs(in.tempsAjuste(7.5, 8) - 3.5) < 1e-9 &&
+                     std::abs(in.tempsAjuste(4, 8) - 2) < 1e-9 && std::abs(in.tempsAjuste(2, 4) - 2) < 1e-9,
+                 "début et fin protégés : gardent leur vitesse, le milieu s'étire");
+        verifier(valeurPubliee(in, in.publiees[0]).toString() == "Bonjour" &&
+                     valeurPubliee(in, in.publiees[1]).toString() == "#ff0000" &&
+                     valeurPubliee(in, in.publiees[2]).toArray().size() == 2,
+                 "valeurs publiées : valeur actuelle lue");
+        const QJsonObject reg{{"Titre", "Salut"}, {"Fond", "#00ff00"}, {"Place", QJsonArray{10, 60}}, {"Opacité", QJsonArray{50}}};
+        const Composition ar = avecReglages(in, reg);
+        verifier(ar.calques[0].texte == "Salut" && ar.calques[1].couleur == QColor(0, 255, 0) &&
+                     std::abs(ar.calques[1].opacite.a1(0) - 50) < 1e-9,
+                 "valeurs publiées : texte, couleur et nombre remplacés");
+        verifier(std::abs(ar.calques[0].position.a(0)[0] - 10) < 1e-9 && std::abs(ar.calques[0].position.a(4)[0] - 210) < 1e-9 &&
+                     std::abs(ar.calques[0].position.a(4)[1] - 60) < 1e-9,
+                 "valeur publiée animée : l'animation est gardée, décalée");
+
+        Composition pa;
+        pa.id = "parent";
+        pa.largeur = 200;
+        pa.hauteur = 100;
+        pa.duree = 8;
+        Calque ki = nouveauCalque(Genre::Composition, pa);
+        ki.fichier = "titre";
+        ki.position.valeur = {100, 50};
+        ki.ancrage.valeur = {100, 50};
+        ki.largeur = 200;
+        ki.hauteur = 100;
+        ki.entree = 0;
+        ki.sortie = 8;
+        ki.reglages = QJsonObject{{"Fond", "#0000ff"}};
+        pa.calques = {ki};
+        Projet pp;
+        pp.compositions = {pa, in};
+        pp.active = "parent";
+        Rendu rp;
+        const QImage im = rp.image(pp, pp.compositions[0], 6, 1);
+        verifier(qBlue(im.pixel(190, 10)) > 240 && qRed(im.pixel(190, 10)) < 10,
+                 "composition imbriquée : la couleur choisie dans le calque parent est dessinée");
+        {
+            Projet pc = pp;
+            pc.compositions[0].calques[0].id = "carre";
+            QFile fc(sortie + "/publiees.pixmot");
+            if (fc.open(QIODevice::WriteOnly))
+                fc.write(QJsonDocument(pc.versJson()).toJson());
+        }
+        const Projet relu = Projet::depuisJson(pp.versJson());
+        verifier(relu.compositions.size() == 2 && relu.compositions[1].publiees.size() == 4 &&
+                     relu.compositions[1].publiees[2].chemin == "position" && relu.compositions[1].protege_fin == 1 &&
+                     relu.compositions[0].calques[0].reglages["Fond"].toString() == "#0000ff",
+                 "valeurs publiées et réglages : projet relu");
+        verifier(pp.versJson()["compositions"].toArray()[1].toObject()["publiees"].toArray()[0].toObject()["valeur"].toString() == "Bonjour",
+                 "valeurs publiées : valeur écrite dans le fichier (pour Pixane Video)");
     }
 
     // ---- enregistrer / relire

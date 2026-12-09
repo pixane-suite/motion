@@ -672,6 +672,34 @@ void Fenetre::reglagesComposition(bool nouvelle)
     f->addRow(tr("Images par seconde"), ips);
     f->addRow(tr("Durée"), duree);
     f->addRow(tr("Fond"), bFond);
+    auto *protDebut = new QDoubleSpinBox, *protFin = new QDoubleSpinBox;
+    for (auto *s : {protDebut, protFin}) {
+        s->setRange(0, 36000);
+        s->setDecimals(2);
+        s->setSuffix(tr(" s"));
+        s->setToolTip(tr("Quand la composition est posée plus longue ou plus courte (dans une autre composition ou "
+                         "dans Pixane Video), le début et la fin gardent leur vitesse : seul le milieu s'étire"));
+    }
+    protDebut->setValue(base.protege_debut);
+    protFin->setValue(base.protege_fin);
+    f->addRow(tr("Début protégé"), protDebut);
+    f->addRow(tr("Fin protégée"), protFin);
+    auto *publiees = new QListWidget;
+    for (const Publiee &p : base.publiees) {
+        const Calque *k = base.calque(p.calque);
+        auto *it = new QListWidgetItem(p.nom + (k ? QStringLiteral("  (") + k->nom + QLatin1Char(')') : QString()));
+        it->setFlags(it->flags() | Qt::ItemIsEditable);
+        it->setData(Qt::UserRole, p.nom);
+        publiees->addItem(it);
+    }
+    publiees->setMaximumHeight(publiees->fontMetrics().height() * 7);
+    publiees->setToolTip(tr("Double-clic : renommer. Pour en ajouter : bouton « Publier une valeur » d'un calque"));
+    auto *retirer = new QPushButton(tr("Retirer"));
+    connect(retirer, &QPushButton::clicked, &d, [publiees] { delete publiees->currentItem(); });
+    if (!nouvelle) {
+        f->addRow(tr("Valeurs publiées"), publiees);
+        f->addRow(QString(), retirer);
+    }
     auto *boutons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
     f->addRow(boutons);
     connect(boutons, &QDialogButtonBox::accepted, &d, &QDialog::accept);
@@ -684,6 +712,42 @@ void Fenetre::reglagesComposition(bool nouvelle)
     base.ips = std::clamp(ips->currentText().replace(',', '.').toDouble(), 1.0, 240.0);
     base.duree = duree->value();
     base.fond = fond;
+    base.protege_debut = protDebut->value();
+    base.protege_fin = protFin->value();
+    if (!nouvelle) {
+        // valeurs publiées gardées (renommées) ; les calques qui les règlent suivent le nouveau nom
+        QVector<Publiee> gardees;
+        QHash<QString, QString> renomme;
+        for (int i = 0; i < publiees->count(); ++i) {
+            const QString ancien = publiees->item(i)->data(Qt::UserRole).toString();
+            QString nouveau = publiees->item(i)->text().trimmed();
+            nouveau = nouveau.section(QStringLiteral("  ("), 0, 0).trimmed();
+            for (const Publiee &p : base.publiees)
+                if (p.nom == ancien) {
+                    Publiee q = p;
+                    if (!nouveau.isEmpty())
+                        q.nom = nouveau;
+                    renomme.insert(ancien, q.nom);
+                    gardees.append(q);
+                }
+        }
+        base.publiees = gardees;
+        m_doc->modifier(tr("Réglages de la composition"), [&](Projet &p) {
+            for (Composition &c : p.compositions)
+                for (Calque &k : c.calques)
+                    if (k.genre == Genre::Composition && k.fichier == base.id && !k.reglages.isEmpty()) {
+                        QJsonObject r;
+                        for (auto it = k.reglages.begin(); it != k.reglages.end(); ++it)
+                            if (renomme.contains(it.key()))
+                                r[renomme[it.key()]] = it.value();
+                        k.reglages = r;
+                    }
+            if (Composition *c = p.composition(base.id))
+                *c = base;
+        });
+        m_doc->allerA(std::min(m_doc->temps(), base.duree));
+        return;
+    }
     m_doc->modifier(nouvelle ? tr("Nouvelle composition") : tr("Réglages de la composition"), [&](Projet &p) {
         if (nouvelle) {
             p.compositions.append(base);

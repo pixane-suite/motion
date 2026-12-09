@@ -45,6 +45,8 @@ struct ReglagesExport {
     int qualite = 80;              // 0..100
     bool alpha = true;             // garder la transparence si le format le permet
     bool son = true;
+    QJsonObject reglages;          // valeurs publiées choisies (par nom)
+    double duree = 0;              // > 0 : durée voulue (début et fin protégés gardés, le milieu s'étire)
 
     QJsonObject versJson() const;
     static ReglagesExport depuisJson(const QJsonObject &o);

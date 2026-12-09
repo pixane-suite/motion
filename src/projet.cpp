@@ -307,6 +307,106 @@ QVector<Propriete *> Calque::toutesProprietes()
     return l;
 }
 
+double Composition::tempsAjuste(double s, double longueur) const
+{
+    const double a = std::max(0.0, protege_debut), b = std::max(0.0, protege_fin);
+    if ((a <= 0 && b <= 0) || longueur <= 0 || std::abs(longueur - duree) < 1e-9)
+        return s;
+    if (s < a)
+        return s;
+    if (s >= longueur - b)                       // la fin protégée se termine à la fin du calque
+        return duree - (longueur - s);
+    const double milieuL = longueur - a - b, milieuD = duree - a - b;
+    if (milieuL <= 1e-9)
+        return a;
+    return a + (s - a) * std::max(0.0, milieuD) / milieuL;
+}
+
+Propriete *proprieteParChemin(Calque &k, const QString &id)
+{
+    if (Propriete *p = k.propriete(id))
+        return p;
+    const int b = id.indexOf('/');
+    if (b > 0) {
+        const QString tete = id.left(b), param = id.mid(b + 1);
+        if (tete.startsWith(QLatin1String("effet"))) {
+            const int i = tete.mid(5).toInt();
+            if (i >= 0 && i < k.effets.size())
+                return k.effets[i].param(param);
+        } else if (tete.startsWith(QLatin1String("anim"))) {
+            const int i = tete.mid(4).toInt();
+            if (i >= 0 && i < k.animations_texte.size())
+                return k.animations_texte[i].propriete(param);
+        } else if (tete.startsWith(QLatin1String("masque"))) {
+            const int i = tete.mid(6).toInt();
+            if (i >= 0 && i < k.masques.size()) {
+                Masque &m = k.masques[i];
+                if (param == "contour") return &m.contour;
+                if (param == "opacite") return &m.opacite;
+                if (param == "expansion") return &m.expansion;
+            }
+        }
+    }
+    return nullptr;
+}
+
+QJsonValue valeurPubliee(const Composition &c, const Publiee &p)
+{
+    const Calque *k = c.calque(p.calque);
+    if (!k)
+        return {};
+    if (p.chemin == QLatin1String("texte"))
+        return k->texte;
+    if (p.chemin == QLatin1String("couleur"))
+        return k->couleur.name();
+    Calque copie = *k;
+    const Propriete *pr = proprieteParChemin(copie, p.chemin);
+    if (!pr)
+        return {};
+    QJsonArray a;
+    for (double v : pr->cles.isEmpty() ? pr->valeur : pr->cles.first().valeur)
+        a.append(v);
+    return a;
+}
+
+Composition avecReglages(const Composition &c, const QJsonObject &reglages)
+{
+    Composition r = c;
+    if (reglages.isEmpty())
+        return r;
+    for (const Publiee &p : c.publiees) {
+        if (!reglages.contains(p.nom))
+            continue;
+        const QJsonValue v = reglages[p.nom];
+        const int i = r.indice(p.calque);
+        if (i < 0)
+            continue;
+        Calque &k = r.calques[i];
+        if (p.chemin == QLatin1String("texte")) {
+            if (v.isString())
+                k.texte = v.toString();
+        } else if (p.chemin == QLatin1String("couleur")) {
+            const QColor col(v.toString());
+            if (col.isValid())
+                k.couleur = col;
+        } else if (Propriete *pr = proprieteParChemin(k, p.chemin); pr && v.isArray()) {
+            const QJsonArray a = v.toArray();
+            const QVector<double> ref = pr->cles.isEmpty() ? pr->valeur : pr->cles.first().valeur;
+            QVector<double> nv(ref.size());
+            for (int j = 0; j < ref.size(); ++j)
+                nv[j] = j < a.size() ? a[j].toDouble(ref[j]) : ref[j];
+            if (pr->cles.isEmpty()) {
+                pr->valeur = nv;
+            } else {                             // animation gardée : toutes les clés décalées d'autant
+                for (ImageCle &cl : pr->cles)
+                    for (int j = 0; j < std::min(cl.valeur.size(), nv.size()); ++j)
+                        cl.valeur[j] += nv[j] - ref[j];
+            }
+        }
+    }
+    return r;
+}
+
 double Calque::tempsSource(double t) const
 {
     if (remappage)
@@ -767,6 +867,7 @@ QJsonObject calqueJson(const Calque &k)
     QJsonObject o{{"id", k.id}, {"nom", k.nom}, {"genre", GENRES[int(k.genre)]}, {"debut", k.debut},
                   {"entree", k.entree}, {"sortie", k.sortie}, {"etiquette", couleur(k.etiquette)}};
     if (!k.parent.isEmpty()) o["parent"] = k.parent;
+    if (!k.reglages.isEmpty()) o["reglages"] = k.reglages;
     if (!k.visible) o["visible"] = false;
     if (!k.son) o["son"] = false;
     if (k.solo) o["solo"] = true;
@@ -864,6 +965,7 @@ Calque calqueDepuis(const QJsonObject &o)
     k.nom = o["nom"].toString();
     k.genre = Genre(std::max(0, int(GENRES.indexOf(o["genre"].toString()))));
     k.parent = o["parent"].toString();
+    k.reglages = o["reglages"].toObject();
     k.debut = o["debut"].toDouble();
     k.entree = o["entree"].toDouble();
     k.sortie = o["sortie"].toDouble(10);
@@ -989,8 +1091,18 @@ QJsonObject Projet::versJson() const
         QJsonArray calques;
         for (const Calque &k : c.calques)
             calques.append(calqueJson(k));
-        comps.append(QJsonObject{{"id", c.id}, {"nom", c.nom}, {"largeur", c.largeur}, {"hauteur", c.hauteur},
-                                 {"ips", c.ips}, {"duree", c.duree}, {"fond", couleur(c.fond)}, {"calques", calques}});
+        QJsonObject co{{"id", c.id}, {"nom", c.nom}, {"largeur", c.largeur}, {"hauteur", c.hauteur},
+                       {"ips", c.ips}, {"duree", c.duree}, {"fond", couleur(c.fond)}, {"calques", calques}};
+        if (!c.publiees.isEmpty()) {
+            QJsonArray pub;
+            for (const Publiee &p : c.publiees)   // la valeur actuelle est écrite aussi (lue par Pixane Video)
+                pub.append(QJsonObject{{"nom", p.nom}, {"calque", p.calque}, {"chemin", p.chemin},
+                                       {"valeur", valeurPubliee(c, p)}});
+            co["publiees"] = pub;
+        }
+        if (c.protege_debut > 0) co["protege_debut"] = c.protege_debut;
+        if (c.protege_fin > 0) co["protege_fin"] = c.protege_fin;
+        comps.append(co);
     }
     QJsonArray meds;
     for (const Media &m : medias)
@@ -1016,6 +1128,12 @@ Projet Projet::depuisJson(const QJsonObject &o, QString *erreur)
         c.ips = x["ips"].toDouble(30);
         c.duree = x["duree"].toDouble(10);
         c.fond = QColor(x["fond"].toString("#000000"));
+        for (const QJsonValue &pv : x["publiees"].toArray()) {
+            const QJsonObject po = pv.toObject();
+            c.publiees.append({po["nom"].toString(), po["calque"].toString(), po["chemin"].toString()});
+        }
+        c.protege_debut = x["protege_debut"].toDouble();
+        c.protege_fin = x["protege_fin"].toDouble();
         for (const QJsonValue &kv : x["calques"].toArray())
             c.calques.append(calqueDepuis(kv.toObject()));
         p.compositions.append(c);

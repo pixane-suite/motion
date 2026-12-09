@@ -265,7 +265,8 @@ const FormatExport *formatExport(const QString &id)
 QJsonObject ReglagesExport::versJson() const
 {
     return {{"format", format}, {"fichier", fichier}, {"composition", composition}, {"debut", debut}, {"fin", fin},
-            {"echelle", echelle}, {"qualite", qualite}, {"alpha", alpha}, {"son", son}};
+            {"echelle", echelle}, {"qualite", qualite}, {"alpha", alpha}, {"son", son}, {"reglages", reglages},
+            {"duree", duree}};
 }
 
 ReglagesExport ReglagesExport::depuisJson(const QJsonObject &o)
@@ -280,6 +281,8 @@ ReglagesExport ReglagesExport::depuisJson(const QJsonObject &o)
     r.qualite = o["qualite"].toInt(80);
     r.alpha = o["alpha"].toBool(true);
     r.son = o["son"].toBool(true);
+    r.reglages = o["reglages"].toObject();
+    r.duree = o["duree"].toDouble();
     return r;
 }
 
@@ -534,7 +537,10 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
         res.erreur = tr("Format ou composition inconnus.");
         return res;
     }
-    Composition comp = *c0;
+    Composition comp = avecReglages(*c0, r.reglages);
+    const double dureeOrigine = comp.duree;
+    if (r.duree > 0)
+        comp.duree = r.duree;
     const bool alpha = r.alpha && !f->formatsAlpha.isEmpty();
     if (alpha)
         comp.fond = Qt::transparent;
@@ -563,7 +569,12 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
 
     // image n de l'exportation, à la taille de sortie, ARGB non prémultiplié (BGRA en mémoire)
     auto image = [&](int n) {
-        const double t = (premiere + n) / comp.ips;
+        double t = (premiere + n) / comp.ips;
+        if (r.duree > 0) {                          // durée voulue : début et fin protégés, milieu étiré
+            Composition ref = comp;
+            ref.duree = dureeOrigine;
+            t = ref.tempsAjuste(t, r.duree);
+        }
         QImage img = rendu.image(p, comp, t, 1.0);
         if (img.width() != w || img.height() != h)
             img = img.scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);

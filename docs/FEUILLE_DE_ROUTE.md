@@ -90,7 +90,7 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
       l'autre, valeurs animables (09/12/2026) ; plus tard : le long d'un tracé
 - [x] **Styles de calque** : contour (extérieur, centré, intérieur), lueur intérieure, ombre intérieure, biseau et
       relief, dégradé linéaire / radial / conique (09/12/2026) ; la lueur extérieure et l'ombre portée existaient
-- [ ] **Propriétés publiées** : choisir les valeurs d'une composition (texte, couleur, logo) réglables depuis
+- [x] (09/12/2026) **Propriétés publiées** : choisir les valeurs d'une composition (texte, couleur, logo) réglables depuis
       Pixane Video ou depuis la composition parente, sans l'ouvrir ; début et fin protégés quand on l'allonge
 - [ ] Éditeur de **courbes** (vitesse et valeur), poignées de Bézier, clés « itinérantes »
 - [ ] Trajectoire modifiable à la souris (poignées), orientation automatique le long du chemin

@@ -717,5 +717,16 @@
  "Radial": "Radial",
  "Styles de calque": "Layer styles",
  "Épaisseur": "Thickness",
- "Étendue": "Spread"
+ "Étendue": "Spread",
+ "Double-clic : renommer. Pour en ajouter : bouton « Publier une valeur » d'un calque": "Double-click: rename. To add one: a layer's “Publish a value” button",
+ "Début protégé": "Protected start",
+ "Fin protégée": "Protected end",
+ "Nom montré dans la composition parente et dans Pixane Video :": "Name shown in the parent composition and in Pixane Video:",
+ "Publier une valeur": "Publish a value",
+ "Quand la composition est posée plus longue ou plus courte (dans une autre composition ou dans Pixane Video), le début et la fin gardent leur vitesse : seul le milieu s'étire": "When the composition is placed longer or shorter (in another composition or in Pixane Video), the start and the end keep their speed: only the middle stretches",
+ "Rend cette valeur réglable sans ouvrir la composition : depuis la composition où elle est posée, ou depuis Pixane Video (titre, couleur, logo…)": "Makes this value adjustable without opening the composition: from the composition where it is placed, or from Pixane Video (title, colour, logo…)",
+ "Reprend les valeurs choisies dans la composition elle-même": "Goes back to the values chosen in the composition itself",
+ "Réglage de la composition": "Composition setting",
+ "Valeurs d'origine": "Original values",
+ "Valeurs publiées": "Published values"
 }

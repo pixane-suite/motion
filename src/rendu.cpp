@@ -475,7 +475,15 @@ void Rendu::dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, doub
     case Genre::Composition:
         if (const Composition *c = p.composition(k.fichier); c && profondeur < 16) {
             QImage img;
-            img = image(p, *c, k.tempsSource(t), echelle);
+            double ts = k.tempsSource(t);
+            if (!k.tempsModifie())             // début et fin protégés : seul le milieu s'étire
+                ts = c->tempsAjuste(ts, k.sortie - k.debut);
+            if (k.reglages.isEmpty() || c->publiees.isEmpty()) {
+                img = image(p, *c, ts, echelle);
+            } else {
+                const Composition cr = avecReglages(*c, k.reglages);
+                img = image(p, cr, ts, echelle);
+            }
             pt.drawImage(QRectF(0, 0, c->largeur, c->hauteur), img);
         }
         break;
