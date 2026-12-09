@@ -266,6 +266,92 @@ int main(int argc, char **argv)
         if (!ok)
             ++erreurs;
     }
+    // ---- couleurs profondes : OpenEXR d'une composition 32 bits (au-delà du blanc), PNG 16 bits d'une composition 16 bits
+    {
+        // valeur rouge (0..1, ou plus) du pixel du milieu de la 1re image, lue telle quelle (plans flottants, 16 bits)
+        auto valeurCentre = [](const QString &fichier) -> double {
+            AVFormatContext *fc = nullptr;
+            const QByteArray c = QDir::toNativeSeparators(fichier).toUtf8();
+            if (avformat_open_input(&fc, c.constData(), nullptr, nullptr) < 0)
+                return -1;
+            avformat_find_stream_info(fc, nullptr);
+            const int si = av_find_best_stream(fc, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
+            const AVCodec *dec = si >= 0 ? avcodec_find_decoder(fc->streams[si]->codecpar->codec_id) : nullptr;
+            AVCodecContext *cc = avcodec_alloc_context3(dec);
+            double v = -1;
+            if (dec && avcodec_parameters_to_context(cc, fc->streams[si]->codecpar) >= 0 && avcodec_open2(cc, dec, nullptr) >= 0) {
+                AVPacket *pkt = av_packet_alloc();
+                AVFrame *f = av_frame_alloc();
+                while (v < 0 && av_read_frame(fc, pkt) >= 0) {
+                    if (pkt->stream_index == si && avcodec_send_packet(cc, pkt) >= 0 && avcodec_receive_frame(cc, f) >= 0) {
+                        const int x = f->width / 2, y = f->height / 2;
+                        if (f->format == AV_PIX_FMT_GBRPF32LE || f->format == AV_PIX_FMT_GBRAPF32LE)
+                            v = reinterpret_cast<const float *>(f->data[2] + y * f->linesize[2])[x];   // plan rouge
+                        else if (f->format == AV_PIX_FMT_RGBA64BE || f->format == AV_PIX_FMT_RGB48BE) {
+                            const int n = f->format == AV_PIX_FMT_RGBA64BE ? 4 : 3;
+                            const uint8_t *q = f->data[0] + y * f->linesize[0] + x * n * 2;
+                            v = ((q[0] << 8) | q[1]) / 65535.0;
+                        }
+                        av_frame_unref(f);
+                    }
+                    av_packet_unref(pkt);
+                }
+                av_frame_free(&f);
+                av_packet_free(&pkt);
+            }
+            avcodec_free_context(&cc);
+            avformat_close_input(&fc);
+            return v;
+        };
+        auto compo = [](int prof, bool deuxBlancs) {
+            Projet pj;
+            Composition cc;
+            cc.id = QStringLiteral("prof");
+            cc.nom = QStringLiteral("Profondeur");
+            cc.largeur = 64;
+            cc.hauteur = 36;
+            cc.ips = 25;
+            cc.duree = 0.04;
+            cc.fond = Qt::black;
+            cc.profondeur = prof;
+            Calque b1 = nouveauCalque(Genre::Couleur, cc);
+            b1.couleur = deuxBlancs ? QColor(Qt::white) : QColor(1, 1, 1);
+            b1.largeur = 64;
+            b1.hauteur = 36;
+            b1.ancrage.valeur = {32, 18};
+            b1.position.valeur = {32, 18};
+            if (!deuxBlancs)
+                b1.opacite.valeur = {50};
+            Calque b2 = b1;
+            b2.id = QStringLiteral("b2");
+            b2.fusion = Fusion::Addition;
+            cc.calques = deuxBlancs ? QVector<Calque>{b2, b1} : QVector<Calque>{b1};
+            pj.compositions = {cc};
+            pj.active = cc.id;
+            return pj;
+        };
+        auto exporterUne = [&](const Projet &pj, const QString &format, const QString &ext) {
+            ReglagesExport r;
+            r.format = format;
+            r.alpha = false;   // fond noir de la composition (sinon transparent : couleur non prémultipliée)
+            const QString dos = sortie + QStringLiteral("/profondeur_") + format + QString::number(pj.compositions[0].profondeur);
+            QDir(dos).removeRecursively();
+            QDir().mkpath(dos);
+            r.fichier = dos + QStringLiteral("/p_00000.") + ext;
+            const ResultatExport res = exporter(pj, r, nullptr);
+            return res.ok ? valeurCentre(dos + QStringLiteral("/p_00000.") + ext) : -2.0;
+        };
+        const double e32 = exporterUne(compo(32, true), QStringLiteral("seq_exr"), QStringLiteral("exr"));
+        const double e8 = exporterUne(compo(8, true), QStringLiteral("seq_exr"), QStringLiteral("exr"));
+        const double p16 = exporterUne(compo(16, false), QStringLiteral("seq_png16"), QStringLiteral("png"));
+        const double p8 = exporterUne(compo(8, false), QStringLiteral("seq_png16"), QStringLiteral("png"));
+        // blanc + blanc = 2 (sRGB) = 4,95 en linéaire ; 0,5 / 255 = 128 / 65535 en 16 bits
+        const bool ok = e32 > 4.5 && e32 < 5.4 && std::abs(e8 - 1.0) < 0.01 && std::abs(p16 * 65535 - 128) < 4 && (p8 * 65535 < 1 || p8 * 65535 > 250);
+        std::printf("%s couleurs profondes : EXR 32 bits %.3f (8 bits %.3f) ; PNG 16 bits %.0f/65535 (8 bits %.0f)\n", ok ? "ok   " : "ÉCHEC",
+                    e32, e8, p16 * 65535, p8 * 65535);
+        if (!ok)
+            ++erreurs;
+    }
     // ---- 2e partie : une vidéo avec son, en calque vidéo
     const QString video = argc > 3 ? QString::fromLocal8Bit(argv[3]) : QStringLiteral("D:/dev-pixane/essais/essai_son.mp4");
     const InfoMedia info = lireInfos(video);

@@ -573,8 +573,9 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
     }
     const QByteArray chemin = QDir::toNativeSeparators(fichier).toUtf8();
 
-    // image n de l'exportation, à la taille de sortie, ARGB non prémultiplié (BGRA en mémoire)
-    auto image = [&](int n) {
+    // image n de l'exportation, à la taille de sortie, ARGB non prémultiplié (BGRA en mémoire) ; « format » : un autre
+    // format non prémultiplié (16 bits RGBA64, flottant RGBA32FPx4) pour les couleurs profondes
+    auto image = [&](int n, QImage::Format format = QImage::Format_ARGB32) {
         double t = (premiere + n) / comp.ips;
         if (r.duree > 0) {                          // durée voulue : début et fin protégés, milieu étiré
             Composition ref = comp;
@@ -586,15 +587,18 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
         if (img.width() != w || img.height() != h)
             img = img.scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         if (!alpha) {                               // sans transparence : posé sur du noir
-            QImage plein(img.size(), QImage::Format_ARGB32_Premultiplied);
+            QImage plein(img.size(), img.format() == QImage::Format_ARGB32_Premultiplied || !img.hasAlphaChannel()
+                                         ? QImage::Format_ARGB32_Premultiplied : img.format());
             plein.fill(Qt::black);
             QPainter pt(&plein);
             pt.drawImage(0, 0, img);
             pt.end();
             img = plein;
         }
-        return img.convertToFormat(QImage::Format_ARGB32);
+        return img.convertToFormat(format);
     };
+    // composition en 16 ou 32 bits : les sorties de plus de 8 bits reçoivent les vraies valeurs (RGBA 16 bits)
+    const bool profond = comp.profondeur > 8;
 
     auto s = std::make_unique<Sortie>();
     const QByteArray mux = f->conteneur.toLatin1();
@@ -945,8 +949,10 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
             av_frame_free(&sortie);
         }
     } else {
+        const AVPixFmtDescriptor *dsc = av_pix_fmt_desc_get(s->cc->pix_fmt);
+        const bool seize = profond && dsc && dsc->comp[0].depth > 8;   // sortie de plus de 8 bits : source 16 bits
         if (!flottant)
-            s->sws = sws_getContext(w, h, AV_PIX_FMT_BGRA, w, h, s->cc->pix_fmt,
+            s->sws = sws_getContext(w, h, seize ? AV_PIX_FMT_RGBA64LE : AV_PIX_FMT_BGRA, w, h, s->cc->pix_fmt,
                                     SWS_BICUBIC | SWS_ACCURATE_RND | SWS_FULL_CHR_H_INT, nullptr, nullptr, nullptr);
         if (!flottant && !s->sws) {
             res.erreur = tr("Conversion des couleurs impossible vers %1.").arg(av_get_pix_fmt_name(s->cc->pix_fmt));
@@ -958,23 +964,24 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
             sws_setColorspaceDetails(s->sws, coefs, 1, coefs, plageSortie, 0, 1 << 16, 1 << 16);
         }
         for (int n = 0; n < total; ++n) {
-            const QImage img = image(n);
+            const QImage img = image(n, flottant ? QImage::Format_RGBA32FPx4 : seize ? QImage::Format_RGBA64 : QImage::Format_ARGB32);
             av_frame_make_writable(s->frame);
             if (flottant) {
-                // plans G, B, R (, A), couleurs linéaires
+                // plans G, B, R (, A), couleurs linéaires ; en 32 bits, les valeurs au-delà du blanc sont gardées
                 const bool a = s->cc->pix_fmt == AV_PIX_FMT_GBRAPF32LE;
                 for (int y = 0; y < h; ++y) {
-                    const QRgb *l = reinterpret_cast<const QRgb *>(img.constScanLine(y));
+                    const float *l = reinterpret_cast<const float *>(img.constScanLine(y));
                     float *g = reinterpret_cast<float *>(s->frame->data[0] + y * s->frame->linesize[0]);
                     float *b = reinterpret_cast<float *>(s->frame->data[1] + y * s->frame->linesize[1]);
                     float *rr = reinterpret_cast<float *>(s->frame->data[2] + y * s->frame->linesize[2]);
                     float *al = a ? reinterpret_cast<float *>(s->frame->data[3] + y * s->frame->linesize[3]) : nullptr;
                     for (int x = 0; x < w; ++x) {
-                        const float A = qAlpha(l[x]) / 255.f;
+                        const float *px = l + 4 * x;
+                        const float A = std::clamp(px[3], 0.f, 1.f);
                         // EXR : couleurs prémultipliées par la transparence
-                        g[x] = lineaire(qGreen(l[x]) / 255.f) * (a ? A : 1.f);
-                        b[x] = lineaire(qBlue(l[x]) / 255.f) * (a ? A : 1.f);
-                        rr[x] = lineaire(qRed(l[x]) / 255.f) * (a ? A : 1.f);
+                        rr[x] = lineaire(std::max(0.f, px[0])) * (a ? A : 1.f);
+                        g[x] = lineaire(std::max(0.f, px[1])) * (a ? A : 1.f);
+                        b[x] = lineaire(std::max(0.f, px[2])) * (a ? A : 1.f);
                         if (al)
                             al[x] = A;
                     }

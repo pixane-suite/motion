@@ -1250,6 +1250,14 @@ void Fenetre::reglagesComposition(bool nouvelle)
     f->addRow(tr("Images par seconde"), ips);
     f->addRow(tr("Durée"), duree);
     f->addRow(tr("Fond"), bFond);
+    auto *prof = new QComboBox;
+    prof->addItem(tr("8 bits"), 8);
+    prof->addItem(tr("16 bits (dégradés sans marches)"), 16);
+    prof->addItem(tr("32 bits flottant (lumières au-delà du blanc, OpenEXR)"), 32);
+    prof->setCurrentIndex(base.profondeur >= 32 ? 2 : base.profondeur >= 16 ? 1 : 0);
+    prof->setToolTip(tr("Précision des couleurs pour dessiner et mélanger les calques. Plus de bits : plus juste, mais "
+                        "plus lent et plus de mémoire. Les effets travaillent toujours en 8 bits."));
+    f->addRow(tr("Couleurs"), prof);
     auto *protDebut = new QDoubleSpinBox, *protFin = new QDoubleSpinBox;
     for (auto *s : {protDebut, protFin}) {
         s->setRange(0, 36000);
@@ -1290,6 +1298,7 @@ void Fenetre::reglagesComposition(bool nouvelle)
     base.ips = std::clamp(ips->currentText().replace(',', '.').toDouble(), 1.0, 240.0);
     base.duree = duree->value();
     base.fond = fond;
+    base.profondeur = prof->currentData().toInt();
     base.protege_debut = protDebut->value();
     base.protege_fin = protFin->value();
     if (!nouvelle) {

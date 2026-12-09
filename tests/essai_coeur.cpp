@@ -2059,6 +2059,81 @@ int main(int argc, char **argv)
             ip.scaled(800, 400).save(QDir(dos).filePath(QStringLiteral("peinture.png")));
     }
 
+    // ---- couleurs en 16 bits et en 32 bits flottant
+    {
+        auto compo = [](int prof) {
+            Projet pj;
+            Composition cc;
+            cc.id = QStringLiteral("prof");
+            cc.largeur = 40;
+            cc.hauteur = 20;
+            cc.ips = 25;
+            cc.duree = 1;
+            cc.fond = Qt::black;
+            cc.profondeur = prof;
+            // un gris presque noir (1 sur 255) à moitié transparent : 0,5 / 255, qui ne tient pas en 8 bits
+            Calque g = nouveauCalque(Genre::Couleur, cc);
+            g.couleur = QColor(1, 1, 1);
+            g.largeur = 20;
+            g.hauteur = 20;
+            g.ancrage.valeur = {10, 10};
+            g.position.valeur = {10, 10};
+            g.opacite.valeur = {50};
+            // à droite : deux blancs additionnés (2 fois le blanc)
+            Calque b1 = nouveauCalque(Genre::Couleur, cc);
+            b1.couleur = Qt::white;
+            b1.largeur = 20;
+            b1.hauteur = 20;
+            b1.ancrage.valeur = {10, 10};
+            b1.position.valeur = {30, 10};
+            Calque b2 = b1;
+            b2.id = QStringLiteral("b2");
+            b2.fusion = Fusion::Addition;
+            cc.calques = {b2, b1, g};
+            pj.compositions = {cc};
+            pj.active = cc.id;
+            return pj;
+        };
+        Rendu rp;
+        const Projet p8 = compo(8), p16 = compo(16), p32 = compo(32);
+        const QImage i8 = rp.image(p8, p8.compositions[0], 0, 1), i16 = rp.image(p16, p16.compositions[0], 0, 1),
+                     i32 = rp.image(p32, p32.compositions[0], 0, 1);
+        const QRgba64 g16 = i16.pixelColor(5, 5).rgba64();
+        const float *f32 = reinterpret_cast<const float *>(i32.constScanLine(5)) + 4 * 30;
+        const float g32 = reinterpret_cast<const float *>(i32.constScanLine(5))[4 * 5];
+        std::printf("      (couleurs : 8 bits %d ; 16 bits %d/65535 ; 32 bits %.5f ; blanc + blanc : 8 bits %d, 32 bits %.3f ; formats %d %d %d)\n",
+                    qRed(i8.pixel(5, 5)), g16.red(), g32 * 255, qRed(i8.pixel(30, 5)), f32[0], int(i8.format()), int(i16.format()),
+                    int(i32.format()));
+        verifier(i16.format() == QImage::Format_RGBA64_Premultiplied && std::abs(int(g16.red()) - 128) <= 3,
+                 "couleurs 16 bits : un demi-niveau de gris gardé (128 / 65535)");
+        verifier(i32.format() == QImage::Format_RGBA32FPx4_Premultiplied && std::abs(g32 * 255 - 0.5f) < 0.02f && f32[0] > 1.9f && f32[3] <= 1.0f,
+                 "couleurs 32 bits : précision et blanc + blanc au-delà de 1 (lumière)");
+        verifier(i8.format() == QImage::Format_ARGB32_Premultiplied && qRed(i8.pixel(30, 5)) == 255, "couleurs 8 bits : comme avant");
+        const Projet relu = Projet::depuisJson(p32.versJson());
+        verifier(relu.compositions[0].profondeur == 32 && Projet::depuisJson(p8.versJson()).compositions[0].profondeur == 8,
+                 "couleurs : profondeur enregistrée et relue");
+        // une composition 8 bits dans une 32 bits, un masque et un cache : pas de plantage, image juste
+        Projet pm = compo(32);
+        Composition in = compo(8).compositions[0];
+        in.id = QStringLiteral("dedans");
+        pm.compositions << in;
+        Calque ki = nouveauCalque(Genre::Composition, pm.compositions[0]);
+        ki.fichier = in.id;
+        ki.largeur = 40;
+        ki.hauteur = 20;
+        ki.ancrage.valeur = {20, 10};
+        ki.position.valeur = {20, 10};
+        ki.masques << Masque{};
+        ki.masques[0].points = {QPointF(0, 0), QPointF(40, 0), QPointF(40, 20), QPointF(0, 20)};
+        ki.masques[0].opacite.valeur = {100};
+        ki.masques[0].contour.valeur = {0};
+        ki.masques[0].expansion.valeur = {0};
+        pm.compositions[0].calques.prepend(ki);
+        const QImage im = rp.image(pm, pm.compositions[0], 0, 1);
+        verifier(im.format() == QImage::Format_RGBA32FPx4_Premultiplied && im.pixelColor(30, 5).red() == 255,
+                 "couleurs : composition 8 bits imbriquée et masque dans une 32 bits");
+    }
+
     // ---- modules OpenFX (module d'essai construit à côté : flottant et 8 bits)
     {
         const DescriptionEffet *dg = descriptionEffet(QStringLiteral("ofx:fr.pixane.essai.Gain"));

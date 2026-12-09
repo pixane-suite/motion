@@ -34,6 +34,12 @@ de leur place.
   (HD 1080p, 4K, 720p, vertical pour les réseaux sociaux, carré, portrait 4:5) ou taille libre.
 - Un projet peut avoir plusieurs compositions ; une composition peut en contenir une autre comme un calque
   (voir *Précomposer*).
+- **Couleurs** (dans les réglages de la composition) : **8 bits** (habituel, le plus rapide), **16 bits** (dégradés
+  et fondus très doux sans « marches ») ou **32 bits flottant** (les lumières peuvent dépasser le blanc : deux calques
+  blancs en mode **Addition** font « deux fois le blanc », gardé jusqu'à l'exportation **OpenEXR**). Le dessin des
+  calques, les fondus et le mélange se font dans cette précision ; les **effets** travaillent encore en 8 bits (sous
+  un calque d'effets, la précision redevient 8 bits). Exportez ensuite en PNG / TIFF / DPX 16 bits ou en OpenEXR pour
+  garder la différence.
 
 ## Calques
 

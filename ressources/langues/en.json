@@ -1273,5 +1273,9 @@
  "Aucun module trouvé.": "No plug-in found.",
  "Les modules OpenFX (fichiers *.ofx.bundle) sont cherchés dans : %1. Ajoutez d'autres dossiers dans la variable d'environnement OFX_PLUGIN_PATH. Leurs effets sont dans « Ajouter un effet », familles « OpenFX ».": "OpenFX plug-ins (*.ofx.bundle files) are searched for in: %1. Add other folders in the OFX_PLUGIN_PATH environment variable. Their effects are in “Add an effect”, “OpenFX” families.",
  "Modules OpenFX": "OpenFX plug-ins",
- "Modules OpenFX…": "OpenFX plug-ins…"
+ "Modules OpenFX…": "OpenFX plug-ins…",
+ "16 bits (dégradés sans marches)": "16 bits (gradients without steps)",
+ "32 bits flottant (lumières au-delà du blanc, OpenEXR)": "32-bit float (lights beyond white, OpenEXR)",
+ "8 bits": "8 bits",
+ "Précision des couleurs pour dessiner et mélanger les calques. Plus de bits : plus juste, mais plus lent et plus de mémoire. Les effets travaillent toujours en 8 bits.": "Colour precision for drawing and blending the layers. More bits: more accurate, but slower and more memory. Effects always work in 8 bits."
 }

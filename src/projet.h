@@ -361,6 +361,9 @@ struct Composition {
     double ips = 30;                    // images par seconde
     double duree = 10;                  // secondes
     QColor fond{0, 0, 0};
+    // couleurs de travail : 8 bits, 16 bits ou 32 bits flottant (dessin et mélange des calques ; les effets restent en
+    // 8 bits) ; 32 bits garde les lumières au-delà du blanc (mode Addition) jusqu'à l'OpenEXR
+    int profondeur = 8;
     QVector<Calque> calques;            // le premier est en haut (dessiné en dernier)
     QVector<Publiee> publiees;          // valeurs réglables de l'extérieur
     // début et fin protégés (secondes) : si la composition est posée plus longue ou plus courte que sa durée, ces

@@ -34,16 +34,56 @@ QPainter::CompositionMode modeQt(Fusion f)
     return QPainter::CompositionMode_SourceOver;
 }
 
+// format des images de travail de la composition en cours (8, 16 bits ou 32 bits flottant ; voir Rendu::image)
+thread_local QImage::Format formatTravail = QImage::Format_ARGB32_Premultiplied;
+
+QImage::Format formatProfondeur(int profondeur)
+{
+    return profondeur >= 32 ? QImage::Format_RGBA32FPx4_Premultiplied
+           : profondeur >= 16 ? QImage::Format_RGBA64_Premultiplied
+                              : QImage::Format_ARGB32_Premultiplied;
+}
+
 QImage vide(const QSize &s)
 {
-    QImage i(s, QImage::Format_ARGB32_Premultiplied);
+    QImage i(s, formatTravail);
     i.fill(Qt::transparent);
     return i;
 }
 
 // multiplie l'alpha de img par le masque (0..255 dans l'alpha de m)
-void multiplierAlpha(QImage &img, const QImage &m, bool luminance, bool inverse)
+void multiplierAlpha(QImage &img, const QImage &m0, bool luminance, bool inverse)
 {
+    const QImage m = m0.format() == QImage::Format_ARGB32_Premultiplied ? m0 : m0.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    auto part = [&](QRgb k) {
+        int a = qAlpha(k);
+        if (luminance && a > 0)
+            a = std::min(255, (qRed(k) * 54 + qGreen(k) * 183 + qBlue(k) * 19) >> 8);
+        return inverse ? 255 - a : a;
+    };
+    if (img.format() == QImage::Format_RGBA32FPx4_Premultiplied || img.format() == QImage::Format_RGBA64_Premultiplied) {
+        const bool flottant = img.format() == QImage::Format_RGBA32FPx4_Premultiplied;
+        for (int y = 0; y < img.height(); ++y) {
+            const QRgb *k = reinterpret_cast<const QRgb *>(m.constScanLine(y));
+            for (int x = 0; x < img.width(); ++x) {
+                const int a = part(k[x]);
+                if (a == 255)
+                    continue;
+                if (flottant) {
+                    float *p = reinterpret_cast<float *>(img.scanLine(y)) + 4 * x;
+                    for (int c = 0; c < 4; ++c)
+                        p[c] *= a / 255.f;
+                } else {
+                    QRgba64 &p = reinterpret_cast<QRgba64 *>(img.scanLine(y))[x];
+                    p = qRgba64(quint16(p.red() * a / 255), quint16(p.green() * a / 255), quint16(p.blue() * a / 255),
+                                quint16(p.alpha() * a / 255));
+                }
+            }
+        }
+        return;
+    }
+    if (img.format() != QImage::Format_ARGB32_Premultiplied)
+        img = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     for (int y = 0; y < img.height(); ++y) {
         QRgb *l = reinterpret_cast<QRgb *>(img.scanLine(y));
         const QRgb *k = reinterpret_cast<const QRgb *>(m.constScanLine(y));
@@ -1156,7 +1196,14 @@ QImage Rendu::calque(const Projet &p, const Composition &c, const Calque &k, dou
 QImage Rendu::image(const Projet &p, const Composition &c, double t, double echelle)
 {
     const QSize taille(std::max(1, int(std::ceil(c.largeur * echelle))), std::max(1, int(std::ceil(c.hauteur * echelle))));
-    QImage res(taille, QImage::Format_ARGB32_Premultiplied);
+    // profondeur des couleurs de cette composition (une composition imbriquée a la sienne)
+    const QImage::Format formatAvant = formatTravail;
+    formatTravail = formatProfondeur(c.profondeur);
+    struct Remettre {
+        QImage::Format f;
+        ~Remettre() { formatTravail = f; }
+    } remettre{formatAvant};
+    QImage res(taille, formatTravail);
     res.fill(c.fond);
     static thread_local int profondeur = 0;
     if (profondeur > 16)
@@ -1197,8 +1244,10 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
         if (k.genre == Genre::Ajustement) {        // calque d'effets : ses effets s'appliquent à tout ce qui est dessous
             QImage dessous = res;
             for (const Effet &e : k.effets)
-                appliquerEffet(dessous, e, t, echelle);
+                appliquerEffet(dessous, e, t, echelle);   // (en 8 bits : la profondeur se perd sous ce calque)
             QPainter q(&res);
+            if (op >= 1 && res.format() != QImage::Format_ARGB32_Premultiplied)
+                q.setCompositionMode(QPainter::CompositionMode_Source);   // remplacé (pas posé par-dessus)
             q.setOpacity(op);
             q.drawImage(0, 0, dessous);
             continue;

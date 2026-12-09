@@ -1787,6 +1787,8 @@ QJsonObject Projet::versJson() const
             calques.append(calqueJson(k));
         QJsonObject co{{"id", c.id}, {"nom", c.nom}, {"largeur", c.largeur}, {"hauteur", c.hauteur},
                        {"ips", c.ips}, {"duree", c.duree}, {"fond", couleur(c.fond)}, {"calques", calques}};
+        if (c.profondeur != 8)
+            co["profondeur"] = c.profondeur;
         if (!c.publiees.isEmpty()) {
             QJsonArray pub;
             for (const Publiee &p : c.publiees)   // la valeur actuelle est écrite aussi (lue par Pixane Video)
@@ -1823,6 +1825,7 @@ Projet Projet::depuisJson(const QJsonObject &o, QString *erreur)
         c.ips = x["ips"].toDouble(30);
         c.duree = x["duree"].toDouble(10);
         c.fond = QColor(x["fond"].toString("#000000"));
+        c.profondeur = std::clamp(x["profondeur"].toInt(8), 8, 32) >= 32 ? 32 : x["profondeur"].toInt(8) >= 16 ? 16 : 8;
         for (const QJsonValue &pv : x["publiees"].toArray()) {
             const QJsonObject po = pv.toObject();
             c.publiees.append({po["nom"].toString(), po["calque"].toString(), po["chemin"].toString()});
