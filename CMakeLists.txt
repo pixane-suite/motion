@@ -67,6 +67,7 @@ add_executable(PixaneMotion WIN32
     src/instance_unique.cpp src/instance_unique.h
     src/dialogue_export.cpp src/dialogue_export.h
     src/dialogue_suivi.cpp src/dialogue_suivi.h
+    src/vue_schema.cpp src/vue_schema.h
     src/file_export.cpp src/file_export.h
     src/lecture_son.cpp src/lecture_son.h
     src/journal_bord_qt.cpp src/journal_bord_qt.h

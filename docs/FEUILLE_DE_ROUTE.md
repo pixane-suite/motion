@@ -159,7 +159,7 @@ vidéos d'essai, à placer dans les étapes :
 - [x] **Polices variables** (animer la graisse, la largeur, graisse lettre par lettre) — étape 2
 - [ ] **Squelette** (os, cinématique inverse) sur la marionnette — étape 4
 - [x] **Animations pilotées par des données** (fichier CSV / Excel : graphiques, listes, résultats) — étape 6
-- [ ] **Vue « schéma »** des liens entre calques, parents, caches et compositions — étape 6
+- [x] **Vue « schéma »** des liens entre calques, parents, caches et compositions — étape 6
 - [ ] **Animer automatiquement** une affiche ou un PSD par l'IA locale (une entrée pour chaque élément) — étape 5
 - [ ] Export **Lottie** puis animations **interactives** pour le web (états, boutons) — étape 6
 - [x] **Calage sur le rythme** de la musique (temps trouvés comme dans Pixane Video) — étape 6

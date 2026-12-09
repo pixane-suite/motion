@@ -8,6 +8,7 @@
 #include "fenetre.h"
 #include "visionneuse.h"
 #include "dialogue_suivi.h"
+#include "vue_schema.h"
 #include "aide.h"
 #include "preferences.h"
 #include "file_export.h"
@@ -239,6 +240,11 @@ int main(int argc, char *argv[])
                     }
                 }
                 f->grab().save(capture);
+                if (qEnvironmentVariableIntValue("PIXANE_SCHEMA") > 0) {   // schéma des liens : <capture>_schema.png
+                    VueSchema s(f->document());
+                    s.resize(1100, 520);
+                    s.grab().save(QString(capture).replace(QStringLiteral(".png"), QStringLiteral("_schema.png")));
+                }
                 if (qEnvironmentVariableIntValue("PIXANE_AIDE") > 0) {   // aussi : guide (<capture>_guide.png), À propos
                     aide::FenetreGuide g(f);
                     g.ouvrir(qEnvironmentVariable("PIXANE_CHAPITRE", QStringLiteral("Animer le texte")));

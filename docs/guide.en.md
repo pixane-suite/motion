@@ -330,6 +330,14 @@ Pixane Video reads these values too: right-click a Pixane Motion project in MEDI
   photos. A floor (a shape laid down, X rotation 90°) can pass under the camera.
 - The camera can have a **Parent** (a null object) to orbit around a point.
 
+## Link diagram
+
+**View > Link diagram** (F4): a window shows each composition as a column (the open one first, then those it
+contains) and its layers as boxes, with the links: **parent** (yellow), **matte** by the layer above (green, dashes),
+**nested composition** (purple, towards its column), **published value** (cyan, dots). Handy to find your way in a
+big project. A click chooses the layer; double-click opens its composition. Wheel: zoom; drag: move the view. The
+diagram follows every change.
+
 ## Parent
 
 In PROPERTIES, **Parent**: the layer follows the movement, scale and rotation of another one. Example: a moon
@@ -449,6 +457,7 @@ transparency), JPEG, TIFF, WebP or BMP.
 | F9 | Easy ease on the chosen keyframes |
 | Ctrl+T, Ctrl+Shift+F | New text, new shape |
 | Ctrl+Shift+B | New drawing layer |
+| F4 | Link diagram |
 | Ctrl+D, Ctrl+Shift+D, Del | Duplicate, split layer, delete |
 | Ctrl+Shift+C | Precompose |
 | Ctrl+N, Ctrl+K | New composition, composition settings |

@@ -21,6 +21,8 @@ class QToolButton;
 
 namespace aide { class FenetreGuide; class MisesAJour; }
 
+class QDialog;
+
 class Fenetre : public QMainWindow
 {
     Q_OBJECT
@@ -50,7 +52,11 @@ protected:
     void closeEvent(QCloseEvent *e) override;
     void keyPressEvent(QKeyEvent *e) override;
 
+public:
+    void vueSchema();
+
 private:
+    QDialog *m_schema = nullptr;
     void creerMenus();
     void creerPanneaux();
     void majTitre();

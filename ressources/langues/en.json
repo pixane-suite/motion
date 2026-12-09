@@ -890,5 +890,12 @@
  "Pelures d'oignon": "Onion skins",
  "Pelures d'oignon (dessin d'avant en rouge, d'après en vert)": "Onion skins (drawing before in red, after in green)",
  "Recopie le dessin montré à l'image de la tête de lecture, pour le modifier un peu": "Copies the drawing shown to the playhead frame, to change it a little",
- "Épaisseur du pinceau": "Brush size"
+ "Épaisseur du pinceau": "Brush size",
+ "Double-clic : ouvrir la composition ou choisir le calque. Roulette : zoom ; glisser : déplacer la vue.": "Double-click: open the composition or choose the layer. Wheel: zoom; drag: move the view.",
+ "Schéma des liens": "Link diagram",
+ "Schéma des liens (parents, caches, compositions)": "Link diagram (parents, mattes, compositions)",
+ "cache (calque du dessus)": "matte (layer above)",
+ "composition imbriquée": "nested composition",
+ "parent": "parent",
+ "valeur publiée": "published value"
 }

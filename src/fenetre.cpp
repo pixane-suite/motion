@@ -8,6 +8,7 @@
 
 #include "dialogue_export.h"
 #include "dialogue_suivi.h"
+#include "vue_schema.h"
 #include "rythme.h"
 #include "document.h"
 #include "file_export.h"
@@ -466,6 +467,7 @@ void Fenetre::creerMenus()
         affichage->addSeparator();
     }
     action(affichage, tr("Taille réelle (100 %)"), QKeySequence(QStringLiteral("Ctrl+1")), [this] { m_vue->setZoom(1); });
+    action(affichage, tr("Schéma des liens (parents, caches, compositions)"), QKeySequence(QStringLiteral("F4")), [this] { vueSchema(); });
     affichage->addSeparator();
     action(affichage, tr("Ligne de temps : tout voir"), QKeySequence(QStringLiteral("Shift+Z")), [this] { m_ligne->toutVoir(); });
     affichage->addSeparator();
@@ -948,6 +950,20 @@ void Fenetre::precomposer()
         p.compositions.append(nouvelle);
     });
     m_doc->choisir(lien.id);
+}
+
+void Fenetre::vueSchema()
+{
+    if (!m_schema) {
+        m_schema = new QDialog(this);
+        m_schema->setWindowTitle(tr("Schéma des liens"));
+        auto *l = new QVBoxLayout(m_schema);
+        l->setContentsMargins(0, 0, 0, 0);
+        l->addWidget(new VueSchema(m_doc, m_schema));
+    }
+    m_schema->show();
+    m_schema->raise();
+    m_schema->activateWindow();
 }
 
 void Fenetre::graphiqueDonnees()

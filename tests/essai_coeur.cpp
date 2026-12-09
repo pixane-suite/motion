@@ -1464,6 +1464,46 @@ int main(int argc, char **argv)
                  "rythme : temps le plus proche");
     }
 
+    // ---- projet avec des liens (pour la capture du schéma : PIXANE_SCHEMA=1 avec schema.pixmot)
+    {
+        Projet ps;
+        Composition titre;
+        titre.id = "titre";
+        titre.nom = "Titre";
+        Calque tt = nouveauCalque(Genre::Texte, titre);
+        tt.id = "tt";
+        tt.nom = "Texte du titre";
+        Calque fond = nouveauCalque(Genre::Forme, titre);
+        fond.id = "fond";
+        fond.nom = "Bandeau";
+        titre.calques = {tt, fond};
+        titre.publiees = {{"Texte", "tt", "texte"}};
+        Composition pr;
+        pr.id = "principale";
+        pr.nom = "Principale";
+        Calque nul = nouveauCalque(Genre::Nul, pr);
+        nul.id = "nul";
+        nul.nom = "Contrôle";
+        Calque lien = nouveauCalque(Genre::Composition, pr);
+        lien.id = "lien";
+        lien.nom = "Titre";
+        lien.fichier = "titre";
+        lien.parent = "nul";
+        Calque mot = nouveauCalque(Genre::Texte, pr);
+        mot.id = "mot";
+        mot.nom = "Masque du texte";
+        Calque video = nouveauCalque(Genre::Couleur, pr);
+        video.id = "video";
+        video.nom = "Image du fond";
+        video.cache = Cache::Alpha;
+        video.parent = "nul";
+        pr.calques = {nul, lien, mot, video};
+        ps.compositions = {pr, titre};
+        ps.active = "principale";
+        QFile f(sortie + "/schema.pixmot");
+        verifier(f.open(QIODevice::WriteOnly) && f.write(QJsonDocument(ps.versJson()).toJson()) > 0, "schéma : projet d'essai écrit");
+    }
+
     // ---- calque de dessin : dessins image par image, gomme, maintien jusqu'au suivant, JSON
     {
         Composition cd;

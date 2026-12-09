@@ -350,6 +350,14 @@ Pixane Video lit aussi ces valeurs : clic droit sur un projet Pixane Motion dans
   histoire racontée avec des photos. Un sol (forme couchée, Rotation X 90°) peut passer sous la caméra.
 - La caméra peut avoir un **Parent** (un objet nul) pour la faire tourner autour d'un point.
 
+## Schéma des liens
+
+**Affichage > Schéma des liens** (F4) : une fenêtre montre chaque composition en colonne (celle ouverte d'abord, puis
+celles qu'elle contient) et ses calques en boîtes, avec les liens : **parent** (jaune), **cache** par le calque du
+dessus (vert, tirets), **composition imbriquée** (violet, vers sa colonne), **valeur publiée** (cyan, pointillés).
+Pratique pour s'y retrouver dans un gros projet. Un clic choisit le calque ; double-clic : ouvre sa composition.
+Roulette : zoom ; glisser : déplacer la vue. Le schéma suit chaque modification.
+
 ## Parent
 
 Dans PROPRIÉTÉS, **Parent** : le calque suit les déplacements, l'échelle et la rotation d'un autre. Exemple : une
@@ -472,6 +480,7 @@ fond vide devient noir.
 | F9 | Vitesse douce sur les images clés choisies |
 | Ctrl+T, Ctrl+Maj+F | Nouveau texte, nouvelle forme |
 | Ctrl+Maj+B | Nouveau calque de dessin |
+| F4 | Schéma des liens |
 | Ctrl+D, Ctrl+Maj+D, Suppr | Dupliquer, couper le calque, supprimer |
 | Ctrl+Maj+C | Précomposer |
 | Ctrl+N, Ctrl+K | Nouvelle composition, réglages de la composition |
