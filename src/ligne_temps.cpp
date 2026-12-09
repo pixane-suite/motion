@@ -141,6 +141,10 @@ void LigneTemps::construire()
                                      k.masques[i].nom + QStringLiteral(" · ") +
                                          (q == "contour" ? tr("Adoucir") : q == "opacite" ? tr("Opacité") : tr("Agrandir")),
                                      1});
+            for (int i = 0; i < k.animations_texte.size(); ++i)
+                for (const Propriete *p : k.animations_texte[i].proprietes())
+                    m_lignes.append({k.id, QStringLiteral("anim%1/%2").arg(i).arg(p->id),
+                                     k.animations_texte[i].nom + QStringLiteral(" · ") + nomParamTexte(p->id), 1});
             for (int i = 0; i < k.effets.size(); ++i)
                 for (const Propriete &p : k.effets[i].params)
                     m_lignes.append({k.id, QStringLiteral("effet%1/%2").arg(i).arg(p.id), nomParamEffet(k.effets[i], p.id), 1});
@@ -516,13 +520,9 @@ void LigneTemps::mouseMoveEvent(QMouseEvent *e)
                 k.entree += d;
                 k.sortie += d;
                 k.debut += d;
-                for (Propriete *pr : k.proprietes())
+                for (Propriete *pr : k.toutesProprietes())
                     for (ImageCle &cle : pr->cles)
                         cle.temps += d;
-                for (Effet &ef : k.effets)
-                    for (Propriete &pr : ef.params)
-                        for (ImageCle &cle : pr.cles)
-                            cle.temps += d;
             } else if (g == Geste::BordDebut) {
                 k.entree = std::min(k.entree + d, k.sortie - 1 / cc->ips);
             } else {

@@ -36,6 +36,7 @@ public:
 
 private:
     QImage calque(const Projet &p, const Composition &c, const Calque &k, double t, double echelle, int profondeur);
+    void dessinerTexteAnime(QPainter &pt, const Calque &k, double t);
     void dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, double t, double echelle, int profondeur);
     QImage source(const QString &fichier);
 
@@ -46,6 +47,17 @@ private:
 
 QPainterPath cheminForme(const Calque &k, double t);
 QPainterPath cheminTexte(const Calque &k, double t);
+// Texte animé : chaque lettre / mot / ligne avec sa forme placée, son opacité, son flou et sa couleur.
+struct MorceauTexte {
+    QPainterPath chemin;
+    double opacite = 1;
+    double flou = 0;                    // pixels du calque
+    QColor couleur;
+};
+QVector<MorceauTexte> morceauxTexte(const Calque &k, double t);
+bool texteAnime(const Calque &k);
+// Part de la sélection (0..1) pour l'unité de rang r sur n (r tient compte de l'ordre).
+double partSelection(const AnimTexte &a, double r, int n, double t);
 // Partie d'un tracé entre deux pourcentages (trait qui se dessine).
 QPainterPath partieChemin(const QPainterPath &c, double debut, double fin);
 

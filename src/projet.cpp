@@ -180,6 +180,40 @@ QVector<Propriete *> Calque::proprietes()
     return l;
 }
 
+QVector<Propriete *> AnimTexte::proprietes()
+{
+    return {&debut, &fin, &decalage, &position, &echelle, &rotation, &opacite, &flou, &couleur, &force_couleur};
+}
+
+QVector<const Propriete *> AnimTexte::proprietes() const
+{
+    QVector<const Propriete *> r;
+    for (Propriete *p : const_cast<AnimTexte *>(this)->proprietes())
+        r << p;
+    return r;
+}
+
+Propriete *AnimTexte::propriete(const QString &id)
+{
+    for (Propriete *p : proprietes())
+        if (p->id == id)
+            return p;
+    return nullptr;
+}
+
+QVector<Propriete *> Calque::toutesProprietes()
+{
+    QVector<Propriete *> l = proprietes();
+    for (Masque &m : masques)
+        l << &m.contour << &m.opacite << &m.expansion;
+    for (Effet &e : effets)
+        for (Propriete &p : e.params)
+            l << &p;
+    for (AnimTexte &a : animations_texte)
+        l << a.proprietes();
+    return l;
+}
+
 double Calque::tempsSource(double t) const
 {
     if (remappage)
@@ -277,6 +311,81 @@ QString nomPropriete(const QString &id)
     };
     const auto i = noms.constFind(id);
     return i == noms.constEnd() ? id : tr(i.value());
+}
+
+QString nomParamTexte(const QString &id)
+{
+    static const QHash<QString, const char *> noms = {
+        {"debut", N_("Début de la sélection")}, {"fin", N_("Fin de la sélection")}, {"decalage", N_("Décalage")},
+        {"position", N_("Position")}, {"echelle", N_("Échelle")}, {"rotation", N_("Rotation")},
+        {"opacite", N_("Opacité")}, {"flou", N_("Flou")}, {"couleur", N_("Couleur")},
+        {"force_couleur", N_("Force de la couleur")},
+    };
+    const auto i = noms.constFind(id);
+    return i == noms.constEnd() ? id : tr(i.value());
+}
+
+namespace {
+struct Prereg {
+    const char *nom;
+    UniteTexte unite;
+    OrdreTexte ordre;
+    bool machine;                       // machine à écrire : lettre entière, sans adoucir
+    double dx, dy, ech, rot, op, flou;  // distances en tailles de texte
+};
+const Prereg PREREGS[] = {
+    {N_("Fondu lettre par lettre"), UniteTexte::Lettre, OrdreTexte::Normal, false, 0, 0, 100, 0, 0, 0},
+    {N_("Machine à écrire"), UniteTexte::Lettre, OrdreTexte::Normal, true, 0, 0, 100, 0, 0, 0},
+    {N_("Lettres qui montent"), UniteTexte::Lettre, OrdreTexte::Normal, false, 0, 0.6, 100, 0, 0, 0},
+    {N_("Lettres qui tombent"), UniteTexte::Lettre, OrdreTexte::Normal, false, 0, -0.9, 100, -40, 0, 0},
+    {N_("Zoom des lettres"), UniteTexte::Lettre, OrdreTexte::Normal, false, 0, 0, 350, 0, 0, 0},
+    {N_("Flou de cinéma"), UniteTexte::Lettre, OrdreTexte::Centre, false, 0, 0, 130, 0, 0, 0.25},
+    {N_("Lettres qui tournent"), UniteTexte::Lettre, OrdreTexte::Normal, false, 0, 0, 0, 360, 0, 0},
+    {N_("Lettres au hasard"), UniteTexte::Lettre, OrdreTexte::Aleatoire, false, 0, 0, 100, 0, 0, 0},
+    {N_("Glissé depuis la gauche"), UniteTexte::Lettre, OrdreTexte::Normal, false, -1.5, 0, 100, 0, 0, 0.08},
+    {N_("Mot par mot"), UniteTexte::Mot, OrdreTexte::Normal, false, 0, 0.4, 100, 0, 0, 0},
+    {N_("Ligne par ligne"), UniteTexte::Ligne, OrdreTexte::Normal, false, 0, 0.5, 100, 0, 0, 0},
+};
+} // namespace
+
+int nombrePreregTexte()
+{
+    return int(std::size(PREREGS));
+}
+
+QString nomPreregTexte(int n)
+{
+    return tr(PREREGS[std::clamp(n, 0, nombrePreregTexte() - 1)].nom);
+}
+
+AnimTexte preregTexte(int n, bool entree, double t0, double duree, double taille)
+{
+    const Prereg &g = PREREGS[std::clamp(n, 0, nombrePreregTexte() - 1)];
+    AnimTexte a;
+    a.nom = nomPreregTexte(n);
+    a.unite = g.unite;
+    a.ordre = g.ordre;
+    a.graine = 7;
+    // l'état « caché » de chaque unité : invisible, décalé, agrandi…
+    a.opacite.valeur = {g.op};
+    a.position.valeur = {g.dx * taille, g.dy * taille};
+    a.echelle.valeur = {g.ech, g.ech};
+    a.rotation.valeur = {g.rot};
+    a.flou.valeur = {g.flou * taille};
+    if (g.machine) {                    // sélection nette qui avance : chaque lettre apparaît d'un coup
+        a.forme = FormeSelection::Carre;
+        a.entier = true;
+        a.doux = false;
+        Propriete &p = entree ? a.debut : a.fin;
+        p.ajouterCle(t0, {0});
+        p.ajouterCle(t0 + duree, {100});
+        return a;
+    }
+    // une rampe de la largeur du texte glisse : les unités passent l'une après l'autre, en se chevauchant
+    a.forme = entree ? FormeSelection::Montee : FormeSelection::Descente;
+    a.decalage.ajouterCle(t0, {-100});
+    a.decalage.ajouterCle(t0 + duree, {100});
+    return a;
 }
 
 int dimensions(const QString &id)
@@ -483,6 +592,17 @@ QJsonObject calqueJson(const Calque &k)
                                  {"expansion", prop(m.expansion)}});
         o["masques"] = a;
     }
+    if (!k.animations_texte.isEmpty()) {
+        QJsonArray a;
+        for (const AnimTexte &x : k.animations_texte) {
+            QJsonObject o2{{"nom", x.nom}, {"actif", x.actif}, {"unite", int(x.unite)}, {"forme", int(x.forme)},
+                           {"ordre", int(x.ordre)}, {"graine", x.graine}, {"doux", x.doux}, {"entier", x.entier}};
+            for (const Propriete *p : x.proprietes())
+                o2[p->id] = prop(*p);
+            a.append(o2);
+        }
+        o["animations_texte"] = a;
+    }
     if (!k.effets.isEmpty()) {
         QJsonArray a;
         for (const Effet &e : k.effets) {
@@ -572,6 +692,22 @@ Calque calqueDepuis(const QJsonObject &o)
         prop(x.opacite, m["opacite"]);
         prop(x.expansion, m["expansion"]);
         k.masques.append(x);
+    }
+    for (const QJsonValue &av : o["animations_texte"].toArray()) {
+        const QJsonObject a = av.toObject();
+        AnimTexte x;
+        x.nom = a["nom"].toString();
+        x.actif = a["actif"].toBool(true);
+        x.unite = UniteTexte(std::clamp(a["unite"].toInt(), 0, 2));
+        x.forme = FormeSelection(std::clamp(a["forme"].toInt(), 0, 4));
+        x.ordre = OrdreTexte(std::clamp(a["ordre"].toInt(), 0, 3));
+        x.graine = a["graine"].toInt(1);
+        x.doux = a["doux"].toBool(true);
+        x.entier = a["entier"].toBool();
+        for (Propriete *p : x.proprietes())
+            if (a.contains(p->id))
+                prop(*p, a[p->id]);
+        k.animations_texte.append(x);
     }
     for (const QJsonValue &ev : o["effets"].toArray()) {
         const QJsonObject e = ev.toObject();

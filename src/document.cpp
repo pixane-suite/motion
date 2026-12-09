@@ -55,6 +55,10 @@ Propriete *trouverPropriete(Calque &k, const QString &id)
             const int i = tete.mid(5).toInt();
             if (i >= 0 && i < k.effets.size())
                 return k.effets[i].param(param);
+        } else if (tete.startsWith(QLatin1String("anim"))) {
+            const int i = tete.mid(4).toInt();
+            if (i >= 0 && i < k.animations_texte.size())
+                return k.animations_texte[i].propriete(param);
         } else if (tete.startsWith(QLatin1String("masque"))) {
             const int i = tete.mid(6).toInt();
             if (i >= 0 && i < k.masques.size()) {

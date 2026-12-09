@@ -25,6 +25,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <functional>
 #include <cmath>
 
 using namespace motion;
@@ -86,6 +87,9 @@ QString PanneauProprietes::signature() const
     for (const Effet &e : k->effets)
         s += e.type + QString::number(e.actif) + QLatin1Char(',');
     s += QString::number(k->masques.size());
+    for (const AnimTexte &a : k->animations_texte)   // réglages de chaque animation du texte (annuler les remet)
+        s += QStringLiteral("|a%1%2%3%4%5%6%7").arg(a.actif).arg(int(a.unite)).arg(int(a.forme)).arg(int(a.ordre))
+                 .arg(a.graine).arg(a.doux).arg(a.entier) + a.nom;
     if (const Composition *c = d->comp())
         for (const Calque &x : c->calques)
             if (x.id != k->id)              // liste des parents possibles (pas son propre nom : on le tape)
@@ -491,6 +495,96 @@ void PanneauProprietes::reconstruire()
         f->addRow(figer);
     }
 
+    // ---- animations du texte
+    for (int i = 0; i < k.animations_texte.size(); ++i) {
+        const AnimTexte &a = k.animations_texte[i];
+        groupe(a.nom, &f);
+        const QString pre = QStringLiteral("anim%1/").arg(i);
+        auto *actif = new QCheckBox(tr("Active"));
+        actif->setChecked(a.actif);
+        connect(actif, &QCheckBox::toggled, this, [d, id, i](bool v) {
+            surCalque(d, tr("Activer l'animation du texte"), id, [&](Calque &k) { if (i < k.animations_texte.size()) k.animations_texte[i].actif = v; });
+        });
+        auto *suppr = new QToolButton;
+        suppr->setText(QStringLiteral("✕"));
+        suppr->setAutoRaise(true);
+        suppr->setToolTip(tr("Supprimer l'animation du texte"));
+        connect(suppr, &QToolButton::clicked, this, [d, id, i] {
+            surCalque(d, tr("Supprimer l'animation du texte"), id, [&](Calque &k) { if (i < k.animations_texte.size()) k.animations_texte.removeAt(i); });
+        });
+        auto *ligne = new QWidget;
+        auto *h = new QHBoxLayout(ligne);
+        h->setContentsMargins(0, 0, 0, 0);
+        h->addWidget(actif, 1);
+        h->addWidget(suppr);
+        f->addRow(ligne);
+        auto choix = [&](const QString &nom, const QStringList &noms, int actuel, const QString &titre,
+                         std::function<void(AnimTexte &, int)> poser) {
+            auto *c = new QComboBox;
+            c->addItems(noms);
+            c->setCurrentIndex(actuel);
+            connect(c, &QComboBox::currentIndexChanged, this, [d, id, i, titre, poser](int v) {
+                surCalque(d, titre, id, [&](Calque &k) { if (i < k.animations_texte.size()) poser(k.animations_texte[i], v); });
+            });
+            f->addRow(nom, c);
+        };
+        choix(tr("Par"), {tr("Lettre"), tr("Mot"), tr("Ligne")}, int(a.unite), tr("Unité de l'animation du texte"),
+              [](AnimTexte &x, int v) { x.unite = UniteTexte(v); });
+        choix(tr("Forme"), {tr("Nette"), tr("Rampe montante"), tr("Rampe descendante"), tr("Triangle"), tr("Arrondie")},
+              int(a.forme), tr("Forme de la sélection"), [](AnimTexte &x, int v) { x.forme = FormeSelection(v); });
+        choix(tr("Ordre"), {tr("Du début à la fin"), tr("De la fin au début"), tr("Du milieu vers les bords"), tr("Au hasard")},
+              int(a.ordre), tr("Ordre de l'animation du texte"), [](AnimTexte &x, int v) { x.ordre = OrdreTexte(v); });
+        if (a.ordre == OrdreTexte::Aleatoire) {
+            auto *graine = new QSpinBox;
+            graine->setRange(1, 99999);
+            graine->setValue(a.graine);
+            graine->setToolTip(tr("Change le tirage au hasard"));
+            connect(graine, &QSpinBox::valueChanged, this, [d, id, i](int v) {
+                surCalque(d, tr("Tirage au hasard"), id, [&](Calque &k) { if (i < k.animations_texte.size()) k.animations_texte[i].graine = v; }, QStringLiteral("graine"));
+            });
+            f->addRow(tr("Tirage"), graine);
+        }
+        auto *doux = new QCheckBox(tr("Mouvement doux"));
+        doux->setChecked(a.doux);
+        auto *entier = new QCheckBox(tr("Unités entières"));
+        entier->setChecked(a.entier);
+        entier->setToolTip(tr("Chaque lettre (ou mot) est prise entièrement ou pas du tout : effet machine à écrire."));
+        connect(doux, &QCheckBox::toggled, this, [d, id, i](bool v) {
+            surCalque(d, tr("Mouvement doux"), id, [&](Calque &k) { if (i < k.animations_texte.size()) k.animations_texte[i].doux = v; });
+        });
+        connect(entier, &QCheckBox::toggled, this, [d, id, i](bool v) {
+            surCalque(d, tr("Unités entières"), id, [&](Calque &k) { if (i < k.animations_texte.size()) k.animations_texte[i].entier = v; });
+        });
+        auto *cases = new QWidget;
+        auto *hc = new QHBoxLayout(cases);
+        hc->setContentsMargins(0, 0, 0, 0);
+        hc->addWidget(doux);
+        hc->addWidget(entier);
+        hc->addStretch();
+        f->addRow(cases);
+        f->addRow(nomParamTexte("debut"), ligneValeur(id, pre + "debut", {}, 1, -1000, 1000, 1, QStringLiteral(" %")));
+        f->addRow(nomParamTexte("fin"), ligneValeur(id, pre + "fin", {}, 1, -1000, 1000, 1, QStringLiteral(" %")));
+        f->addRow(nomParamTexte("decalage"), ligneValeur(id, pre + "decalage", {}, 1, -1000, 1000, 1, QStringLiteral(" %")));
+        f->addRow(nomParamTexte("position"), ligneValeur(id, pre + "position", {}, 2, -100000, 100000, 1, {}));
+        f->addRow(nomParamTexte("echelle"), ligneValeur(id, pre + "echelle", {}, 2, -100000, 100000, 1, QStringLiteral(" %")));
+        f->addRow(nomParamTexte("rotation"), ligneValeur(id, pre + "rotation", {}, 1, -100000, 100000, 1, QStringLiteral("°")));
+        f->addRow(nomParamTexte("opacite"), ligneValeur(id, pre + "opacite", {}, 1, 0, 100, 1, QStringLiteral(" %")));
+        f->addRow(nomParamTexte("flou"), ligneValeur(id, pre + "flou", {}, 1, 0, 1000, 1, QStringLiteral(" px")));
+        {
+            const auto v = a.couleur.valeur;
+            const QColor c(int(v.value(0)), int(v.value(1)), int(v.value(2)));
+            auto *b = boutonCouleur(c);
+            const QString pid = pre + "couleur";
+            connect(b, &QPushButton::clicked, this, [this, d, id, pid, c] {
+                const QColor n = QColorDialog::getColor(c, this, tr("Couleur"));
+                if (n.isValid())
+                    d->poserPropriete(id, pid, {double(n.red()), double(n.green()), double(n.blue())});
+            });
+            f->addRow(nomParamTexte("couleur"), b);
+        }
+        f->addRow(nomParamTexte("force_couleur"), ligneValeur(id, pre + "force_couleur", {}, 1, 0, 100, 1, QStringLiteral(" %")));
+    }
+
     // ---- masques
     if (!k.masques.isEmpty()) {
         for (int i = 0; i < k.masques.size(); ++i) {
@@ -631,6 +725,40 @@ void PanneauProprietes::reconstruire()
     h->addWidget(bEffet);
     h->addWidget(bMasque);
     m_pile->addWidget(ajouts);
+    if (k.genre == Genre::Texte) {
+        // animations du texte : préréglages d'entrée et de sortie, ou une animation vide à régler
+        auto *bTexte = new QPushButton(tr("Animer le texte"));
+        auto *mt = new QMenu(bTexte);
+        auto ajouter = [d, id](int n, bool entree) {
+            const Calque *kk = d->calqueChoisi();
+            if (!kk)
+                return;
+            const double duree = std::min(1.5, std::max(0.2, (kk->sortie - kk->entree) / 2));
+            // entrée : à la tête de lecture si elle est sur le calque, sinon à son début ; sortie : finie à sa fin
+            const double tl = d->temps();
+            const double t0 = entree ? (tl >= kk->entree && tl < kk->sortie - duree ? tl : kk->entree) : kk->sortie - duree;
+            const double taille = kk->taille_texte.a1(t0);
+            surCalque(d, tr("Animer le texte"), id, [&](Calque &k) {
+                AnimTexte a = n < 0 ? AnimTexte{} : preregTexte(n, entree, t0, duree, taille);
+                if (n < 0)
+                    a.nom = tr("Animation %1").arg(k.animations_texte.size() + 1);
+                else
+                    a.nom = (entree ? tr("Entrée : %1") : tr("Sortie : %1")).arg(a.nom);
+                k.animations_texte.append(a);
+            });
+        };
+        QMenu *me = mt->addMenu(tr("Entrée"));
+        QMenu *ms = mt->addMenu(tr("Sortie"));
+        for (int n = 0; n < nombrePreregTexte(); ++n) {
+            me->addAction(nomPreregTexte(n), this, [ajouter, n] { ajouter(n, true); });
+            ms->addAction(nomPreregTexte(n), this, [ajouter, n] { ajouter(n, false); });
+        }
+        mt->addSeparator();
+        mt->addAction(tr("Animation vide (à régler)"), this, [ajouter] { ajouter(-1, true); });
+        bTexte->setMenu(mt);
+        bTexte->setToolTip(tr("Fait bouger les lettres, les mots ou les lignes l'un après l'autre"));
+        m_pile->addWidget(bTexte);
+    }
     m_pile->addStretch();
     actualiser();
 }

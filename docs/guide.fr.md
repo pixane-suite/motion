@@ -135,6 +135,24 @@ Clic droit sur un losange (ou **Animation > Vitesse des images clés choisies**)
 
 Les losanges en rond sont « doux », les carrés « maintien ».
 
+## Animer le texte lettre par lettre
+
+Sur un calque de texte, le bouton **Animer le texte** (en bas des PROPRIÉTÉS) ajoute une animation :
+
+- **Entrée** ou **Sortie** puis un préréglage : fondu lettre par lettre, machine à écrire, lettres qui montent,
+  qui tombent, qui tournent, zoom, flou de cinéma, lettres au hasard, glissé depuis la gauche, mot par mot, ligne
+  par ligne. L'entrée part de la tête de lecture (ou du début du calque) et dure au plus 1,5 s ; la sortie finit à
+  la fin du calque. Déplacez ou modifiez ensuite ses images clés comme les autres ;
+- **Animation vide** : à régler soi-même.
+
+Chaque animation a une **sélection** : **Début**, **Fin** et **Décalage** (en % des lettres, des mots ou des
+lignes, choix **Par**). Les valeurs **Position**, **Échelle**, **Rotation**, **Opacité**, **Flou**, **Couleur** (et
+sa force) s'appliquent pleinement aux unités sélectionnées, autour de leur centre. La **forme** de la sélection :
+nette (à moitié sur les bords), rampe montante ou descendante (les unités passent l'une après l'autre en se
+chevauchant), triangle, arrondie. **Ordre** : du début, de la fin, du milieu vers les bords, au hasard (avec un
+**tirage** à changer). **Mouvement doux** adoucit le départ et l'arrivée de chaque lettre ; **Unités entières**
+prend une lettre entièrement ou pas du tout. Plusieurs animations s'additionnent.
+
 ## Parent
 
 Dans PROPRIÉTÉS, **Parent** : le calque suit les déplacements, l'échelle et la rotation d'un autre. Exemple : une

@@ -78,6 +78,38 @@ struct Effet {
     const Propriete *param(const QString &id) const;
 };
 
+// Animation du texte (calque de texte) : une sélection (début / fin / décalage, en % des unités) choisit des lettres,
+// des mots ou des lignes ; les valeurs (position, échelle, rotation, opacité, flou, couleur) s'y appliquent pleinement,
+// à moitié sur les bords de la sélection. Plusieurs animations s'additionnent.
+enum class UniteTexte { Lettre, Mot, Ligne };
+enum class FormeSelection { Carre, Montee, Descente, Triangle, Rond };
+enum class OrdreTexte { Normal, Inverse, Centre, Aleatoire };
+
+struct AnimTexte {
+    QString nom;
+    bool actif = true;
+    UniteTexte unite = UniteTexte::Lettre;
+    FormeSelection forme = FormeSelection::Carre;
+    OrdreTexte ordre = OrdreTexte::Normal;
+    int graine = 1;                     // ordre au hasard : toujours le même pour une graine
+    bool doux = true;                   // mouvement adouci de chaque unité (départ et arrivée en douceur)
+    bool entier = false;                // une unité est prise entièrement ou pas du tout (machine à écrire)
+    Propriete debut{QStringLiteral("debut"), {0}};          // %
+    Propriete fin{QStringLiteral("fin"), {100}};            // %
+    Propriete decalage{QStringLiteral("decalage"), {0}};    // %
+    Propriete position{QStringLiteral("position"), {0, 0}};
+    Propriete echelle{QStringLiteral("echelle"), {100, 100}};
+    Propriete rotation{QStringLiteral("rotation"), {0}};
+    Propriete opacite{QStringLiteral("opacite"), {100}};
+    Propriete flou{QStringLiteral("flou"), {0}};
+    Propriete couleur{QStringLiteral("couleur"), {255, 255, 255}};
+    Propriete force_couleur{QStringLiteral("force_couleur"), {0}};  // %
+
+    QVector<Propriete *> proprietes();
+    QVector<const Propriete *> proprietes() const;
+    Propriete *propriete(const QString &id);
+};
+
 struct Calque {
     QString id;
     QString nom;
@@ -132,6 +164,7 @@ struct Calque {
 
     QVector<Masque> masques;
     QVector<Effet> effets;
+    QVector<AnimTexte> animations_texte;   // calque de texte
 
     // toutes les propriétés animables du calque (transformation, puis contenu)
     QVector<Propriete *> proprietes();
@@ -141,6 +174,8 @@ struct Calque {
     // Temps dans la source (vidéo, son, composition imbriquée) au temps t de la composition : vitesse, lecture
     // inversée ou remappage compris. Sans réglage : t - debut.
     double tempsSource(double t) const;
+    // Toutes les valeurs animables : calque, masques, effets, animations du texte (pour décaler les clés…)
+    QVector<Propriete *> toutesProprietes();
     bool tempsModifie() const { return remappage || inverse || std::abs(vitesse - 100) > 1e-9; }
 };
 
@@ -187,6 +222,13 @@ QString nouvelId(const QString &prefixe);
 QString nomGenre(Genre g);
 QString nomPropriete(const QString &id);
 int dimensions(const QString &idPropriete);
+// Nom affiché d'une valeur d'animation du texte (« debut », « flou »…)
+QString nomParamTexte(const QString &id);
+// Préréglages d'animation du texte : n de 0 à nombrePreregTexte() - 1 ; entrée (apparition) ou sortie.
+int nombrePreregTexte();
+QString nomPreregTexte(int n);
+// t0 : début de l'animation ; duree en secondes ; taille : taille du texte (pour les distances)
+AnimTexte preregTexte(int n, bool entree, double t0, double duree, double taille);
 
 // Nouveau calque prêt à l'emploi, centré dans la composition.
 Calque nouveauCalque(Genre g, const Composition &c);

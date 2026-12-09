@@ -109,6 +109,13 @@ QPainterPath cheminForme(const Calque &k, double t)
 
 QPainterPath cheminTexte(const Calque &k, double t)
 {
+    if (texteAnime(k)) {
+        QPainterPath c;
+        for (const MorceauTexte &m : morceauxTexte(k, t))
+            if (m.opacite > 0)
+                c.addPath(m.chemin);
+        return c;
+    }
     QFont f(k.police);
     f.setPixelSize(std::max(1, int(k.taille_texte.a1(t) + 0.5)));
     f.setBold(k.gras);
@@ -126,6 +133,209 @@ QPainterPath cheminTexte(const Calque &k, double t)
         y += fm.lineSpacing();
     }
     return c;
+}
+
+bool texteAnime(const Calque &k)
+{
+    for (const AnimTexte &a : k.animations_texte)
+        if (a.actif)
+            return true;
+    return false;
+}
+
+double partSelection(const AnimTexte &a, double r, int n, double t)
+{
+    const double dec = a.decalage.a1(t);
+    double s = (a.debut.a1(t) + dec) / 100.0 * n, e = (a.fin.a1(t) + dec) / 100.0 * n;
+    if (e < s)
+        std::swap(s, e);
+    double v = 0;
+    if (a.forme == FormeSelection::Carre) {
+        v = a.entier ? (r + 0.5 >= s && r + 0.5 < e ? 1 : 0)   // le milieu de l'unité dans la sélection
+                     : std::clamp(std::min(e, r + 1) - std::max(s, r), 0.0, 1.0);
+    } else {
+        const double u = e - s > 1e-9 ? (r + 0.5 - s) / (e - s) : (r + 0.5 < s ? -1 : 2);
+        switch (a.forme) {
+        case FormeSelection::Montee: v = std::clamp(u, 0.0, 1.0); break;
+        case FormeSelection::Descente: v = 1 - std::clamp(u, 0.0, 1.0); break;
+        case FormeSelection::Triangle: v = u < 0 || u > 1 ? 0 : 1 - std::abs(2 * u - 1); break;
+        case FormeSelection::Rond: v = u < 0 || u > 1 ? 0 : std::sqrt(std::max(0.0, 1 - (2 * u - 1) * (2 * u - 1))); break;
+        default: break;
+        }
+        if (a.entier)
+            v = v >= 0.5 ? 1 : 0;
+    }
+    if (a.doux)
+        v = v * v * (3 - 2 * v);
+    return v;
+}
+
+namespace {
+// Rang de chaque unité selon l'ordre choisi (0 = sélectionnée la première).
+QVector<double> rangs(const AnimTexte &a, int n)
+{
+    QVector<double> r(n);
+    for (int i = 0; i < n; ++i)
+        r[i] = i;
+    switch (a.ordre) {
+    case OrdreTexte::Inverse:
+        for (int i = 0; i < n; ++i)
+            r[i] = n - 1 - i;
+        break;
+    case OrdreTexte::Centre:            // du milieu vers les bords
+        for (int i = 0; i < n; ++i)
+            r[i] = n > 1 ? std::abs(i - (n - 1) / 2.0) / ((n - 1) / 2.0) * (n - 1) : 0;
+        break;
+    case OrdreTexte::Aleatoire: {
+        QVector<int> p(n);
+        for (int i = 0; i < n; ++i)
+            p[i] = i;
+        uint32_t x = uint32_t(a.graine) * 2654435761u + 12345u;   // toujours le même mélange pour une graine
+        for (int i = n - 1; i > 0; --i) {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            std::swap(p[i], p[int(x % uint32_t(i + 1))]);
+        }
+        for (int i = 0; i < n; ++i)
+            r[p[i]] = i;
+        break;
+    }
+    default:
+        break;
+    }
+    return r;
+}
+} // namespace
+
+QVector<MorceauTexte> morceauxTexte(const Calque &k, double t)
+{
+    QFont f(k.police);
+    f.setPixelSize(std::max(1, int(k.taille_texte.a1(t) + 0.5)));
+    f.setBold(k.gras);
+    f.setItalic(k.italique);
+    f.setLetterSpacing(QFont::AbsoluteSpacing, k.interlettre.a1(t));
+    const QFontMetricsF fm(f);
+    const QStringList lignes = k.texte.split('\n');
+    // lettres placées une à une, avec leur mot et leur ligne
+    struct Lettre { QPainterPath chemin; QRectF case_; int mot, ligne; };
+    QVector<Lettre> lettres;
+    int mot = 0;
+    const double haut = fm.lineSpacing() * lignes.size();
+    double y = -haut / 2 + fm.ascent();
+    for (int li = 0; li < lignes.size(); ++li) {
+        const QString &l = lignes[li];
+        const double w = fm.horizontalAdvance(l);
+        const double x0 = k.alignement == 0 ? 0 : k.alignement == 1 ? -w / 2 : -w;
+        bool dansMot = false;
+        for (int j = 0; j < l.size();) {
+            const int n = l[j].isHighSurrogate() && j + 1 < l.size() ? 2 : 1;
+            const QString ch = l.mid(j, n);
+            if (ch.at(0).isSpace()) {
+                if (dansMot)
+                    ++mot;
+                dansMot = false;
+                j += n;
+                continue;
+            }
+            dansMot = true;
+            const double xa = x0 + fm.horizontalAdvance(l.left(j)), xb = x0 + fm.horizontalAdvance(l.left(j + n));
+            Lettre le;
+            le.chemin.addText(xa, y, f, ch);
+            le.case_ = QRectF(xa, y - fm.ascent(), std::max(1.0, xb - xa), fm.ascent() + fm.descent());
+            le.mot = mot;
+            le.ligne = li;
+            lettres.append(le);
+            j += n;
+        }
+        if (dansMot)
+            ++mot;
+        y += fm.lineSpacing();
+    }
+    // par lettre : décalage, échelle, rotation, opacité, flou, couleur (toutes les animations additionnées)
+    struct Effet1 { QPointF dp; double sx = 1, sy = 1, rot = 0, op = 1, flou = 0; QColor couleur; double force = 0; };
+    QVector<Effet1> ef(lettres.size());
+    for (const AnimTexte &a : k.animations_texte) {
+        if (!a.actif)
+            continue;
+        // unités : lettres, mots ou lignes, avec leur case (centre des rotations et des agrandissements)
+        auto uniteDe = [&](const Lettre &le) { return a.unite == UniteTexte::Lettre ? -1 : a.unite == UniteTexte::Mot ? le.mot : le.ligne; };
+        int n = 0;
+        QVector<int> numero(lettres.size());
+        QHash<int, int> vus;
+        for (int i = 0; i < lettres.size(); ++i) {
+            const int u = uniteDe(lettres[i]);
+            if (u < 0)
+                numero[i] = n++;
+            else {
+                auto it = vus.find(u);
+                if (it == vus.end())
+                    it = vus.insert(u, n++);
+                numero[i] = it.value();
+            }
+        }
+        if (n == 0)
+            continue;
+        QVector<QRectF> cases(n);
+        for (int i = 0; i < lettres.size(); ++i)
+            cases[numero[i]] = cases[numero[i]].isNull() ? lettres[i].case_ : cases[numero[i]].united(lettres[i].case_);
+        const QVector<double> rg = rangs(a, n);
+        const auto p = a.position.a(t), e = a.echelle.a(t), c = a.couleur.a(t);
+        const double rot = a.rotation.a1(t), op = a.opacite.a1(t) / 100.0, fl = a.flou.a1(t), fc = a.force_couleur.a1(t) / 100.0;
+        const QColor coul(std::clamp(int(c.value(0)), 0, 255), std::clamp(int(c.value(1)), 0, 255), std::clamp(int(c.value(2)), 0, 255));
+        QVector<double> parts(n);
+        for (int u = 0; u < n; ++u)
+            parts[u] = partSelection(a, rg[u], n, t);
+        for (int i = 0; i < lettres.size(); ++i) {
+            const double v = parts[numero[i]];
+            if (v <= 0)
+                continue;
+            Effet1 &x = ef[i];
+            const QPointF centre = cases[numero[i]].center();
+            // l'agrandissement et la rotation d'un mot ou d'une ligne se font autour de son centre : la lettre
+            // se déplace en plus vers sa place dans le mot agrandi / tourné
+            const double sx = 1 + v * (e.value(0) / 100.0 - 1), sy = 1 + v * (e.value(1) / 100.0 - 1);
+            QTransform m;
+            m.translate(centre.x(), centre.y());
+            m.rotate(rot * v);
+            m.scale(sx, sy);
+            m.translate(-centre.x(), -centre.y());
+            const QPointF c0 = lettres[i].case_.center();
+            x.dp += m.map(c0) - c0 + QPointF(p.value(0), p.value(1)) * v;
+            x.sx *= sx;
+            x.sy *= sy;
+            x.rot += rot * v;
+            x.op *= 1 + v * (op - 1);
+            x.flou += fl * v;
+            if (fc * v > 0) {
+                x.couleur = coul;
+                x.force = std::clamp(fc * v, 0.0, 1.0);
+            }
+        }
+    }
+    QVector<MorceauTexte> r;
+    r.reserve(lettres.size());
+    for (int i = 0; i < lettres.size(); ++i) {
+        const Effet1 &x = ef[i];
+        const QPointF c0 = lettres[i].case_.center();
+        QTransform m;
+        m.translate(c0.x() + x.dp.x(), c0.y() + x.dp.y());
+        m.rotate(x.rot);
+        m.scale(x.sx, x.sy);
+        m.translate(-c0.x(), -c0.y());
+        MorceauTexte mo;
+        mo.chemin = m.map(lettres[i].chemin);
+        mo.opacite = std::clamp(x.op, 0.0, 1.0);
+        mo.flou = std::max(0.0, x.flou);
+        mo.couleur = k.couleur;
+        if (x.force > 0)
+            mo.couleur = QColor::fromRgbF(k.couleur.redF() + (x.couleur.redF() - k.couleur.redF()) * x.force,
+                                          k.couleur.greenF() + (x.couleur.greenF() - k.couleur.greenF()) * x.force,
+                                          k.couleur.blueF() + (x.couleur.blueF() - k.couleur.blueF()) * x.force,
+                                          k.couleur.alphaF());
+        r.append(mo);
+    }
+    return r;
 }
 
 QPainterPath partieChemin(const QPainterPath &c, double debut, double fin)
@@ -202,6 +412,50 @@ QRectF Rendu::contenu(const Projet &p, const Calque &k, double t)
     }
 }
 
+void Rendu::dessinerTexteAnime(QPainter &pt, const Calque &k, double t)
+{
+    pt.setRenderHint(QPainter::Antialiasing);
+    const double ep = k.contourner ? k.epaisseur.a1(t) : 0;
+    const QPen stylo(k.couleur_contour, ep, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    auto dessiner = [&](QPainter &q, const MorceauTexte &m) {
+        if (ep > 0)
+            q.strokePath(m.chemin, stylo);
+        q.fillPath(m.chemin, m.couleur);
+    };
+    const QTransform tr = pt.transform();
+    const double ech = std::sqrt(std::abs(tr.determinant()));       // pixels de l'image par pixel du calque
+    const QRect cadre(0, 0, pt.device()->width(), pt.device()->height());
+    const double base = pt.opacity();
+    for (const MorceauTexte &m : morceauxTexte(k, t)) {
+        if (m.opacite <= 0.002)
+            continue;
+        pt.setOpacity(base * m.opacite);
+        const double rf = m.flou * ech;
+        if (rf < 0.3) {
+            dessiner(pt, m);
+            continue;
+        }
+        // lettre floue : dessinée à part, floutée, puis posée
+        const QRect r = tr.map(m.chemin).boundingRect().adjusted(-rf * 2 - ep * ech, -rf * 2 - ep * ech,
+                                                                 rf * 2 + ep * ech, rf * 2 + ep * ech).toAlignedRect() & cadre;
+        if (r.isEmpty())
+            continue;
+        QImage img = vide(r.size());
+        {
+            QPainter q(&img);
+            q.setRenderHint(QPainter::Antialiasing);
+            q.setTransform(tr * QTransform::fromTranslate(-r.x(), -r.y()));
+            dessiner(q, m);
+        }
+        flouter(img, rf, rf);
+        pt.save();
+        pt.resetTransform();
+        pt.drawImage(r.topLeft(), img);
+        pt.restore();
+    }
+    pt.setOpacity(base);
+}
+
 void Rendu::dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, double t, double echelle, int profondeur)
 {
     switch (k.genre) {
@@ -226,6 +480,10 @@ void Rendu::dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, doub
         }
         break;
     case Genre::Texte: {
+        if (texteAnime(k)) {
+            dessinerTexteAnime(pt, k, t);
+            break;
+        }
         const QPainterPath c = cheminTexte(k, t);
         pt.setRenderHint(QPainter::Antialiasing);
         if (k.contourner && k.epaisseur.a1(t) > 0)

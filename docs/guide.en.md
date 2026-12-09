@@ -126,6 +126,23 @@ Right-click a diamond (or **Animation > Speed of the chosen keyframes**):
 
 Round diamonds are "eased", square ones are "hold".
 
+## Animating text letter by letter
+
+On a text layer, the **Animate the text** button (at the bottom of PROPERTIES) adds an animation:
+
+- **In** or **Out** then a preset: letter by letter fade, typewriter, rising, falling or spinning letters,
+  zooming letters, cinema blur, random letters, slide from the left, word by word, line by line. The in animation
+  starts at the playhead (or at the layer's start) and lasts at most 1.5 s; the out animation ends at the layer's
+  end. Move or change its keyframes afterwards like any other;
+- **Empty animation**: to set up yourself.
+
+Each animation has a **selection**: **Start**, **End** and **Offset** (in % of the letters, words or lines, **By**
+choice). The **Position**, **Scale**, **Rotation**, **Opacity**, **Blur**, **Colour** (and its strength) values
+apply fully to the selected units, around their centre. The selection **shape**: sharp (half on the edges), ramp up
+or down (units go one after another, overlapping), triangle, rounded. **Order**: from the start, from the end,
+from the middle outwards, random (with a **draw** to change). **Smooth movement** eases the start and end of each
+letter; **Whole units** takes a letter entirely or not at all. Several animations add up.
+
 ## Parent
 
 In PROPERTIES, **Parent**: the layer follows the movement, scale and rotation of another one. Example: a moon

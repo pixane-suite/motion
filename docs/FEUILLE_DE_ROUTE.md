@@ -66,8 +66,9 @@ les pages ; le contenu exact reste à voir (captures de Christophe, ou télécha
 - [ ] **Plume** : tracés libres pour les formes et les masques, points modifiables, masques animés
 - [ ] Calques de forme complets : plusieurs tracés, groupes, répéteur, décaler le tracé, arrondir, zigzag,
       tourbillon, fusion des tracés, dégradés
-- [ ] **Animation du texte** lettre par lettre / mot par mot / ligne par ligne (sélecteurs, décalage), texte sur un
-      tracé, préréglages d'animation de texte
+- [x] **Animation du texte** lettre par lettre / mot par mot / ligne par ligne (sélection début / fin / décalage,
+      formes, ordre au hasard), 11 préréglages d'entrée et de sortie
+- [ ] Texte : sur un tracé, dégradé et matière (métal, or), biseau, ombre longue, sélection par expression (vagues)
 - [ ] **Expressions** (langage simple : wiggle, loopOut, time, lien entre valeurs), lier une valeur à une autre
 - [ ] Marqueurs de composition et de calque ; travail par zone (début / fin de la zone de travail)
 - [x] Remappage du temps, vitesse d'un calque, image figée, lecture inversée
