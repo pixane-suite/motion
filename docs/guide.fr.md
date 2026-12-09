@@ -642,7 +642,7 @@ Les formats, rangés par famille :
 | Sans perte (archives) | FFV1, Ut Video, MagicYUV, HuffYUV, AVI non compressé (avec transparence), MOV non compressé 10 bits |
 | Anciens formats | MPEG-2 (DVD), AVI MPEG-4 (Xvid), AVI Motion JPEG, WMV |
 | Animation pour le web | GIF, PNG animé (APNG), WebP animé (avec transparence), AVIF animé |
-| Suite d'images | PNG (8 ou 16 bits), JPEG, TIFF (8 ou 16 bits), OpenEXR, DPX, TGA, BMP, WebP, QOI, JPEG 2000 |
+| Suite d'images | PNG (8 ou 16 bits), JPEG, TIFF (8 ou 16 bits, LZW), OpenEXR (16 bits « demi » ou 32 bits, couleurs linéaires, ZIP), DPX, TGA, BMP, WebP, QOI, JPEG 2000 |
 | Son seul | WAV (16, 24 ou 32 bits à virgule), AIFF, FLAC, Apple Lossless, MP3, AAC (M4A), Opus, AC-3, WMA |
 
 Les vidéos emportent le son de la composition (AAC pour le MP4, Opus pour le WebM, son sans perte pour le ProRes, le DNxHR et les formats sans perte…). Les animations web et les suites d'images n'ont pas de son.

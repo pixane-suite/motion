@@ -250,7 +250,7 @@ int main(int argc, char **argv)
         const bool alphaVoulu = !f.formatsAlpha.isEmpty();
         // centre : carré orange (le carré tourne autour du centre, le centre reste orange)
         // OpenEXR : couleurs linéaires (240, 106, 42 en sRGB = 222, 37, 6 en linéaire)
-        const bool lin = f.id == "seq_exr";
+        const bool lin = f.id.startsWith("seq_exr");
         const int dr = std::abs(qRed(l.centre) - (lin ? 222 : 240)), dg = std::abs(qGreen(l.centre) - (lin ? 37 : 106)),
                   db = std::abs(qBlue(l.centre) - (lin ? 6 : 42));
         const bool couleur = dr < 20 && dg < 20 && db < 24;

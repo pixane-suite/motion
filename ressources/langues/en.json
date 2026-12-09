@@ -308,7 +308,6 @@
  "Images PNG dans un .mov : sans perte, avec transparence.": "PNG frames in a .mov: lossless, with transparency.",
  "Images Windows brutes.": "Raw Windows images.",
  "Images brutes, sans aucun calcul : énorme, mais lu partout. Avec transparence.": "Raw frames, no compression: huge, but read everywhere. With transparency.",
- "Images en nombres à virgule (couleurs linéaires), avec transparence : pour les effets spéciaux.": "Floating-point images (linear colours), with transparency: for visual effects.",
  "Images légères pour le web, avec transparence.": "Light images for the web, with transparency.",
  "Images légères, sans transparence.": "Light images, no transparency.",
  "Impossible d'écrire l'image : %1": "Cannot write the image: %1",
@@ -367,7 +366,6 @@
  "Suite DPX (10 bits)": "DPX sequence (10-bit)",
  "Suite JPEG": "JPEG sequence",
  "Suite JPEG 2000": "JPEG 2000 sequence",
- "Suite OpenEXR": "OpenEXR sequence",
  "Suite PNG": "PNG sequence",
  "Suite PNG 16 bits": "16-bit PNG sequence",
  "Suite QOI": "QOI sequence",
@@ -1195,5 +1193,9 @@
  "aucune": "none",
  "Projet illisible : %1": "Unreadable project: %1",
  "  fini : %1 images (%2)": "  done: %1 frames (%2)",
- "  échec : %1": "  failed: %1"
+ "  échec : %1": "  failed: %1",
+ "Images en nombres à virgule de 32 bits (couleurs linéaires), avec transparence, compression sans perte : précision la plus haute.": "32-bit floating-point images (linear colours), with transparency, lossless compression: highest precision.",
+ "Le format habituel des effets spéciaux : couleurs linéaires en nombres à virgule de 16 bits, avec transparence, compression sans perte (deux fois plus léger que 32 bits).": "The usual visual-effects format: linear colours as 16-bit floating-point numbers, with transparency, lossless compression (half the size of 32-bit).",
+ "Suite OpenEXR 16 bits (demi)": "OpenEXR sequence 16-bit (half)",
+ "Suite OpenEXR 32 bits": "OpenEXR sequence 32-bit"
 }

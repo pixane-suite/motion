@@ -617,7 +617,7 @@ The formats, grouped by family:
 | Lossless (archiving) | FFV1, Ut Video, MagicYUV, HuffYUV, uncompressed AVI (with transparency), uncompressed 10-bit MOV |
 | Older formats | MPEG-2 (DVD), AVI MPEG-4 (Xvid), AVI Motion JPEG, WMV |
 | Web animation | GIF, animated PNG (APNG), animated WebP (with transparency), animated AVIF |
-| Image sequence | PNG (8 or 16-bit), JPEG, TIFF (8 or 16-bit), OpenEXR, DPX, TGA, BMP, WebP, QOI, JPEG 2000 |
+| Image sequence | PNG (8 or 16-bit), JPEG, TIFF (8 or 16-bit, LZW), OpenEXR (16-bit "half" or 32-bit, linear colours, ZIP), DPX, TGA, BMP, WebP, QOI, JPEG 2000 |
 | Sound only | WAV (16, 24 or 32-bit float), AIFF, FLAC, Apple Lossless, MP3, AAC (M4A), Opus, AC-3, WMA |
 
 Videos carry the composition's sound (AAC for MP4, Opus for WebM, lossless sound for ProRes, DNxHR and lossless formats…). Web animations and image sequences have no sound.

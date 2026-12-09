@@ -1806,7 +1806,7 @@ int main(int argc, char **argv)
     {
         verifier(formatDepuisExtension(QStringLiteral("a.mp4")) == QLatin1String("mp4_h264") &&
                      formatDepuisExtension(QStringLiteral("a.png")) == QLatin1String("seq_png") &&
-                     formatDepuisExtension(QStringLiteral("a.exr")) == QLatin1String("seq_exr") &&
+                     formatDepuisExtension(QStringLiteral("a.exr")) == QLatin1String("seq_exr_half") &&
                      formatDepuisExtension(QStringLiteral("a.mov")).startsWith(QLatin1String("mov_")) &&
                      formatDepuisExtension(QStringLiteral("a.xyz")).isEmpty(),
                  "ligne de commande : format d'après l'extension");
