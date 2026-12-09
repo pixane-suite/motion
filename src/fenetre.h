@@ -16,6 +16,7 @@ class QComboBox;
 class QLabel;
 class QListWidget;
 class QTimer;
+class QMenu;
 class QToolButton;
 
 namespace aide { class FenetreGuide; class MisesAJour; }
@@ -64,6 +65,13 @@ private:
     void precomposer();
     void ajouterCleIci();
     void aPropos();
+    void preferences();
+    QString fichierAuto() const;
+    void reglerSauvegardeAuto();
+    void sauvegardeAuto();
+    bool recuperer(const QString &fichier);
+    void ajouterRecent(const QString &chemin);
+    void majRecents();
     void guide(const QString &chapitre = QString());
     void changerTheme(const QString &mode);
 
@@ -71,6 +79,8 @@ private:
     Visionneuse *m_vue;
     QPointer<aide::FenetreGuide> m_guide;
     aide::MisesAJour *m_misesAJour = nullptr;
+    QMenu *m_recents = nullptr;
+    QTimer *m_autoSauvegarde = nullptr;
     LigneTemps *m_ligne;
     PanneauProprietes *m_props;
     QListWidget *m_liste;

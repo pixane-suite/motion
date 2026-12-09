@@ -49,6 +49,8 @@ configure_file(src/cle_maj.h.in "${CMAKE_BINARY_DIR}/cle_maj.h" @ONLY)
 
 add_executable(PixaneMotion WIN32
     src/aide.cpp src/aide.h
+    src/dossiers.cpp src/dossiers.h
+    src/preferences.cpp src/preferences.h
     src/signature_maj.cpp src/signature_maj.h
     src/main.cpp
     src/fenetre.cpp src/fenetre.h

@@ -7,6 +7,7 @@
 #include "dialogue_export.h"
 #include "fenetre.h"
 #include "aide.h"
+#include "preferences.h"
 #include "file_export.h"
 #include "instance_unique.h"
 #include "langue.h"
@@ -17,6 +18,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSettings>
+#include <QTabWidget>
 #include <QDockWidget>
 #include <QTimer>
 
@@ -165,6 +167,15 @@ int main(int argc, char *argv[])
                     QCoreApplication::processEvents();
                     ti.grab().save(QString(capture).replace(QStringLiteral(".png"), QStringLiteral("_tiers.png")));
                     ti.close();
+                    DialoguePreferences pr(f);              // chaque onglet des Préférences : <capture>_pref<n>.png
+                    pr.show();
+                    if (auto *o = pr.findChild<QTabWidget *>())
+                        for (int i = 0; i < o->count(); ++i) {
+                            o->setCurrentIndex(i);
+                            QCoreApplication::processEvents();
+                            pr.grab().save(QString(capture).replace(QStringLiteral(".png"), QStringLiteral("_pref%1.png").arg(i)));
+                        }
+                    pr.close();
                 }
                 f->document()->historique.setClean();
                 f->close();

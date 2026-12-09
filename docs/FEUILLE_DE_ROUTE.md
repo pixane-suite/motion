@@ -40,8 +40,8 @@ On avance par étapes ; chaque étape donne un logiciel qui marche. [x] = fait, 
 - [ ] Pixane Video ouvre les .pixmot sur sa ligne de temps
 - [x] Aide intégrée (guide, F1, licence, éléments tiers, À propos), recherche de mise à jour signée (reprise de
       Pixane Video ; marchera quand le dépôt aura des versions publiées)
-- [ ] Projets récents, sauvegarde automatique et récupération
-- [ ] Préférences (dossiers, sauvegarde, aperçu, décodage, thème, langue, taille de l'interface)
+- [x] Projets récents, sauvegarde automatique et récupération
+- [x] Préférences (dossiers, sauvegarde, aperçu, décodage, thème, langue, taille de l'interface, mises à jour)
 - [ ] Installateur (case et identifiant d'essai à part), association des .pixmot
 
 ## Épreuves : exemples à refaire dans Pixane Motion (demande de Christophe, 09/12/2026)

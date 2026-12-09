@@ -84,6 +84,20 @@ grandit ou rapetisse avec lui) ; elle apparaît quelques instants après l'impor
 processeur. Utile si le processeur est peu puissant ; sur un processeur récent, il est souvent plus rapide de laisser
 la case décochée (réglage de départ). S'applique aux vidéos ouvertes ensuite, et aux exportations.
 
+## Projets récents, sauvegarde automatique, Préférences
+
+- **Fichier > Projets récents** : les 12 derniers projets ouverts ou enregistrés.
+- **Sauvegarde automatique** : chaque minute (réglable), une copie du projet modifié est gardée. Si Pixane Motion
+  ne se ferme pas normalement (plantage, coupure de courant), il propose de la **récupérer** au démarrage suivant ;
+  le projet récupéré est à enregistrer.
+- **Édition > Préférences** (Ctrl+,) :
+  - **Affichage** : thème, langue, **taille de l'interface** (75 à 200 % ; la langue et la taille changent au
+    prochain démarrage) ;
+  - **Aperçu** : qualité de départ de l'aperçu, décodage des vidéos par la carte graphique ;
+  - **Dossiers** : projets, exportations, sauvegardes automatiques, travail (avec sa taille et **Vider**) ;
+  - **Sauvegarde** : toutes les 1, 2, 5 ou 10 minutes, ou jamais ; vider la liste des projets récents ;
+  - **Mises à jour** : vérifier au démarrage.
+
 ## Aide
 
 Menu **Aide** : ce **guide** (chapitres à gauche, recherche en haut), **Raccourcis** (F1), **Rechercher une mise à
@@ -233,6 +247,7 @@ fond vide devient noir.
 | Touche | Action |
 |---|---|
 | F1 | Raccourcis (ce tableau) |
+| Ctrl+, | Préférences |
 | Espace | Lire / pause |
 | Page précédente / suivante | Image précédente / suivante (Maj : 10 images) |
 | Origine / Fin | Début / fin de la composition |

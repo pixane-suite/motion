@@ -1,4 +1,5 @@
 #include "file_export.h"
+#include "dossiers.h"
 
 #include <QCoreApplication>
 #include <QDesktopServices>
@@ -26,7 +27,7 @@ static QString trm(const char *s)
 
 static QString dossierTemporaire()
 {
-    const QString d = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath("Pixane Motion export");
+    const QString d = dossiers::travail(QStringLiteral("exports"));
     QDir().mkpath(d);
     return d;
 }

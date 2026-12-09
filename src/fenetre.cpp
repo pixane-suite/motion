@@ -1,5 +1,7 @@
 #include "fenetre.h"
 #include "aide.h"
+#include "dossiers.h"
+#include "preferences.h"
 #include "journal_bord.h"
 #include "journal_bord_qt.h"
 
@@ -42,6 +44,13 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QSettings>
+#include <QFile>
+#include <QSignalBlocker>
+#include <QLocale>
+#include <QDateTime>
+#include <QJsonObject>
+#include <QJsonDocument>
+#include <QSaveFile>
 #include <QSpinBox>
 #include <QStatusBar>
 #include <QTimer>
@@ -276,9 +285,12 @@ void Fenetre::creerMenus()
             m_doc->nouveauProjet();
     });
     action(fichier, tr("Ouvrir…"), QKeySequence::Open, [this] { ouvrir(); });
+    m_recents = fichier->addMenu(tr("Projets récents"));
+    connect(m_recents, &QMenu::aboutToShow, this, &Fenetre::majRecents);
     action(fichier, tr("Enregistrer"), QKeySequence::Save, [this] { enregistrer(); });
     action(fichier, tr("Enregistrer sous…"), QKeySequence(QStringLiteral("Ctrl+Shift+S")), [this] {
-        const QString f = QFileDialog::getSaveFileName(this, tr("Enregistrer le projet"), m_doc->chemin,
+        const QString f = QFileDialog::getSaveFileName(this, tr("Enregistrer le projet"),
+                                                       m_doc->chemin.isEmpty() ? dossiers::projets() : m_doc->chemin,
                                                        tr("Projet Pixane Motion (*.pixmot)"));
         if (!f.isEmpty())
             enregistrerSous(f);
@@ -302,6 +314,8 @@ void Fenetre::creerMenus()
     action(edition, tr("Dupliquer"), QKeySequence(QStringLiteral("Ctrl+D")), [this] { dupliquerCalque(); });
     action(edition, tr("Couper le calque ici"), QKeySequence(QStringLiteral("Ctrl+Shift+D")), [this] { scinderCalque(); });
     action(edition, tr("Supprimer"), QKeySequence::Delete, [this] { supprimerSelection(); });
+    edition->addSeparator();
+    action(edition, tr("Préférences…"), QKeySequence(QStringLiteral("Ctrl+,")), [this] { preferences(); });
 
     QMenu *comp = menuBar()->addMenu(tr("&Composition"));
     action(comp, tr("Nouvelle composition…"), QKeySequence(QStringLiteral("Ctrl+N")), [this] { reglagesComposition(true); });
@@ -352,6 +366,10 @@ void Fenetre::creerMenus()
     {
         affichage->addSeparator();
         QAction *a = affichage->addAction(tr("Décoder les vidéos par la carte graphique"));
+        connect(affichage, &QMenu::aboutToShow, a, [a] {
+            const QSignalBlocker b(a);
+            a->setChecked(motion::Videos::materiel());
+        });
         a->setCheckable(true);
         a->setChecked(motion::Videos::materiel());
         a->setToolTip(tr("Soulage le processeur (utile s'il est peu puissant). Sur un processeur récent, le décodage "
@@ -373,6 +391,7 @@ void Fenetre::creerMenus()
     for (const auto &[cle, nom] : QList<QPair<QString, QString>>{{"auto", tr("Comme Windows")}, {"clair", tr("Clair")},
                                                                {"sombre", tr("Sombre")}}) {
         QAction *a = themes->addAction(nom, this, [this, cle = cle] { changerTheme(cle); });
+        connect(themes, &QMenu::aboutToShow, a, [a, cle = cle] { a->setChecked(QSettings().value("affichage/theme", "auto").toString() == cle); });
         a->setCheckable(true);
         a->setChecked(cle == courant);
         gt->addAction(a);
@@ -404,6 +423,10 @@ void Fenetre::creerMenus()
     action(aide, tr("Rechercher une mise à jour…"), {}, [this] { m_misesAJour->chercher(false); });
     {
         QAction *a = aide->addAction(tr("Vérifier les mises à jour au démarrage"));
+        connect(aide, &QMenu::aboutToShow, a, [a] {
+            const QSignalBlocker b(a);
+            a->setChecked(QSettings().value("maj_auto", false).toBool());
+        });
         a->setCheckable(true);
         a->setChecked(QSettings().value("maj_auto", false).toBool());
         connect(a, &QAction::toggled, this, [](bool v) { QSettings().setValue("maj_auto", v); });
@@ -819,7 +842,7 @@ void Fenetre::enregistrer()
 {
     if (m_doc->chemin.isEmpty()) {
         const QString f = QFileDialog::getSaveFileName(this, tr("Enregistrer le projet"),
-                                                       QSettings().value("dossier_projets").toString(),
+                                                       dossiers::projets(),
                                                        tr("Projet Pixane Motion (*.pixmot)"));
         if (!f.isEmpty())
             enregistrerSous(f);
@@ -837,6 +860,8 @@ bool Fenetre::enregistrerSous(const QString &chemin)
         return false;
     }
     QSettings().setValue("dossier_projets", QFileInfo(chemin).absolutePath());
+    QFile::remove(fichierAuto());       // tout est enregistré
+    ajouterRecent(chemin);
     majTitre();
     statusBar()->showMessage(tr("Projet enregistré : %1").arg(QFileInfo(chemin).fileName()), 4000);
     return true;
@@ -847,7 +872,7 @@ void Fenetre::ouvrir()
     if (!confirmerFermeture())
         return;
     const QString f = QFileDialog::getOpenFileName(this, tr("Ouvrir un projet"),
-                                                   QSettings().value("dossier_projets").toString(),
+                                                   dossiers::projets(),
                                                    tr("Projet Pixane Motion (*.pixmot)"));
     if (!f.isEmpty())
         ouvrirFichier(f);
@@ -868,13 +893,141 @@ bool Fenetre::ouvrirFichier(const QString &chemin)
             motion::prechaufferSon(m.fichier);
     m_vue->ajuster();
     m_ligne->toutVoir();
+    ajouterRecent(chemin);
     majTitre();
     return true;
 }
 
 void Fenetre::demarrerAvec(const QStringList &fichiers)
 {
+    // sauvegarde automatique toutes les 1, 2, 5 ou 10 minutes (Préférences), si le projet a changé
+    m_autoSauvegarde = new QTimer(this);
+    connect(m_autoSauvegarde, &QTimer::timeout, this, &Fenetre::sauvegardeAuto);
+    reglerSauvegardeAuto();
+    // Pixane Motion ne s'est pas fermé normalement : proposer la sauvegarde automatique
+    const QString autoSauve = fichierAuto();
+    const bool essaiOui = qEnvironmentVariableIntValue("PIXANE_ESSAI_RECUPERER") > 0;   // essais : « Oui » d'office
+    if (QFileInfo::exists(autoSauve) && (qEnvironmentVariableIsEmpty("PIXANE_CAPTURE") || essaiOui)) {
+        const QString quand = QLocale().toString(QFileInfo(autoSauve).lastModified(), QLocale::ShortFormat);
+        const auto r = essaiOui ? QMessageBox::Yes : QMessageBox::question(this, QStringLiteral("Pixane Motion"),
+                                             tr("Pixane Motion ne s'est pas fermé normalement.\n"
+                                                "Récupérer le projet sauvegardé automatiquement (%1) ?").arg(quand),
+                                             QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
+        if (r == QMessageBox::Yes && recuperer(autoSauve)) {
+            QStringList autres;                 // le projet récupéré passe avant un projet donné au lancement
+            for (const QString &f : fichiers)
+                if (!f.endsWith(QLatin1String(".pixmot"), Qt::CaseInsensitive))
+                    autres << f;
+            ouvrirDemande(autres);
+            return;
+        }
+        if (r == QMessageBox::No)
+            QFile::remove(autoSauve);
+    }
     ouvrirDemande(fichiers);
+}
+
+QString Fenetre::fichierAuto() const
+{
+    return dossiers::sauvegardes() + QStringLiteral("/sauvegarde-auto.pixmot");
+}
+
+void Fenetre::reglerSauvegardeAuto()
+{
+    const int minutes = QSettings().value("projets/sauvegarde_minutes", 1).toInt();
+    if (const int s = qEnvironmentVariableIntValue("PIXANE_ESSAI_SAUVEGARDE"); s > 0)   // essais : toutes les s secondes
+        m_autoSauvegarde->start(s * 1000);
+    else if (minutes > 0)
+        m_autoSauvegarde->start(minutes * 60 * 1000);
+    else
+        m_autoSauvegarde->stop();
+}
+
+void Fenetre::sauvegardeAuto()
+{
+    if (!m_doc->modifie())
+        return;
+    QJsonObject o = m_doc->projet.versJson();
+    o.insert("projet_origine", QDir::fromNativeSeparators(m_doc->chemin));   // le vrai fichier du projet
+    o.insert("date", QDateTime::currentDateTime().toString(Qt::ISODate));
+    QSaveFile f(fichierAuto());
+    if (f.open(QIODevice::WriteOnly) && f.write(QJsonDocument(o).toJson(QJsonDocument::Compact)) > 0 && f.commit()) {
+        JB_INFO("sauvegarde automatique");
+        statusBar()->showMessage(tr("Sauvegarde automatique faite."), 2000);
+    }
+}
+
+bool Fenetre::recuperer(const QString &fichier)
+{
+    QString origine;
+    {
+        QFile f(fichier);
+        if (f.open(QIODevice::ReadOnly))
+            origine = QJsonDocument::fromJson(f.readAll()).object().value("projet_origine").toString();
+    }
+    JB_INFO("récupérer la sauvegarde automatique (projet %s)", qUtf8Printable(origine));
+    QString erreur;
+    if (!m_doc->ouvrir(fichier, &erreur)) {
+        QMessageBox::warning(this, QStringLiteral("Pixane Motion"), erreur);
+        return false;
+    }
+    m_doc->chemin = QDir::toNativeSeparators(origine);   // à enregistrer : la sauvegarde n'est pas le projet
+    m_doc->historique.resetClean();
+    for (const motion::Media &m : m_doc->projet.medias)
+        if (m.audio)
+            motion::prechaufferSon(m.fichier);
+    m_vue->ajuster();
+    m_ligne->toutVoir();
+    majTitre();
+    return true;
+}
+
+void Fenetre::ajouterRecent(const QString &chemin)
+{
+    QSettings r;
+    QStringList l = r.value("projets/recents").toStringList();
+    const QString propre = QDir::fromNativeSeparators(QFileInfo(chemin).absoluteFilePath());
+    l.removeAll(propre);
+    l.prepend(propre);
+    r.setValue("projets/recents", l.mid(0, 12));
+}
+
+void Fenetre::majRecents()
+{
+    m_recents->clear();
+    const QStringList l = QSettings().value("projets/recents").toStringList();
+    for (const QString &c : l) {
+        QAction *a = m_recents->addAction(QFileInfo(c).fileName(), this, [this, c] {
+            if (confirmerFermeture())
+                ouvrirFichier(c);
+        });
+        a->setToolTip(QDir::toNativeSeparators(c));
+        a->setStatusTip(QDir::toNativeSeparators(c));
+        a->setEnabled(QFileInfo::exists(c));
+    }
+    if (l.isEmpty()) {
+        m_recents->addAction(tr("(aucun)"))->setEnabled(false);
+    } else {
+        m_recents->addSeparator();
+        m_recents->addAction(tr("Vider la liste"), this, [] { QSettings().remove("projets/recents"); });
+    }
+    m_recents->setToolTipsVisible(true);
+}
+
+void Fenetre::preferences()
+{
+    DialoguePreferences d(this);
+    if (d.exec() != QDialog::Accepted)
+        return;
+    changerTheme(QSettings().value("affichage/theme", "auto").toString());
+    const int i = m_qualite->findData(QSettings().value("apercu/qualite", 0.5).toDouble());
+    if (i >= 0)
+        m_qualite->setCurrentIndex(i);
+    reglerSauvegardeAuto();
+    if (d.redemarrage())
+        QMessageBox::information(this, QStringLiteral("Pixane Motion"),
+                                 tr("La langue et la taille de l'interface changeront au prochain démarrage de Pixane "
+                                    "Motion."));
 }
 
 void Fenetre::ouvrirDemande(const QStringList &fichiers)
@@ -958,6 +1111,9 @@ void Fenetre::closeEvent(QCloseEvent *e)
     }
     m_file->toutArreter();
     m_minuterie->stop();
+    if (m_autoSauvegarde)
+        m_autoSauvegarde->stop();
+    QFile::remove(fichierAuto());       // fermé normalement (projet enregistré, ou abandonné à la question)
     m_son->arreter();
     QSettings().setValue("fenetre/geometrie", saveGeometry());
     QSettings().setValue("fenetre/panneaux", saveState());

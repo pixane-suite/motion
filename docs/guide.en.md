@@ -76,6 +76,19 @@ shrinks with it); it appears a moment after importing, the time to read the soun
 Useful if the processor is not powerful; on a recent processor it is often faster to leave it unchecked (the default).
 Applies to videos opened afterwards, and to exports.
 
+## Recent projects, automatic saving, Preferences
+
+- **File > Recent projects**: the last 12 projects opened or saved.
+- **Automatic saving**: every minute (adjustable), a copy of the changed project is kept. If Pixane Motion does not
+  close normally (crash, power cut), it offers to **recover** it at the next start; the recovered project must be
+  saved.
+- **Edit > Preferences** (Ctrl+,):
+  - **Display**: theme, language, **interface size** (75 to 200 %; language and size change at the next start);
+  - **Preview**: starting preview quality, decoding videos with the graphics card;
+  - **Folders**: projects, exports, automatic saves, work (with its size and **Empty**);
+  - **Saving**: every 1, 2, 5 or 10 minutes, or never; clear the recent projects list;
+  - **Updates**: check at start-up.
+
 ## Help
 
 **Help** menu: this **guide** (chapters on the left, search at the top), **Shortcuts** (F1), **Check for an update**
@@ -221,6 +234,7 @@ transparency), JPEG, TIFF, WebP or BMP.
 | Key | Action |
 |---|---|
 | F1 | Shortcuts (this table) |
+| Ctrl+, | Preferences |
 | Space | Play / pause |
 | Page Up / Page Down | Previous / next frame (Shift: 10 frames) |
 | Home / End | Start / end of the composition |

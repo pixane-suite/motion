@@ -69,7 +69,9 @@ DialogueExport::DialogueExport(const Projet &p, const Composition &c, const QStr
     auto *ligneFichier = new QHBoxLayout;
     ligneFichier->addWidget(m_fichier, 1);
     ligneFichier->addWidget(parcourir);
-    QString dossier = reg.value("export/dossier").toString();
+    QString dossier = reg.value("dossiers/exportations").toString();
+    if (dossier.isEmpty())
+        dossier = reg.value("export/dossier").toString();
     if (dossier.isEmpty())
         dossier = cheminProjet.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::MoviesLocation)
                                          : QFileInfo(cheminProjet).absolutePath();
