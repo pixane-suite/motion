@@ -55,6 +55,23 @@ In the **timeline**:
 **Composition > Precompose the chosen layers** (Ctrl+Shift+C) puts them into a new composition, which replaces
 them with a single layer.
 
+## Colour grading
+
+In **Add an effect > Colours**:
+
+- **Colour wheels**: a hue and a brightness for **shadows**, **midtones** and **highlights** (bluish shadows and warm
+  highlights, for example), and saturation. Shadows move without touching white, highlights without touching black;
+- **Hue, saturation, lightness**: on all colours or only the reds, yellows, greens, cyans, blues or magentas (a bluer
+  sky without touching faces); **Colourise** gives a single hue to the whole picture;
+- **White balance**: give the colour of what should be white or grey (a wall, a sheet of paper); the whole picture
+  is corrected;
+- **LUT (.cube file)**: a "look" prepared elsewhere (3D or 1D .cube files, very common), with its strength;
+- **Colorama**: replaces colours by brightness with a gradient of three colours; animating the **offset** makes the
+  colours cycle;
+- **Levels** and **Curves**: on the three channels or only one (red, green or blue); several curves in a row to set
+  each channel;
+- and still: brightness / contrast / saturation, temperature, tint, cinema grading, threshold, black and white.
+
 ## Green screen (keying)
 
 On a video shot in front of a green (or blue) screen: **Add an effect > Green screen and cut-out > Keying**. The

@@ -3,10 +3,13 @@
 #include "document.h"
 #include "effets.h"
 #include "particules.h"
+#include "etalonnage.h"
 #include "icones.h"
 #include "theme.h"
 
 #include <QCheckBox>
+#include <QDir>
+#include <QFileInfo>
 #include <QColorDialog>
 #include <QComboBox>
 #include <QCoreApplication>
@@ -1128,6 +1131,26 @@ void PanneauProprietes::reconstruire()
             h->addWidget(b);
         }
         f->addRow(ligne);
+        if (e.type == QLatin1String("lut")) {          // fichier .cube
+            const Lut L = lireLut(e.fichier);
+            auto *b = new QPushButton(e.fichier.isEmpty() ? tr("Choisir un fichier .cube…") : QFileInfo(e.fichier).fileName());
+            b->setToolTip(e.fichier.isEmpty() ? QString() : QDir::toNativeSeparators(e.fichier));
+            connect(b, &QPushButton::clicked, this, [this, d, id, i, ancien = e.fichier] {
+                const QString f = QFileDialog::getOpenFileName(this, tr("LUT (fichier .cube)"), QFileInfo(ancien).absolutePath(),
+                                                               tr("LUT (*.cube)"));
+                if (f.isEmpty())
+                    return;
+                const Lut x = lireLut(f);
+                if (!x.valide()) {
+                    QMessageBox::warning(this, tr("LUT (fichier .cube)"), tr("Fichier illisible : %1").arg(x.erreur));
+                    return;
+                }
+                surCalque(d, tr("Fichier LUT"), id, [&](Calque &k) { if (i < k.effets.size()) k.effets[i].fichier = f; });
+            });
+            f->addRow(tr("Fichier"), b);
+            if (!e.fichier.isEmpty() && !L.valide())
+                f->addRow(new QLabel(tr("Fichier introuvable ou illisible.")));
+        }
         if (de)
             for (const DescriptionParam &p : de->params) {
                 const QString pid = QStringLiteral("effet%1/%2").arg(i).arg(p.id);

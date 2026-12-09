@@ -32,6 +32,7 @@ set(PIXANE_COEUR
     src/page_web.cpp src/page_web.h
     src/particules.cpp src/particules.h
     src/incrustation.cpp src/incrustation.h
+    src/etalonnage.cpp src/etalonnage.h
     src/journal_bord.cpp src/journal_bord.h
 )
 add_library(pixane_motion_coeur STATIC ${PIXANE_COEUR})

@@ -11,6 +11,7 @@
 #include "page_web.h"
 #include "particules.h"
 #include "incrustation.h"
+#include "etalonnage.h"
 #include "rendu.h"
 #include "suivi.h"
 #include "media.h"
@@ -1727,6 +1728,96 @@ int main(int argc, char **argv)
                 fond.save(QDir(dos).filePath(QStringLiteral("%1_%2.png").arg(de.type).arg(t)));
             }
         }
+    }
+
+    // ---- étalonnage
+    {
+        auto unPixel = [](QColor c) {
+            QImage i(1, 1, QImage::Format_ARGB32_Premultiplied);
+            i.setPixel(0, 0, c.rgba());
+            return i;
+        };
+        auto lu = [](const QImage &i) { return QColor::fromRgba(qUnpremultiply(i.pixel(0, 0))); };
+        auto proche = [](QColor a, QColor b, int tol) {
+            return std::abs(a.red() - b.red()) <= tol && std::abs(a.green() - b.green()) <= tol && std::abs(a.blue() - b.blue()) <= tol;
+        };
+        // balance des blancs : la couleur choisie devient grise
+        Effet bb = nouvelEffet("balance_blancs");
+        bb.param("neutre")->valeur = {200, 170, 120};
+        QImage i1 = unPixel(QColor(200, 170, 120));
+        appliquerEffet(i1, bb, 0, 1);
+        const QColor g1 = lu(i1);
+        verifier(std::abs(g1.red() - g1.green()) <= 2 && std::abs(g1.green() - g1.blue()) <= 2, "étalonnage : balance des blancs");
+        // roues : sans réglage, rien ne change ; ombres teintées en bleu : un gris sombre bleuit, le blanc reste blanc
+        Effet ro = nouvelEffet("roues");
+        QImage i2 = unPixel(QColor(60, 60, 60)), i3 = unPixel(QColor(255, 255, 255));
+        appliquerEffet(i2, ro, 0, 1);
+        const bool neutre = proche(lu(i2), QColor(60, 60, 60), 1);
+        ro.param("ombres_force")->valeur = {100};
+        i2 = unPixel(QColor(60, 60, 60));
+        appliquerEffet(i2, ro, 0, 1);
+        appliquerEffet(i3, ro, 0, 1);
+        verifier(neutre && lu(i2).blue() > lu(i2).red() + 8 && proche(lu(i3), Qt::white, 1), "étalonnage : roues de couleur (ombres)");
+        // teinte / saturation sur les rouges seulement : le rouge change, le bleu non
+        Effet ts = nouvelEffet("teinte_saturation");
+        ts.param("gamme")->valeur = {1};
+        ts.param("teinte")->valeur = {120};
+        QImage rouge = unPixel(QColor(220, 30, 30)), bleu = unPixel(QColor(30, 30, 220));
+        appliquerEffet(rouge, ts, 0, 1);
+        appliquerEffet(bleu, ts, 0, 1);
+        verifier(lu(rouge).green() > 150 && lu(rouge).red() < 80 && proche(lu(bleu), QColor(30, 30, 220), 1),
+                 "étalonnage : teinte d'une seule gamme de couleurs");
+        // LUT .cube : identité 2 × 2 × 2 puis inversion ; 1D
+        const QString dos = QDir::temp().filePath(QStringLiteral("pixane-essai-lut"));
+        QDir().mkpath(dos);
+        auto ecrire = [&](const QString &nom, const QString &txt) {
+            QFile f(QDir(dos).filePath(nom));
+            f.open(QIODevice::WriteOnly);
+            f.write(txt.toUtf8());
+            return f.fileName();
+        };
+        QString inv = QStringLiteral("TITLE \"inverse\"\nLUT_3D_SIZE 2\n");
+        for (int b = 0; b < 2; ++b)
+            for (int g = 0; g < 2; ++g)
+                for (int r = 0; r < 2; ++r)
+                    inv += QStringLiteral("%1 %2 %3\n").arg(1 - r).arg(1 - g).arg(1 - b);
+        Effet lut = nouvelEffet("lut");
+        lut.fichier = ecrire(QStringLiteral("inverse.cube"), inv);
+        QImage i4 = unPixel(QColor(255, 64, 0));
+        appliquerEffet(i4, lut, 0, 1);
+        lut.fichier = ecrire(QStringLiteral("assombrir.cube"), QStringLiteral("LUT_1D_SIZE 3\n0 0 0\n0.25 0.25 0.25\n0.5 0.5 0.5\n"));
+        QImage i5 = unPixel(QColor(255, 255, 255));
+        appliquerEffet(i5, lut, 0, 1);
+        lut.fichier = ecrire(QStringLiteral("abime.cube"), QStringLiteral("LUT_3D_SIZE 3\n0 0 0\n"));
+        QImage i6 = unPixel(QColor(10, 20, 30));
+        appliquerEffet(i6, lut, 0, 1);
+        verifier(proche(lu(i4), QColor(0, 191, 255), 1) && proche(lu(i5), QColor(128, 128, 128), 1) &&
+                     !lireLut(lut.fichier).valide() && proche(lu(i6), QColor(10, 20, 30), 0),
+                 "étalonnage : LUT .cube 3D et 1D, fichier abîmé sans effet");
+        // gardé dans le projet
+        Projet pl;
+        Composition cl;
+        Calque kl = nouveauCalque(Genre::Couleur, cl);
+        kl.effets = {lut};
+        cl.calques = {kl};
+        pl.compositions = {cl};
+        verifier(Projet::depuisJson(pl.versJson()).compositions[0].calques[0].effets[0].fichier == lut.fichier,
+                 "étalonnage : fichier de la LUT gardé dans le projet");
+        // colorama : le noir prend la couleur des ombres, le décalage fait tourner
+        Effet co = nouvelEffet("colorama");
+        QImage i7 = unPixel(Qt::black);
+        appliquerEffet(i7, co, 0, 1);
+        co.param("decalage")->valeur = {100.0 / 3};
+        QImage i8 = unPixel(Qt::black);
+        appliquerEffet(i8, co, 0, 1);
+        verifier(proche(lu(i7), QColor(30, 10, 90), 1) && proche(lu(i8), QColor(230, 60, 120), 2), "étalonnage : Colorama");
+        // niveaux sur le canal rouge seulement
+        Effet ni = nouvelEffet("niveaux");
+        ni.param("blanc_sortie")->valeur = {128};
+        ni.param("canal")->valeur = {1};
+        QImage i9 = unPixel(QColor(255, 255, 255));
+        appliquerEffet(i9, ni, 0, 1);
+        verifier(proche(lu(i9), QColor(128, 255, 255), 1), "étalonnage : niveaux d'un seul canal");
     }
 
     // ---- incrustation (fond vert)

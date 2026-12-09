@@ -1468,7 +1468,10 @@ QJsonObject calqueJson(const Calque &k)
             QJsonObject p;
             for (const Propriete &x : e.params)
                 p[x.id] = prop(x);
-            a.append(QJsonObject{{"type", e.type}, {"actif", e.actif}, {"params", p}});
+            QJsonObject x{{"type", e.type}, {"actif", e.actif}, {"params", p}};
+            if (!e.fichier.isEmpty())
+                x["fichier"] = e.fichier;
+            a.append(x);
         }
         o["effets"] = a;
     }
@@ -1654,6 +1657,7 @@ Calque calqueDepuis(const QJsonObject &o)
         Effet x;
         x.type = e["type"].toString();
         x.actif = e["actif"].toBool(true);
+        x.fichier = e["fichier"].toString();
         const QJsonObject p = e["params"].toObject();
         for (auto i = p.begin(); i != p.end(); ++i) {
             Propriete pr;

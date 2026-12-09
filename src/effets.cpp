@@ -1,6 +1,7 @@
 #include "effets.h"
 #include "particules.h"
 #include "incrustation.h"
+#include "etalonnage.h"
 
 #include <QPainter>
 
@@ -108,10 +109,12 @@ const QVector<DescriptionEffet> &catalogueEffets()
         {"niveaux", N_("Niveaux"), N_("Couleurs"),
          {{"noir_entree", N_("Noir (entrée)"), {0}, 0, 255}, {"blanc_entree", N_("Blanc (entrée)"), {255}, 0, 255},
           {"gamma", N_("Tons moyens (gamma)"), {1}, 0.1, 10}, {"noir_sortie", N_("Noir (sortie)"), {0}, 0, 255},
-          {"blanc_sortie", N_("Blanc (sortie)"), {255}, 0, 255}}},
+          {"blanc_sortie", N_("Blanc (sortie)"), {255}, 0, 255},
+          {"canal", N_("Canal"), {0}, 0, 3, false, {N_("Rouge, vert et bleu"), N_("Rouge"), N_("Vert"), N_("Bleu")}}}},
         {"courbes", N_("Courbes"), N_("Couleurs"),
          {{"ombres", N_("Ombres"), {0}, -100, 100}, {"tons_moyens", N_("Tons moyens"), {0}, -100, 100},
-          {"hautes_lumieres", N_("Hautes lumières"), {0}, -100, 100}}},
+          {"hautes_lumieres", N_("Hautes lumières"), {0}, -100, 100},
+          {"canal", N_("Canal"), {0}, 0, 3, false, {N_("Rouge, vert et bleu"), N_("Rouge"), N_("Vert"), N_("Bleu")}}}},
         {"seuil", N_("Seuil (noir et blanc net)"), N_("Couleurs"),
          {{"niveau", N_("Niveau"), {50}, 0, 100}, {"douceur", N_("Douceur"), {0}, 0, 50}}},
         {"temperature", N_("Température (chaud, froid)"), N_("Couleurs"),
@@ -136,6 +139,7 @@ const QVector<DescriptionEffet> &catalogueEffets()
     };
     v += effetsParticules();
     v += effetsIncrustation();
+    v += effetsEtalonnage();
     return v;
     }();
     return c;
@@ -891,9 +895,12 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
             }
         }
         if (ty == "niveaux" || ty == "courbes") {
+            const int canal = int(std::round(val(e, "canal", t)));   // 0 : les trois ; 1, 2, 3 : rouge, vert, bleu
             pixels(img, [&](double &r, double &g, double &b, int, int) {
-                for (double *v : {&r, &g, &b})
-                    *v = lut[std::clamp(int(*v * 255 + 0.5), 0, 255)];
+                double *c[3] = {&r, &g, &b};
+                for (int k = 0; k < 3; ++k)
+                    if (canal == 0 || canal == k + 1)
+                        *c[k] = lut[std::clamp(int(*c[k] * 255 + 0.5), 0, 255)];
             });
         } else if (ty == "seuil") {
             const double niv = val(e, "niveau", t, 50) / 100, dz = std::max(1e-4, val(e, "douceur", t) / 100);
@@ -1201,6 +1208,8 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
                                  int(std::clamp(b, 0.0, 1.0) * A + 0.5), A);
                 }
             });
+    } else if (estEtalonnage(ty)) {
+        etalonner(img, e, t);
     } else if (estIncrustation(ty)) {
         incruster(img, e, t, echelle);
     } else if (estParticules(ty)) {

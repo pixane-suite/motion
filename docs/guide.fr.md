@@ -60,6 +60,24 @@ Dans la **ligne de temps** :
 (Suppr). **Composition > Précomposer les calques choisis** (Ctrl+Maj+C) les met dans une nouvelle composition,
 qui les remplace par un seul calque.
 
+## Étalonnage : les couleurs
+
+Dans **Ajouter un effet > Couleurs** :
+
+- **Roues de couleur** : une teinte et une luminosité pour les **ombres**, les **tons moyens** et les **hautes
+  lumières** (ombres bleutées et lumières chaudes, par exemple), et la saturation. Les ombres bougent sans toucher au
+  blanc, les lumières sans toucher au noir ;
+- **Teinte, saturation, luminosité** : sur toutes les couleurs ou seulement les rouges, jaunes, verts, cyans, bleus ou
+  magentas (un ciel plus bleu sans toucher aux visages) ; **Coloriser** donne une seule teinte à toute l'image ;
+- **Balance des blancs** : indiquez la couleur de ce qui devrait être blanc ou gris (un mur, une feuille) ; toute
+  l'image est corrigée ;
+- **LUT (fichier .cube)** : un « look » préparé ailleurs (fichiers .cube 3D ou 1D, très répandus), avec sa force ;
+- **Colorama** : remplace les couleurs selon la lumière par un dégradé de trois couleurs ; en animant le
+  **décalage**, les couleurs tournent ;
+- **Niveaux** et **Courbes** : sur les trois canaux ou un seul (rouge, vert ou bleu) ; plusieurs courbes à la suite
+  pour régler chaque canal ;
+- et toujours : luminosité / contraste / saturation, température, teinte, étalonnage cinéma, seuil, noir et blanc.
+
 ## Fond vert (incrustation)
 
 Sur une vidéo filmée devant un fond vert (ou bleu) : **Ajouter un effet > Fond vert et détourage > Incrustation**.

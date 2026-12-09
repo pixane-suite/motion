@@ -142,6 +142,7 @@ struct Effet {
     QString type;                       // « flou », « ombre », « lueur », « couleurs », « teinte »…
     bool actif = true;
     QVector<Propriete> params;          // animables
+    QString fichier;                    // fichier utilisé par l'effet (LUT .cube)
     Propriete *param(const QString &id);
     const Propriete *param(const QString &id) const;
 };
