@@ -765,6 +765,8 @@ void PanneauProprietes::reconstruire()
         f->addRow(nomParamTexte("echelle"), ligneValeur(id, pre + "echelle", {}, 2, -100000, 100000, 1, QStringLiteral(" %")));
         f->addRow(nomParamTexte("rotation"), ligneValeur(id, pre + "rotation", {}, 1, -100000, 100000, 1, QStringLiteral("°")));
         f->addRow(nomParamTexte("opacite"), ligneValeur(id, pre + "opacite", {}, 1, 0, 100, 1, QStringLiteral(" %")));
+        f->addRow(nomParamTexte("opacite_remplir"), ligneValeur(id, pre + "opacite_remplir", {}, 1, 0, 100, 1, QStringLiteral(" %")));
+        f->addRow(nomParamTexte("opacite_contour"), ligneValeur(id, pre + "opacite_contour", {}, 1, 0, 100, 1, QStringLiteral(" %")));
         f->addRow(nomParamTexte("flou"), ligneValeur(id, pre + "flou", {}, 1, 0, 1000, 1, QStringLiteral(" px")));
         {
             const auto v = a.couleur.valeur;
@@ -1168,6 +1170,18 @@ void PanneauProprietes::reconstruire()
             const double taille = kk->taille_texte.a1(t0);
             surCalque(d, tr("Animer le texte"), id, [&](Calque &k) {
                 AnimTexte a = n < 0 ? AnimTexte{} : preregTexte(n, entree, t0, duree, taille);
+                if (n == -2) {                  // contour seul, puis chaque lettre se remplit
+                    a.nom = tr("Contour puis remplissage");
+                    a.forme = FormeSelection::Montee;
+                    a.opacite_remplir.valeur = {0};
+                    a.decalage.ajouterCle(t0, {-100});
+                    a.decalage.ajouterCle(t0 + duree * 1.5, {100});
+                    k.contourner = true;
+                    if (k.epaisseur.a1(t0) <= 0)
+                        k.epaisseur.valeur = {3};
+                    k.animations_texte.append(a);
+                    return;
+                }
                 if (n < 0)
                     a.nom = tr("Animation %1").arg(k.animations_texte.size() + 1);
                 else
@@ -1181,6 +1195,9 @@ void PanneauProprietes::reconstruire()
             me->addAction(nomPreregTexte(n), this, [ajouter, n] { ajouter(n, true); });
             ms->addAction(nomPreregTexte(n), this, [ajouter, n] { ajouter(n, false); });
         }
+        mt->addAction(tr("Contour puis remplissage"), this, [ajouter] { ajouter(-2, true); })
+            ->setToolTip(tr("Le texte apparaît d'abord en contour seul, puis chaque lettre se remplit"));
+        mt->setToolTipsVisible(true);
         mt->addSeparator();
         mt->addAction(tr("Animation vide (à régler)"), this, [ajouter] { ajouter(-1, true); });
         bTexte->setMenu(mt);

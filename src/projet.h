@@ -134,6 +134,8 @@ struct AnimTexte {
     Propriete flou{QStringLiteral("flou"), {0}};
     Propriete couleur{QStringLiteral("couleur"), {255, 255, 255}};
     Propriete force_couleur{QStringLiteral("force_couleur"), {0}};  // %
+    Propriete opacite_remplir{QStringLiteral("opacite_remplir"), {100}};   // % : remplissage seul (contour gardé)
+    Propriete opacite_contour{QStringLiteral("opacite_contour"), {100}};   // % : contour seul
 
     QVector<Propriete *> proprietes();
     QVector<const Propriete *> proprietes() const;

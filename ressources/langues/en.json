@@ -754,5 +754,12 @@
  "Déplacer un point de la trajectoire": "Move a point of the motion path",
  "Le calque tourne dans le sens de son mouvement (une voiture, une flèche, un avion)": "The layer turns in the direction of its movement (a car, an arrow, a plane)",
  "S'orienter le long de la trajectoire": "Orient along the motion path",
- "Trajectoire droite": "Straight motion path"
+ "Trajectoire droite": "Straight motion path",
+ "Contour puis remplissage": "Outline then fill",
+ "Le texte apparaît d'abord en contour seul, puis chaque lettre se remplit": "The text first appears as an outline only, then each letter fills in",
+ "Longueur du fondu": "Fade length",
+ "Opacité du contour": "Stroke opacity",
+ "Opacité du remplissage": "Fill opacity",
+ "Reflet": "Reflection",
+ "Écart": "Gap"
 }

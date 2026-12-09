@@ -1064,6 +1064,104 @@ int main(int argc, char **argv)
             f3.write(QJsonDocument(p3.versJson()).toJson());
     }
 
+    // ---- texte : contour seul puis remplissage ; reflet
+    {
+        Composition ct;
+        ct.id = "texte4";
+        ct.largeur = 600;
+        ct.hauteur = 300;
+        ct.fond = Qt::black;
+        Calque tx = nouveauCalque(Genre::Texte, ct);
+        tx.texte = QStringLiteral("I");
+        tx.taille_texte.valeur = {200};
+        tx.couleur = QColor(255, 0, 0);
+        tx.contourner = true;
+        tx.couleur_contour = QColor(0, 255, 0);
+        tx.epaisseur.valeur = {4};
+        tx.position.valeur = {300, 150};
+        AnimTexte an;
+        an.opacite_remplir.valeur = {0};          // toute la sélection (0 à 100 %) : contour seul
+        tx.animations_texte = {an};
+        auto rendre = [&](const Calque &k, const Composition &c0) {
+            Composition c = c0;
+            c.calques = {k};
+            Projet pp;
+            pp.compositions = {c};
+            pp.active = c.id;
+            Rendu rr;
+            return rr.image(pp, pp.compositions[0], 0, 1);
+        };
+        const QImage i0 = rendre(tx, ct);
+        const QRectF bt = [&] { Rendu rr; Projet pp; return rr.contenu(pp, tx, 0); }();
+        const QPointF centre = Rendu::matrice(ct, tx, 0).map(bt.center());
+        int verts = 0;
+        for (int x = 0; x < 600; ++x)
+            verts += qGreen(i0.pixel(x, int(centre.y()))) > 200;
+        verifier(qRed(i0.pixel(int(centre.x()), int(centre.y()))) < 30 && verts >= 4,
+                 "texte : remplissage à 0 %, le contour reste");
+        Calque tx2 = tx;
+        tx2.animations_texte[0].opacite_remplir.valeur = {100};
+        tx2.animations_texte[0].opacite_contour.valeur = {0};
+        const QImage i1 = rendre(tx2, ct);
+        int verts1 = 0;
+        for (int x = 0; x < 600; ++x)
+            verts1 += qGreen(i1.pixel(x, int(centre.y()))) > 200;
+        verifier(qRed(i1.pixel(int(centre.x()), int(centre.y()))) > 200 && verts1 == 0, "texte : contour à 0 %, le remplissage reste");
+
+        // reflet : carré blanc en haut, reflet dessous de plus en plus pâle
+        Composition cr = ct;
+        Calque ca = nouveauCalque(Genre::Couleur, cr);
+        ca.largeur = 100;
+        ca.hauteur = 100;
+        ca.ancrage.valeur = {50, 50};
+        ca.position.valeur = {300, 60};             // de y = 10 à 110
+        ca.couleur = Qt::white;
+        ca.effets = {nouvelEffet("reflet")};
+        cr.fond = Qt::transparent;
+        const QImage ir = rendre(ca, cr);
+        verifier(qAlpha(ir.pixel(300, 112)) > 80 && qAlpha(ir.pixel(300, 112)) < 120 && qAlpha(ir.pixel(300, 150)) < qAlpha(ir.pixel(300, 112)) &&
+                     qAlpha(ir.pixel(300, 175)) == 0 && qAlpha(ir.pixel(300, 50)) == 255,
+                 "reflet : sous le calque, de plus en plus transparent");
+
+        // planche : PIXANE en contour qui se remplit, avec reflet, 4 moments
+        Composition cp;
+        cp.id = "texte4p";
+        cp.largeur = 1000;
+        cp.hauteur = 320;
+        cp.fond = QColor(24, 26, 36);
+        Calque tp = nouveauCalque(Genre::Texte, cp);
+        tp.texte = QStringLiteral("PIXANE");
+        tp.taille_texte.valeur = {160};
+        tp.couleur = QColor(255, 201, 74);
+        tp.contourner = true;
+        tp.couleur_contour = QColor(255, 201, 74);
+        tp.epaisseur.valeur = {3};
+        tp.position.valeur = {500, 130};
+        AnimTexte ap;
+        ap.forme = FormeSelection::Montee;
+        ap.opacite_remplir.valeur = {0};
+        ap.decalage.ajouterCle(0, {-100});
+        ap.decalage.ajouterCle(2, {100});
+        tp.animations_texte = {ap};
+        Effet re = nouvelEffet("reflet");
+        re.param("distance")->valeur = {6};
+        tp.effets = {re};
+        QImage pl(1000, 320 * 4, QImage::Format_ARGB32_Premultiplied);
+        QPainter q(&pl);
+        for (int n = 0; n < 4; ++n)
+            q.drawImage(0, n * 320, rendre(tp, cp).isNull() ? QImage() : [&] {
+                Composition c = cp;
+                c.calques = {tp};
+                Projet pp;
+                pp.compositions = {c};
+                pp.active = c.id;
+                Rendu rr;
+                return rr.image(pp, pp.compositions[0], n * 0.7, 1);
+            }());
+        q.end();
+        pl.save(sortie + "/texte4_planche.png");
+    }
+
     // ---- enregistrer / relire
     const QByteArray j = QJsonDocument(pr.versJson()).toJson();
     const Projet relu = Projet::depuisJson(QJsonDocument::fromJson(j).object());

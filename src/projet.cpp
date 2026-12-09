@@ -312,7 +312,8 @@ QVector<Propriete *> Duplicateur::proprietes()
 
 QVector<Propriete *> AnimTexte::proprietes()
 {
-    return {&debut, &fin, &decalage, &position, &echelle, &rotation, &opacite, &flou, &couleur, &force_couleur};
+    return {&debut, &fin, &decalage, &position, &echelle, &rotation, &opacite, &flou, &couleur, &force_couleur,
+            &opacite_remplir, &opacite_contour};
 }
 
 QVector<const Propriete *> AnimTexte::proprietes() const
@@ -555,7 +556,8 @@ QString nomParamTexte(const QString &id)
         {"debut", N_("Début de la sélection")}, {"fin", N_("Fin de la sélection")}, {"decalage", N_("Décalage")},
         {"position", N_("Position")}, {"echelle", N_("Échelle")}, {"rotation", N_("Rotation")},
         {"opacite", N_("Opacité")}, {"flou", N_("Flou")}, {"couleur", N_("Couleur")},
-        {"force_couleur", N_("Force de la couleur")},
+        {"force_couleur", N_("Force de la couleur")}, {"opacite_remplir", N_("Opacité du remplissage")},
+        {"opacite_contour", N_("Opacité du contour")},
     };
     const auto i = noms.constFind(id);
     return i == noms.constEnd() ? id : tr(i.value());

@@ -72,7 +72,7 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
    (le trait qui fait le tour), plusieurs contours dans une forme : bouton à bordure lumineuse.
 2. ✅ (09/12/2026) **Éditeur de courbes** (vitesse et valeur, poignées) : texte flou, animation créative (arrivées sèches puis douces).
 3. ✅ (09/12/2026) **Trajectoire** modifiable à la souris, avec poignées : une lettre qui saute de lettre en lettre (rebonds en arcs).
-4. **Texte : contour seul puis remplissage lettre par lettre** (opacité du remplissage et du contour à part dans
+4. ✅ (09/12/2026) **Texte : contour seul puis remplissage lettre par lettre** (opacité du remplissage et du contour à part dans
    l'animation du texte) ; **reflet** (miroir sous le texte, en fondu).
 5. **Calques 3D, caméra** (travelling, zoom), **profondeur de champ** : images à plat placées dans l'espace (parallaxe,
    effet 2,5D), comme une histoire racontée avec des photos.

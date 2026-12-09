@@ -195,6 +195,13 @@ or down (units go one after another, overlapping), triangle, rounded. **Order**:
 from the middle outwards, random (with a **draw** to change). **Smooth movement** eases the start and end of each
 letter; **Whole units** takes a letter entirely or not at all. Several animations add up.
 
+**Fill opacity** and **Stroke opacity** set one without the other. The **Outline then fill** preset (Animate the
+text menu) first shows the text as an outline only, then fills each letter one after another (the stroke is turned
+on if it was not).
+
+**Reflection** effect (Add an effect > Layer styles): a flipped copy under the text, fading out (gap, opacity, fade
+length, blur).
+
 ## Behaviours: moving without keyframes
 
 **Behaviours** button (at the bottom of PROPERTIES): the layer moves on its own, from the playhead.

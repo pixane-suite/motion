@@ -53,6 +53,7 @@ QPainterPath cheminTexte(const Calque &k, double t);
 struct MorceauTexte {
     QPainterPath chemin;
     double opacite = 1;
+    double opacite_remplir = 1, opacite_contour = 1;
     double flou = 0;                    // pixels du calque
     QColor couleur;
 };

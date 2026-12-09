@@ -207,6 +207,13 @@ chevauchant), triangle, arrondie. **Ordre** : du début, de la fin, du milieu ve
 **tirage** à changer). **Mouvement doux** adoucit le départ et l'arrivée de chaque lettre ; **Unités entières**
 prend une lettre entièrement ou pas du tout. Plusieurs animations s'additionnent.
 
+**Opacité du remplissage** et **Opacité du contour** règlent l'un sans l'autre. Le préréglage **Contour puis
+remplissage** (menu Animer le texte) montre d'abord le texte en contour seul, puis remplit chaque lettre l'une après
+l'autre (le contour est activé s'il ne l'était pas).
+
+Effet **Reflet** (Ajouter un effet > Styles de calque) : une copie retournée sous le texte, qui s'efface (écart,
+opacité, longueur du fondu, flou).
+
 ## Comportements : bouger sans images clés
 
 Bouton **Comportements** (en bas de PROPRIÉTÉS) : le calque bouge tout seul, à partir de la tête de lecture.

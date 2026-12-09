@@ -91,6 +91,9 @@ const QVector<DescriptionEffet> &catalogueEffets()
           {"genre", N_("Genre"), {0}, 0, 2, false, {N_("Linéaire"), N_("Radial"), N_("Conique (tour complet)")}},
           {"angle", N_("Angle"), {90}, -3600, 3600}, {"echelle", N_("Étendue"), {100}, 1, 1000},
           {"decalage", N_("Décalage"), {0}, -100000, 100000}, {"opacite", N_("Opacité"), {100}, 0, 100}}},
+        {"reflet", N_("Reflet"), N_("Styles de calque"),
+         {{"distance", N_("Écart"), {0}, -1000, 1000}, {"opacite", N_("Opacité"), {40}, 0, 100},
+          {"longueur", N_("Longueur du fondu"), {60}, 1, 100}, {"flou", N_("Flou"), {0}, 0, 200}}},
         {"echo", N_("Écho (traînées)"), N_("Temps"),
          {{"nombre", N_("Nombre d'échos"), {6}, 1, 50}, {"delai", N_("Écart (secondes)"), {0.04}, -2, 2},
           {"attenuation", N_("Force gardée à chaque écho"), {70}, 0, 100}}},
@@ -713,6 +716,36 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
             g += (c1.greenF() + (c2.greenF() - c1.greenF()) * u - g) * op;
             b += (c1.blueF() + (c2.blueF() - c1.blueF()) * u - b) * op;
         });
+    } else if (ty == "reflet") {
+        // copie retournée sous le bas de ce qui est visible, de plus en plus transparente
+        const QRect bo = boiteVisible(img);
+        if (bo.isEmpty())
+            return;
+        const int ecart = int(std::lround(val(e, "distance", t) * echelle));
+        const double op = val(e, "opacite", t) / 100;
+        const int lg = std::max(1, int(bo.height() * val(e, "longueur", t) / 100));
+        QImage ref(img.size(), QImage::Format_ARGB32_Premultiplied);
+        ref.fill(Qt::transparent);
+        const int y0 = bo.bottom() + 1 + ecart;
+        for (int y = y0; y < std::min(img.height(), y0 + lg); ++y) {
+            const int ys = bo.bottom() - (y - y0);
+            if (ys < 0 || ys >= img.height())
+                continue;
+            const double f = op * (1 - double(y - y0) / lg);
+            const QRgb *s = reinterpret_cast<const QRgb *>(img.constScanLine(ys));
+            QRgb *dl = reinterpret_cast<QRgb *>(ref.scanLine(y));
+            for (int x = 0; x < img.width(); ++x) {
+                const QRgb c = s[x];
+                if (!qAlpha(c))
+                    continue;
+                dl[x] = qRgba(int(qRed(c) * f), int(qGreen(c) * f), int(qBlue(c) * f), int(qAlpha(c) * f));
+            }
+        }
+        if (const double fl = val(e, "flou", t) * echelle; fl > 0.3)
+            flouter(ref, fl, fl);
+        QPainter p(&img);
+        p.setCompositionMode(QPainter::CompositionMode_DestinationOver);
+        p.drawImage(0, 0, ref);
     } else if (ty == "couleurs") {
         const double l = val(e, "luminosite", t) / 100, c = 1 + val(e, "contraste", t) / 100,
                      s = 1 + val(e, "saturation", t) / 100;

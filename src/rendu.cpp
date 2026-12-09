@@ -253,7 +253,8 @@ QVector<MorceauTexte> morceauxTexte(const Calque &k, double t)
         y += fm.lineSpacing();
     }
     // par lettre : décalage, échelle, rotation, opacité, flou, couleur (toutes les animations additionnées)
-    struct Effet1 { QPointF dp; double sx = 1, sy = 1, rot = 0, op = 1, flou = 0; QColor couleur; double force = 0; };
+    struct Effet1 { QPointF dp; double sx = 1, sy = 1, rot = 0, op = 1, flou = 0; QColor couleur; double force = 0;
+                    double opr = 1, opc = 1; };
     QVector<Effet1> ef(lettres.size());
     for (const AnimTexte &a : k.animations_texte) {
         if (!a.actif)
@@ -282,6 +283,7 @@ QVector<MorceauTexte> morceauxTexte(const Calque &k, double t)
         const QVector<double> rg = rangs(a, n);
         const auto p = a.position.a(t), e = a.echelle.a(t), c = a.couleur.a(t);
         const double rot = a.rotation.a1(t), op = a.opacite.a1(t) / 100.0, fl = a.flou.a1(t), fc = a.force_couleur.a1(t) / 100.0;
+        const double opr = a.opacite_remplir.a1(t) / 100.0, opc = a.opacite_contour.a1(t) / 100.0;
         const QColor coul(std::clamp(int(c.value(0)), 0, 255), std::clamp(int(c.value(1)), 0, 255), std::clamp(int(c.value(2)), 0, 255));
         QVector<double> parts(n);
         for (int u = 0; u < n; ++u)
@@ -306,6 +308,8 @@ QVector<MorceauTexte> morceauxTexte(const Calque &k, double t)
             x.sy *= sy;
             x.rot += rot * v;
             x.op *= 1 + v * (op - 1);
+            x.opr *= 1 + v * (opr - 1);
+            x.opc *= 1 + v * (opc - 1);
             x.flou += fl * v;
             if (fc * v > 0) {
                 x.couleur = coul;
@@ -326,6 +330,8 @@ QVector<MorceauTexte> morceauxTexte(const Calque &k, double t)
         MorceauTexte mo;
         mo.chemin = m.map(lettres[i].chemin);
         mo.opacite = std::clamp(x.op, 0.0, 1.0);
+        mo.opacite_remplir = std::clamp(x.opr, 0.0, 1.0);
+        mo.opacite_contour = std::clamp(x.opc, 0.0, 1.0);
         mo.flou = std::max(0.0, x.flou);
         mo.couleur = k.couleur;
         if (x.force > 0)
@@ -475,9 +481,16 @@ void Rendu::dessinerTexteAnime(QPainter &pt, const Calque &k, double t)
     const double ep = k.contourner ? k.epaisseur.a1(t) : 0;
     const QPen stylo(k.couleur_contour, ep, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
     auto dessiner = [&](QPainter &q, const MorceauTexte &m) {
-        if (ep > 0)
+        const double o = q.opacity();
+        if (ep > 0 && m.opacite_contour > 0.002) {
+            q.setOpacity(o * m.opacite_contour);
             q.strokePath(m.chemin, stylo);
-        q.fillPath(m.chemin, m.couleur);
+        }
+        if (m.opacite_remplir > 0.002) {
+            q.setOpacity(o * m.opacite_remplir);
+            q.fillPath(m.chemin, m.couleur);
+        }
+        q.setOpacity(o);
     };
     const QTransform tr = pt.transform();
     const double ech = std::sqrt(std::abs(tr.determinant()));       // pixels de l'image par pixel du calque
