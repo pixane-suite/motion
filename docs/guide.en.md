@@ -197,6 +197,18 @@ can be animated and wiggle as well.
 **Modulator on a value** (same menu): oscillate, wiggle, constant speed or acceleration on **any value** of the layer,
 effects and text animations included (for example make a glow's strength flicker).
 
+## Copies: the duplicator
+
+In PROPERTIES, **Copies (duplicator)** box, **Duplicate the layer** checkbox: the layer is drawn several times.
+
+- **Layout**: **in a line** (number of copies, x and y gap from one copy to the next), **in a grid** (columns, rows,
+  gap; centred on the layer), **in a circle** (number, radius, first copy's place; each copy can be turned according
+  to its place).
+- From one copy to the next: extra **rotation**, **scale**, **opacity** (negative: paler and paler) and **delay**: each
+  copy replays the layer's animation a little later (cascade, wave, spiral).
+- These values can be animated (stopwatch) and can receive a behaviour (for example make the radius oscillate).
+- The layer's masks and effects apply to all the copies together.
+
 ## Parent
 
 In PROPERTIES, **Parent**: the layer follows the movement, scale and rotation of another one. Example: a moon

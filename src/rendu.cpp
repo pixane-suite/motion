@@ -509,6 +509,55 @@ void Rendu::dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, doub
     }
 }
 
+void Rendu::dessinerCopies(QPainter &pt, const Projet &p, const Composition &c, const Calque &k, double t, double echelle,
+                           int profondeur)
+{
+    const Duplicateur &d = k.copies;
+    const int n = std::min(d.total(), 2000);
+    const auto esp = d.espacement.a(t);
+    const double rayon = d.rayon.a1(t), angle0 = d.angle.a1(t), rot = d.rotation.a1(t), ech = d.echelle.a1(t),
+                 opa = d.opacite.a1(t), delai = d.delai.a1(t);
+    const int col = std::max(1, d.colonnes), lig = std::max(1, d.lignes);
+    for (int j = 0; j < n; ++j) {
+        const int i = d.premiere_dessus ? n - 1 - j : j;    // la première copie dessinée en dernier (dessus)
+        const double ti = t - i * delai;
+        if (!k.actifA(ti) && i > 0)
+            continue;                                       // cascade : la copie n'est pas encore arrivée
+        const double op = std::clamp(1.0 + i * opa / 100.0, 0.0, 1.0);
+        const double s = 1.0 + i * ech / 100.0;
+        if (op <= 0 || s <= 0)
+            continue;
+        QPointF decalage;
+        double r = i * rot;
+        switch (d.disposition) {
+        case DispositionCopies::Ligne:
+            decalage = QPointF(esp.value(0), esp.value(1)) * i;
+            break;
+        case DispositionCopies::Grille:
+            decalage = QPointF((i % col - (col - 1) / 2.0) * esp.value(0), (i / col - (lig - 1) / 2.0) * esp.value(1));
+            break;
+        case DispositionCopies::Cercle: {
+            const double a = angle0 + 360.0 * i / n;
+            decalage = QPointF(std::cos(a * M_PI / 180), std::sin(a * M_PI / 180)) * rayon;
+            if (d.orienter)
+                r += a + 90;
+            break;
+        }
+        }
+        const auto an = k.ancrage.a(ti);
+        QTransform q;
+        q.translate(an.value(0) + decalage.x(), an.value(1) + decalage.y());
+        q.rotate(r);
+        q.scale(s, s);
+        q.translate(-an.value(0), -an.value(1));
+        pt.save();
+        pt.setOpacity(op);
+        pt.setTransform(q * matrice(c, k, ti) * QTransform::fromScale(echelle, echelle));
+        dessinerContenu(pt, p, k, ti, echelle, profondeur);
+        pt.restore();
+    }
+}
+
 QImage Rendu::calque(const Projet &p, const Composition &c, const Calque &k, double t, double echelle, int profondeur)
 {
     const QSize taille(std::max(1, int(std::ceil(c.largeur * echelle))), std::max(1, int(std::ceil(c.hauteur * echelle))));
@@ -518,8 +567,12 @@ QImage Rendu::calque(const Projet &p, const Composition &c, const Calque &k, dou
         QPainter pt(&img);
         pt.setRenderHint(QPainter::SmoothPixmapTransform);
         pt.setRenderHint(QPainter::Antialiasing);
-        pt.setTransform(m);
-        dessinerContenu(pt, p, k, t, echelle, profondeur);
+        if (k.copies.actif)
+            dessinerCopies(pt, p, c, k, t, echelle, profondeur);
+        else {
+            pt.setTransform(m);
+            dessinerContenu(pt, p, k, t, echelle, profondeur);
+        }
     }
     // masques (en coordonnées du calque)
     if (!k.masques.isEmpty()) {

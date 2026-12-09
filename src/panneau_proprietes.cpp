@@ -93,6 +93,7 @@ QString PanneauProprietes::signature() const
                         s += QString::number(pr->valeur.value(0)) + QLatin1Char(';');
     }
     s += QString::number(k->masques.size());
+    s += QStringLiteral("|d%1%2").arg(k->copies.actif).arg(int(k->copies.disposition));
     for (const ValeurNommee &v : valeursNommees(const_cast<Calque &>(*k)))   // comportements (annuler les remet)
         for (const Modulateur &m : v.propriete->modulateurs)
             s += QStringLiteral("|m") + v.chemin + QString::number(int(m.genre)) + QString::number(int(m.forme)) +
@@ -809,6 +810,69 @@ void PanneauProprietes::reconstruire()
                     f->addRow(trm(p.nom), ligneValeur(id, pid, {}, 1, p.min, p.max, p.max - p.min > 50 ? 1 : 0.1, {}));
                 }
             }
+    }
+
+    // ---- duplicateur
+    if (k.genre != Genre::Son && k.genre != Genre::Nul && k.genre != Genre::Ajustement) {
+        groupe(tr("Copies (duplicateur)"), &f);
+        auto *actif = new QCheckBox(tr("Dupliquer le calque"));
+        actif->setChecked(k.copies.actif);
+        actif->setToolTip(tr("Dessine le calque plusieurs fois : en ligne, en grille ou en cercle, avec un décalage et un "
+                             "retard d'une copie à la suivante"));
+        connect(actif, &QCheckBox::toggled, this, [d, id](bool v) {
+            surCalque(d, v ? tr("Dupliquer le calque") : tr("Enlever les copies"), id, [&](Calque &k) { k.copies.actif = v; });
+        });
+        f->addRow(actif);
+        if (k.copies.actif) {
+            const Duplicateur &du = k.copies;
+            auto *dispo = new QComboBox;
+            dispo->addItems({tr("En ligne"), tr("En grille"), tr("En cercle")});
+            dispo->setCurrentIndex(int(du.disposition));
+            connect(dispo, &QComboBox::currentIndexChanged, this, [d, id](int v) {
+                surCalque(d, tr("Disposition des copies"), id, [&](Calque &k) { k.copies.disposition = DispositionCopies(v); });
+            });
+            f->addRow(tr("Disposition"), dispo);
+            auto entier = [this, d, id, &f](const QString &nom, int min, int max, int valeur, int Duplicateur::*champ) {
+                auto *s = new QSpinBox;
+                s->setRange(min, max);
+                s->setValue(valeur);
+                s->setKeyboardTracking(false);
+                connect(s, &QSpinBox::valueChanged, this, [d, id, champ, nom](int v) {
+                    surCalque(d, tr("Nombre de copies"), id, [&](Calque &k) { k.copies.*champ = v; },
+                              QStringLiteral("copies-") + nom);
+                });
+                f->addRow(nom, s);
+            };
+            if (du.disposition == DispositionCopies::Grille) {
+                entier(tr("Colonnes"), 1, 100, du.colonnes, &Duplicateur::colonnes);
+                entier(tr("Lignes"), 1, 100, du.lignes, &Duplicateur::lignes);
+            } else {
+                entier(tr("Copies"), 1, 1000, du.nombre, &Duplicateur::nombre);
+            }
+            if (du.disposition == DispositionCopies::Cercle) {
+                auto *orienter = new QCheckBox(tr("Tourner chaque copie selon sa place"));
+                orienter->setChecked(du.orienter);
+                connect(orienter, &QCheckBox::toggled, this, [d, id](bool v) {
+                    surCalque(d, tr("Orienter les copies"), id, [&](Calque &k) { k.copies.orienter = v; });
+                });
+                f->addRow(orienter);
+                f->addRow(nomPropriete("copies_rayon"), ligneValeur(id, "copies_rayon", {}, 1, 0, 100000, 1, QStringLiteral(" px")));
+                f->addRow(nomPropriete("copies_angle"), ligneValeur(id, "copies_angle", {}, 1, -100000, 100000, 1, QStringLiteral(" °")));
+            } else {
+                f->addRow(nomPropriete("copies_espacement"),
+                          ligneValeur(id, "copies_espacement", {}, 2, -100000, 100000, 1, QStringLiteral(" px")));
+            }
+            f->addRow(nomPropriete("copies_rotation"), ligneValeur(id, "copies_rotation", {}, 1, -100000, 100000, 1, QStringLiteral(" °")));
+            f->addRow(nomPropriete("copies_echelle"), ligneValeur(id, "copies_echelle", {}, 1, -100, 1000, 1, QStringLiteral(" %")));
+            f->addRow(nomPropriete("copies_opacite"), ligneValeur(id, "copies_opacite", {}, 1, -100, 0, 1, QStringLiteral(" %")));
+            f->addRow(nomPropriete("copies_delai"), ligneValeur(id, "copies_delai", {}, 1, -60, 60, 0.01, QStringLiteral(" s")));
+            auto *dessus = new QCheckBox(tr("La première copie par-dessus"));
+            dessus->setChecked(du.premiere_dessus);
+            connect(dessus, &QCheckBox::toggled, this, [d, id](bool v) {
+                surCalque(d, tr("Ordre des copies"), id, [&](Calque &k) { k.copies.premiere_dessus = v; });
+            });
+            f->addRow(dessus);
+        }
     }
 
     // ---- comportements : un groupe par modulateur

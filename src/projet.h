@@ -2,6 +2,7 @@
 // Tout est en valeurs (copiables) : l'historique Annuler garde des copies du projet entier.
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <QColor>
 #include <QJsonObject>
@@ -133,6 +134,30 @@ struct AnimTexte {
     Propriete *propriete(const QString &id);
 };
 
+// Duplicateur : le calque dessiné plusieurs fois (en ligne, en grille, en cercle), avec un décalage d'une copie à la
+// suivante (rotation, échelle, opacité) et un retard (cascade : chaque copie refait l'animation un peu plus tard).
+enum class DispositionCopies { Ligne, Grille, Cercle };
+
+struct Duplicateur {
+    bool actif = false;
+    DispositionCopies disposition = DispositionCopies::Ligne;
+    int nombre = 5;                     // ligne, cercle
+    int colonnes = 4, lignes = 3;       // grille
+    bool orienter = true;               // cercle : chaque copie tournée selon sa place
+    bool premiere_dessus = true;        // la première copie par-dessus les autres
+    Propriete espacement{QStringLiteral("copies_espacement"), {150, 0}};  // ligne : pas ; grille : écart (x, y)
+    Propriete rayon{QStringLiteral("copies_rayon"), {300}};
+    Propriete angle{QStringLiteral("copies_angle"), {-90}};             // cercle : place de la première copie
+    Propriete rotation{QStringLiteral("copies_rotation"), {0}};         // degrés en plus à chaque copie
+    Propriete echelle{QStringLiteral("copies_echelle"), {0}};           // % en plus à chaque copie
+    Propriete opacite{QStringLiteral("copies_opacite"), {0}};           // % en plus (négatif : de plus en plus pâle)
+    Propriete delai{QStringLiteral("copies_delai"), {0}};               // secondes de retard à chaque copie
+
+    int total() const { return disposition == DispositionCopies::Grille ? std::max(1, colonnes) * std::max(1, lignes)
+                                                                         : std::max(1, nombre); }
+    QVector<Propriete *> proprietes();
+};
+
 struct Calque {
     QString id;
     QString nom;
@@ -188,6 +213,7 @@ struct Calque {
     QVector<Masque> masques;
     QVector<Effet> effets;
     QVector<AnimTexte> animations_texte;   // calque de texte
+    Duplicateur copies;
 
     // toutes les propriétés animables du calque (transformation, puis contenu)
     QVector<Propriete *> proprietes();

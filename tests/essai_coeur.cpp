@@ -575,6 +575,106 @@ int main(int argc, char **argv)
         }
     }
 
+    // ---- duplicateur
+    {
+        Composition cd;
+        cd.id = "copies";
+        cd.nom = "Copies";
+        cd.largeur = 400;
+        cd.hauteur = 300;
+        cd.duree = 3;
+        cd.fond = Qt::transparent;
+        Calque k = nouveauCalque(Genre::Forme, cd);
+        k.id = QStringLiteral("carre");
+        k.taille_forme.valeur = {20, 20};
+        k.position.valeur = {50, 150};
+        k.couleur = Qt::white;
+        k.copies.actif = true;
+        k.copies.nombre = 3;
+        k.copies.espacement.valeur = {100, 0};
+        auto rendre = [&](const Calque &kk, double t) {
+            Projet pc;
+            cd.calques = {kk};
+            pc.compositions = {cd};
+            pc.active = cd.id;
+            Rendu rc;
+            return rc.image(pc, pc.compositions[0], t);
+        };
+        auto plein = [](const QImage &i, int x, int y) { return qAlpha(i.pixel(x, y)) > 200; };
+        QImage im = rendre(k, 1);
+        verifier(plein(im, 50, 150) && plein(im, 150, 150) && plein(im, 250, 150) && !plein(im, 350, 150),
+                 "copies en ligne : 3 copies, écartées de 100 px");
+        k.copies.disposition = DispositionCopies::Grille;
+        k.copies.colonnes = 3;
+        k.copies.lignes = 2;
+        k.copies.espacement.valeur = {100, 100};
+        k.position.valeur = {200, 150};
+        im = rendre(k, 1);
+        verifier(plein(im, 100, 100) && plein(im, 300, 200) && plein(im, 200, 100) && !plein(im, 200, 150),
+                 "copies en grille : 3 × 2, centrées sur le calque");
+        k.copies.disposition = DispositionCopies::Cercle;
+        k.copies.nombre = 4;
+        k.copies.rayon.valeur = {100};
+        im = rendre(k, 1);
+        verifier(plein(im, 200, 50) && plein(im, 300, 150) && plein(im, 200, 250) && plein(im, 100, 150) &&
+                     !plein(im, 200, 150),
+                 "copies en cercle : 4 copies sur un rayon de 100 px");
+        // cascade : la copie 1 refait le mouvement 0,5 s plus tard
+        k.copies.disposition = DispositionCopies::Ligne;
+        k.copies.nombre = 2;
+        k.copies.espacement.valeur = {0, 100};
+        k.position.valeur = {50, 100};
+        k.position.ajouterCle(0, {50, 100});
+        k.position.ajouterCle(2, {350, 100});
+        k.copies.delai.valeur = {0.5};
+        im = rendre(k, 1.5);
+        verifier(plein(im, 275, 100) && plein(im, 200, 200), "cascade : chaque copie en retard sur la précédente");
+        k.copies.opacite.valeur = {-50};
+        im = rendre(k, 1.5);
+        verifier(qAlpha(im.pixel(200, 200)) > 100 && qAlpha(im.pixel(200, 200)) < 160, "copies de plus en plus pâles");
+        Projet pc;
+        cd.calques = {k};
+        pc.compositions = {cd};
+        pc.active = cd.id;
+        const Projet relu = Projet::depuisJson(pc.versJson());
+        verifier(QJsonDocument(relu.versJson()).toJson() == QJsonDocument(pc.versJson()).toJson() &&
+                     relu.compositions[0].calques[0].copies.actif,
+                 "duplicateur gardé dans le projet");
+        {   // planche pour les yeux et projet pour les captures : étoiles en cercle qui tournent en cascade
+            Calque e = nouveauCalque(Genre::Forme, cd);
+            e.id = QStringLiteral("carre");
+            e.forme = GenreForme::Etoile;
+            e.taille_forme.valeur = {50, 50};
+            e.position.valeur = {200, 150};
+            e.copies.actif = true;
+            e.copies.disposition = DispositionCopies::Cercle;
+            e.copies.nombre = 12;
+            e.copies.rayon.valeur = {110};
+            e.copies.echelle.valeur = {-5};
+            e.copies.delai.valeur = {0.08};
+            e.echelle.ajouterCle(0, {0, 0});
+            e.echelle.ajouterCle(0.6, {100, 100});
+            for (const auto &[chemin, m] : comportement(7, 0))
+                if (Propriete *q = e.propriete(chemin))
+                    q->modulateurs.append(m);
+            Projet pe;
+            cd.calques = {e};
+            pe.compositions = {cd};
+            pe.active = cd.id;
+            Rendu re;
+            QImage planche(1600, 300, QImage::Format_ARGB32_Premultiplied);
+            planche.fill(QColor(20, 24, 33));
+            QPainter q(&planche);
+            for (int i = 0; i < 4; ++i)
+                q.drawImage(i * 400, 0, re.image(pe, pe.compositions[0], 0.3 + i * 0.4));
+            q.end();
+            planche.save(sortie + "/copies_planche.png");
+            QFile fo(sortie + "/copies.pixmot");
+            if (fo.open(QIODevice::WriteOnly))
+                fo.write(QJsonDocument(pe.versJson()).toJson());
+        }
+    }
+
     // ---- enregistrer / relire
     const QByteArray j = QJsonDocument(pr.versJson()).toJson();
     const Projet relu = Projet::depuisJson(QJsonDocument::fromJson(j).object());

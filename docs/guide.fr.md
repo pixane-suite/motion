@@ -209,6 +209,18 @@ clés : on peut animer une position et la faire trembler en plus.
 **n'importe quelle valeur** du calque, effets et animations du texte compris (par exemple faire trembler la force d'une
 lueur, ou faire tourner le décalage d'une animation du texte).
 
+## Copies : le duplicateur
+
+Dans PROPRIÉTÉS, cadre **Copies (duplicateur)**, case **Dupliquer le calque** : le calque est dessiné plusieurs fois.
+
+- **Disposition** : **en ligne** (nombre de copies, écart en x et y d'une copie à la suivante), **en grille**
+  (colonnes, lignes, écart ; centrée sur le calque), **en cercle** (nombre, rayon, place de la première copie ; chaque
+  copie peut être tournée selon sa place).
+- D'une copie à la suivante : **rotation**, **échelle**, **opacité** en plus (négative : de plus en plus pâle) et
+  **retard** : chaque copie refait l'animation du calque un peu plus tard (cascade, vague, spirale).
+- Ces valeurs s'animent (chronomètre) et peuvent recevoir un comportement (par exemple faire osciller le rayon).
+- Les masques et les effets du calque s'appliquent à l'ensemble des copies.
+
 ## Parent
 
 Dans PROPRIÉTÉS, **Parent** : le calque suit les déplacements, l'échelle et la rotation d'un autre. Exemple : une

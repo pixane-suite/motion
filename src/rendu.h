@@ -36,6 +36,8 @@ public:
 
 private:
     QImage calque(const Projet &p, const Composition &c, const Calque &k, double t, double echelle, int profondeur);
+    void dessinerCopies(QPainter &pt, const Projet &p, const Composition &c, const Calque &k, double t, double echelle,
+                        int profondeur);
     void dessinerTexteAnime(QPainter &pt, const Calque &k, double t);
     void dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, double t, double echelle, int profondeur);
     QImage source(const QString &fichier);

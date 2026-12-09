@@ -257,6 +257,19 @@ QVector<Propriete *> Calque::proprietes()
         if (remappage)
             l << &temps;
     }
+    if (copies.actif)
+        l << copies.proprietes();
+    return l;
+}
+
+QVector<Propriete *> Duplicateur::proprietes()
+{
+    QVector<Propriete *> l;
+    if (disposition == DispositionCopies::Cercle)
+        l << &rayon << &angle;
+    else
+        l << &espacement;
+    l << &rotation << &echelle << &opacite << &delai;
     return l;
 }
 
@@ -388,6 +401,10 @@ QString nomPropriete(const QString &id)
         {"interlettre", N_("Espace entre les lettres")}, {"taille_forme", N_("Taille")}, {"arrondi", N_("Coins arrondis")},
         {"creux", N_("Creux de l'étoile")}, {"epaisseur", N_("Épaisseur du contour")}, {"debut_trace", N_("Début du tracé")},
         {"fin_trace", N_("Fin du tracé")}, {"volume", N_("Volume")}, {"temps", N_("Temps de la source")},
+        {"copies_espacement", N_("Écart entre les copies")}, {"copies_rayon", N_("Rayon du cercle")},
+        {"copies_angle", N_("Place de la première copie")}, {"copies_rotation", N_("Rotation à chaque copie")},
+        {"copies_echelle", N_("Échelle à chaque copie")}, {"copies_opacite", N_("Opacité à chaque copie")},
+        {"copies_delai", N_("Retard à chaque copie")},
     };
     const auto i = noms.constFind(id);
     return i == noms.constEnd() ? id : tr(i.value());
@@ -564,7 +581,7 @@ AnimTexte preregTexte(int n, bool entree, double t0, double duree, double taille
 
 int dimensions(const QString &id)
 {
-    static const QStringList deux = {"ancrage", "position", "echelle", "taille_forme"};
+    static const QStringList deux = {"ancrage", "position", "echelle", "taille_forme", "copies_espacement"};
     return deux.contains(id) ? 2 : 1;
 }
 
@@ -755,6 +772,15 @@ QJsonObject calqueJson(const Calque &k)
     if (k.solo) o["solo"] = true;
     if (k.verrou) o["verrou"] = true;
     if (k.flou_mouvement) o["flou_mouvement"] = true;
+    if (k.copies.actif) {
+        Duplicateur &d = const_cast<Duplicateur &>(k.copies);
+        QJsonObject x{{"disposition", QStringList{"ligne", "grille", "cercle"}.value(int(d.disposition))},
+                      {"nombre", d.nombre}, {"colonnes", d.colonnes}, {"lignes", d.lignes}, {"orienter", d.orienter},
+                      {"premiere_dessus", d.premiere_dessus}};
+        for (Propriete *q : {&d.espacement, &d.rayon, &d.angle, &d.rotation, &d.echelle, &d.opacite, &d.delai})
+            x[q->id.mid(7)] = prop(*q);
+        o["copies"] = x;
+    }
     if (k.fusion != Fusion::Normal) o["fusion"] = FUSIONS[int(k.fusion)];
     if (k.cache != Cache::Aucun) o["cache"] = CACHES[int(k.cache)];
     QJsonObject t;
@@ -846,6 +872,19 @@ Calque calqueDepuis(const QJsonObject &o)
     k.solo = o["solo"].toBool();
     k.verrou = o["verrou"].toBool();
     k.flou_mouvement = o["flou_mouvement"].toBool();
+    if (o.contains("copies")) {
+        const QJsonObject x = o["copies"].toObject();
+        Duplicateur &d = k.copies;
+        d.actif = true;
+        d.disposition = DispositionCopies(std::max(0, int(QStringList{"ligne", "grille", "cercle"}.indexOf(x["disposition"].toString()))));
+        d.nombre = std::clamp(x["nombre"].toInt(5), 1, 1000);
+        d.colonnes = std::clamp(x["colonnes"].toInt(4), 1, 100);
+        d.lignes = std::clamp(x["lignes"].toInt(3), 1, 100);
+        d.orienter = x["orienter"].toBool(true);
+        d.premiere_dessus = x["premiere_dessus"].toBool(true);
+        for (Propriete *q : {&d.espacement, &d.rayon, &d.angle, &d.rotation, &d.echelle, &d.opacite, &d.delai})
+            prop(*q, x[q->id.mid(7)]);
+    }
     k.fusion = Fusion(std::max(0, int(FUSIONS.indexOf(o["fusion"].toString("normal")))));
     k.cache = Cache(std::max(0, int(CACHES.indexOf(o["cache"].toString("aucun")))));
     k.etiquette = QColor(o["etiquette"].toString("#f06a2a"));
