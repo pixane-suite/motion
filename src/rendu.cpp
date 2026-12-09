@@ -1,4 +1,5 @@
 #include "rendu.h"
+#include "detourage_ia.h"
 #include "marionnette.h"
 
 #include "effets.h"
@@ -839,7 +840,10 @@ void Rendu::dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, doub
         break;
     case Genre::Video:
         {
-            const QImage f = video ? video(k.fichier, k.tempsSource(t)) : m_videos.image(k.fichier, k.tempsSource(t));
+            const double ts = k.tempsSource(t);
+            QImage f = video ? video(k.fichier, ts) : m_videos.image(k.fichier, ts);
+            if (!f.isNull() && !k.masque_ia.isEmpty())
+                appliquerDetourageIA(f, k, t, ts);        // rotoscopie par l'IA : le reste devient transparent
             if (!f.isNull())
                 pt.drawImage(QRectF(0, 0, k.largeur, k.hauteur), f);
         }

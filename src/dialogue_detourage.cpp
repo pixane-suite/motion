@@ -1,0 +1,210 @@
+#include "dialogue_detourage.h"
+
+#include "detourage_ia.h"
+#include "document.h"
+#include "dossiers.h"
+#include "journal_bord.h"
+#include "theme.h"
+
+#include <QCheckBox>
+#include <QCryptographicHash>
+#include <QDialogButtonBox>
+#include <QDir>
+#include <QFileInfo>
+#include <QLabel>
+#include <QMessageBox>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QProcess>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QVBoxLayout>
+
+using namespace motion;
+
+// image de la vidéo, sur laquelle on trace un cadre à la souris (fractions de l'image)
+class CadreSurImage : public QWidget
+{
+public:
+    explicit CadreSurImage(const QImage &img) : m_image(img) { setMinimumSize(560, 315); setCursor(Qt::CrossCursor); }
+    QRectF cadre() const { return m_cadre.normalized(); }
+    void setCadre(const QRectF &r) { m_cadre = r; update(); }
+
+protected:
+    QRectF zone() const
+    {
+        if (m_image.isNull())
+            return rect();
+        const QSizeF s = QSizeF(m_image.size()).scaled(size(), Qt::KeepAspectRatio);
+        return QRectF((width() - s.width()) / 2, (height() - s.height()) / 2, s.width(), s.height());
+    }
+    QPointF fraction(const QPointF &p) const
+    {
+        const QRectF z = zone();
+        return {std::clamp((p.x() - z.x()) / z.width(), 0.0, 1.0), std::clamp((p.y() - z.y()) / z.height(), 0.0, 1.0)};
+    }
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.fillRect(rect(), QColor(theme::courantes().canevas));
+        const QRectF z = zone();
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        p.drawImage(z, m_image);
+        const QRectF c = cadre();
+        if (c.width() > 0 && c.height() > 0) {
+            const QRectF e(z.x() + c.x() * z.width(), z.y() + c.y() * z.height(), c.width() * z.width(), c.height() * z.height());
+            QPainterPath dehors;
+            dehors.addRect(z);
+            QPainterPath dedans;
+            dedans.addRect(e);
+            p.fillPath(dehors.subtracted(dedans), QColor(0, 0, 0, 110));
+            p.setPen(QPen(QColor(theme::courantes().accent), 2));
+            p.drawRect(e);
+        }
+    }
+    void mousePressEvent(QMouseEvent *e) override
+    {
+        m_depart = fraction(e->position());
+        m_cadre = QRectF(m_depart, m_depart);
+        update();
+    }
+    void mouseMoveEvent(QMouseEvent *e) override
+    {
+        if (e->buttons() & Qt::LeftButton) {
+            m_cadre = QRectF(m_depart, fraction(e->position()));
+            update();
+        }
+    }
+
+private:
+    QImage m_image;
+    QRectF m_cadre;
+    QPointF m_depart;
+};
+
+DialogueDetourage::DialogueDetourage(Document *doc, const QString &idVideo, QWidget *parent)
+    : QDialog(parent), m_doc(doc), m_calque(idVideo)
+{
+    setWindowTitle(tr("Détourer un élément de la vidéo (IA)"));
+    const Composition *c = doc->comp();
+    const Calque *k = c ? c->calque(idVideo) : nullptr;
+    if (!k)
+        return;
+    m_fichier = k->fichier;
+    const double t = std::clamp(doc->temps(), k->entree, k->sortie);
+    m_seconde = k->tempsSource(t);
+    m_debut = std::min(k->tempsSource(k->entree), k->tempsSource(k->sortie));
+    m_fin = std::max(k->tempsSource(k->entree), k->tempsSource(k->sortie));
+    auto *v = new QVBoxLayout(this);
+    auto *aide = new QLabel(tr("Tracez un cadre autour de l'élément à garder (une personne, un objet…), sur cette image. "
+                               "L'IA le retrouve ensuite dans toutes les images du calque : le reste devient transparent."));
+    aide->setWordWrap(true);
+    v->addWidget(aide);
+    m_vue = new CadreSurImage(doc->rendu.imageVideo(m_fichier, m_seconde));
+    v->addWidget(m_vue, 1);
+    m_inverse = new QCheckBox(tr("Enlever l'élément (garder le reste)"));
+    v->addWidget(m_inverse);
+    m_etat = new QLabel;
+    m_etat->setWordWrap(true);
+    m_etat->setObjectName("discret");
+    v->addWidget(m_etat);
+    m_barre = new QProgressBar;
+    m_barre->setRange(0, 100);
+    m_barre->hide();
+    v->addWidget(m_barre);
+    auto *bb = new QDialogButtonBox;
+    m_bouton = bb->addButton(tr("Détourer"), QDialogButtonBox::AcceptRole);
+    bb->addButton(QDialogButtonBox::Cancel);
+    connect(m_bouton, &QPushButton::clicked, this, &DialogueDetourage::lancer);
+    connect(bb, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    v->addWidget(bb);
+    m_etat->setText(tr("Durée suivie : %1 s (tout le calque).").arg(m_fin - m_debut, 0, 'f', 1));
+    resize(860, 620);
+    if (const QString cadre = qEnvironmentVariable("PIXANE_ESSAI_CADRE"); !cadre.isEmpty()) {   // essais : x,y,l,h
+        const QStringList n = cadre.split(QLatin1Char(','));
+        if (n.size() == 4)
+            m_vue->setCadre(QRectF(n[0].toDouble(), n[1].toDouble(), n[2].toDouble(), n[3].toDouble()));
+    }
+}
+
+DialogueDetourage::~DialogueDetourage()
+{
+    if (m_processus && m_processus->state() != QProcess::NotRunning) {
+        m_processus->kill();
+        m_processus->waitForFinished(3000);
+    }
+}
+
+void DialogueDetourage::lancer()
+{
+    const QRectF r = m_vue->cadre();
+    if (r.width() < 0.01 || r.height() < 0.01) {
+        m_etat->setText(tr("Tracez d'abord un cadre autour de l'élément, à la souris."));
+        return;
+    }
+    const QString programme = programmeIA();
+    if (programme.isEmpty()) {
+        QMessageBox::information(this, windowTitle(),
+                                 tr("Le détourage utilise le moteur IA de la Suite Pixane, installé avec Pixane Video "
+                                    "(programme « pixane-ia »). Installez Pixane Video, puis recommencez."));
+        return;
+    }
+    if (const QStringList manque = modelesSuiviManquants(); !manque.isEmpty()) {
+        QMessageBox::information(this, windowTitle(),
+                                 tr("Il manque les modèles « Suivre un élément » de l'IA (%1). Dans Pixane Video, faites "
+                                    "une fois « Suivre l'élément qui bouge » : ils sont alors téléchargés pour toute la Suite.")
+                                     .arg(manque.join(QStringLiteral(", "))));
+        return;
+    }
+    // un fichier par demande (même vidéo, même cadre, même durée : déjà calculé, relu aussitôt)
+    const QString cle = QStringLiteral("%1|%2|%3|%4|%5,%6,%7,%8").arg(QFileInfo(m_fichier).absoluteFilePath()).arg(m_debut).arg(m_fin)
+                            .arg(m_seconde).arg(r.left()).arg(r.top()).arg(r.right()).arg(r.bottom());
+    const QString nom = QString::fromLatin1(QCryptographicHash::hash(cle.toUtf8(), QCryptographicHash::Sha1).toHex().left(16));
+    m_sortie = QDir(dossiers::travail(QStringLiteral("detourage"))).filePath(nom + QStringLiteral(".masques"));
+    m_processus = new QProcess(this);
+    m_processus->setWorkingDirectory(QFileInfo(programme).absolutePath());
+    m_processus->setProcessChannelMode(QProcess::MergedChannels);
+    connect(m_processus, &QProcess::readyRead, this, [this] {
+        while (m_processus->canReadLine()) {
+            const QString l = QString::fromUtf8(m_processus->readLine()).trimmed();
+            if (l.startsWith(QLatin1String("progression ")))
+                m_barre->setValue(l.mid(12).toInt());
+        }
+    });
+    connect(m_processus, &QProcess::finished, this, [this](int code) { fini(code); });
+    const QStringList args = {QStringLiteral("suivre"), QDir::toNativeSeparators(m_fichier), dossierModelesIA(),
+                              QDir::toNativeSeparators(m_sortie), QString::number(m_debut, 'f', 4), QString::number(m_fin, 'f', 4),
+                              QString::number(m_seconde, 'f', 4),
+                              QStringLiteral("%1,%2,%3,%4").arg(r.left(), 0, 'f', 5).arg(r.top(), 0, 'f', 5).arg(r.right(), 0, 'f', 5).arg(r.bottom(), 0, 'f', 5)};
+    JB_INFO("détourage IA : %s %s", qUtf8Printable(programme), qUtf8Printable(args.join(QLatin1Char(' '))));
+    m_bouton->setEnabled(false);
+    m_vue->setEnabled(false);
+    m_barre->setValue(0);
+    m_barre->show();
+    m_etat->setText(tr("L'IA suit l'élément image par image… (la carte graphique est utilisée si possible)"));
+    m_processus->start(programme, args);
+}
+
+void DialogueDetourage::fini(int code)
+{
+    m_barre->hide();
+    m_bouton->setEnabled(true);
+    m_vue->setEnabled(true);
+    FichierMasques f;
+    if (code != 0 || !f.ouvrir(m_sortie)) {
+        const QString sortie = QString::fromUtf8(m_processus->readAll()).trimmed();
+        JB_ERREUR("détourage IA en échec (code %d) : %s", code, qUtf8Printable(sortie));
+        m_etat->setText(tr("Le détourage n'a pas abouti (code %1). %2").arg(code).arg(sortie.right(200)));
+        return;
+    }
+    const QString id = m_calque, sortie = m_sortie;
+    const bool inverse = m_inverse->isChecked();
+    m_doc->modifier(tr("Détourer (IA)"), [&](Projet &p) {
+        Composition *c = p.composition(p.active);
+        if (const int i = c ? c->indice(id) : -1; i >= 0) {
+            c->calques[i].masque_ia = sortie;
+            c->calques[i].masque_ia_inverse = inverse;
+        }
+    });
+    accept();
+}

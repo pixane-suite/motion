@@ -545,6 +545,21 @@ In PROPERTIES, **Parent**: the layer follows the movement, scale and rotation of
 turning around a planet, or a **null object** that moves several layers at once. The parent's name is shown next to
 the layer in the timeline (↳).
 
+## Cut out an object from the video (AI)
+
+To keep a person or an object from a video without a green screen (rotoscoping):
+
+1. Choose the video layer and put the playhead on a frame where the object is clearly visible.
+2. **Animation > Cut out an object from the video (AI)…** (or the **Cut out an object…** button in PROPERTIES).
+3. Draw a **box** around the object, then **Cut out**: the AI finds it in every frame of the layer; the rest becomes
+   transparent. "Remove the object" does the opposite (the object disappears, the rest is kept).
+4. In PROPERTIES, **Cut-out (AI)** group: **expand / shrink** the edge, **feather** it (animatable settings), invert,
+   redo with another box, or remove.
+
+The work is done by the **Pixane Suite AI engine**, installed with **Pixane Video** (Meta's SAM 2.1 model, Apache 2.0
+licence, on the graphics card when possible). The models are downloaded once for the whole Suite, by "Track the
+moving object" in Pixane Video. The result is kept in the work folder: redoing the same cut-out is instant.
+
 ## Track motion in the video
 
 To put a title on a building in an aerial shot, or make an arrow follow a car:

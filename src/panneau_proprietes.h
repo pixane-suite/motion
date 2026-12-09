@@ -20,6 +20,9 @@ class PanneauProprietes : public QScrollArea
 public:
     explicit PanneauProprietes(Document *doc, QWidget *parent = nullptr);
 
+signals:
+    void detourageDemande(const QString &idCalque);
+
 private:
     void reconstruire();
     void groupeModulateur(const QString &id, const QString &chemin, const QString &nomValeur, int i,

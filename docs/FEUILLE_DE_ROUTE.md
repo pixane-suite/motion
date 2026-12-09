@@ -177,6 +177,7 @@ Ce qui manquait encore (le reste est déjà dans les étapes 3 à 5) :
 - [x] **Rendu en ligne de commande** (sans fenêtre, pour automatiser)
 - [x] Export en **suite TIFF / OpenEXR** (EXR 16 bits demi et 32 bits, linéaire, ZIP ; TIFF LZW)
 - [x] **Lumières 3D et ombres** : ponctuelle, projecteur, parallèle, ambiante ; ombres portées, brillance (10/12/2026)
+- [x] **Rotoscopie / détourage par l'IA** (SAM 2.1 par le moteur IA de la Suite, installé avec Pixane Video) (10/12/2026)
 - [ ] Couleurs en **32 bits flottant** (dégradés sans marches, lueurs fortes, EXR)
 
 ## Idées notées en passant

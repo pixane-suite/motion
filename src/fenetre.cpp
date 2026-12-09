@@ -17,6 +17,7 @@
 #include "particules.h"
 #include "modeles.h"
 #include "cles.h"
+#include "dialogue_detourage.h"
 #include "langue.h"
 #include "dossiers.h"
 #include "rythme.h"
@@ -232,6 +233,7 @@ void Fenetre::creerPanneaux()
     });
     dock(tr("PROJET"), "projet", m_liste, Qt::LeftDockWidgetArea);
     m_props = new PanneauProprietes(m_doc);
+    connect(m_props, &PanneauProprietes::detourageDemande, this, &Fenetre::detourer);
     m_props->setMinimumWidth(fontMetrics().horizontalAdvance(QLatin1Char('M')) * 26);
     dock(tr("PROPRIÉTÉS"), "proprietes", m_props, Qt::RightDockWidgetArea);
     m_ligne = new LigneTemps(m_doc);
@@ -656,6 +658,7 @@ void Fenetre::creerMenus()
 
     QMenu *anim = menuBar()->addMenu(tr("A&nimation"));
     action(anim, tr("Image clé ici (propriétés animées du calque)"), QKeySequence(QStringLiteral("K")), [this] { ajouterCleIci(); });
+    action(anim, tr("Détourer un élément de la vidéo (IA)…"), {}, [this] { detourer(m_doc->choisi()); });
     action(anim, tr("Suivre un mouvement de la vidéo…"), {}, [this] {
         const Calque *k = m_doc->calqueChoisi();
         if (!k || k->genre != Genre::Video) {
@@ -1434,6 +1437,19 @@ void Fenetre::allerCle(int sens)
             if (l[i] < t - eps)
                 return m_doc->allerA(l[i]);
     }
+}
+
+// détourage par l'IA d'un calque vidéo
+void Fenetre::detourer(const QString &idCalque)
+{
+    const Composition *c = m_doc->comp();
+    const Calque *k = c ? c->calque(idCalque) : nullptr;
+    if (!k || k->genre != Genre::Video) {
+        QMessageBox::information(this, tr("Détourer un élément de la vidéo (IA)"),
+                                 tr("Choisissez d'abord un calque vidéo, et placez la tête de lecture sur une image où l'élément se voit bien."));
+        return;
+    }
+    DialogueDetourage(m_doc, idCalque, this).exec();
 }
 
 void Fenetre::dupliquerCalque()

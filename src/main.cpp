@@ -7,6 +7,7 @@
 #include "dialogue_export.h"
 #include "fenetre.h"
 #include "ligne_temps.h"
+#include "dialogue_detourage.h"
 #include "visionneuse.h"
 #include "dialogue_suivi.h"
 #include "vue_schema.h"
@@ -133,6 +134,11 @@ int main(int argc, char *argv[])
                     lt->setSeulementAnimees(true);
             if (const QString imp = qEnvironmentVariable("PIXANE_IMPORTER"); !imp.isEmpty())
                 f->importerFichiers({imp});
+            if (const QString dt = qEnvironmentVariable("PIXANE_DETOURER"); !dt.isEmpty()) {   // fenêtre du détourage (image)
+                auto *dd = new DialogueDetourage(f->document(), f->document()->choisi(), f);
+                dd->show();
+                QTimer::singleShot(800, dd, [dd, dt] { dd->grab().save(dt); });
+            }
             if (const int s = qEnvironmentVariableIntValue("PIXANE_LIRE"); s > 0) {   // lecture pendant s secondes
                 f->lireOuPause();
                 QTimer::singleShot(1000 * s, f, [f] { f->lireOuPause(); });

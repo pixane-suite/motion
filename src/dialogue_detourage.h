@@ -1,0 +1,36 @@
+// Fenêtre « Détourer un élément de la vidéo (IA) » : un cadre tracé autour de l'élément sur l'image courante, puis le
+// moteur IA de la Suite le suit sur toute la durée du calque ; le résultat devient la transparence du calque vidéo.
+#pragma once
+
+#include <QDialog>
+#include <QImage>
+
+class Document;
+class QLabel;
+class QProcess;
+class QProgressBar;
+class QPushButton;
+class QCheckBox;
+class CadreSurImage;
+
+class DialogueDetourage : public QDialog
+{
+    Q_OBJECT
+public:
+    DialogueDetourage(Document *doc, const QString &idVideo, QWidget *parent = nullptr);
+    ~DialogueDetourage() override;
+
+private:
+    void lancer();
+    void fini(int code);
+
+    Document *m_doc;
+    QString m_calque, m_fichier, m_sortie;
+    double m_seconde = 0, m_debut = 0, m_fin = 0;
+    CadreSurImage *m_vue = nullptr;
+    QCheckBox *m_inverse = nullptr;
+    QLabel *m_etat = nullptr;
+    QProgressBar *m_barre = nullptr;
+    QPushButton *m_bouton = nullptr;
+    QProcess *m_processus = nullptr;
+};

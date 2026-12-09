@@ -106,6 +106,7 @@ QString PanneauProprietes::signature() const
     s += QStringLiteral("|d%1%2").arg(k->copies.actif).arg(int(k->copies.disposition));
     s += QStringLiteral("|f%1%2%3").arg(k->degrade_remplir).arg(k->degrade_contour).arg(k->contour_ext);
     s += QStringLiteral("|3%1%2%3").arg(k->trois_d).arg(k->profondeur_champ).arg(k->police_variable);
+    s += QStringLiteral("|ia%1%2").arg(k->masque_ia).arg(k->masque_ia_inverse);
     s += QStringLiteral("|l%1%2%3%4%5").arg(int(k->lumiere)).arg(k->ombres).arg(k->recoit_lumiere).arg(k->projette_ombres).arg(k->recoit_ombres);
     if (k->genre == Genre::Lumiere)
         s += k->couleur.name();
@@ -880,6 +881,34 @@ void PanneauProprietes::reconstruire()
         if (!f || k.genre == Genre::Ajustement)
             groupe(tr("Calque"), &f);
         f->addRow(nomPropriete("opacite"), ligneValeur(id, "opacite", {}, 1, 0, 100, 1, QStringLiteral(" %")));
+    }
+
+    // ---- détourage par l'IA (vidéo)
+    if (k.genre == Genre::Video) {
+        groupe(tr("Détourage (IA)"), &f);
+        if (k.masque_ia.isEmpty()) {
+            auto *b = new QPushButton(tr("Détourer un élément…"));
+            b->setToolTip(tr("Tracez un cadre autour d'une personne ou d'un objet : l'IA le suit dans toute la vidéo et le reste devient transparent"));
+            connect(b, &QPushButton::clicked, this, [this, id] { emit detourageDemande(id); });
+            f->addRow(b);
+        } else {
+            auto *inv = new QCheckBox(tr("Enlever l'élément (garder le reste)"));
+            inv->setChecked(k.masque_ia_inverse);
+            connect(inv, &QCheckBox::toggled, this, [d, id](bool v) { surCalque(d, tr("Inverser le détourage"), id, [&](Calque &x) { x.masque_ia_inverse = v; }); });
+            f->addRow(inv);
+            f->addRow(nomPropriete("masque_ia_marge"), ligneValeur(id, "masque_ia_marge", {}, 1, -100, 100, 0.5, QStringLiteral(" px")));
+            f->addRow(nomPropriete("masque_ia_doux"), ligneValeur(id, "masque_ia_doux", {}, 1, 0, 100, 0.5, QStringLiteral(" px")));
+            auto *ligne = new QWidget;
+            auto *h = new QHBoxLayout(ligne);
+            h->setContentsMargins(0, 0, 0, 0);
+            auto *refaire = new QPushButton(tr("Refaire…"));
+            connect(refaire, &QPushButton::clicked, this, [this, id] { emit detourageDemande(id); });
+            auto *retirer = new QPushButton(tr("Retirer"));
+            connect(retirer, &QPushButton::clicked, this, [d, id] { surCalque(d, tr("Retirer le détourage"), id, [&](Calque &x) { x.masque_ia.clear(); }); });
+            h->addWidget(refaire);
+            h->addWidget(retirer);
+            f->addRow(ligne);
+        }
     }
 
     // ---- son

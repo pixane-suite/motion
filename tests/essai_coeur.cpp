@@ -15,6 +15,8 @@
 #include "modeles.h"
 #include "cles.h"
 #include "ligne_commande.h"
+#include "detourage_ia.h"
+#include "exportation.h"
 #include "rendu.h"
 #include "suivi.h"
 #include "media.h"
@@ -23,6 +25,8 @@
 #include <QDir>
 #include <QFont>
 #include <QElapsedTimer>
+#include <QFileInfo>
+#include <QProcess>
 #include <QFile>
 #include <QGuiApplication>
 #include <QJsonArray>
@@ -1799,6 +1803,120 @@ int main(int argc, char **argv)
             QFile fichier(f);
             if (fichier.open(QIODevice::WriteOnly))
                 fichier.write(QJsonDocument(pe.versJson()).toJson());
+        }
+    }
+
+    // ---- détourage par l'IA (fichier .masques ; avec PIXANE_IA=<pixane-ia.exe> : le vrai moteur sur une vidéo de synthèse)
+    {
+        FichierMasques fm;
+        fm.ips = 25;
+        fm.premiere = 3;
+        QImage m1(64, 36, QImage::Format_Grayscale8);
+        m1.fill(0);
+        for (int y = 10; y < 20; ++y)
+            for (int x = 20; x < 40; ++x)
+                m1.scanLine(y)[x] = 255;
+        QImage m0(64, 36, QImage::Format_Grayscale8);
+        m0.fill(0);
+        fm.ajouter(m1);
+        fm.ajouter(m0);
+        const QString fichierM = QDir(sortie).filePath(QStringLiteral("essai.masques"));
+        FichierMasques relu;
+        verifier(fm.ecrire(fichierM) && relu.ouvrir(fichierM) && relu.largeur == 64 && relu.premiere == 3 && relu.z.size() == 2 &&
+                     relu.z[1].isEmpty() && relu.masque(3).pixelColor(30, 15).value() == 255 && relu.masque(3).pixelColor(5, 5).value() == 0 &&
+                     relu.masque(0).pixelColor(30, 15).value() == 255 && relu.masque(9).pixelColor(30, 15).value() == 0,
+                 "détourage IA : fichier .masques écrit, relu (avant la 1re image : la plus proche)");
+        // la vidéo de synthèse : décor en dégradé avec des bandes, un disque orange qui traverse
+        Projet pv;
+        Composition cv;
+        cv.id = QStringLiteral("synthese");
+        cv.largeur = 640;
+        cv.hauteur = 360;
+        cv.ips = 25;
+        cv.duree = 2;
+        cv.fond = QColor(30, 60, 90);
+        QVector<Calque> ks;
+        for (int i = 0; i < 6; ++i) {
+            Calque b = nouveauCalque(Genre::Forme, cv);
+            b.taille_forme.valeur = {40, 360};
+            b.position.valeur = {50.0 + i * 110, 180};
+            b.couleur = QColor(60 + i * 20, 110, 80 + i * 10);
+            ks.prepend(b);
+        }
+        Calque disque = nouveauCalque(Genre::Forme, cv);
+        disque.forme = GenreForme::Ellipse;
+        disque.taille_forme.valeur = {110, 110};
+        disque.couleur = QColor(240, 120, 30);
+        disque.position.ajouterCle(0, {150, 180});
+        disque.position.ajouterCle(2, {490, 180});
+        ks.prepend(disque);
+        cv.calques = ks;
+        pv.compositions = {cv};
+        pv.active = cv.id;
+        ReglagesExport re;
+        re.format = QStringLiteral("mp4_h264");
+        re.fichier = QDir(sortie).filePath(QStringLiteral("disque.mp4"));
+        re.son = false;
+        const bool video = exporter(pv, re, nullptr).ok;
+        verifier(video, "détourage IA : vidéo de synthèse écrite");
+        const QString ia = qEnvironmentVariable("PIXANE_IA");
+        if (video && !ia.isEmpty() && modelesSuiviManquants().isEmpty()) {
+            const QString masques = QDir(sortie).filePath(QStringLiteral("disque.masques"));
+            QFile::remove(masques);
+            QProcess pr;
+            pr.setWorkingDirectory(QFileInfo(ia).absolutePath());
+            QElapsedTimer ch;
+            ch.start();
+            // cadre autour du disque à 1 s (centre 320, 180 ; rayon 55)
+            pr.start(ia, {QStringLiteral("suivre"), QDir::toNativeSeparators(re.fichier), dossierModelesIA(), QDir::toNativeSeparators(masques),
+                          QStringLiteral("0"), QStringLiteral("1.96"), QStringLiteral("1"),
+                          QStringLiteral("%1,%2,%3,%4").arg(255 / 640.0).arg(115 / 360.0).arg(385 / 640.0).arg(245 / 360.0)});
+            pr.waitForFinished(600000);
+            std::printf("      (moteur IA : code %d en %lld ms)\n", pr.exitCode(), ch.elapsed());
+            FichierMasques fr;
+            const bool lu = pr.exitCode() == 0 && fr.ouvrir(masques);
+            // disque à 0,2 s : x = 150 + 340 × 0,1 = 184 ; à 1,8 s : 456
+            auto dans = [&](double t, double x, double y) {
+                const QImage m = fr.masque(int(std::lround(t * fr.ips)));
+                return m.pixelColor(int(x / 640 * m.width()), int(y / 360 * m.height())).value() > 127;
+            };
+            const bool juste = lu && dans(0.2, 184, 180) && dans(1.8, 456, 180) && !dans(0.2, 456, 180) && !dans(1.8, 184, 180) &&
+                               !dans(1.0, 320, 40) && dans(1.0, 320, 180);
+            verifier(juste, "détourage IA : le disque est suivi d'un bout à l'autre (et rien d'autre)");
+            // rendu : calque vidéo détouré sur fond noir : le disque reste, le décor disparaît
+            Projet pd;
+            Composition cd;
+            cd.id = QStringLiteral("rendu");
+            cd.largeur = 640;
+            cd.hauteur = 360;
+            cd.ips = 25;
+            cd.duree = 2;
+            cd.fond = Qt::black;
+            Calque kv = nouveauCalque(Genre::Video, cd);
+            kv.fichier = re.fichier;
+            kv.largeur = 640;
+            kv.hauteur = 360;
+            kv.ancrage.valeur = {320, 180};
+            kv.masque_ia = masques;
+            cd.calques = {kv};
+            pd.compositions = {cd};
+            pd.active = cd.id;
+            Rendu rd;
+            const QImage im = rd.image(pd, cd, 1.8, 1);
+            const QColor disqueVu = im.pixelColor(456, 180), decor = im.pixelColor(60, 300);
+            std::printf("      (rendu détouré à 1,8 s : disque %d,%d,%d, décor %d,%d,%d)\n", disqueVu.red(), disqueVu.green(), disqueVu.blue(),
+                        decor.red(), decor.green(), decor.blue());
+            verifier(disqueVu.red() > 200 && disqueVu.blue() < 80 && decor.red() + decor.green() + decor.blue() < 10,
+                     "détourage IA : rendu (le disque reste, le décor devient transparent)");
+            pd.compositions[0].calques[0].masque_ia_inverse = true;
+            const QImage inv = rd.image(pd, pd.compositions[0], 1.8, 1);
+            verifier(inv.pixelColor(456, 180).red() < 10 && inv.pixelColor(60, 300).green() > 60, "détourage IA : inversé (le disque enlevé)");
+            if (const QString dos = qEnvironmentVariable("PIXANE_ESSAI_DETOURAGE"); !dos.isEmpty()) {
+                im.save(QDir(dos).filePath(QStringLiteral("detoure.png")));
+                inv.save(QDir(dos).filePath(QStringLiteral("inverse.png")));
+            }
+        } else {
+            std::printf("      (moteur IA non essayé : PIXANE_IA absent ou modèles manquants)\n");
         }
     }
 

@@ -568,6 +568,22 @@ Dans PROPRIÉTÉS, **Parent** : le calque suit les déplacements, l'échelle et 
 lune qui tourne autour d'une planète, ou un **objet nul** qui déplace plusieurs calques d'un coup. Le nom du parent
 s'affiche à côté du calque dans la ligne de temps (↳).
 
+## Détourer un élément de la vidéo (IA)
+
+Pour garder une personne ou un objet d'une vidéo sans fond vert (rotoscopie) :
+
+1. Choisissez le calque vidéo et placez la tête de lecture sur une image où l'élément se voit bien.
+2. **Animation > Détourer un élément de la vidéo (IA)…** (ou le bouton **Détourer un élément…** dans PROPRIÉTÉS).
+3. Tracez un **cadre** autour de l'élément, puis **Détourer** : l'IA le retrouve dans toutes les images du calque ;
+   le reste devient transparent. « Enlever l'élément » fait l'inverse (l'élément disparaît, le reste est gardé).
+4. Dans PROPRIÉTÉS, groupe **Détourage (IA)** : **élargir / resserrer** le bord, **l'adoucir** (réglages animables),
+   inverser, refaire avec un autre cadre, ou retirer.
+
+Le calcul est fait par le **moteur IA de la Suite Pixane**, installé avec **Pixane Video** (modèle SAM 2.1 de Meta,
+licence Apache 2.0, sur la carte graphique si possible). Les modèles sont téléchargés une fois pour toute la Suite,
+par « Suivre l'élément qui bouge » dans Pixane Video. Le résultat est gardé dans le dossier de travail : refaire le
+même détourage est immédiat.
+
 ## Suivre un mouvement de la vidéo
 
 Pour poser un titre sur un bâtiment dans une vue aérienne, ou faire suivre une flèche à une voiture :

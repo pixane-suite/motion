@@ -12,6 +12,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   par une file d'exportation en arrière-plan ; exporter l'image affichée.
 - **Formes d'onde** du son dans la ligne de temps ; décodage des vidéos **par la carte graphique** (option).
 - **Journal de bord** (Aide > Ouvrir le dossier des journaux) : actions, erreurs, plantages et fenêtre figée.
+- **Détourer un élément de la vidéo (IA)** : un cadre autour d'une personne ou d'un objet, l'IA le suit sur toute la durée ; le reste devient transparent (ou l'inverse), bord réglable. Utilise le moteur IA de la Suite (installé avec Pixane Video).
 - **Lumières 3D et ombres** : lumière ponctuelle, projecteur, parallèle (soleil), ambiante ; ombres portées d'un calque 3D sur un autre, brillance ; repère de la lumière dans l'image.
 - **OpenEXR 16 bits (demi)** ajouté ; EXR compressés sans perte (ZIP), TIFF compressés (LZW) : fichiers bien plus légers.
 - **Rendu en ligne de commande** : pixane-motion-export <projet> -o <sortie> (format d'après l'extension, composition, morceau, taille, valeurs publiées, rendu en série depuis un tableau CSV).

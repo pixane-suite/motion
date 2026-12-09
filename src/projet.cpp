@@ -652,6 +652,8 @@ QVector<Propriete *> Calque::proprietes()
     }
     if (trois_d && genre != Genre::Camera && genre != Genre::Lumiere)
         l << &brillance;
+    if (!masque_ia.isEmpty())
+        l << &masque_ia_marge << &masque_ia_doux;
     if (genre == Genre::Camera) {
         l << &zoom;
         if (profondeur_champ)
@@ -934,6 +936,7 @@ QString nomPropriete(const QString &id)
         {"intensite", N_("Intensité")}, {"cible", N_("Point visé")}, {"cone", N_("Angle du cône")},
         {"cone_doux", N_("Bord du cône adouci")}, {"portee", N_("Portée")}, {"ombre_obscurite", N_("Obscurité de l'ombre")},
         {"ombre_douceur", N_("Douceur de l'ombre")}, {"brillance", N_("Brillance (reflets)")},
+        {"masque_ia_marge", N_("Élargir (+) / resserrer (−) le détourage")}, {"masque_ia_doux", N_("Bord du détourage adouci")},
         {"zoom", N_("Zoom de la caméra")}, {"mise_au_point", N_("Distance nette")}, {"ouverture", N_("Flou hors de la distance nette")}, {"angle_degrade", N_("Angle du dégradé")},
         {"epaisseur_ext", N_("Épaisseur du 2e contour")},
         {"fin_trace", N_("Fin du tracé")}, {"volume", N_("Volume")}, {"temps", N_("Temps de la source")},
@@ -1381,6 +1384,9 @@ QJsonObject calqueJson(const Calque &k)
     if (k.trois_d && (!k.recoit_lumiere || k.projette_ombres || !k.recoit_ombres || k.brillance.animee() || k.brillance.valeur.value(0) != 0))
         o["materiau"] = QJsonObject{{"recoit_lumiere", k.recoit_lumiere}, {"projette_ombres", k.projette_ombres},
                                     {"recoit_ombres", k.recoit_ombres}, {"brillance", prop(k.brillance)}};
+    if (!k.masque_ia.isEmpty())
+        o["detourage_ia"] = QJsonObject{{"fichier", k.masque_ia}, {"inverse", k.masque_ia_inverse},
+                                        {"marge", prop(k.masque_ia_marge)}, {"doux", prop(k.masque_ia_doux)}};
     if (k.trois_d || k.genre == Genre::Camera || k.genre == Genre::Lumiere) {
         QJsonObject x{{"actif", k.trois_d}};
         for (const Propriete *p : {&k.position_z, &k.rotation_x, &k.rotation_y})
@@ -1546,6 +1552,15 @@ Calque calqueDepuis(const QJsonObject &o)
         for (Propriete *p : {&k.intensite, &k.cible, &k.cone, &k.cone_doux, &k.portee, &k.ombre_obscurite, &k.ombre_douceur})
             if (x.contains(p->id))
                 prop(*p, x[p->id]);
+    }
+    if (o.contains("detourage_ia")) {
+        const QJsonObject x = o["detourage_ia"].toObject();
+        k.masque_ia = x["fichier"].toString();
+        k.masque_ia_inverse = x["inverse"].toBool();
+        if (x.contains("marge"))
+            prop(k.masque_ia_marge, x["marge"]);
+        if (x.contains("doux"))
+            prop(k.masque_ia_doux, x["doux"]);
     }
     if (o.contains("materiau")) {
         const QJsonObject x = o["materiau"].toObject();

@@ -37,6 +37,7 @@ set(PIXANE_COEUR
     src/cles.cpp src/cles.h
     src/ligne_commande.cpp src/ligne_commande.h
     src/lumieres.cpp src/lumieres.h
+    src/detourage_ia.cpp src/detourage_ia.h
     src/journal_bord.cpp src/journal_bord.h
 )
 add_library(pixane_motion_coeur STATIC ${PIXANE_COEUR})
@@ -65,6 +66,7 @@ configure_file(src/cle_maj.h.in "${CMAKE_BINARY_DIR}/cle_maj.h" @ONLY)
 add_executable(PixaneMotion WIN32
     src/aide.cpp src/aide.h
     src/dossiers.cpp src/dossiers.h
+    src/dialogue_detourage.cpp src/dialogue_detourage.h
     src/preferences.cpp src/preferences.h
     src/signature_maj.cpp src/signature_maj.h
     src/main.cpp
