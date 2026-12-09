@@ -4,7 +4,9 @@
 
 - **Viewer** (centre): the composition's image at the playhead time. Below the image: start, previous frame,
   **play / pause** (Space), next frame, end, the time (hours:minutes:seconds.frame), the **preview quality** (full,
-  half, quarter: faster) and the button that fits the whole composition in the window.
+  half, quarter: faster) and the button that fits the whole composition in the window. During playback, the next
+  frames are computed ahead, on the side: the window stays free and the sound goes on; if a composition is too heavy
+  for real time, frames are skipped (then lower the preview quality).
 - **PROJECT** (left): the project's compositions (double-click to open one) and the imported media (double-click to
   make a layer from it again).
 - **PROPERTIES** (right): everything you can set on the chosen layer.

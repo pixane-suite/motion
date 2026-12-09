@@ -5,7 +5,9 @@
 - **Visionneuse** (au centre) : l'image de la composition au temps de la tête de lecture. Sous l'image : début,
   image précédente, **lire / pause** (Espace), image suivante, fin, le temps (heures:minutes:secondes.image), la
   **qualité de l'aperçu** (pleine, moitié, quart : plus rapide) et le bouton qui remet toute la composition dans la
-  fenêtre.
+  fenêtre. Pendant la lecture, les images suivantes sont calculées d'avance, à côté : la fenêtre reste libre et le son
+  continue ; si une composition est trop lourde pour le temps réel, des images sont sautées (baissez alors la qualité
+  de l'aperçu).
 - **PROJET** (à gauche) : les compositions du projet (double-clic pour en ouvrir une) et les médias importés
   (double-clic pour en refaire un calque).
 - **PROPRIÉTÉS** (à droite) : tout ce qui se règle sur le calque choisi.

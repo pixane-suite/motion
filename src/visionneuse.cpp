@@ -1,3 +1,4 @@
+#include "journal_bord.h"
 #include "visionneuse.h"
 
 #include "document.h"
@@ -17,7 +18,12 @@ Visionneuse::Visionneuse(Document *doc, QWidget *parent) : QWidget(parent), m_do
     setMouseTracking(true);
     setMinimumSize(200, 120);
     setFocusPolicy(Qt::ClickFocus);
-    connect(doc, &Document::change, this, [this] { oublier(); update(); });
+    connect(doc, &Document::change, this, [this] {
+        oublier();
+        if (m_joue)             // modifié pendant la lecture : calcul repris avec le projet modifié
+            lecture(true);
+        update();
+    });
     connect(doc, &Document::tempsChange, this, qOverload<>(&QWidget::update));
     connect(doc, &Document::selectionChange, this, qOverload<>(&QWidget::update));
     connect(doc, &Document::compositionChange, this, [this] { m_zoom = 0; m_decalage = {}; oublier(); update(); });
@@ -27,6 +33,8 @@ void Visionneuse::setQualite(double q)
 {
     m_qualite = q;
     oublier();
+    if (m_joue)
+        lecture(true);
     update();
 }
 
@@ -48,6 +56,35 @@ void Visionneuse::setZoom(double z)
 void Visionneuse::oublier()
 {
     m_cache.clear();
+}
+
+void Visionneuse::lecture(bool oui)
+{
+    const Composition *c = m_doc->comp();
+    if (!oui || !c) {
+        if (m_joue && c) {             // fluidité de la lecture, dans le journal de bord
+            const double s = m_horlogeLecture.elapsed() / 1000.0;
+            const int attendues = std::max(1, int(s * c->ips));
+            JB_INFO("lecture : %.1f s, %d images montrées sur %d (%d %%), aperçu %.0f %%, %dx%d", s, m_montrees,
+                    attendues, std::min(100, m_montrees * 100 / attendues), m_qualite * 100, c->largeur, c->hauteur);
+        }
+        m_joue = false;
+        m_avance.arreter();
+        m_derniere = {};
+        update();
+        return;
+    }
+    if (!m_joue) {
+        m_derniere = imageCourante();
+        m_horlogeLecture.start();
+        m_montrees = 0;
+        m_numeroMontre = -1;
+        m_joue = true;
+    }
+    if (qEnvironmentVariableIsSet("PIXANE_SANS_AVANCE"))   // essais : comparer avec le calcul dans la fenêtre
+        return;
+    m_avance.demarrer(m_doc->projet, m_doc->projet.active, qint64(c->image(m_doc->temps())), m_qualite,
+                      [r = &m_doc->rendu](const QString &f, double t) { return r->imageVideo(f, t); });
 }
 
 QTransform Visionneuse::vue() const
@@ -72,6 +109,23 @@ QImage Visionneuse::imageCourante()
     if (!c)
         return {};
     const qint64 n = qint64(c->image(m_doc->temps()));
+    if (m_avance.actif()) {             // lecture : image prête, sinon la précédente (jamais de calcul ici)
+        QImage img;
+        qint64 numero = -1;
+        if (m_avance.prendre(n, img, &numero)) {
+            m_derniere = img;
+            if (numero != m_numeroMontre) {
+                m_numeroMontre = numero;
+                ++m_montrees;
+            }
+        }
+        if (!m_derniere.isNull())
+            return m_derniere;
+    }
+    if (m_joue && n != m_numeroMontre) { // sans calcul d'avance (essais) : chaque image calculée ici est montrée
+        m_numeroMontre = n;
+        ++m_montrees;
+    }
     auto i = m_cache.constFind(n);
     if (i != m_cache.constEnd())
         return i.value();

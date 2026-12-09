@@ -2,6 +2,8 @@
 // souris), trajectoire de la position animée, zoom à la roulette, déplacement de la vue avec le bouton du milieu.
 #pragma once
 
+#include "avance_rendu.h"
+#include <QElapsedTimer>
 #include <QHash>
 #include <QImage>
 #include <QPointF>
@@ -22,6 +24,7 @@ public:
     void setZoom(double z);
     double zoom() const { return m_zoom; }
     void oublier();                      // vider le cache des images (projet changé)
+    void lecture(bool oui);              // lecture : images calculées d'avance dans un fil à part
     QImage imageCourante();
 
 signals:
@@ -46,6 +49,12 @@ private:
     double m_zoom = 0;                   // 0 : ajusté à la fenêtre
     QPointF m_decalage;                  // décalage de la vue (pixels écran)
     QHash<qint64, QImage> m_cache;       // image n° -> rendu
+    AvanceRendu m_avance;                // pendant la lecture
+    QImage m_derniere;                   // dernière image montrée pendant la lecture
+    QElapsedTimer m_horlogeLecture;
+    int m_montrees = 0;
+    bool m_joue = false;
+    qint64 m_numeroMontre = -1;
     Prise m_prise = Prise::Aucune;
     int m_coin = 0;
     QPointF m_depart;                    // souris au départ (écran)

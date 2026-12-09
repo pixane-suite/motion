@@ -3,6 +3,10 @@
 #include <QPainter>
 
 #include <algorithm>
+#include <cstring>
+#include <execution>
+#include <numeric>
+#include <thread>
 #include <cmath>
 #include <vector>
 
@@ -97,6 +101,34 @@ void rayonsBoites(double sigma, int r[3])
         r[i] = ((i < m ? wl : wu) - 1) / 2;
 }
 
+// boîte verticale sur les colonnes [x0, x1[ (en octets) : parcours ligne par ligne, une somme par colonne (lecture
+// de la mémoire dans l'ordre : bien plus rapide que colonne par colonne) ; même calcul que boite()
+void boiteVerticale(const uchar *src, uchar *dst, qsizetype ligne, int h, int x0, int x1, int r, std::vector<int> &s)
+{
+    const int largeur = x1 - x0;
+    if (r <= 0) {
+        for (int y = 0; y < h; ++y)
+            std::memcpy(dst + y * ligne + x0, src + y * ligne + x0, size_t(largeur));
+        return;
+    }
+    const int d = 2 * r + 1;
+    s.assign(size_t(largeur), 0);
+    auto rang = [&](int y) { return src + std::clamp(y, 0, h - 1) * ligne + x0; };
+    for (int y = -r; y <= r; ++y) {
+        const uchar *l = rang(y);
+        for (int x = 0; x < largeur; ++x)
+            s[size_t(x)] += l[x];
+    }
+    for (int y = 0; y < h; ++y) {
+        uchar *o = dst + y * ligne + x0;
+        const uchar *a = rang(y - r), *b = rang(y + r + 1);
+        for (int x = 0; x < largeur; ++x) {
+            o[x] = uchar((s[size_t(x)] + d / 2) / d);
+            s[size_t(x)] += b[x] - a[x];
+        }
+    }
+}
+
 void flouAxe(QImage &img, double sigma, bool horizontal)
 {
     if (sigma < 0.3)
@@ -104,21 +136,44 @@ void flouAxe(QImage &img, double sigma, bool horizontal)
     int r[3];
     rayonsBoites(sigma, r);
     const int w = img.width(), h = img.height();
-    const int n = horizontal ? w : h, lignes = horizontal ? h : w;
-    std::vector<uchar> a(size_t(n) * 4), b(size_t(n) * 4);
-    for (int l = 0; l < lignes; ++l) {
-        for (int i = 0; i < n; ++i) {
-            const uchar *p = horizontal ? img.constScanLine(l) + i * 4 : img.constScanLine(i) + l * 4;
-            std::copy(p, p + 4, &a[size_t(i) * 4]);
-        }
-        boite(a.data(), b.data(), n, 4, r[0]);
-        boite(b.data(), a.data(), n, 4, r[1]);
-        boite(a.data(), b.data(), n, 4, r[2]);
-        for (int i = 0; i < n; ++i) {
-            uchar *p = horizontal ? img.scanLine(l) + i * 4 : img.scanLine(i) + l * 4;
-            std::copy(&b[size_t(i) * 4], &b[size_t(i) * 4] + 4, p);
-        }
+    uchar *base = img.bits();                   // une seule fois (copie éventuelle de l'image faite ici)
+    const qsizetype ligne = img.bytesPerLine();
+    const int coeurs = std::max(1, int(std::thread::hardware_concurrency()));
+    if (horizontal) {
+        // chaque ligne est contiguë : toutes les lignes en même temps, par paquets
+        const int paquets = std::max(1, std::min(h, coeurs * 4));
+        std::vector<int> numeros(static_cast<size_t>(paquets));
+        std::iota(numeros.begin(), numeros.end(), 0);
+        std::for_each(std::execution::par, numeros.begin(), numeros.end(), [&](int k) {
+            std::vector<uchar> a(size_t(w) * 4), b(size_t(w) * 4);
+            for (int l = k * h / paquets; l < (k + 1) * h / paquets; ++l) {
+                uchar *depart = base + l * ligne;
+                std::memcpy(a.data(), depart, size_t(w) * 4);
+                boite(a.data(), b.data(), w, 4, r[0]);
+                boite(b.data(), a.data(), w, 4, r[1]);
+                boite(a.data(), b.data(), w, 4, r[2]);
+                std::memcpy(depart, b.data(), size_t(w) * 4);
+            }
+        });
+        return;
     }
+    // vertical : bandes de colonnes en même temps, trois passes par une image de travail
+    std::vector<uchar> tampon(size_t(ligne) * h);
+    const int octets = w * 4;
+    const int paquets = std::max(1, std::min(octets / 64, coeurs * 2));
+    std::vector<int> numeros(static_cast<size_t>(paquets));
+    std::iota(numeros.begin(), numeros.end(), 0);
+    std::for_each(std::execution::par, numeros.begin(), numeros.end(), [&](int k) {
+        const int x0 = k * octets / paquets / 4 * 4, x1 = (k + 1) * octets / paquets / 4 * 4;
+        if (x1 <= x0)
+            return;
+        std::vector<int> s;
+        boiteVerticale(base, tampon.data(), ligne, h, x0, x1, r[0], s);
+        boiteVerticale(tampon.data(), base, ligne, h, x0, x1, r[1], s);
+        boiteVerticale(base, tampon.data(), ligne, h, x0, x1, r[2], s);
+        for (int y = 0; y < h; ++y)
+            std::memcpy(base + y * ligne + x0, tampon.data() + y * ligne + x0, size_t(x1 - x0));
+    });
 }
 
 QColor couleurParam(const Effet &e, const QString &id, double t)

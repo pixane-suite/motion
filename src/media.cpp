@@ -201,6 +201,7 @@ public:
                 m_cc->hw_device_ctx = a;
                 m_cc->opaque = reinterpret_cast<void *>(intptr_t(format));
                 m_cc->get_format = choisirFormatMateriel;
+                m_cc->extra_hw_frames = 4;   // images gardées (avant / suivante) en plus de celles du décodeur
                 if (avcodec_open2(m_cc, codec, nullptr) >= 0) {
                     m_formatMateriel = format;
                     m_decodage = QString::fromLatin1(av_hwdevice_get_type_name(genre));
@@ -230,6 +231,8 @@ public:
         m_pkt = av_packet_alloc();
         m_frame = av_frame_alloc();
         m_copie = av_frame_alloc();
+        m_avant = av_frame_alloc();
+        m_garde = av_frame_alloc();
     }
 
     QString decodage() const { return m_decodage; }
@@ -238,8 +241,12 @@ public:
     {
         if (m_sws)
             sws_freeContext(m_sws);
+        sws_free_context(&m_swsFils);
+        av_frame_free(&m_sortie);
         av_frame_free(&m_frame);
         av_frame_free(&m_copie);
+        av_frame_free(&m_avant);
+        av_frame_free(&m_garde);
         av_packet_free(&m_pkt);
         avcodec_free_context(&m_cc);
         avformat_close_input(&m_fc);
@@ -257,43 +264,53 @@ public:
         // en avant, pas trop loin : on continue à décoder ; sinon on saute
         if (m_image.isNull() || t < m_tImage || t > m_tImage + 3.0)
             chercher(t);
-        QImage avant;
+        // Les images décodées en chemin restent brutes (simple référence) : seule celle qui est rendue est convertie
+        // (convertir chaque image sautée coûtait plus que le décodage, 344 ms par image en 4K en sautant 10 images).
+        QImage avantImage;                         // image déjà convertie, d'avant t
+        bool avantBrute = false;                   // m_avant : image brute d'avant t
         double tAvant = -1;
         if (!m_image.isNull() && m_tImage <= t) {
-            avant = m_image;
+            avantImage = m_image;
             tAvant = m_tImage;
         }
+        auto rendreAvant = [&] {
+            if (avantBrute) {
+                m_image = imageDe(m_avant);
+                m_tImage = tAvant;
+            } else if (!avantImage.isNull()) {
+                m_image = avantImage;
+                m_tImage = tAvant;
+            }
+            return avantBrute || !avantImage.isNull() ? m_image : QImage();
+        };
         for (int garde = 0; garde < 2000; ++garde) {
             double tf;
-            if (!lireImage(&tf)) {                  // fin du fichier : dernière image
-                if (!avant.isNull()) {
-                    m_image = avant;
-                    m_tImage = tAvant;
-                }
-                return avant;
-            }
+            if (!lireImage(&tf))                   // fin du fichier : dernière image
+                return rendreAvant();
             if (tf > t + 1e-4) {                   // dépassé : l'image d'avant est la bonne
-                QImage img = convertir();
-                if (avant.isNull()) {              // rien avant (début du fichier) : celle-ci
-                    m_image = img;
+                if (!avantBrute && avantImage.isNull()) {   // rien avant (début du fichier) : celle-ci
+                    m_image = imageDe(m_frame);
                     m_tImage = std::min(tf, t);
-                    return img;
+                    return m_image;
                 }
-                m_image = avant;
-                m_tImage = tAvant;
-                m_suivante = img;
-                m_tSuivante = tf;
-                return avant;
+                av_frame_unref(m_garde);           // gardée pour le tour suivant
+                av_frame_move_ref(m_garde, m_frame);
+                m_aGarde = true;
+                m_tGarde = tf;
+                return rendreAvant();
             }
-            avant = convertir();
+            av_frame_unref(m_avant);
+            av_frame_move_ref(m_avant, m_frame);
+            avantBrute = true;
+            avantImage = QImage();
             tAvant = tf;
             if (t < tf + m_pas - 1e-6) {           // celle-ci couvre t
-                m_image = avant;
+                m_image = imageDe(m_avant);
                 m_tImage = tAvant;
-                return avant;
+                return m_image;
             }
         }
-        return avant;
+        return rendreAvant();
     }
 
 private:
@@ -303,21 +320,21 @@ private:
         av_seek_frame(m_fc, m_flux, cible, AVSEEK_FLAG_BACKWARD);
         avcodec_flush_buffers(m_cc);
         m_image = QImage();
-        m_suivante = QImage();
+        av_frame_unref(m_garde);
+        m_aGarde = false;
         m_fini = false;
     }
 
-    // décode l'image suivante ; *t = son temps dans la source
+    // décode l'image suivante dans m_frame ; *t = son temps dans la source
     bool lireImage(double *t)
     {
-        if (!m_suivante.isNull()) {                // gardée au tour d'avant
-            // (rendue par convertir() : on la remet dans m_frame n'est pas possible ; on renvoie l'image gardée)
-            m_attente = m_suivante;
-            m_suivante = QImage();
-            *t = m_tSuivante;
+        if (m_aGarde) {                            // gardée au tour d'avant
+            av_frame_unref(m_frame);
+            av_frame_move_ref(m_frame, m_garde);
+            m_aGarde = false;
+            *t = m_tGarde;
             return true;
         }
-        m_attente = QImage();
         for (;;) {
             const int r = avcodec_receive_frame(m_cc, m_frame);
             if (r >= 0) {
@@ -339,20 +356,17 @@ private:
         }
     }
 
-    QImage convertir()
+    QImage imageDe(AVFrame *f)
     {
-        if (!m_attente.isNull())
-            return m_attente;
-        AVFrame *fr = m_frame;
-        if (m_formatMateriel != AV_PIX_FMT_NONE && m_frame->format == m_formatMateriel) {
+        if (m_formatMateriel != AV_PIX_FMT_NONE && f->format == m_formatMateriel) {
             // image dans la carte graphique : recopiée en mémoire (NV12 / P010), réglages de couleur compris
             av_frame_unref(m_copie);
-            if (av_hwframe_transfer_data(m_copie, m_frame, 0) < 0)
+            if (av_hwframe_transfer_data(m_copie, f, 0) < 0)
                 return {};
-            av_frame_copy_props(m_copie, m_frame);
-            fr = m_copie;
+            av_frame_copy_props(m_copie, f);
+            return convertir(m_copie);
         }
-        return convertir(fr);
+        return convertir(f);
     }
 
     QImage convertir(AVFrame *m_frame)
@@ -373,9 +387,11 @@ private:
         sws_setColorspaceDetails(m_sws, sws_getCoefficients(espace), plein, sws_getCoefficients(SWS_CS_ITU709), 1, 0,
                                  1 << 16, 1 << 16);
         QImage img(m_frame->width, m_frame->height, alpha ? QImage::Format_ARGB32 : QImage::Format_RGB32);
-        uint8_t *dst[4] = {img.bits(), nullptr, nullptr, nullptr};
-        int pas[4] = {int(img.bytesPerLine()), 0, 0, 0};
-        sws_scale(m_sws, m_frame->data, m_frame->linesize, 0, m_frame->height, dst, pas);
+        if (!convertirEnFils(m_frame, img, espace, plein)) {
+            uint8_t *dst[4] = {img.bits(), nullptr, nullptr, nullptr};
+            int pas[4] = {int(img.bytesPerLine()), 0, 0, 0};
+            sws_scale(m_sws, m_frame->data, m_frame->linesize, 0, m_frame->height, dst, pas);
+        }
         if (alpha)
             img = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
         if (m_rotation != 0)
@@ -383,6 +399,55 @@ private:
         return img;
     }
 
+    // Conversion sur tous les cœurs (nouvelle interface de swscale) : 4K en BGRA environ 3 fois plus vite qu'avec un
+    // seul fil. Mêmes réglages de couleur que l'ancienne (espace YUV, plage, sans changer les primaires ni la courbe).
+    // Faux si elle échoue : l'ancienne conversion prend le relais. PIXANE_SWS_ANCIEN=1 : l'ancienne (essais).
+    bool convertirEnFils(AVFrame *src, QImage &img, int espace, bool plein)
+    {
+        if (m_swsEchec || qEnvironmentVariableIsSet("PIXANE_SWS_ANCIEN"))
+            return false;
+        if (!m_swsFils) {
+            m_swsFils = sws_alloc_context();
+            m_sortie = av_frame_alloc();
+            if (!m_swsFils || !m_sortie) {
+                m_swsEchec = true;
+                return false;
+            }
+            m_swsFils->threads = 0;
+            m_swsFils->flags = SWS_BICUBIC | SWS_ACCURATE_RND | SWS_FULL_CHR_H_INT;
+        }
+        const AVColorSpace cs = src->colorspace;
+        const AVColorRange cr = src->color_range;
+        const AVPixFmtDescriptor *d = av_pix_fmt_desc_get(AVPixelFormat(src->format));
+        if (!(d && (d->flags & AV_PIX_FMT_FLAG_RGB))) {
+            src->colorspace = espace == SWS_CS_ITU601 ? AVCOL_SPC_SMPTE170M : AVCOL_SPC_BT709;
+            src->color_range = plein ? AVCOL_RANGE_JPEG : AVCOL_RANGE_MPEG;
+        }
+        av_frame_unref(m_sortie);
+        m_sortie->format = AV_PIX_FMT_BGRA;
+        m_sortie->width = src->width;
+        m_sortie->height = src->height;
+        m_sortie->data[0] = img.bits();
+        m_sortie->linesize[0] = int(img.bytesPerLine());
+        m_sortie->colorspace = AVCOL_SPC_RGB;
+        m_sortie->color_range = AVCOL_RANGE_JPEG;
+        m_sortie->color_primaries = src->color_primaries;
+        m_sortie->color_trc = src->color_trc;
+        m_sortie->chroma_location = src->chroma_location;
+        const int ok = sws_scale_frame(m_swsFils, m_sortie, src);
+        src->colorspace = cs;
+        src->color_range = cr;
+        m_sortie->data[0] = nullptr;
+        if (ok < 0) {
+            m_swsEchec = true;
+            return false;
+        }
+        return true;
+    }
+
+    SwsContext *m_swsFils = nullptr;
+    AVFrame *m_sortie = nullptr;
+    bool m_swsEchec = false;
     AVFormatContext *m_fc = nullptr;
     AVCodecContext *m_cc = nullptr;
     AVPacket *m_pkt = nullptr;
@@ -394,8 +459,10 @@ private:
     int m_flux = -1;
     double m_tb = 0, m_debut = 0, m_pas = 1.0 / 25, m_duree = 0, m_rotation = 0;
     bool m_fini = false;
-    QImage m_image, m_suivante, m_attente;
-    double m_tImage = 0, m_tSuivante = 0;
+    QImage m_image;
+    double m_tImage = 0, m_tGarde = 0;
+    AVFrame *m_avant = nullptr, *m_garde = nullptr;   // images brutes : d'avant t, et la suivante gardée
+    bool m_aGarde = false;
 };
 
 Videos::Videos() = default;

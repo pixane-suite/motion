@@ -77,6 +77,27 @@ int main(int argc, char **argv)
         if (!ok)
             ++erreurs;
     }
+    // conversion en plusieurs fils = ancienne conversion (un fil), et vitesse des deux
+    {
+        Videos ancien;
+        qputenv("PIXANE_SWS_ANCIEN", "1");
+        Videos::utiliserMateriel(false);
+        ancien.image(video, debut);
+        Videos::utiliserMateriel(true);
+        lire(ancien, "processeur, conversion 1 fil");
+        for (double t : {debut + 0.5, debut + 2.0}) {
+            const QImage a = ancien.image(video, t);
+            qunsetenv("PIXANE_SWS_ANCIEN");
+            const QImage b = cpu.image(video, t);
+            qputenv("PIXANE_SWS_ANCIEN", "1");
+            const double e = ecart(a, b);
+            const bool ok = e < 1.0;
+            std::printf("%s conversion en fils = 1 fil, t=%.2f s : écart moyen %.2f\n", ok ? "ok   " : "ÉCHEC", t, e);
+            if (!ok)
+                ++erreurs;
+        }
+        qunsetenv("PIXANE_SWS_ANCIEN");
+    }
     gpu.image(video, debut + 1.0).scaled(640, 360, Qt::KeepAspectRatio, Qt::SmoothTransformation).save(QDir::temp().filePath(QStringLiteral("decodage_carte.png"))); // hors du dépôt (image d'une vidéo)
     std::printf("%s ; ERREURS : %s\n", qPrintable(gpu.decodage(video)), erreurs ? "oui" : "aucune");
     return erreurs ? 1 : 0;

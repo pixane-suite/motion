@@ -12,6 +12,8 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   par une file d'exportation en arrière-plan ; exporter l'image affichée.
 - **Formes d'onde** du son dans la ligne de temps ; décodage des vidéos **par la carte graphique** (option).
 - **Journal de bord** (Aide > Ouvrir le dossier des journaux) : actions, erreurs, plantages et fenêtre figée.
+- **Lecture fluide** : images calculées d'avance pendant la lecture ; vidéos lues 4 fois plus vite (4K), flou et ombre
+  bien plus rapides.
 
 ## Corrections
 

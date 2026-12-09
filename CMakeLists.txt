@@ -51,6 +51,7 @@ add_executable(PixaneMotion WIN32
     src/file_export.cpp src/file_export.h
     src/lecture_son.cpp src/lecture_son.h
     src/journal_bord_qt.cpp src/journal_bord_qt.h
+    src/avance_rendu.cpp src/avance_rendu.h
     ressources/ressources.qrc
     ressources/pixane-motion.rc
 )

@@ -103,12 +103,12 @@ int main(int argc, char *argv[])
         // PIXANE_IMPORTER=<fichier> : importé (calque choisi) ; PIXANE_LIRE=1 : lecture (avec le son) pendant 1 s
         QTimer::singleShot(600, fenetre.get(), [f = fenetre.get()] {
             f->document()->choisir(QStringLiteral("carre"));
-            f->document()->allerA(1.0);
+            f->document()->allerA(qEnvironmentVariable("PIXANE_TEMPS", QStringLiteral("1")).toDouble()); // PIXANE_TEMPS : autre moment
             if (const QString imp = qEnvironmentVariable("PIXANE_IMPORTER"); !imp.isEmpty())
                 f->importerFichiers({imp});
-            if (qEnvironmentVariable("PIXANE_LIRE") == QLatin1String("1")) {
+            if (const int s = qEnvironmentVariableIntValue("PIXANE_LIRE"); s > 0) {   // lecture pendant s secondes
                 f->lireOuPause();
-                QTimer::singleShot(1000, f, [f] { f->lireOuPause(); });
+                QTimer::singleShot(1000 * s, f, [f] { f->lireOuPause(); });
             }
         });
         // PIXANE_EXPORT=<fichier> [PIXANE_EXPORT_FORMAT=<id>] : image de la fenêtre « Exporter » (<capture>_export.png),
@@ -139,7 +139,7 @@ int main(int argc, char *argv[])
                 attente->start(300);
             });
         } else {
-            QTimer::singleShot(2000, fenetre.get(), [f = fenetre.get(), capture] {
+            QTimer::singleShot(2000 + 1000 * qEnvironmentVariableIntValue("PIXANE_LIRE"), fenetre.get(), [f = fenetre.get(), capture] {
                 f->grab().save(capture);
                 f->document()->historique.setClean();
                 f->close();

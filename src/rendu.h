@@ -30,6 +30,8 @@ public:
     QRectF contenu(const Projet &p, const Calque &k, double t);
 
     void oublierImages() { QMutexLocker v(&m_verrou); m_images.clear(); }
+    // Image d'une vidéo par les lecteurs de ce rendu (ou « video ») : un autre rendu peut s'en servir (lecture).
+    QImage imageVideo(const QString &fichier, double temps) { return video ? video(fichier, temps) : m_videos.image(fichier, temps); }
     SourceVideo video;
 
 private:

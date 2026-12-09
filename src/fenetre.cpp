@@ -166,7 +166,12 @@ Fenetre::Fenetre()
         restoreState(s);
 }
 
-Fenetre::~Fenetre() = default;
+Fenetre::~Fenetre()
+{
+    // le fil de lecture d'avance se sert du projet : arrêté avant que la fenêtre ne détruise quoi que ce soit
+    m_minuterie->stop();
+    m_vue->lecture(false);
+}
 
 void Fenetre::creerPanneaux()
 {
@@ -450,6 +455,7 @@ void Fenetre::lireOuPause()
     if (m_minuterie->isActive()) {
         m_minuterie->stop();
         m_son->arreter();
+        m_vue->lecture(false);
         m_lecture->setIcon(icones::icone("lecture"));
         return;
     }
@@ -457,6 +463,9 @@ void Fenetre::lireOuPause()
     if (!c)
         return;
     m_tempsDepart = m_doc->temps() >= c->duree - 1.5 / c->ips ? 0 : m_doc->temps();
+    if (m_tempsDepart != m_doc->temps())
+        m_doc->allerA(m_tempsDepart);
+    m_vue->lecture(true);
     m_son->demarrer(m_doc->projet, m_doc->projet.active, m_tempsDepart);
     m_horloge.restart();
     m_minuterie->start(int(std::max(5.0, 1000.0 / c->ips / 2)));

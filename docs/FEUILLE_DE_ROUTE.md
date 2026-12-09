@@ -31,9 +31,12 @@ On avance par étapes ; chaque étape donne un logiciel qui marche. [x] = fait, 
 - [x] Formes d'onde du son dans la ligne de temps ; décodage vidéo par la carte graphique (option, processeur par défaut :
       plus rapide ici) ; journal de bord de la Suite
 - [ ] Vitesse d'un calque vidéo (étape 2 : remappage du temps)
-- [ ] Lecture des vidéos plus rapide : conversion de l'image sur plusieurs cœurs (sws en fils) et image suivante
-      décodée d'avance ; puis remesurer la carte graphique (4K : 13 à 14 i/s contre 17 au processeur le 09/12/2026)
-- [ ] Lecture fluide : rendu dans un fil à part, images gardées en mémoire, son pendant la lecture
+- [x] Lecture des vidéos plus rapide : conversion sur tous les cœurs (4K : 17 → 74 i/s au processeur, 44 à 48 par la
+      carte), images sautées non converties ; flou (et ombre) sur tous les cœurs
+- [x] Lecture fluide : images calculées d'avance dans un fil à part (lecteurs vidéo partagés), image la plus récente
+      montrée si le calcul est en retard ; fluidité notée dans le journal à chaque arrêt
+- [ ] Plus tard : plusieurs fils de calcul d'avance (compositions très lourdes en pleine qualité : environ 7 i/s),
+      effets par la carte graphique
 - [ ] Pixane Video ouvre les .pixmot sur sa ligne de temps
 - [ ] Préférences, aide intégrée (guide), installateur, mise à jour signée
 
