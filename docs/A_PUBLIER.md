@@ -71,6 +71,8 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   sélection réglable (position, échelle, rotation, opacité, flou, couleur).
 - **Vitesse** d'un calque (ralenti, accéléré), **lecture inversée**, **remappage du temps** animable et **image
   figée**, son compris.
+- **Épaisseur (relief extrudé)** dans les styles de calque (lettres taillées dans un bloc), dégradé **arc-en-ciel**
+  des formes, **Lueur aux couleurs du calque** (bordure arc-en-ciel lumineuse).
 - **Lecture fluide** : images calculées d'avance pendant la lecture ; vidéos lues 4 fois plus vite (4K), flou et ombre
   bien plus rapides.
 

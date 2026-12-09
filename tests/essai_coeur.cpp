@@ -748,6 +748,19 @@ int main(int argc, char **argv)
         i = carre();
         appliquerEffet(i, avec("degrade", {{"couleur1", {0, 0, 0}}, {"couleur2", {255, 255, 255}}, {"genre", {2}}, {"angle", {0}}}), 0, 1);
         verifier(qRed(i.pixel(190, 151)) < 40 && qRed(i.pixel(110, 151)) > 215, "dégradé conique : tour complet");
+        i = carre();
+        appliquerEffet(i, avec("extrusion", {{"profondeur", {20}}, {"angle", {0}}, {"melange", {0}}, {"assombrir", {80}}}), 0, 1);
+        verifier(qAlpha(i.pixel(210, 150)) == 255 && qRed(i.pixel(210, 150)) < 110 && qRed(i.pixel(218, 150)) < qRed(i.pixel(203, 150)) &&
+                     qAlpha(i.pixel(226, 150)) == 0 && qRed(i.pixel(150, 150)) == 128 && qAlpha(i.pixel(150, 90)) == 0,
+                 "épaisseur : côté du bon côté, plus sombre vers le fond, face intacte");
+        i = carre();
+        {
+            QPainter q(&i);
+            q.fillRect(100, 100, 100, 100, QColor(255, 0, 0));
+        }
+        appliquerEffet(i, avec("lueur", {{"source", {1}}, {"rayon", {10}}, {"couleur", {0, 255, 0}}}), 0, 1);
+        verifier(qAlpha(i.pixel(205, 150)) > 20 && qRed(i.pixel(205, 150)) > 10 && qGreen(i.pixel(205, 150)) == 0,
+                 "lueur aux couleurs du calque (pas la couleur choisie)");
 
         // planche : un texte avec chaque style ; temps en HD
         Composition cs;
@@ -924,6 +937,12 @@ int main(int argc, char **argv)
         g.angle_degrade.valeur = {180};
         QImage gc1 = rendre(g);
         verifier(qRed(gc0.pixel(290, 201)) > 200 && qBlue(gc1.pixel(290, 201)) > 200, "dégradé conique : tourne avec l'angle");
+        g.degrade_remplir = 4;
+        g.angle_degrade.valeur = {0};
+        QImage ga = rendre(g);
+        verifier(qRed(ga.pixel(290, 201)) > 200 && qGreen(ga.pixel(290, 201)) < 120 && qRed(ga.pixel(110, 201)) < 90 &&
+                     qGreen(ga.pixel(110, 201)) > 150 && qBlue(ga.pixel(110, 201)) > 150,
+                 "dégradé arc-en-ciel : toutes les teintes autour du centre");
         Calque e = fo;
         e.fin_trace.valeur = {100};
         e.contour_ext = true;

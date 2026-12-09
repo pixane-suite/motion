@@ -495,6 +495,9 @@ In **Add an effect > Layer styles**:
 - **Inner shadow**: as if the shape were carved in (direction, distance, softness).
 - **Bevel and emboss**: rounded edges, lit on one side and dark on the other (size, depth, light direction and
   height, light and shadow colours and strengths): metal or gold text together with a gradient.
+- **Thickness (extruded relief)**: the layer gets a thickness, like letters cut out of a block (**depth**,
+  **direction**, **side colour** mixed with the layer's own texture, **shadow towards the back**). Put it after the
+  textures and the bevel, before the drop shadow: stone or metal text, embossed logo.
 - **Gradient**: two colours, **linear**, **radial** or **conic** (full turn) on the shape; **Offset** and **Angle**
   can be animated: a scrolling or turning gradient (glowing button border).
 
@@ -667,8 +670,10 @@ Distortion): each corner is set in % of the picture.
 - **Trim start / Trim end** (shapes): animate them from 0 to 100 % so that a stroke **draws itself**.
   **Trim offset**: the drawn part slides along the shape and goes round (animate from 0 to 100 %: a line running
   around a button).
-- **Fill / stroke gradient** (shapes): linear, radial or **conic** towards a second colour; **Gradient angle** can be
-  animated (a turning conic gradient + the Glow effect = glowing border).
+- **Fill / stroke gradient** (shapes): linear, radial or **conic** towards a second colour, or **rainbow** (every
+  hue in one turn); **Gradient angle** can be animated (a turning gradient + the Glow effect = glowing border). In the
+  **Glow** effect, **Glow colours > Layer colours**: the glow keeps the layer's own colours (a rainbow border glows
+  in rainbow colours) instead of a single colour.
 - **Second stroke** (shapes): one more border around the stroke, with its colour and thickness.
 
 ## Exporting

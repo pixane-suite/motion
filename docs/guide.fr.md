@@ -517,6 +517,9 @@ Dans **Ajouter un effet > Styles de calque** :
 - **Ombre intérieure** : comme si la forme était creusée (direction, distance, douceur).
 - **Biseau et relief** : bords bombés, éclairés d'un côté et sombres de l'autre (taille, profondeur, direction et
   hauteur de la lumière, couleurs et forces de la lumière et de l'ombre) : texte en métal ou en or avec un dégradé.
+- **Épaisseur (relief extrudé)** : le calque prend de l'épaisseur, comme des lettres taillées dans un bloc
+  (**profondeur**, **direction**, **couleur des côtés** mêlée à la matière du calque, **ombre vers le fond**). À poser
+  après les textures et le biseau, avant l'ombre portée : texte de pierre, de métal, logo en relief.
 - **Dégradé** : deux couleurs **linéaire**, **radial** ou **conique** (tour complet) sur la forme ; **Décalage** et
   **Angle** s'animent : un dégradé qui défile ou qui tourne (bordure lumineuse d'un bouton).
 
@@ -693,8 +696,10 @@ Distorsion) : chaque coin se règle en % de l'image.
 - **Début du tracé / Fin du tracé** (formes) : animez-les de 0 à 100 % pour qu'un contour **se dessine**.
   **Décalage du tracé** : la partie tracée glisse le long de la forme et fait le tour (animez de 0 à 100 % : un trait
   qui tourne autour d'un bouton).
-- **Dégradé du remplissage / du contour** (formes) : linéaire, radial ou **conique** vers une deuxième couleur ;
-  **Angle du dégradé** s'anime (un dégradé conique qui tourne + l'effet Lueur = bordure lumineuse).
+- **Dégradé du remplissage / du contour** (formes) : linéaire, radial ou **conique** vers une deuxième couleur, ou
+  **arc-en-ciel** (toutes les teintes en un tour) ; **Angle du dégradé** s'anime (un dégradé qui tourne + l'effet
+  Lueur = bordure lumineuse). Dans l'effet **Lueur**, **Couleurs de la lueur > Couleurs du calque** : la lueur garde
+  les couleurs du calque (une bordure arc-en-ciel brille en arc-en-ciel) au lieu d'une seule couleur.
 - **Deuxième contour** (formes) : une bordure de plus autour du contour, avec sa couleur et son épaisseur.
 
 ## Exporter

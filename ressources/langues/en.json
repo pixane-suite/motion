@@ -1277,5 +1277,13 @@
  "16 bits (dégradés sans marches)": "16 bits (gradients without steps)",
  "32 bits flottant (lumières au-delà du blanc, OpenEXR)": "32-bit float (lights beyond white, OpenEXR)",
  "8 bits": "8 bits",
- "Précision des couleurs pour dessiner et mélanger les calques. Plus de bits : plus juste, mais plus lent et plus de mémoire. Les effets travaillent toujours en 8 bits.": "Colour precision for drawing and blending the layers. More bits: more accurate, but slower and more memory. Effects always work in 8 bits."
+ "Précision des couleurs pour dessiner et mélanger les calques. Plus de bits : plus juste, mais plus lent et plus de mémoire. Les effets travaillent toujours en 8 bits.": "Colour precision for drawing and blending the layers. More bits: more accurate, but slower and more memory. Effects always work in 8 bits.",
+ "Arc-en-ciel": "Rainbow",
+ "Couleur choisie": "Chosen colour",
+ "Couleur des côtés": "Side colour",
+ "Couleur des côtés : mélange (%)": "Side colour: mix (%)",
+ "Couleurs de la lueur": "Glow colours",
+ "Couleurs du calque": "Layer colours",
+ "Ombre vers le fond (%)": "Shadow towards the back (%)",
+ "Épaisseur (relief extrudé)": "Thickness (extruded relief)"
 }

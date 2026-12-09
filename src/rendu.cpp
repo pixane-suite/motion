@@ -473,6 +473,11 @@ QBrush pinceauDegrade(int genre, const QColor &a, const QColor &b, double angle,
         return g;
     }
     QConicalGradient g(c, -angle);                  // tour complet : a, b, puis a (sans couture)
+    if (genre == 4) {                               // arc-en-ciel : toutes les teintes, sans couture
+        for (int i = 0; i <= 12; ++i)
+            g.setColorAt(i / 12.0, QColor::fromHsvF(std::fmod(i / 12.0, 1.0), 0.85, 1.0));
+        return g;
+    }
     g.setColorAt(0, a);
     g.setColorAt(0.5, b);
     g.setColorAt(1, a);

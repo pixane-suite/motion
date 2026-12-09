@@ -82,6 +82,11 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
 7. ✅ (09/12/2026) **Aberration chromatique** (couleurs décalées), **lueur** plus forte (déjà faite), **flou par lettre** (fait).
 8. ✅ (10/12/2026 ; suivi de points 2D, la caméra 3D reste à l'étape 5) **Suivi de caméra** pour poser un titre dans une vue aérienne qui bouge (aftermovie) ; étalonnage chaud de cinéma.
 
+✅ **Refaites le 10/12/2026** (6 épreuves : projets fabriqués par `build/fabrique_epreuves.exe`, rendus et comparaisons
+dans D:\dev-pixane\epreuves\resultats, hors dépôt). Ajouté en chemin : effet **Épaisseur (relief extrudé)**, dégradé
+**arc-en-ciel**, **Lueur aux couleurs du calque**. Restent plus loin : vraie 3D (lettres en volume, modèles 3D),
+lettres qui se fissurent et tombent en morceaux, suivi de caméra 3D.
+
 ## Étape 2 — animation avancée
 
 - [x] **Comportements** (12 tout prêts : osciller, flotter, balancer, battre, clignoter, trembler, secousse, tourner,

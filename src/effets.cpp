@@ -30,7 +30,8 @@ const QVector<DescriptionEffet> &catalogueEffets()
           {"douceur", N_("Douceur"), {12}, 0, 500}}},
         {"lueur", N_("Lueur"), N_("Styles"),
          {{"couleur", N_("Couleur"), {255, 201, 74}, 0, 255, true}, {"rayon", N_("Rayon"), {25}, 0, 500},
-          {"force", N_("Intensité"), {100}, 0, 400}}},
+          {"force", N_("Intensité"), {100}, 0, 400},
+          {"source", N_("Couleurs de la lueur"), {0}, 0, 1, false, {N_("Couleur choisie"), N_("Couleurs du calque")}}}},
         {"couleurs", N_("Luminosité et contraste"), N_("Couleurs"),
          {{"luminosite", N_("Luminosité"), {0}, -100, 100}, {"contraste", N_("Contraste"), {0}, -100, 100},
           {"saturation", N_("Saturation"), {0}, -100, 100}}},
@@ -94,6 +95,11 @@ const QVector<DescriptionEffet> &catalogueEffets()
           {"lumiere", N_("Couleur de la lumière"), {255, 255, 255}, 0, 255, true},
           {"force_lumiere", N_("Force de la lumière"), {75}, 0, 100},
           {"ombre", N_("Couleur de l'ombre"), {0, 0, 0}, 0, 255, true}, {"force_ombre", N_("Force de l'ombre"), {60}, 0, 100}}},
+        {"extrusion", N_("Épaisseur (relief extrudé)"), N_("Styles de calque"),
+         {{"profondeur", N_("Profondeur"), {24}, 0, 400}, {"angle", N_("Direction"), {60}, -360, 360},
+          {"couleur", N_("Couleur des côtés"), {60, 60, 66}, 0, 255, true},
+          {"melange", N_("Couleur des côtés : mélange (%)"), {50}, 0, 100},
+          {"assombrir", N_("Ombre vers le fond (%)"), {70}, 0, 100}}},
         {"degrade", N_("Dégradé"), N_("Styles de calque"),
          {{"couleur1", N_("Couleur de départ"), {255, 201, 74}, 0, 255, true},
           {"couleur2", N_("Couleur d'arrivée"), {240, 106, 42}, 0, 255, true},
@@ -646,7 +652,9 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
         p.end();
         img = r;
     } else if (ty == "lueur") {
-        QImage s = silhouette(img, couleurParam(e, "couleur", t), 1);
+        // couleur choisie, ou les couleurs du calque lui-même (un bord arc-en-ciel garde ses couleurs)
+        QImage s = val(e, "source", t) > 0.5 ? img.convertToFormat(QImage::Format_ARGB32_Premultiplied)
+                                             : silhouette(img, couleurParam(e, "couleur", t), 1);
         const double r = val(e, "rayon", t) * echelle;
         flouter(s, r, r);
         QImage res(img.size(), QImage::Format_ARGB32_Premultiplied);
@@ -718,6 +726,40 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
             p.setOpacity(std::min(1.0, force));
             p.drawImage(0, 0, s);
             force -= 1;
+        }
+    } else if (ty == "extrusion") {
+        // épaisseur : le calque recopié pas à pas dans une direction, sous l'image, de plus en plus sombre vers le fond
+        // (lettres en relief) ; les côtés gardent la matière du calque, mêlée à la couleur choisie
+        const double prof = val(e, "profondeur", t) * echelle;
+        const int n = std::clamp(int(std::ceil(prof)), 0, 400);
+        if (n > 0) {
+            const double an = val(e, "angle", t) * M_PI / 180;
+            const double melange = std::clamp(val(e, "melange", t) / 100, 0.0, 1.0);
+            const double sombre = std::clamp(val(e, "assombrir", t) / 100, 0.0, 1.0);
+            QImage cote = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+            {
+                QPainter p(&cote);
+                p.setCompositionMode(QPainter::CompositionMode_SourceAtop);
+                p.setOpacity(melange);
+                p.fillRect(cote.rect(), couleurParam(e, "couleur", t));
+            }
+            const QImage noir = silhouette(img, Qt::black, 1);
+            QImage res(img.size(), QImage::Format_ARGB32_Premultiplied);
+            res.fill(Qt::transparent);
+            QPainter p(&res);
+            const QPointF u(std::cos(an), std::sin(an));
+            for (int i = n; i >= 1; --i) {
+                const double f = i / double(n);         // 1 : au fond
+                const QPointF d = u * (prof * f);
+                p.setOpacity(1);
+                p.drawImage(d, cote);
+                p.setOpacity(sombre * (0.25 + 0.75 * f));
+                p.drawImage(d, noir);
+            }
+            p.setOpacity(1);
+            p.drawImage(0, 0, img);
+            p.end();
+            img = res;
         }
     } else if (ty == "biseau") {
         // relief : la transparence floutée sert de hauteur ; chaque pixel est éclairé selon sa pente

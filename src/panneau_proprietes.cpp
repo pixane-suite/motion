@@ -778,13 +778,13 @@ void PanneauProprietes::reconstruire()
                     auto *h = new QHBoxLayout(w);
                     h->setContentsMargins(0, 0, 0, 0);
                     auto *g = new QComboBox;
-                    g->addItems({tr("Aucun"), tr("Linéaire"), tr("Radial"), tr("Conique")});
+                    g->addItems({tr("Aucun"), tr("Linéaire"), tr("Radial"), tr("Conique"), tr("Arc-en-ciel")});
                     g->setCurrentIndex(genre);
                     connect(g, &QComboBox::currentIndexChanged, this, [d, id, contour](int v) {
                         surCalque(d, tr("Dégradé"), id, [&](Calque &k) { (contour ? k.degrade_contour : k.degrade_remplir) = v; });
                     });
                     h->addWidget(g, 1);
-                    if (genre) {
+                    if (genre && genre != 4) {
                         auto *b = boutonCouleur(c2);
                         b->setToolTip(tr("Deuxième couleur du dégradé"));
                         connect(b, &QPushButton::clicked, this, [this, d, id, c2, contour] {
