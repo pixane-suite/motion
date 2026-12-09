@@ -133,7 +133,7 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
 ## Étape 5 — suivi et IA (moteur IA de la Suite, sur le PC)
 
 - [x] **Suivi de points** (un ou deux points : position, rotation, échelle ; stabiliser)
-- [ ] Quatre coins pour remplacer un écran (suivi planaire)
+- [x] Quatre coins pour remplacer un écran (suivi planaire)
 - [ ] Suivi de caméra 3D
 - [ ] **Détourage par l'IA** (personne, objet, avec SAM 2 comme Pixane Video), masques qui suivent
 - [ ] Remplissage d'après le contenu (enlever un objet sur toute la durée, LaMa comme Video)
@@ -152,7 +152,7 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
 Après les 4 de l'étape 2 (comportements, duplicateur, styles de calque, propriétés publiées), puis les 8 idées des
 vidéos d'essai, à placer dans les étapes :
 
-- [ ] **Suivi planaire** (coller une image sur un mur ou un écran qui bouge en perspective) — étape 5
+- [x] **Suivi planaire** (coller une image sur un mur ou un écran qui bouge en perspective) — étape 5
 - [ ] **Pinceau, clone, gomme** image par image (retouche d'une vidéo) — étape 4
 - [ ] **Calque de dessin** image par image avec pelures d'oignon (comme Grease Pencil) — étape 4
 - [x] **Enregistrer un mouvement à la souris** (le calque suit la main) et **lisser** des images clés — étape 2

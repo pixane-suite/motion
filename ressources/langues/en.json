@@ -849,5 +849,12 @@
  "Trouvez d'abord le rythme (menu Composition) et choisissez des images clés.": "First find the beat (Composition menu) and choose keyframes.",
  "Trouvez d'abord le rythme : choisissez le calque de la musique, puis Composition > Trouver le rythme de la musique.": "First find the beat: choose the music layer, then Composition > Find the beat of the music.",
  "Un temps sur": "One beat in",
- "Écoute de la musique…": "Listening to the music…"
+ "Écoute de la musique…": "Listening to the music…",
+ "Avec quatre coins, choisissez dans « Appliquer à » l'image (ou la vidéo) à coller : importez-la d'abord dans la composition.": "With four corners, choose in “Apply to” the image (or video) to paste: import it into the composition first.",
+ "Coin bas droit (%)": "Bottom right corner (%)",
+ "Coin bas gauche (%)": "Bottom left corner (%)",
+ "Coin haut droit (%)": "Top right corner (%)",
+ "Coin haut gauche (%)": "Top left corner (%)",
+ "Quatre coins (coller une image sur un écran, un panneau)": "Four corners (paste an image onto a screen, a sign)",
+ "Épingler les coins (perspective)": "Corner pin (perspective)"
 }

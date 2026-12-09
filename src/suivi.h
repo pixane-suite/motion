@@ -34,8 +34,10 @@ using AvanceSuivi = std::function<bool(int, int)>;
 ResultatSuivi suivre(const ImageSuivie &image, double t0, double t1, double pas, const QVector<PisteSuivi> &pistes,
                      const AvanceSuivi &avance = {});
 
-enum class ApplicationSuivi { Position, PositionRotationEchelle };
+enum class ApplicationSuivi { Position, PositionRotationEchelle, Coins };
 
+// Coins : quatre points (haut gauche, haut droit, bas droit, bas gauche) ; la cible remplit la composition et
+// reçoit l'effet « Épingler les coins » animé (suivi planaire : une image collée sur un écran, un panneau).
 // Le calque « cible » suit le mouvement (images clés de position, et rotation / échelle avec deux points) ;
 // cible = la vidéo elle-même : stabilisation (le point suivi reste immobile à l'écran).
 // Rend faux si un calque manque.

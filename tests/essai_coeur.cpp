@@ -1665,6 +1665,47 @@ int main(int argc, char **argv)
             const QPointF ecran2 = Rendu::matrice(c2, c2.calques[1], r.temps[i]).map(scene(r.temps[i], {320, 300}));
             bouge = std::max(bouge, QLineF(ecran2, QPointF(320, 300)).length());
         }
+        {   // quatre coins : une image collée sur la texture qui bouge (suivi planaire)
+            const QPointF c4[4] = {{180, 110}, {460, 120}, {450, 270}, {190, 260}};
+            const ResultatSuivi r4 = suivre(image, 0, 2, 1.0 / 25, {{c4[0], 16, 40}, {c4[1], 16, 40}, {c4[2], 16, 40}, {c4[3], 16, 40}});
+            Composition c3 = cs;
+            Calque im = nouveauCalque(Genre::Couleur, cs);
+            im.id = "ecran";
+            im.largeur = 300;
+            im.hauteur = 200;
+            im.couleur = QColor(255, 0, 255);
+            c3.calques = {im, v};
+            verifier(appliquerSuivi(c3, "v", "ecran", r4, ApplicationSuivi::Coins), "quatre coins appliqués");
+            const Calque &ke = c3.calques[0];
+            double pire = 0;
+            for (double t : {0.0, 1.0, 2.0}) {
+                // coin du cadre de l'image après l'effet = point de la scène suivi
+                QImage x(640, 360, QImage::Format_ARGB32_Premultiplied);
+                x.fill(Qt::transparent);
+                appliquerEffet(x, ke.effets[0], t, 1);   // (image vide : on lit les coins de l'effet)
+                for (int q = 0; q < 4; ++q) {
+                    const char *ids[4] = {"haut_gauche", "haut_droit", "bas_droit", "bas_gauche"};
+                    const auto vv = ke.effets[0].param(QString::fromLatin1(ids[q]))->a(t);
+                    const QPointF ecran(vv.value(0) / 100 * 640, vv.value(1) / 100 * 360);
+                    const QPointF h(0.5, 0.5);
+                    pire = std::max(pire, QLineF(ecran, scene(t, c4[q] + h) - h).length());
+                }
+            }
+            std::printf("      (quatre coins : écart %.2f px ; échelle de l'image %.0f %% x %.0f %%)\n", pire,
+                        ke.echelle.a(0).value(0), ke.echelle.a(0).value(1));
+            verifier(pire < 1 && std::abs(ke.echelle.a(0).value(0) - 640.0 / 300 * 100) < 0.1, "suivi planaire : coins épinglés sur la scène");
+            // rendu : l'image magenta couvre le centre du quadrilatère à 2 s, pas l'extérieur
+            Projet p3;
+            p3.compositions = {c3};
+            p3.active = c3.id;
+            Rendu rr3;
+            const QImage img3 = rr3.image(p3, p3.compositions[0], 1.9, 1);
+            const QPointF mil = scene(1.9, QPointF(320, 190));
+            img3.save(sortie + "/coins_rendu.png");
+            std::printf("      (pixel %08x à %.0f,%.0f)\n", img3.pixel(mil.toPoint()), mil.x(), mil.y());
+            verifier(qRed(img3.pixel(mil.toPoint())) > 200 && qBlue(img3.pixel(mil.toPoint())) > 200 && qGreen(img3.pixel(mil.toPoint())) < 40,
+                     "suivi planaire : l'image est dessinée dans le cadre");
+        }
         std::printf("      (stabilisation : %.2f px)\n", bouge);
         verifier(bouge < 1.5, "suivi : vidéo stabilisée");
     }

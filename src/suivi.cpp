@@ -1,4 +1,5 @@
 #include "suivi.h"
+#include "effets.h"
 #include "rendu.h"
 #include <algorithm>
 #include <cmath>
@@ -350,6 +351,50 @@ bool appliquerSuivi(Composition &c, const QString &idVideo, const QString &idCib
         return false;
     const Calque video = c.calques[iv];
     Calque &k = c.calques[ic];
+    if (a == ApplicationSuivi::Coins) {
+        if (iv == ic || r.points[0].size() < 4)
+            return false;
+        const double fx = double(video.largeur) / r.taille.width(), fy = double(video.hauteur) / r.taille.height();
+        // la cible remplit la composition (sans images clés de transformation), puis ses coins sont épinglés
+        if (k.genre == Genre::Image || k.genre == Genre::Video || k.genre == Genre::Composition || k.genre == Genre::Couleur) {
+            double l = k.largeur, h = k.hauteur;
+            l = std::max(1.0, l);
+            h = std::max(1.0, h);
+            for (Propriete *p : {&k.position, &k.ancrage, &k.echelle, &k.rotation})
+                p->cles.clear();
+            k.parent.clear();
+            k.trois_d = false;
+            k.ancrage.valeur = {l / 2, h / 2};
+            k.position.valeur = {c.largeur / 2.0, c.hauteur / 2.0};
+            k.echelle.valeur = {c.largeur / l * 100, c.hauteur / h * 100};
+            k.rotation.valeur = {0};
+        }
+        int ie = -1;
+        for (int i = 0; i < k.effets.size(); ++i)
+            if (k.effets[i].type == QLatin1String("coins"))
+                ie = i;
+        if (ie < 0) {
+            k.effets.append(nouvelEffet(QStringLiteral("coins")));
+            ie = int(k.effets.size()) - 1;
+        }
+        Effet &e = k.effets[ie];
+        const char *ids[4] = {"haut_gauche", "haut_droit", "bas_droit", "bas_gauche"};
+        const double t0 = r.temps[0], t1 = r.temps.last();
+        for (const char *id : ids)
+            if (Propriete *p = e.param(QString::fromLatin1(id)))
+                p->cles.erase(std::remove_if(p->cles.begin(), p->cles.end(),
+                                             [&](const ImageCle &x) { return x.temps >= t0 - 1e-9 && x.temps <= t1 + 1e-9; }),
+                              p->cles.end());
+        for (int i = 0; i < r.temps.size(); ++i) {
+            const QTransform mv = Rendu::matrice(c, video, r.temps[i]);
+            for (int q = 0; q < 4; ++q) {
+                const QPointF ecran = mv.map(QPointF(r.points[i][q].x() * fx, r.points[i][q].y() * fy));
+                if (Propriete *p = e.param(QString::fromLatin1(ids[q])))
+                    p->ajouterCle(r.temps[i], {ecran.x() / c.largeur * 100, ecran.y() / c.hauteur * 100});
+            }
+        }
+        return true;
+    }
     const bool deux = a == ApplicationSuivi::PositionRotationEchelle && r.points[0].size() >= 2;
     // image de la vidéo -> calque vidéo
     const double fx = double(video.largeur) / r.taille.width(), fy = double(video.hauteur) / r.taille.height();

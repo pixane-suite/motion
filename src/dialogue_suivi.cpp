@@ -27,7 +27,8 @@ public:
     {
         setMinimumSize(480, 270);
         setCursor(Qt::CrossCursor);
-        m_points = {QPointF(img.width() * 0.4, img.height() * 0.5), QPointF(img.width() * 0.6, img.height() * 0.5)};
+        m_points = {QPointF(img.width() * 0.4, img.height() * 0.5), QPointF(img.width() * 0.6, img.height() * 0.5),
+                    QPointF(), QPointF()};
     }
     QVector<QPointF> m_points;
     int nombre = 1, motif = 16, zone = 48;
@@ -61,7 +62,15 @@ protected:
         p.drawImage(cadre(), m_img);
         p.setRenderHint(QPainter::Antialiasing);
         const double f = cadre().width() / m_img.width();
-        const QColor couleurs[] = {QColor(255, 201, 74), QColor(62, 224, 232)};
+        const QColor couleurs[] = {QColor(255, 201, 74), QColor(62, 224, 232), QColor(232, 54, 111), QColor(31, 181, 122)};
+        if (nombre == 4) {                   // le cadre qui recevra l'image
+            QPolygonF cadre4;
+            for (int i = 0; i < 4; ++i)
+                cadre4 << versEcran(m_points[i]);
+            p.setPen(QPen(QColor(255, 255, 255, 200), 1.5));
+            p.setBrush(QColor(255, 255, 255, 30));
+            p.drawPolygon(cadre4);
+        }
         for (int i = 0; i < nombre; ++i) {
             const QPointF c = versEcran(m_points[i]);
             p.setPen(QPen(couleurs[i], 2));
@@ -80,8 +89,9 @@ protected:
         const QPointF q = versImage(e->position());
         // le point le plus proche (ou le point 1 avec un seul point)
         m_tenu = 0;
-        if (nombre == 2 && QLineF(q, m_points[1]).length() < QLineF(q, m_points[0]).length())
-            m_tenu = 1;
+        for (int i = 1; i < nombre; ++i)
+            if (QLineF(q, m_points[i]).length() < QLineF(q, m_points[m_tenu]).length())
+                m_tenu = i;
         m_points[m_tenu] = q;
         update();
     }
@@ -119,7 +129,8 @@ DialogueSuivi::DialogueSuivi(Document *doc, const QString &idVideo, QWidget *par
 
     auto *f = new QFormLayout;
     m_genre = new QComboBox;
-    m_genre->addItems({tr("Position (un point)"), tr("Position, rotation et échelle (deux points)")});
+    m_genre->addItems({tr("Position (un point)"), tr("Position, rotation et échelle (deux points)"),
+                       tr("Quatre coins (coller une image sur un écran, un panneau)")});
     f->addRow(tr("Suivre"), m_genre);
     m_motif = new QSpinBox;
     m_motif->setRange(8, 400);
@@ -170,7 +181,12 @@ DialogueSuivi::DialogueSuivi(Document *doc, const QString &idVideo, QWidget *par
 
 void DialogueSuivi::majPistes()
 {
-    m_vue->nombre = m_genre->currentIndex() + 1;
+    m_vue->nombre = m_genre->currentIndex() == 2 ? 4 : m_genre->currentIndex() + 1;
+    if (m_vue->nombre == 4 && m_vue->m_points[2].isNull()) {   // coins de départ : un rectangle au milieu
+        const QSize s = m_image.size();
+        m_vue->m_points = {QPointF(s.width() * 0.3, s.height() * 0.3), QPointF(s.width() * 0.7, s.height() * 0.3),
+                           QPointF(s.width() * 0.7, s.height() * 0.7), QPointF(s.width() * 0.3, s.height() * 0.7)};
+    }
     m_vue->motif = m_motif->value() / 2;
     m_vue->zone = m_zone->value();
     m_vue->update();
@@ -184,6 +200,15 @@ void DialogueSuivi::lancer()
         return;
     const double t0 = m_doc->temps(), t1 = m_fin->value();
     const Calque video = *k;
+    QString cible = m_cible->currentData().toString();
+    const ApplicationSuivi a = m_vue->nombre == 4   ? ApplicationSuivi::Coins
+                               : m_vue->nombre == 2 ? ApplicationSuivi::PositionRotationEchelle
+                                                    : ApplicationSuivi::Position;
+    if (a == ApplicationSuivi::Coins && (cible.isEmpty() || cible == m_video)) {
+        QMessageBox::information(this, windowTitle(), tr("Avec quatre coins, choisissez dans « Appliquer à » l'image (ou la vidéo) "
+                                                         "à coller : importez-la d'abord dans la composition."));
+        return;
+    }
     QVector<PisteSuivi> pistes;
     for (int i = 0; i < m_vue->nombre; ++i)
         pistes << PisteSuivi{m_vue->m_points[i], m_vue->motif, m_vue->zone};
@@ -202,8 +227,7 @@ void DialogueSuivi::lancer()
     if (r.temps.size() < 2)
         return;
 
-    QString cible = m_cible->currentData().toString();
-    const ApplicationSuivi a = m_vue->nombre == 2 ? ApplicationSuivi::PositionRotationEchelle : ApplicationSuivi::Position;
+
     QString idNul;
     m_doc->modifier(tr("Suivre un mouvement"), [&](Projet &p) {
         Composition *cc = p.composition(p.active);

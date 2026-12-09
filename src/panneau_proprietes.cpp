@@ -949,7 +949,8 @@ void PanneauProprietes::reconstruire()
                     connect(c, &QComboBox::currentIndexChanged, this, [d, id, pid](int v) { d->poserPropriete(id, pid, {double(v)}); });
                     f->addRow(trm(p.nom), c);
                 } else {
-                    f->addRow(trm(p.nom), ligneValeur(id, pid, {}, 1, p.min, p.max, p.max - p.min > 50 ? 1 : 0.1, {}));
+                    f->addRow(trm(p.nom), ligneValeur(id, pid, {}, std::max(1, int(p.defaut.size())), p.min, p.max,
+                                                      p.max - p.min > 50 ? 1 : 0.1, {}));
                 }
             }
     }

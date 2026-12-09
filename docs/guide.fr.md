@@ -347,6 +347,12 @@ Pour poser un titre sur un bâtiment dans une vue aérienne, ou faire suivre une
 5. **Suivre** : une image clé par image. Si le suivi se perd, le logiciel donne le moment : recommencez de là avec
    un autre détail.
 
+**Coller une image sur un écran, un panneau, un mur** : importez l'image (ou une vidéo), choisissez la vidéo filmée,
+**Suivre > Quatre coins**, posez les 4 carrés sur les coins de l'écran (haut gauche, haut droit, bas droit, bas
+gauche), et dans **Appliquer à** choisissez l'image. Elle est étirée sur toute la composition puis reçoit l'effet
+**Épingler les coins (perspective)**, animé sur les 4 coins suivis. Cet effet sert aussi seul (Ajouter un effet >
+Distorsion) : chaque coin se règle en % de l'image.
+
 ## Masques et caches
 
 - **Ajouter un masque** (rectangle ou ellipse) dans PROPRIÉTÉS : seule la partie dans le masque reste visible.

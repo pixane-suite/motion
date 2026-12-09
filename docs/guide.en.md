@@ -330,6 +330,12 @@ To put a title on a building in an aerial shot, or make an arrow follow a car:
 5. **Track**: one keyframe per frame. If tracking gets lost, the software tells you when: start again from there with
    another detail.
 
+**Paste an image onto a screen, a sign, a wall**: import the image (or a video), choose the filmed video, **Track >
+Four corners**, put the 4 squares on the corners of the screen (top left, top right, bottom right, bottom left), and
+in **Apply to** choose the image. It is stretched over the whole composition, then gets the **Corner pin
+(perspective)** effect, animated on the 4 tracked corners. This effect also works on its own (Add an effect >
+Distortion): each corner is set in % of the picture.
+
 ## Masks and mattes
 
 - **Add a mask** (rectangle or ellipse) in PROPERTIES: only the part inside the mask stays visible. Settings:

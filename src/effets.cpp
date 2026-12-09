@@ -51,6 +51,9 @@ const QVector<DescriptionEffet> &catalogueEffets()
          {{"quantite", N_("Quantité"), {30}, -1000, 1000}, {"taille", N_("Taille"), {120}, 2, 5000},
           {"complexite", N_("Complexité"), {3}, 1, 10}, {"evolution", N_("Évolution"), {0}, -100000, 100000},
           {"variante", N_("Variante"), {1}, 1, 1000}}},
+        {"coins", N_("Épingler les coins (perspective)"), N_("Distorsion"),
+         {{"haut_gauche", N_("Coin haut gauche (%)"), {0, 0}, -500, 600}, {"haut_droit", N_("Coin haut droit (%)"), {100, 0}, -500, 600},
+          {"bas_droit", N_("Coin bas droit (%)"), {100, 100}, -500, 600}, {"bas_gauche", N_("Coin bas gauche (%)"), {0, 100}, -500, 600}}},
         {"vagues", N_("Vagues"), N_("Distorsion"),
          {{"hauteur", N_("Hauteur"), {20}, -1000, 1000}, {"largeur", N_("Largeur"), {200}, 2, 5000},
           {"angle", N_("Direction"), {0}, -360, 360}, {"vitesse", N_("Vitesse (par seconde)"), {1}, -100, 100}}},
@@ -763,6 +766,25 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
             g += (c1.greenF() + (c2.greenF() - c1.greenF()) * u - g) * op;
             b += (c1.blueF() + (c2.blueF() - c1.blueF()) * u - b) * op;
         });
+    } else if (ty == "coins") {
+        // le cadre de l'image posé sur 4 points (en % de l'image) : perspective
+        auto coin = [&](const char *id, double dx, double dy) {
+            const Propriete *p = e.param(QString::fromLatin1(id));
+            const auto v = p ? p->a(t) : QVector<double>{dx, dy};
+            return QPointF(v.value(0, dx) / 100 * img.width(), v.value(1, dy) / 100 * img.height());
+        };
+        const QPolygonF vers = {coin("haut_gauche", 0, 0), coin("haut_droit", 100, 0), coin("bas_droit", 100, 100), coin("bas_gauche", 0, 100)};
+        const QPolygonF de = {QPointF(0, 0), QPointF(img.width(), 0), QPointF(img.width(), img.height()), QPointF(0, img.height())};
+        QTransform h;
+        if (vers != de && QTransform::quadToQuad(de, vers, h)) {
+            const QImage src = img.copy();
+            img.fill(Qt::transparent);
+            QPainter p(&img);
+            p.setRenderHint(QPainter::SmoothPixmapTransform);
+            p.setRenderHint(QPainter::Antialiasing);
+            p.setTransform(h);
+            p.drawImage(0, 0, src);
+        }
     } else if (ty == "cellules") {
         // motif de Voronoï : distance au point le plus proche (F1) et au 2e (F2) ; fissures = là où F2 ≈ F1
         const int var = int(val(e, "variante", t, 1));
