@@ -1284,6 +1284,149 @@ int main(int argc, char **argv)
         }
     }
 
+    // ---- 3D : calques 3D, caméra, profondeur de champ
+    {
+        Composition c3;
+        c3.id = "c3d";
+        c3.largeur = 400;
+        c3.hauteur = 300;
+        c3.duree = 2;
+        c3.fond = Qt::black;
+        Calque f = nouveauCalque(Genre::Forme, c3);
+        f.id = "f3";
+        f.taille_forme.valeur = {100, 100};
+        f.couleur = QColor(255, 0, 0);
+        auto largeurRouge = [](const QImage &im, int y) {
+            int n = 0;
+            for (int x = 0; x < im.width(); ++x)
+                n += qRed(im.pixel(x, y)) > 128 && qGreen(im.pixel(x, y)) < 100;
+            return n;
+        };
+        auto rendre = [&](const QList<Calque> &ks) {
+            Composition cc = c3;
+            cc.calques = ks;
+            Projet pp;
+            pp.compositions = {cc};
+            pp.active = cc.id;
+            Rendu rr;
+            return rr.image(pp, pp.compositions[0], 0, 1);
+        };
+        const int l2d = largeurRouge(rendre({f}), 150);
+        Calque f3 = f;
+        f3.trois_d = true;
+        const int l3d = largeurRouge(rendre({f3}), 150);
+        verifier(std::abs(l2d - l3d) <= 2 && l2d > 90, "3D : à la profondeur 0, même taille qu'en 2D");
+        f3.position_z.valeur = {c3.largeur * 1.38889};     // deux fois plus loin
+        const int loin = largeurRouge(rendre({f3}), 150);
+        verifier(std::abs(loin - l2d / 2) <= 3, "3D : deux fois plus loin, deux fois plus petit");
+        f3.position_z.valeur = {0};
+        f3.rotation_y.valeur = {60};
+        const int tourne = largeurRouge(rendre({f3}), 150);
+        std::printf("      (rotation Y : %d px sur %d)\n", tourne, l2d);
+        verifier(tourne > 35 && tourne < 65, "3D : rotation Y (le carré vu de biais)");
+        f3.rotation_y.valeur = {0};
+        // caméra qui avance : le calque grossit
+        Calque cam = nouveauCalque(Genre::Camera, c3);
+        cam.position_z.valeur = {-c3.largeur * 1.38889 / 2};
+        const int pres = largeurRouge(rendre({cam, f3}), 150);
+        verifier(std::abs(pres - 2 * l2d) <= 4, "caméra : deux fois plus près, deux fois plus grand");
+        // caméra placée sur la droite : le calque part à gauche
+        cam.position_z.valeur = {-c3.largeur * 1.38889};
+        cam.position.valeur = {300, 150};
+        {
+            const QImage im = rendre({cam, f3});
+            verifier(qRed(im.pixel(110, 150)) > 128 && qRed(im.pixel(200, 150)) < 50, "caméra : déplacée, la scène glisse");
+        }
+        // derrière la caméra : rien
+        f3.position_z.valeur = {-c3.largeur * 2.0};
+        verifier(largeurRouge(rendre({f3}), 150) == 0, "3D : calque derrière la caméra non dessiné");
+        // ordre par la profondeur : le vert, plus près, passe devant même s'il est dessous dans la liste
+        f3.position_z.valeur = {200};
+        Calque v = f;
+        v.id = "v3";
+        v.trois_d = true;
+        v.couleur = QColor(0, 255, 0);
+        v.position_z.valeur = {-100};
+        {
+            const QImage im = rendre({f3, v});
+            verifier(qGreen(im.pixel(200, 150)) > 200 && qRed(im.pixel(200, 150)) < 50, "3D : le plus proche passe devant");
+        }
+        // profondeur de champ : le calque loin est flou
+        Calque camf = nouveauCalque(Genre::Camera, c3);
+        camf.profondeur_champ = true;
+        camf.ouverture.valeur = {20};
+        f3.position_z.valeur = {c3.largeur * 1.38889};
+        {
+            const QImage net = rendre({f3}), flou = rendre({camf, f3});
+            auto bord = [](const QImage &im) {    // nombre de pixels à demi-rouge (bord adouci)
+                int n = 0;
+                for (int x = 0; x < im.width(); ++x)
+                    n += qRed(im.pixel(x, 150)) > 20 && qRed(im.pixel(x, 150)) < 200;
+                return n;
+            };
+            verifier(bord(flou) > bord(net) + 8, "caméra : profondeur de champ (loin = flou)");
+        }
+        // enregistrer / relire
+        Composition cj = c3;
+        cam.profondeur_champ = true;
+        cam.rotation_y.ajouterCle(0, {0});
+        cam.rotation_y.ajouterCle(1, {20});
+        cj.calques = {cam, f3};
+        Projet pj;
+        pj.compositions = {cj};
+        pj.active = cj.id;
+        const Projet rj = Projet::depuisJson(pj.versJson());
+        const Calque &rc = rj.compositions[0].calques[0];
+        const Calque &rf = rj.compositions[0].calques[1];
+        verifier(rc.genre == Genre::Camera && rc.profondeur_champ && rc.rotation_y.cles.size() == 2 && rf.trois_d &&
+                     std::abs(rf.position_z.a1(0) - f3.position_z.a1(0)) < 1e-6,
+                 "3D : enregistré et relu");
+
+        // planche : couloir de cartes, caméra en biais avec profondeur de champ
+        Composition cp;
+        cp.id = "plan3d";
+        cp.largeur = 960;
+        cp.hauteur = 540;
+        cp.fond = QColor(14, 16, 26);
+        QList<Calque> ks;
+        Calque cm = nouveauCalque(Genre::Camera, cp);
+        cm.position.valeur = {480, 250};
+        cm.rotation_y.valeur = {8};
+        cm.profondeur_champ = true;
+        cm.mise_au_point.valeur = {cp.largeur * 1.38889 + 300};
+        cm.ouverture.valeur = {14};
+        ks << cm;
+        const QColor teintes[] = {{167, 139, 250}, {79, 124, 255}, {31, 181, 122}, {255, 201, 74}, {232, 54, 111}};
+        for (int i = 0; i < 10; ++i) {
+            Calque k = nouveauCalque(Genre::Forme, cp);
+            k.forme = GenreForme::Rectangle;
+            k.taille_forme.valeur = {220, 150};
+            k.arrondi.valeur = {16.0};
+            k.couleur = teintes[i % 5];
+            k.trois_d = true;
+            k.position.valeur = {i % 2 ? 640.0 : 320.0, 270};
+            k.position_z.valeur = {i * 260.0 - 200};
+            k.rotation_y.valeur = {i % 2 ? 60.0 : -60.0};
+            ks << k;
+        }
+        Calque sol = nouveauCalque(Genre::Forme, cp);
+        sol.forme = GenreForme::Rectangle;
+        sol.taille_forme.valeur = {900, 6000};
+        sol.couleur = QColor(40, 44, 70);
+        sol.trois_d = true;
+        sol.position.valeur = {480, 360};
+        sol.position_z.valeur = {800};
+        sol.rotation_x.valeur = {90};
+        ks << sol;
+        Composition cpp = cp;
+        cpp.calques = ks;
+        Projet pp;
+        pp.compositions = {cpp};
+        pp.active = cpp.id;
+        Rendu rr;
+        rr.image(pp, pp.compositions[0], 0, 1).save(sortie + "/trois_d_planche.png");
+    }
+
     // ---- enregistrer / relire
     const QByteArray j = QJsonDocument(pr.versJson()).toJson();
     const Projet relu = Projet::depuisJson(QJsonDocument::fromJson(j).object());

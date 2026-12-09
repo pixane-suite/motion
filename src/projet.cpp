@@ -275,6 +275,13 @@ const Propriete *Effet::param(const QString &id) const
 QVector<Propriete *> Calque::proprietes()
 {
     QVector<Propriete *> l = {&ancrage, &position, &echelle, &rotation, &opacite};
+    if (trois_d || genre == Genre::Camera)
+        l << &position_z << &rotation_x << &rotation_y;
+    if (genre == Genre::Camera) {
+        l << &zoom;
+        if (profondeur_champ)
+            l << &mise_au_point << &ouverture;
+    }
     if (genre == Genre::Texte)
         l << &taille_texte << &interlettre;
     if (genre == Genre::Forme) {
@@ -527,6 +534,7 @@ QString nomGenre(Genre g)
     case Genre::Nul: return tr("Objet nul");
     case Genre::Ajustement: return tr("Calque d'effets");
     case Genre::Composition: return tr("Composition");
+    case Genre::Camera: return tr("Caméra");
     }
     return {};
 }
@@ -538,7 +546,9 @@ QString nomPropriete(const QString &id)
         {"rotation", N_("Rotation")}, {"opacite", N_("Opacité")}, {"taille_texte", N_("Taille du texte")},
         {"interlettre", N_("Espace entre les lettres")}, {"taille_forme", N_("Taille")}, {"arrondi", N_("Coins arrondis")},
         {"creux", N_("Creux de l'étoile")}, {"epaisseur", N_("Épaisseur du contour")}, {"debut_trace", N_("Début du tracé")},
-        {"decalage_trace", N_("Décalage du tracé")}, {"angle_degrade", N_("Angle du dégradé")},
+        {"decalage_trace", N_("Décalage du tracé")},
+        {"position_z", N_("Profondeur (Z)")}, {"rotation_x", N_("Rotation X")}, {"rotation_y", N_("Rotation Y")},
+        {"zoom", N_("Zoom de la caméra")}, {"mise_au_point", N_("Distance nette")}, {"ouverture", N_("Flou hors de la distance nette")}, {"angle_degrade", N_("Angle du dégradé")},
         {"epaisseur_ext", N_("Épaisseur du 2e contour")},
         {"fin_trace", N_("Fin du tracé")}, {"volume", N_("Volume")}, {"temps", N_("Temps de la source")},
         {"copies_espacement", N_("Écart entre les copies")}, {"copies_rayon", N_("Rayon du cercle")},
@@ -745,6 +755,14 @@ Calque nouveauCalque(Genre g, const Composition &c)
     case Genre::Couleur:
         k.ancrage.valeur = {c.largeur / 2.0, c.hauteur / 2.0};
         break;
+    case Genre::Camera: {
+        // comme un objectif de 50 mm : un calque à la profondeur 0 garde sa taille
+        const double z = c.largeur * 1.38889;
+        k.zoom.valeur = {z};
+        k.mise_au_point.valeur = {z};
+        k.position_z.valeur = {-z};
+        break;
+    }
     case Genre::Texte:
         k.texte = tr("Votre texte");
         k.nom = k.texte;
@@ -903,7 +921,8 @@ void prop(Propriete &p, const QJsonValue &j)
     p.trier();
 }
 
-const QStringList GENRES = {"couleur", "image", "video", "son", "texte", "forme", "nul", "ajustement", "composition"};
+const QStringList GENRES = {"couleur", "image", "video", "son", "texte", "forme", "nul", "ajustement", "composition",
+                            "camera"};
 const QStringList FUSIONS = {"normal", "produit", "ecran", "incrustation", "addition", "difference", "eclaircir",
                              "assombrir", "lumiere"};
 const QStringList CACHES = {"aucun", "alpha", "alpha_inverse", "luminance", "luminance_inverse"};
@@ -941,6 +960,18 @@ QJsonObject calqueJson(const Calque &k)
     for (const Propriete *p : {&k.ancrage, &k.position, &k.echelle, &k.rotation, &k.opacite})
         t[p->id] = prop(*p);
     o["transformation"] = t;
+    if (k.trois_d || k.genre == Genre::Camera) {
+        QJsonObject x{{"actif", k.trois_d}};
+        for (const Propriete *p : {&k.position_z, &k.rotation_x, &k.rotation_y})
+            x[p->id] = prop(*p);
+        if (k.genre == Genre::Camera) {
+            x["zoom"] = prop(k.zoom);
+            x["profondeur_champ"] = k.profondeur_champ;
+            x["mise_au_point"] = prop(k.mise_au_point);
+            x["ouverture"] = prop(k.ouverture);
+        }
+        o["3d"] = x;
+    }
     if (!k.fichier.isEmpty()) o["fichier"] = k.fichier;
     if (k.genre == Genre::Video || k.genre == Genre::Son || k.genre == Genre::Composition) {
         o["volume"] = prop(k.volume);
@@ -1032,6 +1063,14 @@ Calque calqueDepuis(const QJsonObject &o)
     k.verrou = o["verrou"].toBool();
     k.flou_mouvement = o["flou_mouvement"].toBool();
     k.orienter_trajet = o["orienter_trajet"].toBool();
+    if (o.contains("3d")) {
+        const QJsonObject x = o["3d"].toObject();
+        k.trois_d = x["actif"].toBool();
+        for (Propriete *p : {&k.position_z, &k.rotation_x, &k.rotation_y, &k.zoom, &k.mise_au_point, &k.ouverture})
+            if (x.contains(p->id))
+                prop(*p, x[p->id]);
+        k.profondeur_champ = x["profondeur_champ"].toBool();
+    }
     if (o.contains("copies")) {
         const QJsonObject x = o["copies"].toObject();
         Duplicateur &d = k.copies;

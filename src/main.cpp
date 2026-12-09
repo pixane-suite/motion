@@ -110,6 +110,17 @@ int main(int argc, char *argv[])
         QTimer::singleShot(600, fenetre.get(), [f = fenetre.get()] {
             f->document()->choisir(QStringLiteral("carre"));
             f->document()->allerA(qEnvironmentVariable("PIXANE_TEMPS", QStringLiteral("1")).toDouble()); // PIXANE_TEMPS : autre moment
+            if (qEnvironmentVariableIntValue("PIXANE_CAMERA") > 0) {    // PIXANE_CAMERA=1 : « carre » en 3D, caméra choisie
+                f->document()->modifier(QStringLiteral("3D"), [](motion::Projet &p) {
+                    if (motion::Composition *c = p.composition(p.active))
+                        for (motion::Calque &k : c->calques)
+                            if (k.id == QLatin1String("carre")) {
+                                k.trois_d = true;
+                                k.rotation_y.valeur = {35.0};
+                            }
+                });
+                f->nouveauCalque(int(motion::Genre::Camera));
+            }
             if (const QString imp = qEnvironmentVariable("PIXANE_IMPORTER"); !imp.isEmpty())
                 f->importerFichiers({imp});
             if (const int s = qEnvironmentVariableIntValue("PIXANE_LIRE"); s > 0) {   // lecture pendant s secondes

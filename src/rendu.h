@@ -63,5 +63,9 @@ bool texteAnime(const Calque &k);
 double partSelection(const AnimTexte &a, double r, int n, double t);
 // Partie d'un tracé entre deux pourcentages (trait qui se dessine).
 QPainterPath partieChemin(const QPainterPath &c, double debut, double fin);
+// Caméra qui filme la composition au temps t (la plus haute, visible ; aucune : caméra par défaut)
+const Calque *cameraActive(const Composition &c, double t);
+// Distance d'un calque 3D à la caméra (pixels, le long de son axe) ; trier et flouter
+double profondeur3D(const Composition &c, const Calque &k, double t);
 
 } // namespace motion

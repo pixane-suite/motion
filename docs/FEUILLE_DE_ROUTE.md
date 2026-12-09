@@ -74,7 +74,7 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
 3. ✅ (09/12/2026) **Trajectoire** modifiable à la souris, avec poignées : une lettre qui saute de lettre en lettre (rebonds en arcs).
 4. ✅ (09/12/2026) **Texte : contour seul puis remplissage lettre par lettre** (opacité du remplissage et du contour à part dans
    l'animation du texte) ; **reflet** (miroir sous le texte, en fondu).
-5. **Calques 3D, caméra** (travelling, zoom), **profondeur de champ** : images à plat placées dans l'espace (parallaxe,
+5. ✅ (09/12/2026) **Calques 3D, caméra** (travelling, zoom), **profondeur de champ** : images à plat placées dans l'espace (parallaxe,
    effet 2,5D), comme une histoire racontée avec des photos.
 6. ✅ (09/12/2026 ; poussière : avec Grain / Bruit) **Matière** : **biseau / relief** éclairé (à partir de la transparence), **Cellules** (motif de fissures de Voronoï),
    **Niveaux / Courbes / Seuil** pour fabriquer des caches à partir du bruit, texture vue à travers le texte (cache
@@ -110,8 +110,9 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
 
 ## Étape 3 — 3D, caméra, lumière
 
-- [ ] Calques **3D** (position Z, rotations X / Y / Z, orientation), profondeur
-- [ ] **Caméra** (zoom, profondeur de champ, caméra à deux points), vues de dessus / de côté
+- [x] Calques **3D** (position Z, rotations X / Y / Z), tri par la profondeur, coupe au plan de la caméra
+- [x] **Caméra** (zoom, profondeur de champ)
+- [ ] Caméra à deux points (point visé), vues de dessus / de côté, orientation d'un calque vers la caméra
 - [ ] **Lumières** (ponctuelle, spot, parallèle, ambiante), ombres portées
 - [ ] Texte et formes en relief (extrusion), modèles 3D simples (glTF)
 

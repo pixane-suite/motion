@@ -784,5 +784,17 @@
  "Température (chaud, froid)": "Temperature (warm, cool)",
  "Tons moyens": "Midtones",
  "Tons moyens (gamma)": "Midtones (gamma)",
- "Épaisseur des fissures": "Crack thickness"
+ "Épaisseur des fissures": "Crack thickness",
+ "Calque 3D": "3D layer",
+ "Caméra": "Camera",
+ "Caméra (pour les calques 3D)": "Camera (for 3D layers)",
+ "Distance nette": "Focus distance",
+ "Flou hors de la distance nette": "Blur away from the focus distance",
+ "Le calque prend une profondeur (Z) et des rotations X et Y ; la caméra de la composition le voit en perspective": "The layer gets a depth (Z) and X and Y rotations; the composition's camera sees it in perspective",
+ "Les calques 3D loin de la distance nette deviennent flous": "3D layers far from the focus distance become blurred",
+ "Profondeur (Z)": "Depth (Z)",
+ "Profondeur de champ": "Depth of field",
+ "Rotation X": "X rotation",
+ "Rotation Y": "Y rotation",
+ "Zoom de la caméra": "Camera zoom"
 }

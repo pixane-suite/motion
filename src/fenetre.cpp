@@ -336,6 +336,7 @@ void Fenetre::creerMenus()
     action(nouveau, tr("Couleur unie"), QKeySequence(QStringLiteral("Ctrl+Y, U")), [this] { nouveauCalque(int(Genre::Couleur)); });
     action(nouveau, tr("Objet nul (pour guider d'autres calques)"), {}, [this] { nouveauCalque(int(Genre::Nul)); });
     action(nouveau, tr("Calque d'effets (agit sur tout ce qui est dessous)"), {}, [this] { nouveauCalque(int(Genre::Ajustement)); });
+    action(nouveau, tr("Caméra (pour les calques 3D)"), {}, [this] { nouveauCalque(int(Genre::Camera)); });
 
     QMenu *anim = menuBar()->addMenu(tr("A&nimation"));
     action(anim, tr("Image clé ici (propriétés animées du calque)"), QKeySequence(QStringLiteral("K")), [this] { ajouterCleIci(); });

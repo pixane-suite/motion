@@ -84,7 +84,7 @@ double courbe(double x, QPointF p1, QPointF p2);
 QPointF pointTrajet(QPointF a, QPointF ta, QPointF tb, QPointF b, double s);
 
 // ------------------------------------------------------------------ calques
-enum class Genre { Couleur, Image, Video, Son, Texte, Forme, Nul, Ajustement, Composition };
+enum class Genre { Couleur, Image, Video, Son, Texte, Forme, Nul, Ajustement, Composition, Camera };
 enum class Fusion { Normal, Produit, Ecran, Incrustation, Addition, Difference, Eclaircir, Assombrir, Lumiere };
 enum class Cache { Aucun, Alpha, AlphaInverse, Luminance, LuminanceInverse };  // cache par le calque du dessus
 
@@ -187,6 +187,16 @@ struct Calque {
     Propriete echelle{QStringLiteral("echelle"), {100, 100}};
     Propriete rotation{QStringLiteral("rotation"), {0}};
     Propriete opacite{QStringLiteral("opacite"), {100}};
+    // 3D : calque placé dans l'espace (profondeur, rotations X et Y), vu par la caméra de la composition
+    bool trois_d = false;
+    Propriete position_z{QStringLiteral("position_z"), {0}};   // vers le fond : positif
+    Propriete rotation_x{QStringLiteral("rotation_x"), {0}};
+    Propriete rotation_y{QStringLiteral("rotation_y"), {0}};
+    // caméra : zoom (distance à laquelle un calque garde sa taille), profondeur de champ
+    Propriete zoom{QStringLiteral("zoom"), {2666.7}};
+    bool profondeur_champ = false;
+    Propriete mise_au_point{QStringLiteral("mise_au_point"), {2666.7}};   // distance nette (pixels)
+    Propriete ouverture{QStringLiteral("ouverture"), {25}};                // flou (pixels) à deux fois la distance
 
     // contenu
     QString fichier;                    // image, vidéo, son, composition (id)

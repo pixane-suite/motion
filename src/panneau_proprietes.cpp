@@ -99,6 +99,7 @@ QString PanneauProprietes::signature() const
     s += QString::number(k->masques.size());
     s += QStringLiteral("|d%1%2").arg(k->copies.actif).arg(int(k->copies.disposition));
     s += QStringLiteral("|f%1%2%3").arg(k->degrade_remplir).arg(k->degrade_contour).arg(k->contour_ext);
+    s += QStringLiteral("|3%1%2").arg(k->trois_d).arg(k->profondeur_champ);
     if (k->genre == Genre::Composition) {     // valeurs publiées de la composition et réglages choisis
         if (const Composition *ci = d->projet.composition(k->fichier))
             for (const Publiee &p : ci->publiees)
@@ -410,7 +411,10 @@ void PanneauProprietes::reconstruire()
         connect(fusion, &QComboBox::currentIndexChanged, this, [d, id](int i) {
             surCalque(d, tr("Mode de fusion"), id, [&](Calque &k) { k.fusion = Fusion(i); });
         });
-        f->addRow(tr("Fusion"), fusion);
+        if (k.genre != Genre::Camera)
+            f->addRow(tr("Fusion"), fusion);
+        else
+            fusion->deleteLater();
         auto *cache = new QComboBox;
         cache->addItems({tr("Aucun"), tr("Transparence du calque du dessus"), tr("Transparence inversée"),
                          tr("Luminosité du calque du dessus"), tr("Luminosité inversée")});
@@ -419,13 +423,19 @@ void PanneauProprietes::reconstruire()
         connect(cache, &QComboBox::currentIndexChanged, this, [d, id](int i) {
             surCalque(d, tr("Cache"), id, [&](Calque &k) { k.cache = Cache(i); });
         });
-        f->addRow(tr("Cache"), cache);
+        if (k.genre != Genre::Camera)
+            f->addRow(tr("Cache"), cache);
+        else
+            cache->deleteLater();
         auto *flou = new QCheckBox(tr("Flou de mouvement"));
         flou->setChecked(k.flou_mouvement);
         connect(flou, &QCheckBox::toggled, this, [d, id](bool v) {
             surCalque(d, tr("Flou de mouvement"), id, [&](Calque &k) { k.flou_mouvement = v; });
         });
-        f->addRow(QString(), flou);
+        if (k.genre != Genre::Camera)
+            f->addRow(QString(), flou);
+        else
+            flou->deleteLater();
         auto *orienter = new QCheckBox(tr("S'orienter le long de la trajectoire"));
         orienter->setChecked(k.orienter_trajet);
         orienter->setToolTip(tr("Le calque tourne dans le sens de son mouvement (une voiture, une flèche, un avion)"));
@@ -606,12 +616,46 @@ void PanneauProprietes::reconstruire()
     // ---- transformation
     if (k.genre != Genre::Son && k.genre != Genre::Ajustement) {
         groupe(tr("Transformation"), &f);
-        f->addRow(nomPropriete("ancrage"), ligneValeur(id, "ancrage", {}, 2, -100000, 100000, 1, {}));
+        const bool cam = k.genre == Genre::Camera;
+        if (!cam)
+            f->addRow(nomPropriete("ancrage"), ligneValeur(id, "ancrage", {}, 2, -100000, 100000, 1, {}));
         f->addRow(nomPropriete("position"), ligneValeur(id, "position", {}, 2, -100000, 100000, 1, {}));
-        f->addRow(nomPropriete("echelle"), ligneValeur(id, "echelle", {}, 2, -100000, 100000, 1, QStringLiteral(" %")));
+        if (k.trois_d || cam)
+            f->addRow(nomPropriete("position_z"), ligneValeur(id, "position_z", {}, 1, -1000000, 1000000, 1, {}));
+        if (!cam)
+            f->addRow(nomPropriete("echelle"), ligneValeur(id, "echelle", {}, 2, -100000, 100000, 1, QStringLiteral(" %")));
+        if (k.trois_d || cam) {
+            f->addRow(nomPropriete("rotation_x"), ligneValeur(id, "rotation_x", {}, 1, -100000, 100000, 1, QStringLiteral("°")));
+            f->addRow(nomPropriete("rotation_y"), ligneValeur(id, "rotation_y", {}, 1, -100000, 100000, 1, QStringLiteral("°")));
+        }
         f->addRow(nomPropriete("rotation"), ligneValeur(id, "rotation", {}, 1, -100000, 100000, 1, QStringLiteral("°")));
+        if (!cam && k.genre != Genre::Nul) {
+            auto *td = new QCheckBox(tr("Calque 3D"));
+            td->setChecked(k.trois_d);
+            td->setToolTip(tr("Le calque prend une profondeur (Z) et des rotations X et Y ; la caméra de la composition "
+                              "le voit en perspective"));
+            connect(td, &QCheckBox::toggled, this, [d, id](bool v) {
+                surCalque(d, tr("Calque 3D"), id, [&](Calque &k) { k.trois_d = v; });
+            });
+            f->addRow(td);
+        }
     }
-    if (k.genre != Genre::Son) {
+    if (k.genre == Genre::Camera) {
+        groupe(tr("Caméra"), &f);
+        f->addRow(nomPropriete("zoom"), ligneValeur(id, "zoom", {}, 1, 1, 1000000, 1, QStringLiteral(" px")));
+        auto *pc = new QCheckBox(tr("Profondeur de champ"));
+        pc->setChecked(k.profondeur_champ);
+        pc->setToolTip(tr("Les calques 3D loin de la distance nette deviennent flous"));
+        connect(pc, &QCheckBox::toggled, this, [d, id](bool v) {
+            surCalque(d, tr("Profondeur de champ"), id, [&](Calque &k) { k.profondeur_champ = v; });
+        });
+        f->addRow(pc);
+        if (k.profondeur_champ) {
+            f->addRow(nomPropriete("mise_au_point"), ligneValeur(id, "mise_au_point", {}, 1, 1, 1000000, 1, QStringLiteral(" px")));
+            f->addRow(nomPropriete("ouverture"), ligneValeur(id, "ouverture", {}, 1, 0, 1000, 0.5, QStringLiteral(" px")));
+        }
+    }
+    if (k.genre != Genre::Son && k.genre != Genre::Camera) {
         if (!f || k.genre == Genre::Ajustement)
             groupe(tr("Calque"), &f);
         f->addRow(nomPropriete("opacite"), ligneValeur(id, "opacite", {}, 1, 0, 100, 1, QStringLiteral(" %")));
@@ -947,7 +991,7 @@ void PanneauProprietes::reconstruire()
         }
 
     // ---- duplicateur
-    if (k.genre != Genre::Son && k.genre != Genre::Nul && k.genre != Genre::Ajustement) {
+    if (k.genre != Genre::Son && k.genre != Genre::Nul && k.genre != Genre::Ajustement && k.genre != Genre::Camera) {
         groupe(tr("Copies (duplicateur)"), &f);
         auto *actif = new QCheckBox(tr("Dupliquer le calque"));
         actif->setChecked(k.copies.actif);

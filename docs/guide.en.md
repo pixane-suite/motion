@@ -271,6 +271,20 @@ A composition (a title, credits, a lower third) can show a few settings outside,
 
 Pixane Video reads these values too: right-click a Pixane Motion project in MEDIA.
 
+## 3D: layers in space, camera
+
+- Tick **3D layer** (PROPERTIES, Transform): the layer stays flat but is placed in space. **Depth (Z)** moves it away
+  (positive value) or closer; **X rotation** and **Y rotation** tilt and turn it. 3D layers are drawn from the
+  farthest to the nearest, whatever their order in the list.
+- **Layer > New > Camera**: the composition is seen through this camera. Animate its **Position**, its **Depth**
+  (moving forward or back: a tracking shot) and its rotations; **Camera zoom**: higher tightens the picture. Without a
+  camera, a 3D layer at depth 0 keeps its size, like an ordinary layer.
+- **Depth of field** (camera): 3D layers far from the **Focus distance** become blurred; **Blur away from the focus
+  distance** sets the strength. Animate the focus distance to shift from one plane to another.
+- Idea: photos at different depths and a camera moving slowly forward: a parallax effect, like a story told with
+  photos. A floor (a shape laid down, X rotation 90°) can pass under the camera.
+- The camera can have a **Parent** (a null object) to orbit around a point.
+
 ## Parent
 
 In PROPERTIES, **Parent**: the layer follows the movement, scale and rotation of another one. Example: a moon

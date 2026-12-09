@@ -5,6 +5,7 @@
 #include <QFont>
 #include <QFontMetricsF>
 #include <QImageReader>
+#include <QMatrix4x4>
 #include <QPainter>
 #include <QtMath>
 
@@ -406,11 +407,135 @@ QBrush pinceauDegrade(int genre, const QColor &a, const QColor &b, double angle,
     return g;
 }
 
+namespace {
+
+// rotation (Z) du calque, avec l'orientation le long de la trajectoire
+double rotationZ(const Calque &k, double t);
+
+// place du calque dans l'espace (4 × 4), parents compris ; un calque 2D est à la profondeur 0
+QMatrix4x4 monde3D(const Composition &c, const Calque &k, double t, int garde = 0)
+{
+    QMatrix4x4 m;
+    const auto a = k.ancrage.a(t), p = k.position.a(t), s = k.echelle.a(t);
+    const bool td = k.trois_d || k.genre == Genre::Camera;
+    m.translate(float(p.value(0)), float(p.value(1)), td ? float(k.position_z.a1(t)) : 0.f);
+    m.rotate(float(rotationZ(k, t)), 0, 0, 1);
+    if (td) {
+        m.rotate(float(k.rotation_y.a1(t)), 0, 1, 0);
+        m.rotate(float(k.rotation_x.a1(t)), 1, 0, 0);
+    }
+    if (k.genre != Genre::Camera) {
+        m.scale(float(s.value(0) / 100), float(s.value(1) / 100), 1.f);
+        m.translate(-float(a.value(0)), -float(a.value(1)), 0.f);
+    }
+    if (!k.parent.isEmpty() && garde < 64)
+        if (const Calque *pa = c.calque(k.parent); pa && pa != &k)
+            return monde3D(c, *pa, t, garde + 1) * m;
+    return m;
+}
+
+// monde -> repère de la caméra ; zoom de la caméra
+QMatrix4x4 vueCamera(const Composition &c, double t, double *zoom)
+{
+    if (const Calque *cam = cameraActive(c, t)) {
+        *zoom = std::max(1.0, cam->zoom.a1(t));
+        return monde3D(c, *cam, t).inverted();
+    }
+    *zoom = c.largeur * 1.38889;               // caméra par défaut : centrée, un calque à Z = 0 garde sa taille
+    QMatrix4x4 v;
+    v.translate(-float(c.largeur / 2.0), -float(c.hauteur / 2.0), float(*zoom));
+    return v;
+}
+
+} // namespace
+
+const Calque *cameraActive(const Composition &c, double t)
+{
+    for (const Calque &k : c.calques)
+        if (k.genre == Genre::Camera && k.visible && k.actifA(t))
+            return &k;
+    return nullptr;
+}
+
+double profondeur3D(const Composition &c, const Calque &k, double t)
+{
+    double zoom = 1;
+    const QMatrix4x4 v = vueCamera(c, t, &zoom);
+    const auto a = k.ancrage.a(t);
+    return (v * monde3D(c, k, t)).map(QVector3D(float(a.value(0)), float(a.value(1)), 0.f)).z();
+}
+
+// partie d'un calque 3D devant la caméra (coordonnées du calque) ; vide : tout est devant
+QPolygonF partieDevantCamera(const Composition &c, const Calque &k, double t)
+{
+    if (!k.trois_d || k.genre == Genre::Camera)
+        return {};
+    double zoom = 1;
+    const QMatrix4x4 pm = vueCamera(c, t, &zoom) * monde3D(c, k, t);
+    // la profondeur vue de la caméra varie en ligne droite sur le plan du calque : z = c0 + a x + b y
+    const double c0 = pm.map(QVector3D(0, 0, 0)).z();
+    const double a = pm.map(QVector3D(1000, 0, 0)).z() / 1000 - c0 / 1000, b = pm.map(QVector3D(0, 1000, 0)).z() / 1000 - c0 / 1000;
+    const double pres = 2;                          // plan de coupe, juste devant la caméra
+    const QPolygonF tout = {{-1e6, -1e6}, {1e6, -1e6}, {1e6, 1e6}, {-1e6, 1e6}};
+    auto z = [&](const QPointF &q) { return c0 + a * q.x() + b * q.y() - pres; };
+    bool coupe = false;
+    for (const QPointF &q : tout)
+        coupe |= z(q) < 0;
+    if (!coupe)
+        return {};
+    QPolygonF res;                                   // coupe d'un polygone par un demi-plan
+    for (int i = 0; i < tout.size(); ++i) {
+        const QPointF p1 = tout[i], p2 = tout[(i + 1) % tout.size()];
+        const double z1 = z(p1), z2 = z(p2);
+        if (z1 >= 0)
+            res << p1;
+        if ((z1 >= 0) != (z2 >= 0))
+            res << p1 + (p2 - p1) * (z1 / (z1 - z2));
+    }
+    if (res.isEmpty())
+        res << QPointF(0, 0) << QPointF(0, 0) << QPointF(0, 0);   // rien devant : tout est caché
+    return res;
+}
+
 QTransform Rendu::matrice(const Composition &c, const Calque &k, double t)
 {
+    if (k.trois_d && k.genre != Genre::Camera) {
+        // calque plat vu en perspective : 4 coins projetés, transformation plane (homographie)
+        double zoom = 1;
+        const QMatrix4x4 pm = vueCamera(c, t, &zoom) * monde3D(c, k, t);
+        QPolygonF de, vers;
+        // petit carré autour du point d'ancrage (un grand carré pourrait passer derrière la caméra une fois tourné)
+        const auto an = k.ancrage.a(t);
+        const double ax = an.value(0), ay = an.value(1);
+        for (const QPointF q : {QPointF(ax - 20, ay - 20), QPointF(ax + 20, ay - 20), QPointF(ax + 20, ay + 20), QPointF(ax - 20, ay + 20)}) {
+            const QVector3D w = pm.map(QVector3D(float(q.x()), float(q.y()), 0.f));
+            if (std::abs(w.z()) < 1e-3)              // carré de référence dans le plan de la caméra
+                return QTransform(0, 0, 0, 0, 0, 0, -1e7, -1e7, 1);
+            de << q;
+            vers << QPointF(c.largeur / 2.0 + zoom * w.x() / w.z(), c.hauteur / 2.0 + zoom * w.y() / w.z());
+        }
+        QTransform h;
+        if (QTransform::quadToQuad(de, vers, h))
+            return h;
+        return QTransform(0, 0, 0, 0, 0, 0, -1e7, -1e7, 1);
+    }
     QTransform m;
     const auto a = k.ancrage.a(t), p = k.position.a(t), s = k.echelle.a(t);
     m.translate(p.value(0), p.value(1));
+    m.rotate(rotationZ(k, t));
+    m.scale(s.value(0) / 100, s.value(1) / 100);
+    m.translate(-a.value(0), -a.value(1));
+    if (!k.parent.isEmpty()) {
+        int garde = 0;
+        if (const Calque *pa = c.calque(k.parent); pa && pa != &k && ++garde < 64)
+            return m * matrice(c, *pa, t);
+    }
+    return m;
+}
+
+namespace {
+double rotationZ(const Calque &k, double t)
+{
     double rot = k.rotation.a1(t);
     if (k.orienter_trajet && k.position.animee()) {   // dans le sens du mouvement
         const double h = 1.0 / 120;
@@ -425,16 +550,9 @@ QTransform Rendu::matrice(const Composition &c, const Calque &k, double t)
                 rot += std::atan2(b.value(1) - a0.value(1), b.value(0) - a0.value(0)) * 180 / M_PI;
         }
     }
-    m.rotate(rot);
-    m.scale(s.value(0) / 100, s.value(1) / 100);
-    m.translate(-a.value(0), -a.value(1));
-    if (!k.parent.isEmpty()) {
-        int garde = 0;
-        if (const Calque *pa = c.calque(k.parent); pa && pa != &k && ++garde < 64)
-            return m * matrice(c, *pa, t);
-    }
-    return m;
+    return rot;
 }
+} // namespace
 
 QImage Rendu::source(const QString &fichier)
 {
@@ -660,6 +778,11 @@ QImage Rendu::calque(const Projet &p, const Composition &c, const Calque &k, dou
             dessinerCopies(pt, p, c, k, t, echelle, profondeur);
         else {
             pt.setTransform(m);
+            if (const QPolygonF devant = partieDevantCamera(c, k, t); !devant.isEmpty()) {
+                QPainterPath ch;
+                ch.addPolygon(devant);
+                pt.setClipPath(ch);                // calque 3D qui passe derrière la caméra : seule la partie devant
+            }
             dessinerContenu(pt, p, k, t, echelle, profondeur);
         }
     }
@@ -761,10 +884,27 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
     for (int i = 1; i < c.calques.size(); ++i)
         if (c.calques[i].cache != Cache::Aucun)
             estCache[i - 1] = true;
-    for (int i = c.calques.size() - 1; i >= 0; --i) {
+    // ordre : du bas vers le haut ; des calques 3D qui se suivent sont dessinés du plus loin au plus proche
+    QVector<int> ordre;
+    for (int i = c.calques.size() - 1; i >= 0;) {
+        if (!c.calques[i].trois_d) {
+            ordre << i--;
+            continue;
+        }
+        QVector<QPair<double, int>> groupe;
+        while (i >= 0 && c.calques[i].trois_d) {
+            groupe << qMakePair(profondeur3D(c, c.calques[i], t), i);
+            --i;
+        }
+        std::stable_sort(groupe.begin(), groupe.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+        for (const auto &g : groupe)
+            ordre << g.second;
+    }
+    const Calque *camera = cameraActive(c, t);
+    for (const int i : ordre) {
         const Calque &k = c.calques[i];
         if (estCache[i] || !k.visible || (solo && !k.solo) || !k.actifA(t) || k.genre == Genre::Son ||
-            k.genre == Genre::Nul)
+            k.genre == Genre::Nul || k.genre == Genre::Camera)
             continue;
         const double op = std::clamp(k.opacite.a1(t) / 100, 0.0, 1.0);
         if (op <= 0)
@@ -791,6 +931,12 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
             img = somme;
         } else {
             img = calque(p, c, k, t, echelle, profondeur);
+        }
+        if (k.trois_d && camera && camera->profondeur_champ) {   // profondeur de champ : flou selon la distance
+            const double net = std::max(1.0, camera->mise_au_point.a1(t));
+            const double rf = camera->ouverture.a1(t) * std::abs(profondeur3D(c, k, t) - net) / net * echelle;
+            if (rf > 0.3)
+                flouter(img, rf, rf);
         }
         if (k.cache != Cache::Aucun && i > 0) {
             const QImage m = calque(p, c, c.calques[i - 1], t, echelle, profondeur);

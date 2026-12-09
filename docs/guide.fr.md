@@ -285,6 +285,20 @@ sans l'ouvrir :
 
 Pixane Video lit aussi ces valeurs : clic droit sur un projet Pixane Motion dans MÉDIAS.
 
+## 3D : calques dans l'espace, caméra
+
+- Cochez **Calque 3D** (PROPRIÉTÉS, Transformation) : le calque reste plat, mais il est placé dans l'espace.
+  **Profondeur (Z)** l'éloigne (valeur positive) ou le rapproche ; **Rotation X** et **Rotation Y** le penchent et le
+  tournent. Les calques 3D sont dessinés du plus loin au plus proche, quel que soit leur ordre dans la liste.
+- **Calque > Nouveau > Caméra** : la composition est vue par cette caméra. Animez sa **Position**, sa **Profondeur**
+  (avancer, reculer : travelling) et ses rotations ; **Zoom de la caméra** : plus grand, l'image se resserre. Sans
+  caméra, un calque 3D à la profondeur 0 garde sa taille, comme un calque ordinaire.
+- **Profondeur de champ** (caméra) : les calques 3D loin de la **Distance nette** deviennent flous ; **Flou hors de
+  la distance nette** règle la force. Animez la distance nette pour passer d'un plan à l'autre.
+- Idée : des photos à des profondeurs différentes et une caméra qui avance doucement : effet de parallaxe, comme une
+  histoire racontée avec des photos. Un sol (forme couchée, Rotation X 90°) peut passer sous la caméra.
+- La caméra peut avoir un **Parent** (un objet nul) pour la faire tourner autour d'un point.
+
 ## Parent
 
 Dans PROPRIÉTÉS, **Parent** : le calque suit les déplacements, l'échelle et la rotation d'un autre. Exemple : une
