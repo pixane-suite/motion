@@ -1448,7 +1448,7 @@ QJsonObject calqueJson(const Calque &k)
         QJsonArray a;
         for (const Epingle &e : k.epingles)
             a.append(QJsonObject{{"repos", QJsonArray{e.repos.x(), e.repos.y()}}, {"position", prop(e.position)},
-                                 {"id", e.position.id}});
+                                 {"id", e.position.id}, {"parent", e.parent}});
         o["epingles"] = a;
     }
     if (!k.animations_texte.isEmpty()) {
@@ -1630,6 +1630,7 @@ Calque calqueDepuis(const QJsonObject &o)
         x.repos = QPointF(rp.at(0).toDouble(), rp.at(1).toDouble());
         x.position = {e["id"].toString(QStringLiteral("epingle%1").arg(k.epingles.size() + 1)), {x.repos.x(), x.repos.y()}};
         prop(x.position, e["position"]);
+        x.parent = e["parent"].toString();
         k.epingles.append(x);
     }
     for (const QJsonValue &av : o["animations_texte"].toArray()) {

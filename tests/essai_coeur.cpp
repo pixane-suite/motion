@@ -1512,6 +1512,20 @@ int main(int argc, char **argv)
                  "marionnette : épingles enregistrées et relues, animables");
     }
 
+    // ---- squelette : cinématique inverse (longueurs gardées, racine fixe, enfants qui suivent)
+    {
+        const QVector<QPointF> repos = {{0, 0}, {100, 0}, {200, 0}, {230, 0}};   // épaule, coude, main, doigt
+        const QVector<int> parents = {-1, 0, 1, 2};
+        const QVector<QPointF> np = tirerSquelette(repos, parents, repos, 2, QPointF(120, -100));
+        const double l1 = QLineF(np[0], np[1]).length(), l2 = QLineF(np[1], np[2]).length(), l3 = QLineF(np[2], np[3]).length();
+        std::printf("      (squelette : os %.2f %.2f %.2f ; main %.2f,%.2f)\n", l1, l2, l3, np[2].x(), np[2].y());
+        verifier(np[0] == QPointF(0, 0) && std::abs(l1 - 100) < 0.05 && std::abs(l2 - 100) < 0.05 && std::abs(l3 - 30) < 0.05 &&
+                     QLineF(np[2], QPointF(120, -100)).length() < 0.05,
+                 "squelette : la main atteint la cible, os de même longueur, épaule fixe");
+        const QVector<QPointF> loin = tirerSquelette(repos, parents, repos, 2, QPointF(0, -500));
+        verifier(std::abs(QLineF(loin[0], loin[2]).length() - 200) < 0.05 && loin[2].y() < -199, "squelette : trop loin, le bras se tend");
+    }
+
     // ---- export Lottie : structure, temps, vitesses (valeurs recalculées depuis le JSON = valeurs de Motion)
     {
         Projet pl;

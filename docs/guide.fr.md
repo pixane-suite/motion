@@ -373,6 +373,11 @@ dessin, composition…), puis **Animation > Marionnette : planter et tirer des �
 Conseil : une épingle seule déplace tout ; deux épingles font tourner ; trois ou plus plient. Pour un bras, plantez
 l'épaule, le coude et la main, puis ne tirez que la main.
 
+**Squelette** : **Maj + clic** plante une épingle attachée à la précédente (un os, trait blanc entre les deux) ; ainsi
+épaule → coude → main forment une chaîne. Tirez alors la **main** : le coude suit tout seul, les os gardent leur
+longueur et l'épaule (le début de la chaîne) reste en place (cinématique inverse). Les épingles attachées plus loin
+(doigts) tournent avec leur os. Dans PROPRIÉTÉS > Marionnette, **Attachée à** change ou détache une épingle.
+
 ## Parent
 
 Dans PROPRIÉTÉS, **Parent** : le calque suit les déplacements, l'échelle et la rotation d'un autre. Exemple : une

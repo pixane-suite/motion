@@ -125,6 +125,7 @@ struct ImageDessin {
 struct Epingle {
     QPointF repos;
     Propriete position;                 // id « epingle1 », « epingle2 »…
+    QString parent;                     // squelette : id de l'épingle à laquelle elle est attachée (un os entre les deux)
 };
 
 struct Masque {

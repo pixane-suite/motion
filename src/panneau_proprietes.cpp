@@ -104,7 +104,7 @@ QString PanneauProprietes::signature() const
     s += QStringLiteral("|3%1%2%3").arg(k->trois_d).arg(k->profondeur_champ).arg(k->police_variable);
     s += QStringLiteral("|d%1|%2").arg(k->colonnes.join('|')).arg(k->donnees.size());
     for (const Epingle &e : k->epingles)
-        s += QLatin1Char('|') + e.position.id;
+        s += QLatin1Char('|') + e.position.id + QLatin1Char('>') + e.parent;
     s += QStringLiteral("|p%1%2%3|%4").arg(k->gomme).arg(k->pelures).arg(k->dessins.size()).arg(k->couleur.name(QColor::HexArgb));
     if (k->genre == Genre::Composition) {     // valeurs publiées de la composition et réglages choisis
         if (const Composition *ci = d->projet.composition(k->fichier))
@@ -986,8 +986,9 @@ void PanneauProprietes::reconstruire()
     // ---- marionnette
     if (!k.epingles.isEmpty()) {
         groupe(tr("Marionnette"), &f);
-        auto *aide = new QLabel(tr("Animation > Marionnette (Ctrl+Maj+P) : cliquez pour planter, tirez pour plier. "
-                                   "Chronomètre d'une épingle (ligne de temps) : son mouvement s'anime."));
+        auto *aide = new QLabel(tr("Animation > Marionnette (Ctrl+Maj+P) : cliquez pour planter, tirez pour plier ; "
+                                   "Maj + clic : nouvelle épingle attachée à la précédente (squelette). Chronomètre d'une "
+                                   "épingle (ligne de temps) : son mouvement s'anime."));
         aide->setWordWrap(true);
         aide->setObjectName("discret");
         f->addRow(aide);
@@ -1009,6 +1010,43 @@ void PanneauProprietes::reconstruire()
             });
             h->addWidget(suppr);
             f->addRow(nomPropriete(pid), ligne);
+            if (k.epingles.size() > 1) {             // squelette : épingle attachée à une autre (un os)
+                auto *pa = new QComboBox;
+                pa->addItem(tr("(libre)"), QString());
+                for (const Epingle &x : k.epingles)
+                    if (x.position.id != pid)
+                        pa->addItem(nomPropriete(x.position.id), x.position.id);
+                pa->setCurrentIndex(std::max(0, pa->findData(k.epingles[i].parent)));
+                pa->setToolTip(tr("Squelette : un os relie les deux épingles ; tirer le bout d'une chaîne fait suivre les "
+                                  "articulations en gardant la longueur des os"));
+                connect(pa, &QComboBox::currentIndexChanged, this, [d, id, pid, pa] {
+                    const QString v = pa->currentData().toString();
+                    surCalque(d, tr("Attacher l'épingle"), id, [&](Calque &x) {
+                        for (Epingle &e : x.epingles)
+                            if (e.position.id == pid)
+                                e.parent = v;
+                        // pas de boucle : si v remonte à pid, on n'attache pas
+                        for (int s = 0, j = 0; s < x.epingles.size(); ++s) {
+                            QString cur = v;
+                            for (j = 0; j < x.epingles.size() && !cur.isEmpty(); ++j) {
+                                if (cur == pid) {
+                                    for (Epingle &e : x.epingles)
+                                        if (e.position.id == pid)
+                                            e.parent.clear();
+                                    return;
+                                }
+                                QString suiv;
+                                for (const Epingle &e : x.epingles)
+                                    if (e.position.id == cur)
+                                        suiv = e.parent;
+                                cur = suiv;
+                            }
+                            break;
+                        }
+                    });
+                });
+                f->addRow(tr("Attachée à"), pa);
+            }
         }
         auto *tout = new QPushButton(tr("Enlever toutes les épingles"));
         connect(tout, &QPushButton::clicked, this, [d, id] {

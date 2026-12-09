@@ -353,6 +353,11 @@ To move a character, an arm, a plant, a soft logo: choose the layer (image, shap
 Tip: one pin moves everything; two pins rotate; three or more bend. For an arm, pin the shoulder, the elbow and the
 hand, then drag only the hand.
 
+**Skeleton**: **Shift + click** puts a pin attached to the previous one (a bone, white line between them); so shoulder
+→ elbow → hand make a chain. Then drag the **hand**: the elbow follows by itself, the bones keep their length and the
+shoulder (start of the chain) stays in place (inverse kinematics). Pins attached further (fingers) rotate with their
+bone. In PROPERTIES > Puppet, **Attached to** changes or detaches a pin.
+
 ## Parent
 
 In PROPERTIES, **Parent**: the layer follows the movement, scale and rotation of another one. Example: a moon

@@ -13,6 +13,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 - **Formes d'onde** du son dans la ligne de temps ; décodage des vidéos **par la carte graphique** (option).
 - **Journal de bord** (Aide > Ouvrir le dossier des journaux) : actions, erreurs, plantages et fenêtre figée.
 - **Marionnette** : épingles plantées dans un calque, l'image se plie autour (formes gardées), épingles animables.
+- **Squelette** : épingles attachées en chaînes (os) ; tirer la main fait suivre le coude (cinématique inverse).
 - **Export Lottie** (.json pour les sites et les applications) : formes, textes en tracés, images, compositions imbriquées, images clés et vitesses, parents, caches, masques.
 - **Schéma des liens** (F4) : compositions, calques, parents, caches, compositions imbriquées, valeurs publiées.
 - **Calque de dessin** image par image : pinceau, gomme, pelures d'oignon, un dessin gardé jusqu'au suivant.

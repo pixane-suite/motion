@@ -89,5 +89,6 @@ private:
     bool calqueDessinChoisi(Qt::KeyboardModifiers m) const;
     bool m_modeEpingles = false;
     int m_epingle = -1;                  // épingle tirée
+    QString m_derniereEpingle;          // Maj + clic : la nouvelle épingle s'attache à celle-ci
     int epingleSous(QPointF ecran) const;
 };

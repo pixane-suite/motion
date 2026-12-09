@@ -215,7 +215,15 @@ int main(int argc, char *argv[])
                                       ty == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
                         QCoreApplication::sendEvent(v, &e);
                     };
+                    const bool chaine = qEnvironmentVariableIntValue("PIXANE_MARIONNETTE") == 2;   // 2 : squelette (Maj + clic)
                     for (double dx : {-l, 0.0, l}) {
+                        if (chaine && dx > -l) {
+                            QMouseEvent e(QEvent::MouseButtonPress, c + QPointF(dx, 0), v->mapToGlobal(c + QPointF(dx, 0)), Qt::LeftButton,
+                                          Qt::LeftButton, Qt::ShiftModifier);
+                            QCoreApplication::sendEvent(v, &e);
+                            souris(QEvent::MouseButtonRelease, c + QPointF(dx, 0));
+                            continue;
+                        }
                         souris(QEvent::MouseButtonPress, c + QPointF(dx, 0));
                         souris(QEvent::MouseButtonRelease, c + QPointF(dx, 0));
                     }

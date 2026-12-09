@@ -547,6 +547,8 @@ private:
                 avertir(tr("Effets et styles de calque : non exportés"));
             if (k.copies.actif)
                 avertir(tr("Duplicateur : seule la première copie est exportée"));
+            if (!k.epingles.isEmpty())
+                avertir(tr("Marionnette et squelette : image exportée sans déformation"));
             if (k.flou_mouvement)
                 avertir(tr("Flou de mouvement : non exporté"));
             if (!k.masques.isEmpty()) {

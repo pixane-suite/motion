@@ -57,6 +57,79 @@ QPointF reposDe(const QVector<QPointF> &repos, const QVector<QPointF> &vers, QPo
     return v;
 }
 
+QVector<QPointF> tirerSquelette(const QVector<QPointF> &repos, const QVector<int> &parents, const QVector<QPointF> &positions,
+                                int i, QPointF cible)
+{
+    const int n = int(positions.size());
+    QVector<QPointF> pos = positions;
+    if (i < 0 || i >= n)
+        return pos;
+    auto parent = [&](int j) { return j >= 0 && j < parents.size() && parents[j] >= 0 && parents[j] < n ? parents[j] : -1; };
+    // chaîne : racine ... i
+    QVector<int> chaine{i};
+    for (int j = parent(i); j >= 0 && !chaine.contains(j) && chaine.size() < n; j = parent(j))
+        chaine.prepend(j);
+    const int m = int(chaine.size());
+    if (m == 1) {
+        pos[i] = cible;
+    } else {
+        QVector<double> L(m - 1);
+        double total = 0;
+        for (int j = 0; j + 1 < m; ++j) {
+            L[j] = QLineF(repos[chaine[j]], repos[chaine[j + 1]]).length();
+            total += L[j];
+        }
+        QVector<QPointF> p(m);
+        for (int j = 0; j < m; ++j)
+            p[j] = pos[chaine[j]];
+        const QPointF racine = p[0];
+        auto vers = [](QPointF a, QPointF b, double l) {
+            const double d = QLineF(a, b).length();
+            return d < 1e-9 ? a + QPointF(l, 0) : a + (b - a) * (l / d);
+        };
+        if (QLineF(racine, cible).length() >= total) {            // trop loin : le bras se tend
+            for (int j = 1; j < m; ++j)
+                p[j] = vers(p[j - 1], cible, L[j - 1]);
+        } else {                                                   // FABRIK : aller-retours jusqu'à toucher la cible
+            for (int it = 0; it < 30; ++it) {
+                p[m - 1] = cible;
+                for (int j = m - 2; j >= 0; --j)
+                    p[j] = vers(p[j + 1], p[j], L[j]);
+                p[0] = racine;
+                for (int j = 1; j < m; ++j)
+                    p[j] = vers(p[j - 1], p[j], L[j - 1]);
+                if (QLineF(p[m - 1], cible).length() < 0.01)
+                    break;
+            }
+        }
+        for (int j = 0; j < m; ++j)
+            pos[chaine[j]] = p[j];
+    }
+    // les autres épingles suivent leur parent (dans l'ordre de profondeur), en tournant avec l'os du parent
+    QVector<int> profondeur(n, 0);
+    for (int j = 0; j < n; ++j)
+        for (int a = parent(j), s = 0; a >= 0 && s < n; a = parent(a), ++s)
+            ++profondeur[j];
+    QVector<int> ordre(n);
+    for (int j = 0; j < n; ++j)
+        ordre[j] = j;
+    std::stable_sort(ordre.begin(), ordre.end(), [&](int a, int b) { return profondeur[a] < profondeur[b]; });
+    for (int j : ordre) {
+        const int pa = parent(j);
+        if (pa < 0 || chaine.contains(j))
+            continue;
+        double angle = 0;
+        if (const int pp = parent(pa); pp >= 0) {
+            const QPointF a0 = positions[pa] - positions[pp], a1 = pos[pa] - pos[pp];
+            angle = std::atan2(a1.y(), a1.x()) - std::atan2(a0.y(), a0.x());
+        }
+        const QPointF d = positions[j] - positions[pa];
+        const double c = std::cos(angle), s = std::sin(angle);
+        pos[j] = pos[pa] + QPointF(d.x() * c - d.y() * s, d.x() * s + d.y() * c);
+    }
+    return pos;
+}
+
 namespace {
 
 inline QRgb echantillon(const QImage &img, double x, double y)

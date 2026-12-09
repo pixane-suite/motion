@@ -18,4 +18,10 @@ QPointF reposDe(const QVector<QPointF> &repos, const QVector<QPointF> &vers, QPo
 QImage deformerImage(const QImage &source, const QRectF &rectSource, double f, const QVector<QPointF> &repos,
                      const QVector<QPointF> &vers, QRectF *rectSortie);
 
+// Squelette : épingle i tirée vers « cible » ; parents[j] = indice de l'épingle parente (-1 : aucune). La chaîne de i
+// jusqu'à sa racine garde la longueur des os (prise sur les places de repos) et la racine reste fixe ; les
+// épingles accrochées plus loin suivent en tournant avec leur os. Rend les nouvelles positions.
+QVector<QPointF> tirerSquelette(const QVector<QPointF> &repos, const QVector<int> &parents, const QVector<QPointF> &positions,
+                                int i, QPointF cible);
+
 } // namespace motion

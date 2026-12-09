@@ -162,6 +162,14 @@ void Visionneuse::paintEvent(QPaintEvent *)
     // marionnette : les épingles du calque choisi
     if (const Calque *ke = m_doc->calqueChoisi(); ke && !ke->epingles.isEmpty()) {
         const QTransform m = Rendu::matrice(*c, *ke, t) * v;
+        // os : un trait de chaque épingle à son parent
+        for (const Epingle &ep : ke->epingles)
+            for (const Epingle &pa : ke->epingles)
+                if (!ep.parent.isEmpty() && pa.position.id == ep.parent) {
+                    const auto a = ep.position.a(t), b = pa.position.a(t);
+                    p.setPen(QPen(QColor(255, 255, 255, 170), 4, Qt::SolidLine, Qt::RoundCap));
+                    p.drawLine(m.map(QPointF(a.value(0), a.value(1))), m.map(QPointF(b.value(0), b.value(1))));
+                }
         for (const Epingle &ep : ke->epingles) {
             const auto val = ep.position.a(t);
             const QPointF q = m.map(QPointF(val.value(0), val.value(1)));
@@ -484,6 +492,7 @@ bool Visionneuse::calqueDessinChoisi(Qt::KeyboardModifiers m) const
 void Visionneuse::mousePressEvent(QMouseEvent *e)
 {
     if (e->button() == Qt::LeftButton && m_modeEpingles && !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
+        const bool attacher = e->modifiers() & Qt::ShiftModifier;
         const Composition *c = m_doc->comp();
         const Calque *k = m_doc->calqueChoisi();
         if (c && k && k->genre != Genre::Nul && k->genre != Genre::Son && k->genre != Genre::Camera) {
@@ -499,6 +508,11 @@ void Visionneuse::mousePressEvent(QMouseEvent *e)
                 }
                 const QPointF rp = reposDe(repos, vers, q);
                 const QString id = k->id;
+                QString parent;
+                if (attacher)
+                    for (const Epingle &x : k->epingles)
+                        if (x.position.id == m_derniereEpingle)
+                            parent = x.position.id;
                 m_doc->modifier(tr("Planter une épingle"), [&](Projet &pj) {
                     Composition *cc = pj.composition(pj.active);
                     const int i = cc ? cc->indice(id) : -1;
@@ -511,11 +525,14 @@ void Visionneuse::mousePressEvent(QMouseEvent *e)
                     Epingle ep;
                     ep.repos = rp;
                     ep.position = {QStringLiteral("epingle%1").arg(n + 1), {q.x(), q.y()}};
+                    ep.parent = parent;
                     // calque déjà animé par ses épingles : la nouvelle reste à sa place pendant toute l'animation
                     kk.epingles.append(ep);
                 });
                 m_epingle = int(m_doc->calqueChoisi()->epingles.size()) - 1;
             }
+            if (const Calque *kc = m_doc->calqueChoisi(); kc && m_epingle >= 0 && m_epingle < kc->epingles.size())
+                m_derniereEpingle = kc->epingles[m_epingle].position.id;
             update();
             return;
         }
@@ -586,8 +603,39 @@ void Visionneuse::mouseMoveEvent(QMouseEvent *e)
         const Composition *c = m_doc->comp();
         const Calque *k = m_doc->calqueChoisi();
         if (c && k && m_epingle < k->epingles.size()) {
-            const QPointF q = (Rendu::matrice(*c, *k, m_doc->temps()) * vue()).inverted().map(e->position());
-            m_doc->poserPropriete(k->id, k->epingles[m_epingle].position.id, {q.x(), q.y()}, "glisser-epingle");
+            const double t = m_doc->temps();
+            const QPointF q = (Rendu::matrice(*c, *k, t) * vue()).inverted().map(e->position());
+            bool squelette = false;
+            for (const Epingle &x : k->epingles)
+                squelette = squelette || !x.parent.isEmpty();
+            if (!squelette) {
+                m_doc->poserPropriete(k->id, k->epingles[m_epingle].position.id, {q.x(), q.y()}, "glisser-epingle");
+            } else {                         // squelette : la chaîne suit en gardant la longueur des os
+                QVector<QPointF> repos, pos;
+                QVector<int> parents;
+                for (const Epingle &x : k->epingles) {
+                    const auto v = x.position.a(t);
+                    repos << x.repos;
+                    pos << QPointF(v.value(0), v.value(1));
+                    int pa = -1;
+                    for (int j = 0; j < k->epingles.size(); ++j)
+                        if (!x.parent.isEmpty() && k->epingles[j].position.id == x.parent)
+                            pa = j;
+                    parents << pa;
+                }
+                const QVector<QPointF> np = tirerSquelette(repos, parents, pos, m_epingle, q);
+                const QString id = k->id;
+                m_doc->modifier(tr("Tirer le squelette"), [&](Projet &pj) {
+                    Composition *cc = pj.composition(pj.active);
+                    const int ic = cc ? cc->indice(id) : -1;
+                    if (ic < 0)
+                        return;
+                    Calque &kk = cc->calques[ic];
+                    for (int j = 0; j < kk.epingles.size() && j < np.size(); ++j)
+                        if (QLineF(np[j], pos[j]).length() > 1e-6)
+                            kk.epingles[j].position.poser(t, {np[j].x(), np[j].y()});
+                }, QStringLiteral("glisser-epingle"));
+            }
         }
         return;
     }
