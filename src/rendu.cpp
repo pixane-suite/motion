@@ -213,7 +213,7 @@ void Rendu::dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, doub
         break;
     case Genre::Video:
         {
-            const QImage f = video ? video(k.fichier, t - k.debut) : m_videos.image(k.fichier, t - k.debut);
+            const QImage f = video ? video(k.fichier, k.tempsSource(t)) : m_videos.image(k.fichier, k.tempsSource(t));
             if (!f.isNull())
                 pt.drawImage(QRectF(0, 0, k.largeur, k.hauteur), f);
         }
@@ -221,7 +221,7 @@ void Rendu::dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, doub
     case Genre::Composition:
         if (const Composition *c = p.composition(k.fichier); c && profondeur < 16) {
             QImage img;
-            img = image(p, *c, t - k.debut, echelle);
+            img = image(p, *c, k.tempsSource(t), echelle);
             pt.drawImage(QRectF(0, 0, c->largeur, c->hauteur), img);
         }
         break;

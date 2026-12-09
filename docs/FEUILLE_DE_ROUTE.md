@@ -30,7 +30,7 @@ On avance par étapes ; chaque étape donne un logiciel qui marche. [x] = fait, 
 - [x] Son dans les exportations ; Lottie : étape 6
 - [x] Formes d'onde du son dans la ligne de temps ; décodage vidéo par la carte graphique (option, processeur par défaut :
       plus rapide ici) ; journal de bord de la Suite
-- [ ] Vitesse d'un calque vidéo (étape 2 : remappage du temps)
+- [x] Vitesse d'un calque vidéo / son / composition, lecture inversée, remappage du temps, image figée (son compris)
 - [x] Lecture des vidéos plus rapide : conversion sur tous les cœurs (4K : 17 → 74 i/s au processeur, 44 à 48 par la
       carte), images sautées non converties ; flou (et ombre) sur tous les cœurs
 - [x] Lecture fluide : images calculées d'avance dans un fil à part (lecteurs vidéo partagés), image la plus récente
@@ -51,7 +51,9 @@ On avance par étapes ; chaque étape donne un logiciel qui marche. [x] = fait, 
       tracé, préréglages d'animation de texte
 - [ ] **Expressions** (langage simple : wiggle, loopOut, time, lien entre valeurs), lier une valeur à une autre
 - [ ] Marqueurs de composition et de calque ; travail par zone (début / fin de la zone de travail)
-- [ ] Remappage du temps, vitesse d'un calque, image figée, lecture inversée
+- [x] Remappage du temps, vitesse d'un calque, image figée, lecture inversée
+- [ ] Plus tard : son à vitesse changée sans changer la hauteur (étirement du temps), images intermédiaires (ralenti
+      lissé par flot optique), vitesse par la souris dans la ligne de temps (Alt + étirer)
 - [ ] Préréglages d'animation (entrées / sorties de texte et de formes) à appliquer d'un clic
 
 ## Étape 3 — 3D, caméra, lumière

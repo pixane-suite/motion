@@ -429,6 +429,68 @@ void PanneauProprietes::reconstruire()
         f->addRow(nomPropriete("volume"), ligneValeur(id, "volume", {}, 1, -60, 24, 0.5, QStringLiteral(" dB")));
     }
 
+    // ---- temps : vitesse, lecture inversée, remappage, image figée
+    if (k.genre == Genre::Video || k.genre == Genre::Son || k.genre == Genre::Composition) {
+        groupe(tr("Temps"), &f);
+        auto *vitesse = new QDoubleSpinBox;
+        vitesse->setRange(1, 10000);
+        vitesse->setDecimals(1);
+        vitesse->setSuffix(QStringLiteral(" %"));
+        vitesse->setValue(k.vitesse);
+        vitesse->setKeyboardTracking(false);
+        vitesse->setEnabled(!k.remappage);
+        vitesse->setToolTip(tr("100 % : vitesse normale ; 50 % : ralenti de moitié ; 200 % : deux fois plus vite. La "
+                               "durée du calque s'adapte (son compris, plus aigu ou plus grave)."));
+        connect(vitesse, &QDoubleSpinBox::valueChanged, this, [d, id](double v) {
+            surCalque(d, tr("Changer la vitesse"), id, [&](Calque &k) {
+                // le début de la partie visible garde la même image ; la durée s'adapte à la nouvelle vitesse
+                const double source = (k.entree - k.debut) * k.vitesse / 100.0;
+                const double duree = (k.sortie - k.entree) * k.vitesse / v;
+                k.vitesse = v;
+                k.debut = k.entree - source * 100.0 / v;
+                k.sortie = k.entree + duree;
+            });
+        });
+        f->addRow(tr("Vitesse"), vitesse);
+        auto *inverse = new QCheckBox(tr("Lecture inversée"));
+        inverse->setChecked(k.inverse);
+        inverse->setEnabled(!k.remappage);
+        connect(inverse, &QCheckBox::toggled, this, [d, id](bool v) {
+            surCalque(d, tr("Lecture inversée"), id, [&](Calque &k) { k.inverse = v; });
+        });
+        f->addRow(inverse);
+        auto *remap = new QCheckBox(tr("Remappage du temps"));
+        remap->setChecked(k.remappage);
+        remap->setToolTip(tr("Le moment de la source montré à chaque instant devient une valeur animable (images clés) : "
+                             "ralentis progressifs, retours en arrière, arrêts sur image."));
+        connect(remap, &QCheckBox::toggled, this, [d, id](bool v) {
+            surCalque(d, v ? tr("Remappage du temps") : tr("Enlever le remappage du temps"), id, [&](Calque &k) {
+                if (v) {                        // départ : le même mouvement qu'avant, en deux images clés
+                    const double a = k.tempsSource(k.entree), b = k.tempsSource(k.sortie);
+                    k.temps = Propriete{QStringLiteral("temps"), {a}};
+                    k.temps.ajouterCle(k.entree, {a});
+                    k.temps.ajouterCle(k.sortie, {b});
+                }
+                k.remappage = v;
+            });
+        });
+        f->addRow(remap);
+        if (k.remappage)
+            f->addRow(nomPropriete("temps"), ligneValeur(id, "temps", {}, 1, -100000, 100000, 0.04, QStringLiteral(" s")));
+        auto *figer = new QPushButton(tr("Figer l'image ici"));
+        figer->setToolTip(tr("Le calque montre l'image de la tête de lecture pendant toute sa durée (remappage du "
+                             "temps sans animation)."));
+        connect(figer, &QPushButton::clicked, this, [d, id] {
+            const double t = d->temps();
+            surCalque(d, tr("Figer l'image"), id, [&](Calque &k) {
+                const double s = k.tempsSource(t);
+                k.temps = Propriete{QStringLiteral("temps"), {s}};
+                k.remappage = true;
+            });
+        });
+        f->addRow(figer);
+    }
+
     // ---- masques
     if (!k.masques.isEmpty()) {
         for (int i = 0; i < k.masques.size(); ++i) {

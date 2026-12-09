@@ -60,6 +60,15 @@ The **Audio** group in PROPERTIES sets the **Volume** in dB (0 = unchanged, −6
 animated with the stopwatch, to fade the sound in or out. The volume of a nested composition sets all its sound.
 **Sound on** mutes or unmutes a layer. Sound is heard **during playback** and goes into **exports**.
 
+The **Time** group in PROPERTIES (video, sound, nested composition):
+
+- **Speed** in %: 50 % = half-speed slow motion, 200 % = twice as fast. The layer's duration adapts (the first frame
+  stays the same) and the sound follows, lower or higher;
+- **Reverse playback**: the visible part of the layer is played backwards, sound included;
+- **Time remapping**: the **source time** shown at each instant becomes an animatable value, with two keyframes to
+  start (same movement as before). Add keys for gradual slow motion, a rewind or a freeze frame ("Hold (jump)" speed);
+- **Freeze the frame here**: the layer shows the frame at the playhead for its whole duration.
+
 The bar of a video or sound layer shows the **waveform** of its sound in the timeline (volume included: it grows or
 shrinks with it); it appears a moment after importing, the time to read the sound.
 

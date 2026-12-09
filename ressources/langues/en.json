@@ -435,5 +435,17 @@
  "WMA (Windows Media)": "WMA (Windows Media)",
  "Son actif": "Sound on",
  "Rendre le son": "Unmute",
- "Couper le son": "Mute"
+ "Couper le son": "Mute",
+ "100 % : vitesse normale ; 50 % : ralenti de moitié ; 200 % : deux fois plus vite. La durée du calque s'adapte (son compris, plus aigu ou plus grave).": "100 %: normal speed; 50 %: half-speed slow motion; 200 %: twice as fast. The layer's duration adapts (sound included, higher or lower).",
+ "Changer la vitesse": "Change the speed",
+ "Enlever le remappage du temps": "Remove time remapping",
+ "Figer l'image": "Freeze the frame",
+ "Figer l'image ici": "Freeze the frame here",
+ "Le calque montre l'image de la tête de lecture pendant toute sa durée (remappage du temps sans animation).": "The layer shows the frame at the playhead for its whole duration (time remapping without animation).",
+ "Le moment de la source montré à chaque instant devient une valeur animable (images clés) : ralentis progressifs, retours en arrière, arrêts sur image.": "The moment of the source shown at each instant becomes an animatable value (keyframes): gradual slow motion, rewinds, freeze frames.",
+ "Lecture inversée": "Reverse playback",
+ "Remappage du temps": "Time remapping",
+ "Temps": "Time",
+ "Temps de la source": "Source time",
+ "Vitesse": "Speed"
 }

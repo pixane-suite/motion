@@ -701,38 +701,69 @@ void mixerSon(const Projet &p, const Composition &c, double t0, int n, float *so
         const int b = std::clamp(int(std::ceil((k.sortie - t0) * FREQUENCE_SON)), 0, n);
         if (b <= a)
             continue;
-        if (k.genre == Genre::Composition && profondeur < 16) {
-            const Composition *s = p.composition(k.fichier);
-            if (!s)
+        if (k.genre != Genre::Son && k.genre != Genre::Video && k.genre != Genre::Composition)
+            continue;
+        if (k.genre == Genre::Composition && profondeur >= 16)
+            continue;
+        // source : son décodé du fichier, ou son de la composition imbriquée (mélangé à la demande)
+        std::shared_ptr<const QVector<float>> son;
+        const Composition *sc = nullptr;
+        if (k.genre == Genre::Composition) {
+            sc = p.composition(k.fichier);
+            if (!sc)
                 continue;
-            QVector<float> tampon(2 * qsizetype(b - a), 0.f);
-            mixerSon(p, *s, t0 + double(a) / FREQUENCE_SON - k.debut, b - a, tampon.data(), profondeur + 1, attendre);
-            const double g = std::pow(10.0, k.volume.a1(t0) / 20.0);
-            for (qsizetype i = 0; i < tampon.size(); ++i)
-                sortie[2 * qsizetype(a) + i] += float(tampon[i] * g);
-            continue;
+        } else {
+            son = sonDe(k.fichier, attendre);
+            if (son->size() / 2 == 0)
+                continue;
         }
-        if (k.genre != Genre::Son && k.genre != Genre::Video)
-            continue;
-        const auto son = sonDe(k.fichier, attendre);
-        const qsizetype total = son->size() / 2;
-        if (total == 0)
-            continue;
-        // volume animé : calculé toutes les 256 échantillons, en douceur entre les deux
-        const float *src = son->constData();
+        // par paquets de 256 échantillons : volume (animé) et temps de la source (vitesse, lecture inversée,
+        // remappage) calculés aux deux bouts, en ligne droite entre les deux
         for (int i = a; i < b; i += 256) {
             const int j = std::min(b, i + 256);
             const double ta = t0 + double(i) / FREQUENCE_SON, tb = t0 + double(j) / FREQUENCE_SON;
             const double ga = k.volume.a1(ta) <= -60 ? 0 : std::pow(10.0, k.volume.a1(ta) / 20.0);
             const double gb = k.volume.a1(tb) <= -60 ? 0 : std::pow(10.0, k.volume.a1(tb) / 20.0);
-            const qsizetype s0 = qsizetype(std::llround((ta - k.debut) * FREQUENCE_SON));
+            if (ga == 0 && gb == 0)
+                continue;
+            const double sa = k.tempsSource(ta) * FREQUENCE_SON, sb = k.tempsSource(tb) * FREQUENCE_SON;
+            // échantillons de la source couverts par le paquet (dans l'ordre où ils sont lus)
+            const float *src = nullptr;
+            qsizetype total = 0, origine = 0;
+            QVector<float> tampon;
+            if (son) {
+                src = son->constData();
+                total = son->size() / 2;
+            } else {
+                origine = qsizetype(std::floor(std::min(sa, sb))) - 1;
+                const qsizetype m = qsizetype(std::ceil(std::max(sa, sb))) + 2 - origine;
+                tampon.assign(2 * m, 0.f);
+                mixerSon(p, *sc, double(origine) / FREQUENCE_SON, int(m), tampon.data(), profondeur + 1, attendre);
+                src = tampon.constData();
+                total = m;
+            }
+            const bool direct = !k.tempsModifie();
             for (int x = i; x < j; ++x) {
-                const qsizetype s = s0 + (x - i);
-                if (s < 0 || s >= total)
-                    continue;
-                const float g = float(ga + (gb - ga) * (x - i) / double(j - i));
-                sortie[2 * qsizetype(x)] += src[2 * s] * g;
-                sortie[2 * qsizetype(x) + 1] += src[2 * s + 1] * g;
+                const double u = double(x - i) / double(j - i);
+                const float g = float(ga + (gb - ga) * u);
+                const double pos = sa + (sb - sa) * u - double(origine);
+                float l, rr;
+                if (direct) {                       // vitesse normale : l'échantillon tel quel
+                    const qsizetype q = qsizetype(std::llround(pos));
+                    if (q < 0 || q >= total)
+                        continue;
+                    l = src[2 * q];
+                    rr = src[2 * q + 1];
+                } else {                            // entre deux échantillons : en ligne droite
+                    const qsizetype q = qsizetype(std::floor(pos));
+                    if (q < 0 || q + 1 >= total)
+                        continue;
+                    const float f = float(pos - double(q));
+                    l = src[2 * q] + (src[2 * q + 2] - src[2 * q]) * f;
+                    rr = src[2 * q + 1] + (src[2 * q + 3] - src[2 * q + 1]) * f;
+                }
+                sortie[2 * qsizetype(x)] += l * g;
+                sortie[2 * qsizetype(x) + 1] += rr * g;
             }
         }
     }

@@ -2,6 +2,7 @@
 // Tout est en valeurs (copiables) : l'historique Annuler garde des copies du projet entier.
 #pragma once
 
+#include <cmath>
 #include <QColor>
 #include <QJsonObject>
 #include <QPointF>
@@ -123,6 +124,11 @@ struct Calque {
 
     // son (vidéo, son, composition imbriquée)
     Propriete volume{QStringLiteral("volume"), {0}};            // dB (0 = tel quel, -60 = muet)
+    // temps (vidéo, son, composition imbriquée) : vitesse, lecture inversée, ou remappage (temps de la source animé)
+    double vitesse = 100;               // % (50 = ralenti de moitié, 200 = deux fois plus vite)
+    bool inverse = false;               // la partie visible lue à l'envers
+    bool remappage = false;             // « temps » donne directement le temps de la source (secondes)
+    Propriete temps{QStringLiteral("temps"), {0}};
 
     QVector<Masque> masques;
     QVector<Effet> effets;
@@ -132,6 +138,10 @@ struct Calque {
     QVector<const Propriete *> proprietes() const;
     Propriete *propriete(const QString &id);
     bool actifA(double t) const { return t >= entree && t < sortie; }
+    // Temps dans la source (vidéo, son, composition imbriquée) au temps t de la composition : vitesse, lecture
+    // inversée ou remappage compris. Sans réglage : t - debut.
+    double tempsSource(double t) const;
+    bool tempsModifie() const { return remappage || inverse || std::abs(vitesse - 100) > 1e-9; }
 };
 
 // ------------------------------------------------------------------ compositions et projet

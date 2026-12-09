@@ -67,6 +67,16 @@ le chronomètre, pour faire monter ou descendre le son. Le volume d'une composit
 **Son actif** coupe ou rend le son d'un calque. Le son est entendu **pendant la lecture** et
 mis dans les **exportations**.
 
+Le groupe **Temps** des PROPRIÉTÉS (vidéo, son, composition imbriquée) :
+
+- **Vitesse** en % : 50 % = ralenti de moitié, 200 % = deux fois plus vite. La durée du calque s'adapte (l'image du
+  début reste la même) et le son suit, plus grave ou plus aigu ;
+- **Lecture inversée** : la partie visible du calque est lue à l'envers, son compris ;
+- **Remappage du temps** : le **temps de la source** montré à chaque instant devient une valeur animable, avec deux
+  images clés au départ (même mouvement qu'avant). Ajoutez des clés pour un ralenti progressif, un retour en arrière
+  ou un arrêt sur image (vitesse « Maintien (saut) ») ;
+- **Figer l'image ici** : le calque montre l'image de la tête de lecture pendant toute sa durée.
+
 La barre d'un calque vidéo ou son montre la **forme d'onde** de son son dans la ligne de temps (volume compris : elle
 grandit ou rapetisse avec lui) ; elle apparaît quelques instants après l'import, le temps de lire le son.
 

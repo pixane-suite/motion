@@ -97,10 +97,13 @@ void LigneTemps::dessinerOnde(QPainter &p, const motion::Calque &k, const QRectF
     const qsizetype n = cretes->size();
     for (int x = x0; x < x1; ++x) {
         const double t = tDe(x), t2 = tDe(x + 1);
-        const qsizetype i0 = std::max<qsizetype>(0, qsizetype(std::floor((t - k.debut) * 100)));
-        const qsizetype i1 = std::min<qsizetype>(n, std::max(i0 + 1, qsizetype(std::ceil((t2 - k.debut) * 100))));
+        double sa = k.tempsSource(t) * 100, sb = k.tempsSource(t2) * 100;   // vitesse, inversé, remappage
+        if (sb < sa)
+            std::swap(sa, sb);
+        const qsizetype i0 = std::max<qsizetype>(0, qsizetype(std::floor(sa)));
+        const qsizetype i1 = std::min<qsizetype>(n, std::max(i0 + 1, qsizetype(std::ceil(sb))));
         if (i0 >= n)
-            break;
+            continue;
         float crete = 0;
         for (qsizetype i = i0; i < i1; ++i)
             crete = std::max(crete, (*cretes)[i]);

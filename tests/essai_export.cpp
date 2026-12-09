@@ -340,6 +340,71 @@ int main(int argc, char **argv)
         std::printf("%s images de la vidéo par temps (avant / arrière)\n", memes ? "ok   " : "ÉCHEC");
         if (!memes)
             ++erreurs;
+        // ---- temps : vitesse, lecture inversée, image figée, remappage (image et son)
+        {
+            auto verifierTemps = [&](bool ok, const char *quoi) {
+                std::printf("%s temps : %s\n", ok ? "ok   " : "ÉCHEC", quoi);
+                if (!ok)
+                    ++erreurs;
+            };
+            Rendu rn, rm;
+            auto avec = [&](auto modifier) {
+                Projet q = pv;
+                modifier(q.compositions[0].calques[0]);
+                return q;
+            };
+            auto image = [&](Rendu &r, const Projet &q, double t) { return r.image(q, q.compositions[0], t); };
+            const Projet vite = avec([](Calque &c) { c.vitesse = 200; });
+            verifierTemps(image(rm, vite, 0.5) == image(rn, pv, 1.0) && image(rm, vite, 0.8) == image(rn, pv, 1.6),
+                          "vitesse 200 % = image au double du temps");
+            const Projet lent = avec([](Calque &c) { c.vitesse = 50; });
+            verifierTemps(image(rm, lent, 1.6) == image(rn, pv, 0.8), "vitesse 50 % = image à la moitié du temps");
+            const Projet inv = avec([](Calque &c) { c.inverse = true; });
+            const Calque &ki = inv.compositions[0].calques[0];
+            verifierTemps(image(rm, inv, 0.3) == image(rn, pv, ki.tempsSource(0.3)) && ki.tempsSource(0.3) > 1.6,
+                          "lecture inversée = image du temps miroir");
+            const Projet fige = avec([](Calque &c) { c.remappage = true; c.temps = Propriete{QStringLiteral("temps"), {1.2}}; });
+            verifierTemps(image(rm, fige, 0.1) == image(rn, pv, 1.2) && image(rm, fige, 1.9) == image(rn, pv, 1.2),
+                          "image figée = même image partout");
+            const Projet remap = avec([](Calque &c) {
+                c.remappage = true;
+                c.temps.ajouterCle(0, {0});
+                c.temps.ajouterCle(2, {1});
+            });
+            verifierTemps(image(rm, remap, 1.0) == image(rn, pv, 0.5), "remappage (0 s -> 0 s, 2 s -> 1 s) à 1 s = 0,5 s");
+            // enregistré puis relu : mêmes réglages
+            const Projet relu = Projet::depuisJson(remap.versJson());
+            const Calque &kr = relu.compositions[0].calques[0];
+            const Projet relu2 = Projet::depuisJson(avec([](Calque &c) { c.vitesse = 75; c.inverse = true; }).versJson());
+            verifierTemps(kr.remappage && kr.temps.cles.size() == 2 && relu2.compositions[0].calques[0].vitesse == 75 &&
+                              relu2.compositions[0].calques[0].inverse,
+                          "réglages gardés dans le projet");
+            // son à 200 % : chaque échantillon = celui de la source au double du temps
+            sonDe(video);
+            std::vector<float> s2(2 * 480), s1(2 * 960);
+            mixerSon(vite, vite.compositions[0], 0.5, 480, s2.data());
+            mixerSon(pv, pv.compositions[0], 1.0, 960, s1.data());
+            double ecart = 0, crete = 0;
+            for (int i = 0; i < 480; ++i) {
+                ecart = std::max(ecart, double(std::abs(s2[2 * i] - s1[4 * i])));
+                crete = std::max(crete, double(std::abs(s1[4 * i])));
+            }
+            verifierTemps(ecart < 1e-5 && crete > 0.01, "son à 200 % = source au double du temps");
+            // son à l'envers : échantillon au temps miroir
+            std::vector<float> si(2 * 4800);
+            mixerSon(inv, inv.compositions[0], 0.5, 4800, si.data());
+            const auto brut = sonDe(video);
+            double ec2 = 0;
+            for (int i = 0; i < 4800; i += 7) {
+                const double pos = ki.tempsSource(0.5 + double(i) / FREQUENCE_SON) * FREQUENCE_SON;
+                const qsizetype q = qsizetype(std::floor(pos));
+                const double f = pos - double(q);
+                const double attendu = (*brut)[2 * q] + ((*brut)[2 * q + 2] - (*brut)[2 * q]) * f;
+                ec2 = std::max(ec2, std::abs(si[2 * i] - attendu));
+            }
+            verifierTemps(ec2 < 1e-3, "son à l'envers = source lue à rebours");
+            image(rm, vite, 0.5).save(sortie + "/temps_vitesse.png");
+        }
         // images à regarder : la source et la composition rendue
         v.image(video, 0.0).save(sortie + "/video_0s.png");
         a.save(sortie + "/video_1s.png");

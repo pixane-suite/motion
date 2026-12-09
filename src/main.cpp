@@ -13,6 +13,8 @@
 
 #include <QApplication>
 #include <QMessageBox>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSettings>
 #include <QDockWidget>
 #include <QTimer>
@@ -140,6 +142,11 @@ int main(int argc, char *argv[])
             });
         } else {
             QTimer::singleShot(2000 + 1000 * qEnvironmentVariableIntValue("PIXANE_LIRE"), fenetre.get(), [f = fenetre.get(), capture] {
+                if (qEnvironmentVariableIntValue("PIXANE_DEFILER") > 0)   // PROPRIÉTÉS défilé jusqu'en bas
+                    for (QScrollArea *z : f->findChildren<QScrollArea *>())
+                        if (z->inherits("PanneauProprietes"))
+                            z->verticalScrollBar()->setValue(z->verticalScrollBar()->maximum());
+                QCoreApplication::processEvents();
                 f->grab().save(capture);
                 f->document()->historique.setClean();
                 f->close();

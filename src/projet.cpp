@@ -172,9 +172,21 @@ QVector<Propriete *> Calque::proprietes()
             l << &creux;
         l << &debut_trace << &fin_trace;
     }
-    if (genre == Genre::Video || genre == Genre::Son || genre == Genre::Composition)
+    if (genre == Genre::Video || genre == Genre::Son || genre == Genre::Composition) {
         l << &volume;
+        if (remappage)
+            l << &temps;
+    }
     return l;
+}
+
+double Calque::tempsSource(double t) const
+{
+    if (remappage)
+        return temps.a1(t);
+    if (inverse)                        // la partie visible à l'envers : entrée <-> sortie
+        t = entree + sortie - t - 1e-6;
+    return (t - debut) * vitesse / 100.0;
 }
 
 QVector<const Propriete *> Calque::proprietes() const
@@ -261,7 +273,7 @@ QString nomPropriete(const QString &id)
         {"rotation", N_("Rotation")}, {"opacite", N_("Opacité")}, {"taille_texte", N_("Taille du texte")},
         {"interlettre", N_("Espace entre les lettres")}, {"taille_forme", N_("Taille")}, {"arrondi", N_("Coins arrondis")},
         {"creux", N_("Creux de l'étoile")}, {"epaisseur", N_("Épaisseur du contour")}, {"debut_trace", N_("Début du tracé")},
-        {"fin_trace", N_("Fin du tracé")}, {"volume", N_("Volume")},
+        {"fin_trace", N_("Fin du tracé")}, {"volume", N_("Volume")}, {"temps", N_("Temps de la source")},
     };
     const auto i = noms.constFind(id);
     return i == noms.constEnd() ? id : tr(i.value());
@@ -426,8 +438,15 @@ QJsonObject calqueJson(const Calque &k)
         t[p->id] = prop(*p);
     o["transformation"] = t;
     if (!k.fichier.isEmpty()) o["fichier"] = k.fichier;
-    if (k.genre == Genre::Video || k.genre == Genre::Son || k.genre == Genre::Composition)
+    if (k.genre == Genre::Video || k.genre == Genre::Son || k.genre == Genre::Composition) {
         o["volume"] = prop(k.volume);
+        if (std::abs(k.vitesse - 100) > 1e-9) o["vitesse"] = k.vitesse;
+        if (k.inverse) o["inverse"] = true;
+        if (k.remappage) {
+            o["remappage"] = true;
+            o["temps"] = prop(k.temps);
+        }
+    }
     if (k.genre == Genre::Video || k.genre == Genre::Image) {
         o["largeur"] = k.largeur;
         o["hauteur"] = k.hauteur;
@@ -504,6 +523,11 @@ Calque calqueDepuis(const QJsonObject &o)
     k.hauteur = o["hauteur"].toInt(k.hauteur);
     if (o.contains("volume"))
         prop(k.volume, o["volume"]);
+    k.vitesse = std::clamp(o["vitesse"].toDouble(100), 1.0, 100000.0);
+    k.inverse = o["inverse"].toBool();
+    k.remappage = o["remappage"].toBool();
+    if (o.contains("temps"))
+        prop(k.temps, o["temps"]);
     if (o.contains("texte")) {
         const QJsonObject x = o["texte"].toObject();
         k.texte = x["texte"].toString();
