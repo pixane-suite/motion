@@ -38,6 +38,7 @@ public:
 
     // actions (aussi pour les essais automatiques)
     void nouveauCalque(int genre);
+    void nouvellesParticules(const QString &type);
     void trouverRythme();
     void graphiqueDonnees();
     bool ouvrirFichier(const QString &chemin);

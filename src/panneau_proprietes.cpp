@@ -2,6 +2,7 @@
 
 #include "document.h"
 #include "effets.h"
+#include "particules.h"
 #include "icones.h"
 #include "theme.h"
 
@@ -1303,7 +1304,7 @@ void PanneauProprietes::reconstruire()
             familles.insert(fam, menu->addMenu(fam));
         const QString type = de.type;
         familles[fam]->addAction(trm(de.nom), this, [d, id, type] {
-            surCalque(d, tr("Ajouter un effet"), id, [&](Calque &k) { k.effets.append(nouvelEffet(type)); });
+            surCalque(d, tr("Ajouter un effet"), id, [&](Calque &k) { k.effets += nouveauxEffets(type); });
         });
     }
     bEffet->setMenu(menu);

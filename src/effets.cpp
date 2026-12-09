@@ -1,4 +1,5 @@
 #include "effets.h"
+#include "particules.h"
 
 #include <QPainter>
 
@@ -15,7 +16,8 @@ namespace motion {
 
 const QVector<DescriptionEffet> &catalogueEffets()
 {
-    static const QVector<DescriptionEffet> c = {
+    static const QVector<DescriptionEffet> c = [] {
+    QVector<DescriptionEffet> v = {
         {"flou", N_("Flou gaussien"), N_("Flou et netteté"), {{"rayon", N_("Rayon"), {10}, 0, 500}}},
         {"flou_direction", N_("Flou directionnel"), N_("Flou et netteté"),
          {{"rayon", N_("Longueur"), {20}, 0, 500}, {"angle", N_("Angle"), {0}, -360, 360}}},
@@ -131,6 +133,9 @@ const QVector<DescriptionEffet> &catalogueEffets()
          {{"nombre", N_("Nombre d'échos"), {6}, 1, 50}, {"delai", N_("Écart (secondes)"), {0.04}, -2, 2},
           {"attenuation", N_("Force gardée à chaque écho"), {70}, 0, 100}}},
     };
+    v += effetsParticules();
+    return v;
+    }();
     return c;
 }
 
@@ -1194,6 +1199,8 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
                                  int(std::clamp(b, 0.0, 1.0) * A + 0.5), A);
                 }
             });
+    } else if (estParticules(ty)) {
+        dessinerParticules(img, e, t, echelle);
     } else if (ty == "bruit") {
         const double f = val(e, "force", t) / 100 * 0.4;
         quint32 graine = quint32(t * 1000 + 17);

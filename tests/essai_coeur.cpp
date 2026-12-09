@@ -9,12 +9,14 @@
 #include "auto_anim.h"
 #include "scripts.h"
 #include "page_web.h"
+#include "particules.h"
 #include "rendu.h"
 #include "suivi.h"
 #include "media.h"
 #include "rythme.h"
 
 #include <QDir>
+#include <QFont>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QGuiApplication>
@@ -1574,6 +1576,156 @@ int main(int argc, char **argv)
                  "animer automatiquement : grand élément glissé du bord, ordre de lecture");
         const int n2 = animerAutomatiquement(pa, pa.compositions[0], {}, ra0, ra);
         verifier(n2 == 0, "animer automatiquement : déjà animé, rien n'est écrasé");
+    }
+
+    // ---- particules
+    {
+        auto regler = [](Effet &e, const char *id, QVector<double> v) {
+            Propriete *q = e.param(QString::fromLatin1(id));
+            if (q)
+                q->valeur = v;
+            return q != nullptr;
+        };
+        auto centreOpaque = [](const QImage &im, double &cx, double &cy) {
+            double s = 0, sx = 0, sy = 0;
+            for (int y = 0; y < im.height(); ++y)
+                for (int x = 0; x < im.width(); ++x) {
+                    const int a = qAlpha(im.pixel(x, y));
+                    s += a, sx += a * (x + 0.5), sy += a * (y + 0.5);
+                }
+            if (s > 0)
+                cx = sx / s, cy = sy / s;
+            return s / 255;
+        };
+        // une seule particule, lâchée sans vitesse : chute libre y = ½ g t²
+        Effet e = nouvelEffet("particules");
+        bool ok = regler(e, "emission", {1}) && regler(e, "debit", {1}) && regler(e, "debut", {0}) && regler(e, "vitesse", {0}) &&
+                  regler(e, "gravite", {400}) && regler(e, "vie", {10}) && regler(e, "var_vie", {0}) && regler(e, "apparition", {0}) &&
+                  regler(e, "fondu", {0}) && regler(e, "flou_mouvement", {0}) && regler(e, "taille", {10}) &&
+                  regler(e, "var_taille", {0}) && regler(e, "apparence", {1}) && regler(e, "x", {50}) && regler(e, "y", {20}) &&
+                  regler(e, "mode", {1});
+        QImage im(400, 400, QImage::Format_ARGB32_Premultiplied);
+        im.fill(Qt::transparent);
+        QImage a = im;
+        dessinerParticules(a, e, 1.03, 1);       // née entre 0 et 0,03 s
+        double cx = 0, cy = 0;
+        const double masse = centreOpaque(a, cx, cy);
+        std::printf("      (chute : %.1f, %.1f ; masse %.0f)\n", cx, cy, masse);
+        verifier(ok && std::abs(cx - 200) < 1 && cy > 80 + 200 * 0.94 - 2 && cy < 80 + 200 + 2 && masse > 60 && masse < 100,
+                 "particules : chute libre (½ g t²), taille d'une particule");
+        QImage b = im;
+        dessinerParticules(b, e, 1.03, 1);
+        verifier(a == b, "particules : même image à chaque calcul");
+        QImage c0 = im;
+        dessinerParticules(c0, e, -0.5, 1);
+        verifier(centreOpaque(c0, cx, cy) == 0, "particules : rien avant le début");
+        // sol : la particule s'arrête dessus (avec du frottement : calcul pas à pas)
+        regler(e, "sol", {2});
+        regler(e, "sol_y", {60});
+        regler(e, "frottement", {1});
+        QImage d = im;
+        dessinerParticules(d, e, 3, 1);
+        centreOpaque(d, cx, cy);
+        verifier(std::abs(cy - 240) < 1.5, "particules : arrêt sur le sol");
+        // vent : poussée vers la droite
+        regler(e, "sol", {0});
+        regler(e, "vent", {200});
+        QImage v = im;
+        dessinerParticules(v, e, 1.03, 1);
+        centreOpaque(v, cx, cy);
+        verifier(cx > 200 + 80 && cx < 200 + 105, "particules : vent");
+        // continue : environ « débit × durée » particules
+        Effet f = nouvelEffet("particules");
+        regler(f, "debit", {50});
+        regler(f, "vie", {100});
+        regler(f, "vitesse", {0});
+        regler(f, "gravite", {0});
+        regler(f, "emetteur", {3});
+        regler(f, "largeur", {90});
+        regler(f, "hauteur", {90});
+        regler(f, "taille", {2});
+        regler(f, "var_taille", {0});
+        regler(f, "apparence", {1});
+        regler(f, "apparition", {0});
+        regler(f, "fondu", {0});
+        regler(f, "mode", {1});
+        QImage g = im;
+        dessinerParticules(g, f, 2, 1);
+        const double n = centreOpaque(g, cx, cy) / (M_PI * 1.0 * 1.0);
+        std::printf("      (débit 50 / s pendant 2 s : environ %.0f particules)\n", n);
+        verifier(n > 75 && n < 125, "particules : débit");
+        // tous les modèles se calculent, en un temps raisonnable (pleine HD)
+        for (const DescriptionEffet &de : effetsParticules()) {
+            Effet x = nouvelEffet(de.type);
+            QImage h(1920, 1080, QImage::Format_ARGB32_Premultiplied);
+            h.fill(Qt::transparent);
+            if (de.type == "particules_desintegration") {
+                QPainter q(&h);
+                q.setPen(Qt::white);
+                QFont fo = q.font();
+                fo.setPixelSize(300);
+                fo.setBold(true);
+                q.setFont(fo);
+                q.drawText(h.rect(), Qt::AlignCenter, QStringLiteral("PIXANE"));
+            }
+            QElapsedTimer ch;
+            ch.start();
+            dessinerParticules(h, x, 2.5, 1);
+            const qint64 ms = ch.elapsed();
+            double sx = 0, sy = 0;
+            const double m = centreOpaque(h, sx, sy);
+            std::printf("      (%s : %lld ms)\n", qUtf8Printable(de.type), ms);
+            verifier(m > 0 && ms < 4000, qUtf8Printable(QStringLiteral("particules : modèle %1").arg(de.type)));
+        }
+    }
+    // désintégration : le calque s'efface de gauche à droite
+    {
+        QImage h(400, 200, QImage::Format_ARGB32_Premultiplied);
+        h.fill(Qt::white);
+        const Effet x = nouvelEffet("particules_desintegration");
+        QImage avant = h, milieu = h, apres = h;
+        dessinerParticules(avant, x, 0.3, 1);
+        dessinerParticules(milieu, x, 1.5, 1);
+        dessinerParticules(apres, x, 3.5, 1);
+        auto opaque = [](const QImage &i, int x0, int x1) {
+            int n = 0;
+            for (int y = 0; y < i.height(); y += 4)
+                for (int x = x0; x < x1; x += 4)
+                    n += qAlpha(i.pixel(x, y)) > 250;
+            return n;
+        };
+        verifier(opaque(avant, 0, 400) == 100 * 50 && opaque(milieu, 0, 120) < 300 && opaque(milieu, 280, 400) > 1400 &&
+                     opaque(apres, 0, 400) < 200,
+                 "particules : désintégration (le calque s'efface de gauche à droite)");
+        verifier(nouveauxEffets("particules_feu").size() == 3 && nouveauxEffets("particules_explosion").size() == 4 &&
+                     nouveauxEffets("flou").size() == 1,
+                 "particules : modèles complets (feu, explosion)");
+    }
+    // images des modèles pour les juger à l'œil (PIXANE_ESSAI_PARTICULES=<dossier>)
+    if (const QString dos = qEnvironmentVariable("PIXANE_ESSAI_PARTICULES"); !dos.isEmpty()) {
+        for (const DescriptionEffet &de : effetsParticules()) {
+            for (double t : {1.0, 2.5}) {
+                QImage h(960, 540, QImage::Format_ARGB32_Premultiplied);
+                h.fill(Qt::transparent);
+                if (de.type == "particules_desintegration") {
+                    QPainter q(&h);
+                    q.setPen(QColor(255, 210, 120));
+                    QFont fo = q.font();
+                    fo.setPixelSize(150);
+                    fo.setBold(true);
+                    q.setFont(fo);
+                    q.drawText(h.rect(), Qt::AlignCenter, QStringLiteral("PIXANE"));
+                }
+                for (const Effet &x : nouveauxEffets(de.type))
+                    dessinerParticules(h, x, t, 0.5);
+                QImage fond(h.size(), QImage::Format_ARGB32_Premultiplied);
+                fond.fill(de.type == "particules_neige" || de.type == "particules_pluie" ? QColor(28, 34, 46) : QColor(14, 14, 18));
+                QPainter q(&fond);
+                q.drawImage(0, 0, h);
+                q.end();
+                fond.save(QDir(dos).filePath(QStringLiteral("%1_%2.png").arg(de.type).arg(t)));
+            }
+        }
     }
 
     // ---- page web interactive

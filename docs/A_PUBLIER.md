@@ -12,6 +12,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   par une file d'exportation en arrière-plan ; exporter l'image affichée.
 - **Formes d'onde** du son dans la ligne de temps ; décodage des vidéos **par la carte graphique** (option).
 - **Journal de bord** (Aide > Ouvrir le dossier des journaux) : actions, erreurs, plantages et fenêtre figée.
+- **Particules** réalistes : feu, fumée, étincelles, explosion, neige, pluie, poussière magique, confettis, désintégration d'un texte ou d'un logo (Calque > Nouveau > Particules).
 - **Page web interactive** : un fichier .html qui se joue au chargement, à l'apparition, au survol, au clic (aller-retour ou par étapes), en suivant le défilement ou la souris.
 - **Scripts** (JavaScript) : un travail répétitif en un clic (menu Scripts, trois exemples, vos scripts dans Documents\Pixane Motion\Scripts) ; Ctrl+Z annule tout le script.
 - **PSD en calques** et **Animer automatiquement** : chaque calque d'un document Photoshop à sa place ; une entrée pour chaque élément d'une affiche (fond, textes, petits et grands éléments), dans l'ordre de lecture.

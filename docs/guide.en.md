@@ -55,6 +55,31 @@ In the **timeline**:
 **Composition > Precompose the chosen layers** (Ctrl+Shift+C) puts them into a new composition, which replaces
 them with a single layer.
 
+## Particles: fire, smoke, snow, explosion…
+
+**Layer > New > Particles** creates a transparent layer with a ready-made model:
+
+- **Fire**: flames, rising smoke and embers (three systems put together, each one adjustable);
+- **Smoke**: a plume rising in swirls and widening;
+- **Sparks**: glowing streaks falling and bouncing on the ground;
+- **Explosion**: flash, fireball, glowing debris then a smoke cloud (starts at the playhead);
+- **Snow** and **Rain**: already in place from the first frame; close flakes are large and blurred, drops splash on
+  the ground;
+- **Magic dust**, **Confetti** (flipping as they fall);
+- **Disintegration**: the chosen layer (text, logo) is erased from left to right and turns to dust of its own
+  colours, from the playhead.
+
+All settings are in PROPERTIES (or **Add an effect > Particles** on any layer): **emission** (continuous or burst,
+start, duration), **emitter** (point, line, circle, rectangle, layer pixels; place and size can be animated),
+**direction**, **spread** and **speed**, **gravity** (negative: it rises, like smoke), **wind**, **air resistance**,
+**swirls** (the motion of smoke), **ground** (bounce, stop, splashes), **life**, **look** (disc, spark, smoke, flame,
+snowflake, drop, confetti, bokeh), size and its change over life, **three colours** (birth, middle, end), **light**
+(particles add up like light, then fade out: fire → smoke), **glow**, **flicker**, **motion blur**, **depth**
+(perspective) and **variant** (another draw).
+
+Each frame is computed from the start: the result is the same in the preview and in the export, and a particle does
+not "jump" when the rate changes over time.
+
 ## Interactive web page
 
 **File > Export as an interactive web page…**: a single **.html** file with the animation (Lottie format) and its

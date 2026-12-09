@@ -60,6 +60,32 @@ Dans la **ligne de temps** :
 (Suppr). **Composition > Précomposer les calques choisis** (Ctrl+Maj+C) les met dans une nouvelle composition,
 qui les remplace par un seul calque.
 
+## Particules : feu, fumée, neige, explosion…
+
+**Calque > Nouveau > Particules** crée un calque transparent avec un modèle prêt à l'emploi :
+
+- **Feu** : flammes, fumée qui monte et braises (trois systèmes posés ensemble, réglables un par un) ;
+- **Fumée** : un panache qui monte en tournoyant et s'élargit ;
+- **Étincelles** : traînées lumineuses qui retombent et rebondissent au sol ;
+- **Explosion** : éclair, boule de feu, débris lumineux puis nuage de fumée (part de la tête de lecture) ;
+- **Neige** et **Pluie** : déjà en place dès la première image ; les flocons proches sont grands et flous, les
+  gouttes éclaboussent le sol ;
+- **Poussière magique**, **Confettis** (qui se retournent en tombant) ;
+- **Désintégration** : le calque choisi (texte, logo) s'efface de gauche à droite et part en poussière de ses propres
+  couleurs, à partir de la tête de lecture.
+
+Tous les réglages sont dans PROPRIÉTÉS (ou **Ajouter un effet > Particules** sur n'importe quel calque) :
+l'**émission** (continue ou en rafale, début, durée), l'**émetteur** (point, ligne, cercle, rectangle, pixels du calque ;
+place et taille animables), la **direction**, l'**ouverture** et la **vitesse**, la **gravité** (négative : ça monte,
+comme la fumée), le **vent**, la **résistance de l'air**, les **tourbillons** (le mouvement d'une fumée), le **sol**
+(rebond, arrêt, éclaboussures), la **durée de vie**, l'**apparence** (disque, étincelle, fumée, flamme, flocon, goutte,
+confetti, bokeh), la taille et sa variation au fil de la vie, **trois couleurs** (naissance, milieu, fin), la
+**lumière** (les particules s'additionnent comme de la lumière, puis s'éteignent : feu → fumée), le **halo**, le
+**scintillement**, le **flou de mouvement**, la **profondeur** (perspective) et la **variante** (un autre tirage).
+
+Chaque image est recalculée depuis le début : le résultat est le même dans l'aperçu et à l'exportation, et une
+particule ne « saute » pas quand on change le débit au cours du temps.
+
 ## Page web interactive
 
 **Fichier > Exporter en page web interactive…** : un seul fichier **.html** avec l'animation (au format Lottie) et

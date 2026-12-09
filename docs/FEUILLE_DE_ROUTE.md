@@ -127,7 +127,7 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
 - [ ] Générer : dégradés, damier, bruit fractal, rayons, éclair, lens flare, grille, cercle, trait
 - [ ] Styles : glitch, chromatique, néon, demi-teinte, peinture, contour lumineux, échos, stroboscope
 - [ ] Temps : écho, flou de mouvement par pixels, interpolation d'images
-- [ ] **Particules** (émetteurs, gravité, vent, collisions, textures)
+- [x] **Particules** réalistes (émetteurs, gravité, vent, tourbillons, sol, textures de fumée et de flammes, 10 modèles)
 - [ ] Plugins **OpenFX** (comme Pixane Video)
 
 ## Étape 5 — suivi et IA (moteur IA de la Suite, sur le PC)
@@ -167,6 +167,16 @@ vidéos d'essai, à placer dans les étapes :
 - [x] **Calage sur le rythme** de la musique (temps trouvés comme dans Pixane Video) — étape 6
 - [x] **Scripts** (JavaScript, menu Scripts, trois exemples)
 - [ ] **Extensions** (panneaux, effets ajoutés par d'autres) — plus tard
+
+## Liste « effets spéciaux et compositing » (Christophe, 09/12/2026 : tout faire, une par une, avec essais)
+
+Ce qui manquait encore (le reste est déjà dans les étapes 3 à 5) :
+
+- [ ] **Modèles prêts à l'emploi** : bandeaux nom / fonction, transitions, logos animés, à choisir dans une liste
+- [ ] **Feuille d'exposition** : toutes les images clés de tous les calques sur une vue, à décaler ensemble
+- [ ] **Rendu en ligne de commande** (sans fenêtre, pour automatiser)
+- [ ] Export en **suite TIFF / OpenEXR**
+- [ ] Couleurs en **32 bits flottant** (dégradés sans marches, lueurs fortes, EXR)
 
 ## Idées notées en passant
 

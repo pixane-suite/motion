@@ -200,6 +200,11 @@ int main(int argc, char *argv[])
                     v->setEnregistrement(false);
                     QCoreApplication::processEvents();
                 }
+                if (const QString pt = qEnvironmentVariable("PIXANE_PARTICULES"); !pt.isEmpty()) {   // un modèle de particules
+                    f->nouvellesParticules(pt);
+                    f->document()->allerA(qEnvironmentVariable("PIXANE_TEMPS", QStringLiteral("2")).toDouble());
+                    QCoreApplication::processEvents();
+                }
                 if (const QString psd = qEnvironmentVariable("PIXANE_PSD"); !psd.isEmpty()) {   // PSD en calques, ouvert, animé
                     f->importerPsd(psd);
                     Document *d = f->document();

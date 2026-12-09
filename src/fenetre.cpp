@@ -14,6 +14,7 @@
 #include "auto_anim.h"
 #include "scripts.h"
 #include "page_web.h"
+#include "particules.h"
 #include "langue.h"
 #include "dossiers.h"
 #include "rythme.h"
@@ -630,6 +631,11 @@ void Fenetre::creerMenus()
                                     "dessinez la suivante. Ctrl + clic : choisir un autre calque."), 10000);
     });
     action(nouveau, tr("Graphique à barres (données CSV)…"), {}, [this] { graphiqueDonnees(); });
+    QMenu *part = nouveau->addMenu(tr("Particules"));
+    for (const DescriptionEffet &de : effetsParticules()) {
+        const QString type = de.type;
+        part->addAction(QCoreApplication::translate("motion", de.nom), this, [this, type] { nouvellesParticules(type); });
+    }
 
     QMenu *anim = menuBar()->addMenu(tr("A&nimation"));
     action(anim, tr("Image clé ici (propriétés animées du calque)"), QKeySequence(QStringLiteral("K")), [this] { ajouterCleIci(); });
@@ -944,6 +950,54 @@ void Fenetre::nouveauCalque(int genre)
         k.nom = nom;
         cc->calques.prepend(k);
     });
+    m_doc->choisir(id);
+}
+
+// un calque transparent avec un modèle de particules (la désintégration va sur le calque choisi)
+void Fenetre::nouvellesParticules(const QString &type)
+{
+    const Composition *c = m_doc->comp();
+    if (!c)
+        return;
+    QString nom;
+    for (const DescriptionEffet &de : effetsParticules())
+        if (de.type == type)
+            nom = QCoreApplication::translate("motion", de.nom);
+    if (type == QLatin1String("particules_desintegration")) {
+        const Calque *k = m_doc->calqueChoisi();
+        if (!k) {
+            QMessageBox::information(this, nom, tr("Choisissez d'abord le calque à désintégrer (un texte, un logo…)."));
+            return;
+        }
+        const QString id = k->id;
+        const double t = m_doc->temps();
+        m_doc->modifier(nom, [&](Projet &p) {
+            Composition *cc = p.composition(p.active);
+            if (const int i = cc->indice(id); i >= 0)
+                for (Effet e : nouveauxEffets(type)) {
+                    if (Propriete *d = e.param(QStringLiteral("debut")))
+                        d->valeur = {t};
+                    cc->calques[i].effets.append(e);
+                }
+        });
+        statusBar()->showMessage(tr("Le calque part en poussière à partir de la tête de lecture."), 8000);
+        return;
+    }
+    Calque k = motion::nouveauCalque(Genre::Couleur, *c);
+    k.couleur = Qt::transparent;
+    k.entree = 0;
+    k.sortie = c->duree;
+    k.nom = nom;
+    // les rafales (explosion, confettis) partent de la tête de lecture
+    const double t = m_doc->temps();
+    for (Effet e : nouveauxEffets(type)) {
+        if (Propriete *em = e.param(QStringLiteral("emission")); em && em->valeur.value(0) >= 0.5)
+            if (Propriete *d = e.param(QStringLiteral("debut")))
+                d->valeur = {t + d->valeur.value(0) - 0.5};
+        k.effets.append(e);
+    }
+    const QString id = k.id;
+    m_doc->modifier(tr("Nouveau calque : %1").arg(nom), [&](Projet &p) { p.composition(p.active)->calques.prepend(k); });
     m_doc->choisir(id);
 }
 
