@@ -17,7 +17,8 @@ class DialogueDetourage : public QDialog
 {
     Q_OBJECT
 public:
-    DialogueDetourage(Document *doc, const QString &idVideo, QWidget *parent = nullptr);
+    // enlever : l'élément est effacé (le décor refait par l'IA) au lieu d'être gardé seul
+    DialogueDetourage(Document *doc, const QString &idVideo, bool enlever, QWidget *parent = nullptr);
     ~DialogueDetourage() override;
 
 private:
@@ -29,6 +30,7 @@ private:
     double m_seconde = 0, m_debut = 0, m_fin = 0;
     CadreSurImage *m_vue = nullptr;
     QCheckBox *m_inverse = nullptr;
+    bool m_enlever = false;
     QLabel *m_etat = nullptr;
     QProgressBar *m_barre = nullptr;
     QPushButton *m_bouton = nullptr;

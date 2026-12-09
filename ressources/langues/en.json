@@ -1240,5 +1240,17 @@
  "Tracez d'abord un cadre autour de l'élément, à la souris.": "First draw a box around the object with the mouse.",
  "Tracez un cadre autour d'une personne ou d'un objet : l'IA le suit dans toute la vidéo et le reste devient transparent": "Draw a box around a person or an object: the AI tracks it through the whole video and the rest becomes transparent",
  "Tracez un cadre autour de l'élément à garder (une personne, un objet…), sur cette image. L'IA le retrouve ensuite dans toutes les images du calque : le reste devient transparent.": "Draw a box around the object to keep (a person, a thing…) on this frame. The AI then finds it in every frame of the layer: the rest becomes transparent.",
- "Élargir (+) / resserrer (−) le détourage": "Expand (+) / shrink (−) the cut-out"
+ "Élargir (+) / resserrer (−) le détourage": "Expand (+) / shrink (−) the cut-out",
+ "Enlever": "Remove",
+ "Enlever un élément (IA)": "Remove an object (AI)",
+ "Enlever un élément de la vidéo (IA)": "Remove an object from the video (AI)",
+ "Enlever un élément de la vidéo (IA)…": "Remove an object from the video (AI)…",
+ "Enlever un élément…": "Remove an object…",
+ "Il manque les modèles « Enlever un texte » de l'IA (%1). Dans Pixane Video, faites une fois « Enlever un texte » : ils sont alors téléchargés pour toute la Suite.": "The AI “Remove a text” models are missing (%1). In Pixane Video, use “Remove a text” once: they are then downloaded for the whole Suite.",
+ "L'IA enlève l'élément image par image… (la carte graphique est utilisée si possible)": "The AI removes the object frame by frame… (the graphics card is used when possible)",
+ "L'élément bouge (l'IA le suit ; sinon le cadre reste en place)": "The object moves (the AI tracks it; otherwise the box stays in place)",
+ "Remettre l'élément": "Bring the object back",
+ "Tracez un cadre autour d'un élément : l'IA l'efface dans toute la vidéo et refait le décor derrière lui": "Draw a box around an object: the AI erases it through the whole video and rebuilds the background behind it",
+ "Tracez un cadre autour de l'élément à enlever (une personne, un objet, un logo…), sur cette image. L'IA le retrouve dans toutes les images du calque et refait le décor derrière lui (pris dans les autres images, sinon inventé).": "Draw a box around the object to remove (a person, a thing, a logo…) on this frame. The AI finds it in every frame of the layer and rebuilds the background behind it (taken from the other frames, otherwise made up).",
+ "Élément enlevé": "Object removed"
 }

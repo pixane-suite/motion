@@ -135,7 +135,7 @@ int main(int argc, char *argv[])
             if (const QString imp = qEnvironmentVariable("PIXANE_IMPORTER"); !imp.isEmpty())
                 f->importerFichiers({imp});
             if (const QString dt = qEnvironmentVariable("PIXANE_DETOURER"); !dt.isEmpty()) {   // fenêtre du détourage (image)
-                auto *dd = new DialogueDetourage(f->document(), f->document()->choisi(), f);
+                auto *dd = new DialogueDetourage(f->document(), f->document()->choisi(), dt.endsWith(QLatin1String("enlever.png")), f);
                 dd->show();
                 QTimer::singleShot(800, dd, [dd, dt] { dd->grab().save(dt); });
             }

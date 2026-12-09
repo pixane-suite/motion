@@ -22,6 +22,7 @@ public:
 
 signals:
     void detourageDemande(const QString &idCalque);
+    void effacementDemande(const QString &idCalque);
 
 private:
     void reconstruire();

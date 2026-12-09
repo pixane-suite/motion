@@ -7,6 +7,7 @@
 #include <QFileInfo>
 #include <QHash>
 #include <QMutex>
+#include <QPainter>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QtEndian>
@@ -195,6 +196,89 @@ void appliquerDetourageIA(QImage &image, const Calque &k, double t, double temps
     }
 }
 
+bool FichierRetouches::ouvrir(const QString &fichier)
+{
+    QFile f(fichier);
+    if (!f.open(QIODevice::ReadOnly) || f.size() < 48)
+        return false;
+    const QByteArray e = f.read(24);
+    if (!e.startsWith("PXTEXT01"))
+        return false;
+    largeur = int(qFromLittleEndian<quint32>(e.constData() + 8));
+    hauteur = int(qFromLittleEndian<quint32>(e.constData() + 12));
+    std::memcpy(&ips, e.constData() + 16, 8);
+    f.seek(f.size() - 24);
+    const QByteArray fin = f.read(24);
+    if (fin.size() != 24 || !fin.mid(16).startsWith("PXTEXT01") || ips <= 0 || largeur <= 0 || hauteur <= 0)
+        return false;
+    const quint64 pos = qFromLittleEndian<quint64>(fin.constData());
+    premiere = qFromLittleEndian<qint32>(fin.constData() + 8);
+    const quint32 n = qFromLittleEndian<quint32>(fin.constData() + 12);
+    if (n > 10000000 || pos + quint64(n) * 12 > quint64(f.size()))
+        return false;
+    f.seek(qint64(pos));
+    const QByteArray t = f.read(qint64(n) * 12);
+    table.clear();
+    for (quint32 i = 0; i < n; ++i)
+        table.append({qFromLittleEndian<quint64>(t.constData() + i * 12), qFromLittleEndian<quint32>(t.constData() + i * 12 + 8)});
+    chemin = fichier;
+    return true;
+}
+
+bool FichierRetouches::lire(int numero, QRect &rect, QImage &rgba) const
+{
+    const int i = numero - premiere;
+    if (i < 0 || i >= table.size() || table[i].second <= 16)
+        return false;
+    QFile f(chemin);
+    if (!f.open(QIODevice::ReadOnly) || !f.seek(qint64(table[i].first)))
+        return false;
+    const QByteArray b = f.read(table[i].second);
+    if (b.size() != qsizetype(table[i].second))
+        return false;
+    const qint32 x = qFromLittleEndian<qint32>(b.constData()), y = qFromLittleEndian<qint32>(b.constData() + 4);
+    const qint32 l = qFromLittleEndian<qint32>(b.constData() + 8), h = qFromLittleEndian<qint32>(b.constData() + 12);
+    if (l <= 0 || h <= 0 || x < 0 || y < 0 || x + l > largeur || y + h > hauteur)
+        return false;
+    char t[4];
+    qToBigEndian(quint32(l * h * 4), t);
+    const QByteArray px = qUncompress(QByteArray(t, 4) + b.mid(16));
+    if (px.size() != qsizetype(l) * h * 4)
+        return false;
+    rect = QRect(x, y, l, h);
+    rgba = QImage(reinterpret_cast<const uchar *>(px.constData()), l, h, l * 4, QImage::Format_RGBA8888).copy();
+    return true;
+}
+
+void appliquerRetoucheIA(QImage &image, const QString &fichier, double tempsSource)
+{
+    static QMutex verrou;
+    static QHash<QString, std::pair<QDateTime, std::shared_ptr<FichierRetouches>>> cache;
+    std::shared_ptr<FichierRetouches> r;
+    {
+        QMutexLocker v(&verrou);
+        const QDateTime d = QFileInfo(fichier).lastModified();
+        auto &g = cache[fichier];
+        if (!g.second || g.first != d) {
+            auto n = std::make_shared<FichierRetouches>();
+            g.second = n->ouvrir(fichier) ? n : nullptr;
+            g.first = d;
+        }
+        r = g.second;
+    }
+    QRect rc;
+    QImage morceau;
+    if (!r || image.isNull() || !r->lire(int(std::floor(tempsSource * r->ips + 0.5)), rc, morceau))
+        return;
+    // le morceau (RGBA, A = part refaite) posé par-dessus, à la taille de l'image
+    const double sx = double(image.width()) / r->largeur, sy = double(image.height()) / r->hauteur;
+    if (image.format() != QImage::Format_ARGB32_Premultiplied)
+        image = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    QPainter p(&image);
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
+    p.drawImage(QRectF(rc.x() * sx, rc.y() * sy, rc.width() * sx, rc.height() * sy), morceau);
+}
+
 QString programmeIA()
 {
     QStringList essais;
@@ -224,6 +308,15 @@ QString dossierModelesIA()
     if (base.isEmpty())
         base = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
     return QDir::toNativeSeparators(QDir(base).filePath(QStringLiteral("Pixane/modeles")));
+}
+
+QStringList modelesEffacementManquants()
+{
+    QStringList l;
+    for (const char *n : {"pp-ocrv4-det.onnx", "lama-pixane.onnx"})
+        if (!QFileInfo::exists(QDir(dossierModelesIA()).filePath(QLatin1String(n))))
+            l << QLatin1String(n);
+    return l;
 }
 
 QStringList modelesSuiviManquants()

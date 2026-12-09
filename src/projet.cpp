@@ -1384,6 +1384,8 @@ QJsonObject calqueJson(const Calque &k)
     if (k.trois_d && (!k.recoit_lumiere || k.projette_ombres || !k.recoit_ombres || k.brillance.animee() || k.brillance.valeur.value(0) != 0))
         o["materiau"] = QJsonObject{{"recoit_lumiere", k.recoit_lumiere}, {"projette_ombres", k.projette_ombres},
                                     {"recoit_ombres", k.recoit_ombres}, {"brillance", prop(k.brillance)}};
+    if (!k.retouche_ia.isEmpty())
+        o["efface_ia"] = k.retouche_ia;
     if (!k.masque_ia.isEmpty())
         o["detourage_ia"] = QJsonObject{{"fichier", k.masque_ia}, {"inverse", k.masque_ia_inverse},
                                         {"marge", prop(k.masque_ia_marge)}, {"doux", prop(k.masque_ia_doux)}};
@@ -1553,6 +1555,7 @@ Calque calqueDepuis(const QJsonObject &o)
             if (x.contains(p->id))
                 prop(*p, x[p->id]);
     }
+    k.retouche_ia = o["efface_ia"].toString();
     if (o.contains("detourage_ia")) {
         const QJsonObject x = o["detourage_ia"].toObject();
         k.masque_ia = x["fichier"].toString();

@@ -560,6 +560,15 @@ The work is done by the **Pixane Suite AI engine**, installed with **Pixane Vide
 licence, on the graphics card when possible). The models are downloaded once for the whole Suite, by "Track the
 moving object" in Pixane Video. The result is kept in the work folder: redoing the same cut-out is instant.
 
+### Remove an object from the video (AI)
+
+**Animation > Remove an object from the video (AI)…** (or **Remove an object…** in PROPERTIES) erases a person, a
+thing or a logo: draw a box around it, leave **The object moves** ticked if it moves (the AI tracks it; otherwise the
+box stays in place), then **Remove**. The background behind it is **taken from the other frames** of the video when it
+shows there, otherwise **made up** from its surroundings (LaMa model, Apache 2.0 licence). **Remove** (next to Redo)
+brings the object back. Same Suite AI engine as the cut-out; the models are downloaded by "Remove a text" in Pixane
+Video. On a very plain or regularly patterned background, small traces may remain.
+
 ## Track motion in the video
 
 To put a title on a building in an aerial shot, or make an arrow follow a car:

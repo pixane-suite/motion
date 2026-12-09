@@ -1915,6 +1915,40 @@ int main(int argc, char **argv)
                 im.save(QDir(dos).filePath(QStringLiteral("detoure.png")));
                 inv.save(QDir(dos).filePath(QStringLiteral("inverse.png")));
             }
+            // enlever le disque : le décor derrière lui refait (pris dans les autres images, sinon inventé)
+            if (modelesEffacementManquants().isEmpty()) {
+                const QString texte = QDir(sortie).filePath(QStringLiteral("disque.texte"));
+                QFile::remove(texte);
+                const QDir md(dossierModelesIA());
+                QProcess pe;
+                pe.setWorkingDirectory(QFileInfo(ia).absolutePath());
+                ch.restart();
+                pe.start(ia, {QStringLiteral("texte"), QDir::toNativeSeparators(re.fichier), md.filePath(QStringLiteral("pp-ocrv4-det.onnx")),
+                              md.filePath(QStringLiteral("lama-pixane.onnx")), QDir::toNativeSeparators(texte), QStringLiteral("0"),
+                              QStringLiteral("1.96"), QStringLiteral("rectangle"),
+                              QStringLiteral("%1,%2,%3,%4").arg(255 / 640.0).arg(115 / 360.0).arg(385 / 640.0).arg(245 / 360.0),
+                              QStringLiteral("suivre=%1|1|%2").arg(dossierModelesIA(), QDir::toNativeSeparators(masques))});
+                pe.waitForFinished(900000);
+                std::printf("      (moteur IA, enlever : code %d en %lld ms)\n", pe.exitCode(), ch.elapsed());
+                FichierRetouches fr2;
+                const bool luT = pe.exitCode() == 0 && fr2.ouvrir(texte);
+                Projet pz = pd;
+                pz.compositions[0].calques[0].masque_ia.clear();
+                pz.compositions[0].calques[0].retouche_ia = texte;
+                const QImage ef = rd.image(pz, pz.compositions[0], 1.8, 1);
+                const QImage ef2 = rd.image(pz, pz.compositions[0], 0.4, 1);
+                // à 1,8 s le disque était en 456, 180 (fond 30, 60, 90) ; à 0,4 s en 218, 180 (bande en 160-200 ou fond)
+                const QColor c18 = ef.pixelColor(456, 180), c04 = ef2.pixelColor(218, 180);
+                std::printf("      (élément enlevé : à 1,8 s %d,%d,%d ; à 0,4 s %d,%d,%d)\n", c18.red(), c18.green(), c18.blue(), c04.red(),
+                            c04.green(), c04.blue());
+                auto pasOrange = [](const QColor &c) { return c.red() < 140 && c.blue() > 60; };
+                verifier(luT && pasOrange(c18) && pasOrange(c04) && std::abs(c18.blue() - 90) < 30,
+                         "détourage IA : élément enlevé, le décor refait à sa place");
+                if (const QString dos = qEnvironmentVariable("PIXANE_ESSAI_DETOURAGE"); !dos.isEmpty()) {
+                    ef.save(QDir(dos).filePath(QStringLiteral("enleve_18.png")));
+                    ef2.save(QDir(dos).filePath(QStringLiteral("enleve_04.png")));
+                }
+            }
         } else {
             std::printf("      (moteur IA non essayé : PIXANE_IA absent ou modèles manquants)\n");
         }

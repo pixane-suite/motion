@@ -842,6 +842,8 @@ void Rendu::dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, doub
         {
             const double ts = k.tempsSource(t);
             QImage f = video ? video(k.fichier, ts) : m_videos.image(k.fichier, ts);
+            if (!f.isNull() && !k.retouche_ia.isEmpty())
+                appliquerRetoucheIA(f, k.retouche_ia, ts);  // élément enlevé par l'IA
             if (!f.isNull() && !k.masque_ia.isEmpty())
                 appliquerDetourageIA(f, k, t, ts);        // rotoscopie par l'IA : le reste devient transparent
             if (!f.isNull())

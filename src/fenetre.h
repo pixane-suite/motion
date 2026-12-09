@@ -104,7 +104,7 @@ private:
     void copier();
     void coller();
     void allerCle(int sens);
-    void detourer(const QString &idCalque);
+    void detourer(const QString &idCalque, bool enlever = false);
     PanneauProprietes *m_props;
     QListWidget *m_liste;
     FileExport *m_file;

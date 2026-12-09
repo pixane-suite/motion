@@ -253,6 +253,7 @@ struct Calque {
     Propriete brillance{QStringLiteral("brillance"), {0}};                 // reflets (%)
     // détourage par l'IA (calque vidéo) : fichier .masques du moteur IA, réglages du bord
     QString masque_ia;
+    QString retouche_ia;                // élément enlevé par l'IA : fichier .texte (morceaux refaits)
     bool masque_ia_inverse = false;
     Propriete masque_ia_marge{QStringLiteral("masque_ia_marge"), {0}};     // élargir (+) / resserrer (−), pixels
     Propriete masque_ia_doux{QStringLiteral("masque_ia_doux"), {1.5}};     // bord adouci, pixels

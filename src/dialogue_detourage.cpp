@@ -82,10 +82,10 @@ private:
     QPointF m_depart;
 };
 
-DialogueDetourage::DialogueDetourage(Document *doc, const QString &idVideo, QWidget *parent)
-    : QDialog(parent), m_doc(doc), m_calque(idVideo)
+DialogueDetourage::DialogueDetourage(Document *doc, const QString &idVideo, bool enlever, QWidget *parent)
+    : QDialog(parent), m_doc(doc), m_calque(idVideo), m_enlever(enlever)
 {
-    setWindowTitle(tr("Détourer un élément de la vidéo (IA)"));
+    setWindowTitle(enlever ? tr("Enlever un élément de la vidéo (IA)") : tr("Détourer un élément de la vidéo (IA)"));
     const Composition *c = doc->comp();
     const Calque *k = c ? c->calque(idVideo) : nullptr;
     if (!k)
@@ -96,13 +96,18 @@ DialogueDetourage::DialogueDetourage(Document *doc, const QString &idVideo, QWid
     m_debut = std::min(k->tempsSource(k->entree), k->tempsSource(k->sortie));
     m_fin = std::max(k->tempsSource(k->entree), k->tempsSource(k->sortie));
     auto *v = new QVBoxLayout(this);
-    auto *aide = new QLabel(tr("Tracez un cadre autour de l'élément à garder (une personne, un objet…), sur cette image. "
-                               "L'IA le retrouve ensuite dans toutes les images du calque : le reste devient transparent."));
+    auto *aide = new QLabel(enlever ? tr("Tracez un cadre autour de l'élément à enlever (une personne, un objet, un logo…), "
+                                         "sur cette image. L'IA le retrouve dans toutes les images du calque et refait le décor "
+                                         "derrière lui (pris dans les autres images, sinon inventé).")
+                                    : tr("Tracez un cadre autour de l'élément à garder (une personne, un objet…), sur cette image. "
+                                         "L'IA le retrouve ensuite dans toutes les images du calque : le reste devient transparent."));
     aide->setWordWrap(true);
     v->addWidget(aide);
     m_vue = new CadreSurImage(doc->rendu.imageVideo(m_fichier, m_seconde));
     v->addWidget(m_vue, 1);
-    m_inverse = new QCheckBox(tr("Enlever l'élément (garder le reste)"));
+    m_inverse = new QCheckBox(enlever ? tr("L'élément bouge (l'IA le suit ; sinon le cadre reste en place)")
+                                      : tr("Enlever l'élément (garder le reste)"));
+    m_inverse->setChecked(enlever);
     v->addWidget(m_inverse);
     m_etat = new QLabel;
     m_etat->setWordWrap(true);
@@ -113,7 +118,7 @@ DialogueDetourage::DialogueDetourage(Document *doc, const QString &idVideo, QWid
     m_barre->hide();
     v->addWidget(m_barre);
     auto *bb = new QDialogButtonBox;
-    m_bouton = bb->addButton(tr("Détourer"), QDialogButtonBox::AcceptRole);
+    m_bouton = bb->addButton(enlever ? tr("Enlever") : tr("Détourer"), QDialogButtonBox::AcceptRole);
     bb->addButton(QDialogButtonBox::Cancel);
     connect(m_bouton, &QPushButton::clicked, this, &DialogueDetourage::lancer);
     connect(bb, &QDialogButtonBox::rejected, this, &QDialog::reject);
@@ -149,7 +154,14 @@ void DialogueDetourage::lancer()
                                     "(programme « pixane-ia »). Installez Pixane Video, puis recommencez."));
         return;
     }
-    if (const QStringList manque = modelesSuiviManquants(); !manque.isEmpty()) {
+    if (const QStringList manque = m_enlever ? modelesEffacementManquants() : QStringList(); !manque.isEmpty()) {
+        QMessageBox::information(this, windowTitle(),
+                                 tr("Il manque les modèles « Enlever un texte » de l'IA (%1). Dans Pixane Video, faites "
+                                    "une fois « Enlever un texte » : ils sont alors téléchargés pour toute la Suite.")
+                                     .arg(manque.join(QStringLiteral(", "))));
+        return;
+    }
+    if (const QStringList manque = !m_enlever || m_inverse->isChecked() ? modelesSuiviManquants() : QStringList(); !manque.isEmpty()) {
         QMessageBox::information(this, windowTitle(),
                                  tr("Il manque les modèles « Suivre un élément » de l'IA (%1). Dans Pixane Video, faites "
                                     "une fois « Suivre l'élément qui bouge » : ils sont alors téléchargés pour toute la Suite.")
@@ -160,7 +172,11 @@ void DialogueDetourage::lancer()
     const QString cle = QStringLiteral("%1|%2|%3|%4|%5,%6,%7,%8").arg(QFileInfo(m_fichier).absoluteFilePath()).arg(m_debut).arg(m_fin)
                             .arg(m_seconde).arg(r.left()).arg(r.top()).arg(r.right()).arg(r.bottom());
     const QString nom = QString::fromLatin1(QCryptographicHash::hash(cle.toUtf8(), QCryptographicHash::Sha1).toHex().left(16));
-    m_sortie = QDir(dossiers::travail(QStringLiteral("detourage"))).filePath(nom + QStringLiteral(".masques"));
+    const QString dossier = dossiers::travail(QStringLiteral("detourage"));
+    const QString masques = QDir(dossier).filePath(nom + QStringLiteral(".masques"));
+    m_sortie = m_enlever ? QDir(dossier).filePath(nom + (m_inverse->isChecked() ? QStringLiteral("-suivi") : QStringLiteral("-fixe")) +
+                                                  QStringLiteral(".texte"))
+                         : masques;
     m_processus = new QProcess(this);
     m_processus->setWorkingDirectory(QFileInfo(programme).absolutePath());
     m_processus->setProcessChannelMode(QProcess::MergedChannels);
@@ -172,16 +188,27 @@ void DialogueDetourage::lancer()
         }
     });
     connect(m_processus, &QProcess::finished, this, [this](int code) { fini(code); });
-    const QStringList args = {QStringLiteral("suivre"), QDir::toNativeSeparators(m_fichier), dossierModelesIA(),
-                              QDir::toNativeSeparators(m_sortie), QString::number(m_debut, 'f', 4), QString::number(m_fin, 'f', 4),
-                              QString::number(m_seconde, 'f', 4),
-                              QStringLiteral("%1,%2,%3,%4").arg(r.left(), 0, 'f', 5).arg(r.top(), 0, 'f', 5).arg(r.right(), 0, 'f', 5).arg(r.bottom(), 0, 'f', 5)};
+    const QString zone = QStringLiteral("%1,%2,%3,%4").arg(r.left(), 0, 'f', 5).arg(r.top(), 0, 'f', 5).arg(r.right(), 0, 'f', 5).arg(r.bottom(), 0, 'f', 5);
+    QStringList args;
+    if (m_enlever) {
+        // « texte » en mode rectangle : décor pris dans les autres images, sinon inventé (LaMa) ; « suivre= » : il bouge
+        const QDir m(dossierModelesIA());
+        args = {QStringLiteral("texte"), QDir::toNativeSeparators(m_fichier), m.filePath(QStringLiteral("pp-ocrv4-det.onnx")),
+                m.filePath(QStringLiteral("lama-pixane.onnx")), QDir::toNativeSeparators(m_sortie), QString::number(m_debut, 'f', 4),
+                QString::number(m_fin, 'f', 4), QStringLiteral("rectangle"), zone};
+        if (m_inverse->isChecked())
+            args << QStringLiteral("suivre=%1|%2|%3").arg(dossierModelesIA(), QString::number(m_seconde, 'f', 4), QDir::toNativeSeparators(masques));
+    } else {
+        args = {QStringLiteral("suivre"), QDir::toNativeSeparators(m_fichier), dossierModelesIA(), QDir::toNativeSeparators(m_sortie),
+                QString::number(m_debut, 'f', 4), QString::number(m_fin, 'f', 4), QString::number(m_seconde, 'f', 4), zone};
+    }
     JB_INFO("détourage IA : %s %s", qUtf8Printable(programme), qUtf8Printable(args.join(QLatin1Char(' '))));
     m_bouton->setEnabled(false);
     m_vue->setEnabled(false);
     m_barre->setValue(0);
     m_barre->show();
-    m_etat->setText(tr("L'IA suit l'élément image par image… (la carte graphique est utilisée si possible)"));
+    m_etat->setText(m_enlever ? tr("L'IA enlève l'élément image par image… (la carte graphique est utilisée si possible)")
+                              : tr("L'IA suit l'élément image par image… (la carte graphique est utilisée si possible)"));
     m_processus->start(programme, args);
 }
 
@@ -191,19 +218,24 @@ void DialogueDetourage::fini(int code)
     m_bouton->setEnabled(true);
     m_vue->setEnabled(true);
     FichierMasques f;
-    if (code != 0 || !f.ouvrir(m_sortie)) {
+    FichierRetouches fr;
+    if (code != 0 || !(m_enlever ? fr.ouvrir(m_sortie) : f.ouvrir(m_sortie))) {
         const QString sortie = QString::fromUtf8(m_processus->readAll()).trimmed();
         JB_ERREUR("détourage IA en échec (code %d) : %s", code, qUtf8Printable(sortie));
         m_etat->setText(tr("Le détourage n'a pas abouti (code %1). %2").arg(code).arg(sortie.right(200)));
         return;
     }
     const QString id = m_calque, sortie = m_sortie;
-    const bool inverse = m_inverse->isChecked();
-    m_doc->modifier(tr("Détourer (IA)"), [&](Projet &p) {
+    const bool inverse = m_inverse->isChecked(), enlever = m_enlever;
+    m_doc->modifier(enlever ? tr("Enlever un élément (IA)") : tr("Détourer (IA)"), [&](Projet &p) {
         Composition *c = p.composition(p.active);
         if (const int i = c ? c->indice(id) : -1; i >= 0) {
-            c->calques[i].masque_ia = sortie;
-            c->calques[i].masque_ia_inverse = inverse;
+            if (enlever) {
+                c->calques[i].retouche_ia = sortie;
+            } else {
+                c->calques[i].masque_ia = sortie;
+                c->calques[i].masque_ia_inverse = inverse;
+            }
         }
     });
     accept();

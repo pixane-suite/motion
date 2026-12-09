@@ -106,7 +106,7 @@ QString PanneauProprietes::signature() const
     s += QStringLiteral("|d%1%2").arg(k->copies.actif).arg(int(k->copies.disposition));
     s += QStringLiteral("|f%1%2%3").arg(k->degrade_remplir).arg(k->degrade_contour).arg(k->contour_ext);
     s += QStringLiteral("|3%1%2%3").arg(k->trois_d).arg(k->profondeur_champ).arg(k->police_variable);
-    s += QStringLiteral("|ia%1%2").arg(k->masque_ia).arg(k->masque_ia_inverse);
+    s += QStringLiteral("|ia%1%2%3").arg(k->masque_ia).arg(k->masque_ia_inverse).arg(k->retouche_ia);
     s += QStringLiteral("|l%1%2%3%4%5").arg(int(k->lumiere)).arg(k->ombres).arg(k->recoit_lumiere).arg(k->projette_ombres).arg(k->recoit_ombres);
     if (k->genre == Genre::Lumiere)
         s += k->couleur.name();
@@ -905,6 +905,24 @@ void PanneauProprietes::reconstruire()
             connect(refaire, &QPushButton::clicked, this, [this, id] { emit detourageDemande(id); });
             auto *retirer = new QPushButton(tr("Retirer"));
             connect(retirer, &QPushButton::clicked, this, [d, id] { surCalque(d, tr("Retirer le détourage"), id, [&](Calque &x) { x.masque_ia.clear(); }); });
+            h->addWidget(refaire);
+            h->addWidget(retirer);
+            f->addRow(ligne);
+        }
+        if (k.retouche_ia.isEmpty()) {
+            auto *b = new QPushButton(tr("Enlever un élément…"));
+            b->setToolTip(tr("Tracez un cadre autour d'un élément : l'IA l'efface dans toute la vidéo et refait le décor derrière lui"));
+            connect(b, &QPushButton::clicked, this, [this, id] { emit effacementDemande(id); });
+            f->addRow(b);
+        } else {
+            auto *ligne = new QWidget;
+            auto *h = new QHBoxLayout(ligne);
+            h->setContentsMargins(0, 0, 0, 0);
+            h->addWidget(new QLabel(tr("Élément enlevé")), 1);
+            auto *refaire = new QPushButton(tr("Refaire…"));
+            connect(refaire, &QPushButton::clicked, this, [this, id] { emit effacementDemande(id); });
+            auto *retirer = new QPushButton(tr("Retirer"));
+            connect(retirer, &QPushButton::clicked, this, [d, id] { surCalque(d, tr("Remettre l'élément"), id, [&](Calque &x) { x.retouche_ia.clear(); }); });
             h->addWidget(refaire);
             h->addWidget(retirer);
             f->addRow(ligne);

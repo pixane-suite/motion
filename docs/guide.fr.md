@@ -584,6 +584,15 @@ licence Apache 2.0, sur la carte graphique si possible). Les modèles sont tél�
 par « Suivre l'élément qui bouge » dans Pixane Video. Le résultat est gardé dans le dossier de travail : refaire le
 même détourage est immédiat.
 
+### Enlever un élément de la vidéo (IA)
+
+**Animation > Enlever un élément de la vidéo (IA)…** (ou **Enlever un élément…** dans PROPRIÉTÉS) efface une
+personne, un objet ou un logo : tracez un cadre autour, laissez cochée **L'élément bouge** s'il se déplace (l'IA le
+suit ; sinon le cadre reste en place), puis **Enlever**. Le décor derrière lui est **pris dans les autres images** de la
+vidéo quand il s'y voit, sinon **inventé** d'après ce qui l'entoure (modèle LaMa, licence Apache 2.0). **Retirer**
+remet l'élément. Même moteur IA de la Suite que le détourage ; les modèles sont téléchargés par « Enlever un texte »
+dans Pixane Video. Sur un décor très uni ou à motifs réguliers, de petites traces peuvent rester.
+
 ## Suivre un mouvement de la vidéo
 
 Pour poser un titre sur un bâtiment dans une vue aérienne, ou faire suivre une flèche à une voiture :
