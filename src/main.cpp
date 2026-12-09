@@ -199,6 +199,30 @@ int main(int argc, char *argv[])
                     v->setEnregistrement(false);
                     QCoreApplication::processEvents();
                 }
+                if (qEnvironmentVariableIntValue("PIXANE_DESSIN") > 0) {   // calque de dessin : un trait à 0 s, un autre 2 images plus loin
+                    f->nouveauCalque(int(motion::Genre::Dessin));
+                    Visionneuse *v = f->visionneuse();
+                    const QPointF c(v->width() / 2.0, v->height() / 2.0);
+                    auto souris = [v](QEvent::Type ty, QPointF q) {
+                        QMouseEvent e(ty, q, v->mapToGlobal(q), Qt::LeftButton,
+                                      ty == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+                        QCoreApplication::sendEvent(v, &e);
+                    };
+                    auto trait = [&](double dx) {
+                        souris(QEvent::MouseButtonPress, c + QPointF(dx - 80, 40));
+                        for (int i = 1; i <= 30; ++i)
+                            souris(QEvent::MouseMove, c + QPointF(dx - 80 + i * 5.3, 40 - 60 * std::sin(i / 30.0 * M_PI)));
+                        souris(QEvent::MouseButtonRelease, c + QPointF(dx + 80, 40));
+                    };
+                    const double t0 = f->document()->temps(), ips = f->document()->comp()->ips;
+                    trait(0);
+                    f->document()->allerA(t0 + 2 / ips);
+                    trait(40);
+                    f->document()->allerA(t0 + 4 / ips);
+                    trait(80);
+                    f->document()->allerA(t0 + 2 / ips);
+                    QCoreApplication::processEvents();
+                }
                 if (qEnvironmentVariableIntValue("PIXANE_SUIVI") > 0) {   // fenêtre du suivi (<capture>_suivi.png), puis suivi
                     if (const motion::Calque *k = f->document()->calqueChoisi(); k && k->genre == motion::Genre::Video) {
                         DialogueSuivi ds(f->document(), k->id, f);

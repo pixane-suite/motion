@@ -79,4 +79,9 @@ private:
     QPointF m_sourisEnreg;
     QTransform m_inverseEnreg;           // écran -> repère du parent
     QString m_idEnreg;
+    // calque de dessin : trait en cours (coordonnées du calque)
+    QVector<QPointF> m_trait;
+    bool m_dessine = false;
+    QString m_idDessin;
+    bool calqueDessinChoisi(Qt::KeyboardModifiers m) const;
 };

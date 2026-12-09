@@ -265,6 +265,20 @@ lueur, ou faire tourner le décalage d'une animation du texte).
 
 Tout est calculé sur l'ordinateur. Si la musique change, refaites « Trouver le rythme » : les comportements suivent.
 
+## Dessin image par image
+
+**Calque > Nouveau > Dessin (image par image)** (Ctrl+Maj+B) : tant que ce calque est choisi, le bouton gauche
+**dessine dans l'image** (Ctrl + clic : choisir ou déplacer un autre calque). Chaque trait va dans le dessin de
+l'image de la tête de lecture ; un dessin reste affiché jusqu'au dessin suivant (un trait blanc par dessin sur la
+ligne de temps).
+
+- Avancez d'une ou deux images (Page suivante) et dessinez la suivante : c'est l'animation traditionnelle.
+- **Pelures d'oignon** : le dessin d'avant apparaît en rouge, celui d'après en vert, seulement dans l'aperçu.
+- PROPRIÉTÉS > Dessin : **couleur**, **épaisseur**, **gomme** (efface le dessin seulement), **Image vide ici**,
+  **Copier le dessin ici** (pour le modifier un peu), **Enlever ce dessin**. Ctrl+Z retire le dernier trait.
+- Le calque se déplace, s'anime et reçoit des effets comme les autres (par exemple une lueur sur des traits
+  dessinés par-dessus une vidéo).
+
 ## Données : textes et graphiques depuis un tableau
 
 Enregistrez un tableau en **CSV** (Excel ou LibreOffice : Enregistrer sous > CSV ; point-virgule, virgule ou
@@ -457,6 +471,7 @@ fond vide devient noir.
 | K | Image clé ici |
 | F9 | Vitesse douce sur les images clés choisies |
 | Ctrl+T, Ctrl+Maj+F | Nouveau texte, nouvelle forme |
+| Ctrl+Maj+B | Nouveau calque de dessin |
 | Ctrl+D, Ctrl+Maj+D, Suppr | Dupliquer, couper le calque, supprimer |
 | Ctrl+Maj+C | Précomposer |
 | Ctrl+N, Ctrl+K | Nouvelle composition, réglages de la composition |

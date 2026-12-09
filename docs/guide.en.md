@@ -250,6 +250,18 @@ effects and text animations included (for example make a glow's strength flicker
 
 Everything is computed on the computer. If the music changes, run "Find the beat" again: the behaviours follow.
 
+## Frame-by-frame drawing
+
+**Layer > New > Drawing (frame by frame)** (Ctrl+Shift+B): while this layer is chosen, the left button **draws in the
+picture** (Ctrl + click: choose or move another layer). Each stroke goes into the drawing of the playhead frame; a
+drawing stays shown until the next drawing (one white mark per drawing on the timeline).
+
+- Go forward one or two frames (Page Down) and draw the next one: this is traditional animation.
+- **Onion skins**: the drawing before shows in red, the one after in green, only in the preview.
+- PROPERTIES > Drawing: **colour**, **size**, **eraser** (erases the drawing only), **Empty frame here**, **Copy the
+  drawing here** (to change it a little), **Remove this drawing**. Ctrl+Z takes back the last stroke.
+- The layer moves, animates and takes effects like the others (for example a glow on strokes drawn over a video).
+
 ## Data: text and charts from a table
 
 Save a table as **CSV** (Excel or LibreOffice: Save as > CSV; semicolon, comma or tab, Excel accents included). The
@@ -436,6 +448,7 @@ transparency), JPEG, TIFF, WebP or BMP.
 | K | Keyframe here |
 | F9 | Easy ease on the chosen keyframes |
 | Ctrl+T, Ctrl+Shift+F | New text, new shape |
+| Ctrl+Shift+B | New drawing layer |
 | Ctrl+D, Ctrl+Shift+D, Del | Duplicate, split layer, delete |
 | Ctrl+Shift+C | Precompose |
 | Ctrl+N, Ctrl+K | New composition, composition settings |

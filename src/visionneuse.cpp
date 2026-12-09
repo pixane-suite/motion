@@ -158,6 +158,39 @@ void Visionneuse::paintEvent(QPaintEvent *)
     p.setRenderHint(QPainter::Antialiasing);
     const QColor accent(coul.accent);
     const double t = m_doc->temps();
+    // calque de dessin : pelures d'oignon (dessin d'avant en rouge, d'après en vert) et trait en cours
+    if (const Calque *kd = m_doc->calqueChoisi(); kd && kd->genre == Genre::Dessin) {
+        const QTransform m = Rendu::matrice(*c, *kd, t) * v;
+        p.save();
+        p.setClipRect(cadre);
+        p.setTransform(m);
+        if (kd->pelures && !m_joue) {
+            const int i = kd->dessinA(t);
+            const double tl = t - kd->debut;
+            const bool ici = i >= 0 && std::abs(kd->dessins[i].temps - tl) < 0.5 / std::max(1.0, c->ips);
+            const int avant = ici ? i - 1 : i;
+            const int apres = i + 1;
+            p.setOpacity(0.35);
+            if (avant >= 0 && (ici || i < 0 || avant != i)) {
+                const QColor rouge(232, 54, 111);
+                if (avant != i || ici)
+                    dessinerTraits(p, kd->dessins[avant].traits, &rouge);
+            }
+            if (apres < kd->dessins.size()) {
+                const QColor vert(31, 181, 122);
+                dessinerTraits(p, kd->dessins[apres].traits, &vert);
+            }
+            p.setOpacity(1);
+        }
+        if (m_dessine && !m_trait.isEmpty()) {
+            Trait tr;
+            tr.points = m_trait;
+            tr.couleur = kd->gomme ? QColor(255, 255, 255, 140) : kd->couleur;
+            tr.epaisseur = kd->epaisseur_pinceau;
+            dessinerTraits(p, {tr});
+        }
+        p.restore();
+    }
     for (const QString &id : m_doc->choisis()) {
         const Calque *k = c->calque(id);
         if (!k)
@@ -401,8 +434,26 @@ void Visionneuse::finirEnregistrement()
     m_doc->finGeste();
 }
 
+bool Visionneuse::calqueDessinChoisi(Qt::KeyboardModifiers m) const
+{
+    const Calque *k = m_doc->calqueChoisi();
+    return k && k->genre == Genre::Dessin && k->visible && !(m & (Qt::ControlModifier | Qt::AltModifier)) &&
+           m_doc->choisis().size() == 1;
+}
+
 void Visionneuse::mousePressEvent(QMouseEvent *e)
 {
+    if (e->button() == Qt::LeftButton && !m_modeEnreg && calqueDessinChoisi(e->modifiers())) {
+        // calque de dessin choisi : le bouton gauche dessine (Ctrl : choisir / déplacer comme d'habitude)
+        const Composition *c = m_doc->comp();
+        const Calque *k = m_doc->calqueChoisi();
+        const QTransform inv = (Rendu::matrice(*c, *k, m_doc->temps()) * vue()).inverted();
+        m_trait = {inv.map(e->position())};
+        m_idDessin = k->id;
+        m_dessine = true;
+        update();
+        return;
+    }
     m_depart = e->position();
     if (m_modeEnreg && e->button() == Qt::LeftButton && !(e->modifiers() & Qt::AltModifier)) {
         commencerEnregistrement(e->position());
@@ -454,6 +505,21 @@ void Visionneuse::mousePressEvent(QMouseEvent *e)
 
 void Visionneuse::mouseMoveEvent(QMouseEvent *e)
 {
+    if (m_dessine) {
+        const Composition *c = m_doc->comp();
+        const Calque *k = c ? c->calque(m_idDessin) : nullptr;
+        if (k) {
+            const QPointF q = (Rendu::matrice(*c, *k, m_doc->temps()) * vue()).inverted().map(e->position());
+            if (QLineF(q, m_trait.last()).length() >= 0.75)
+                m_trait << q;
+            update();
+        }
+        return;
+    }
+    if (m_prise == Prise::Aucune && calqueDessinChoisi(e->modifiers())) {
+        setCursor(Qt::CrossCursor);
+        return;
+    }
     if (m_enreg) {
         m_sourisEnreg = e->position();
         return;
@@ -541,6 +607,29 @@ void Visionneuse::mouseMoveEvent(QMouseEvent *e)
 
 void Visionneuse::mouseReleaseEvent(QMouseEvent *)
 {
+    if (m_dessine) {
+        m_dessine = false;
+        const QString id = m_idDessin;
+        const QVector<QPointF> pts = m_trait;
+        m_trait.clear();
+        const double t = m_doc->temps();
+        m_doc->modifier(tr("Dessiner"), [&](Projet &pj) {
+            Composition *cc = pj.composition(pj.active);
+            const int i = cc ? cc->indice(id) : -1;
+            if (i < 0)
+                return;
+            Calque &k = cc->calques[i];
+            Trait tr;
+            tr.points = pts;
+            tr.couleur = k.couleur;
+            tr.epaisseur = k.epaisseur_pinceau;
+            tr.gomme = k.gomme;
+            k.dessinIci(t, cc->ips).traits << tr;
+        });
+        oublier();
+        update();
+        return;
+    }
     if (m_enreg) {
         finirEnregistrement();
         return;

@@ -103,6 +103,7 @@ QString PanneauProprietes::signature() const
     s += QStringLiteral("|f%1%2%3").arg(k->degrade_remplir).arg(k->degrade_contour).arg(k->contour_ext);
     s += QStringLiteral("|3%1%2%3").arg(k->trois_d).arg(k->profondeur_champ).arg(k->police_variable);
     s += QStringLiteral("|d%1|%2").arg(k->colonnes.join('|')).arg(k->donnees.size());
+    s += QStringLiteral("|p%1%2%3|%4").arg(k->gomme).arg(k->pelures).arg(k->dessins.size()).arg(k->couleur.name(QColor::HexArgb));
     if (k->genre == Genre::Composition) {     // valeurs publiées de la composition et réglages choisis
         if (const Composition *ci = d->projet.composition(k->fichier))
             for (const Publiee &p : ci->publiees)
@@ -456,6 +457,75 @@ void PanneauProprietes::reconstruire()
             surCalque(d, tr("S'orienter le long de la trajectoire"), id, [&](Calque &k) { k.orienter_trajet = v; });
         });
         f->addRow(QString(), orienter);
+    }
+
+    // ---- calque de dessin
+    if (k.genre == Genre::Dessin) {
+        groupe(tr("Dessin"), &f);
+        auto *aide = new QLabel(tr("Dessinez dans l'image avec le bouton gauche (Ctrl : choisir ou déplacer un calque). "
+                                   "Chaque image dessinée reste affichée jusqu'au dessin suivant."));
+        aide->setWordWrap(true);
+        aide->setObjectName("discret");
+        f->addRow(aide);
+        auto *coul = boutonCouleur(k.couleur);
+        connect(coul, &QPushButton::clicked, this, [this, d, id, c = k.couleur] {
+            const QColor n = QColorDialog::getColor(c, this, tr("Couleur"), QColorDialog::ShowAlphaChannel);
+            if (n.isValid())
+                surCalque(d, tr("Couleur du pinceau"), id, [&](Calque &x) { x.couleur = n; });
+        });
+        f->addRow(tr("Couleur"), coul);
+        auto *ep = new QDoubleSpinBox;
+        ep->setRange(0.5, 500);
+        ep->setDecimals(1);
+        ep->setSuffix(QStringLiteral(" px"));
+        ep->setValue(k.epaisseur_pinceau);
+        connect(ep, &QDoubleSpinBox::valueChanged, this, [d, id](double v) {
+            surCalque(d, tr("Épaisseur du pinceau"), id, [&](Calque &x) { x.epaisseur_pinceau = v; }, QStringLiteral("pinceau"));
+        });
+        f->addRow(tr("Épaisseur"), ep);
+        auto *gomme = new QCheckBox(tr("Gomme"));
+        gomme->setChecked(k.gomme);
+        connect(gomme, &QCheckBox::toggled, this, [d, id](bool v) { surCalque(d, tr("Gomme"), id, [&](Calque &x) { x.gomme = v; }); });
+        f->addRow(QString(), gomme);
+        auto *pel = new QCheckBox(tr("Pelures d'oignon (dessin d'avant en rouge, d'après en vert)"));
+        pel->setChecked(k.pelures);
+        connect(pel, &QCheckBox::toggled, this, [d, id](bool v) { surCalque(d, tr("Pelures d'oignon"), id, [&](Calque &x) { x.pelures = v; }); });
+        f->addRow(QString(), pel);
+        auto *lb = new QWidget;
+        auto *hb = new QHBoxLayout(lb);
+        hb->setContentsMargins(0, 0, 0, 0);
+        auto *vide = new QPushButton(tr("Image vide ici"));
+        vide->setToolTip(tr("Nouveau dessin vide à l'image de la tête de lecture"));
+        connect(vide, &QPushButton::clicked, this, [d, id] {
+            const double t = d->temps();
+            surCalque(d, tr("Image vide ici"), id, [&](Calque &x) {
+                x.dessinIci(t, d->comp() ? d->comp()->ips : 25).traits.clear();
+            });
+        });
+        auto *copier = new QPushButton(tr("Copier le dessin ici"));
+        copier->setToolTip(tr("Recopie le dessin montré à l'image de la tête de lecture, pour le modifier un peu"));
+        connect(copier, &QPushButton::clicked, this, [d, id] {
+            const double t = d->temps();
+            surCalque(d, tr("Copier le dessin ici"), id, [&](Calque &x) {
+                const int i = x.dessinA(t);
+                const QVector<Trait> traits = i >= 0 ? x.dessins[i].traits : QVector<Trait>{};
+                x.dessinIci(t, d->comp() ? d->comp()->ips : 25).traits = traits;
+            });
+        });
+        auto *effacer = new QPushButton(tr("Enlever ce dessin"));
+        connect(effacer, &QPushButton::clicked, this, [d, id] {
+            const double t = d->temps();
+            surCalque(d, tr("Enlever ce dessin"), id, [&](Calque &x) {
+                if (const int i = x.dessinA(t); i >= 0)
+                    x.dessins.removeAt(i);
+            });
+        });
+        for (auto *b : {vide, copier, effacer})
+            hb->addWidget(b);
+        f->addRow(lb);
+        auto *nb = new QLabel(tr("%n dessin(s)", nullptr, int(k.dessins.size())));
+        nb->setObjectName("discret");
+        f->addRow(nb);
     }
 
     // ---- contenu

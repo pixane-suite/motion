@@ -12,6 +12,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   par une file d'exportation en arrière-plan ; exporter l'image affichée.
 - **Formes d'onde** du son dans la ligne de temps ; décodage des vidéos **par la carte graphique** (option).
 - **Journal de bord** (Aide > Ouvrir le dossier des journaux) : actions, erreurs, plantages et fenêtre figée.
+- **Calque de dessin** image par image : pinceau, gomme, pelures d'oignon, un dessin gardé jusqu'au suivant.
 - **Données (CSV)** : champs {colonne} dans les textes, nombres qui comptent d'une ligne à l'autre ; graphique à barres animé.
 - **Suivi planaire** : une image collée sur un écran qui bouge (quatre coins suivis) ; effet « Épingler les coins ».
 - **Au rythme de la musique** : temps trouvés, images clés calées dessus, comportement « Battre au rythme ».

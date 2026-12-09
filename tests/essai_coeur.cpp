@@ -1464,6 +1464,50 @@ int main(int argc, char **argv)
                  "rythme : temps le plus proche");
     }
 
+    // ---- calque de dessin : dessins image par image, gomme, maintien jusqu'au suivant, JSON
+    {
+        Composition cd;
+        cd.largeur = 320;
+        cd.hauteur = 180;
+        cd.ips = 25;
+        cd.duree = 2;
+        cd.fond = Qt::black;
+        Calque dk = nouveauCalque(Genre::Dessin, cd);
+        dk.couleur = QColor(255, 0, 0);
+        Trait t1;
+        t1.points = {{40, 90}, {160, 90}, {280, 90}};
+        t1.couleur = Qt::red;
+        t1.epaisseur = 12;
+        dk.dessinIci(0, 25).traits << t1;
+        Trait g;
+        g.points = {{160, 60}, {160, 120}};
+        g.epaisseur = 20;
+        g.gomme = true;
+        dk.dessinIci(0.01, 25).traits << g;              // même image (arrondi à 0)
+        Trait t2;
+        t2.points = {{160, 30}, {160, 150}};
+        t2.couleur = Qt::green;
+        t2.epaisseur = 10;
+        dk.dessinIci(0.48, 25).traits << t2;
+        verifier(dk.dessins.size() == 2 && dk.dessinA(0.3) == 0 && dk.dessinA(0.5) == 1 && dk.dessinA(1.9) == 1,
+                 "dessin : images rangées, chaque dessin reste jusqu'au suivant");
+        cd.calques = {dk};
+        Projet pd;
+        pd.compositions = {cd};
+        pd.active = cd.id;
+        Rendu rd;
+        const QImage a = rd.image(pd, pd.compositions[0], 0.2, 1), b = rd.image(pd, pd.compositions[0], 1.0, 1);
+        a.save(sortie + "/dessin_a.png");
+        verifier(qRed(a.pixel(80, 90)) > 200 && qRed(a.pixel(160, 90)) < 30 && qGreen(b.pixel(160, 40)) > 200 &&
+                     qRed(b.pixel(80, 90)) < 30,
+                 "dessin : traits, gomme et changement d'image rendus");
+        const Projet rj = Projet::depuisJson(pd.versJson());
+        const Calque &kj = rj.compositions[0].calques[0];
+        verifier(kj.genre == Genre::Dessin && kj.dessins.size() == 2 && kj.dessins[0].traits.size() == 2 &&
+                     kj.dessins[0].traits[1].gomme && kj.dessins[1].traits[0].points.size() == 2,
+                 "dessin : enregistré et relu");
+    }
+
     // ---- données (CSV) : lecture, champs, nombres qui comptent ; graphique à barres
     {
         const QString csv = sortie + "/donnees.csv";

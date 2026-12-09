@@ -343,6 +343,11 @@ void Fenetre::creerMenus()
     action(nouveau, tr("Objet nul (pour guider d'autres calques)"), {}, [this] { nouveauCalque(int(Genre::Nul)); });
     action(nouveau, tr("Calque d'effets (agit sur tout ce qui est dessous)"), {}, [this] { nouveauCalque(int(Genre::Ajustement)); });
     action(nouveau, tr("Caméra (pour les calques 3D)"), {}, [this] { nouveauCalque(int(Genre::Camera)); });
+    action(nouveau, tr("Dessin (image par image)"), QKeySequence(QStringLiteral("Ctrl+Shift+B")), [this] {
+        nouveauCalque(int(Genre::Dessin));
+        statusBar()->showMessage(tr("Dessinez dans l'image avec le bouton gauche ; avancez d'une image (Page suivante) et "
+                                    "dessinez la suivante. Ctrl + clic : choisir un autre calque."), 10000);
+    });
     action(nouveau, tr("Graphique à barres (données CSV)…"), {}, [this] { graphiqueDonnees(); });
 
     QMenu *anim = menuBar()->addMenu(tr("A&nimation"));

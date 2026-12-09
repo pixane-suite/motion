@@ -15,6 +15,9 @@
 
 namespace motion {
 
+// traits d'un dessin (coordonnées du calque) ; teinte : tous de cette couleur et gommes ignorées (pelures d'oignon)
+void dessinerTraits(QPainter &p, const QVector<Trait> &traits, const QColor *teinte = nullptr);
+
 // Fournit l'image d'une vidéo au temps donné (secondes dans la source) ; image nulle si inconnue.
 using SourceVideo = std::function<QImage(const QString &fichier, double temps)>;
 

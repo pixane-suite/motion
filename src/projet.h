@@ -101,11 +101,24 @@ double courbe(double x, QPointF p1, QPointF p2);
 QPointF pointTrajet(QPointF a, QPointF ta, QPointF tb, QPointF b, double s);
 
 // ------------------------------------------------------------------ calques
-enum class Genre { Couleur, Image, Video, Son, Texte, Forme, Nul, Ajustement, Composition, Camera };
+enum class Genre { Couleur, Image, Video, Son, Texte, Forme, Nul, Ajustement, Composition, Camera, Dessin };
 enum class Fusion { Normal, Produit, Ecran, Incrustation, Addition, Difference, Eclaircir, Assombrir, Lumiere };
 enum class Cache { Aucun, Alpha, AlphaInverse, Luminance, LuminanceInverse };  // cache par le calque du dessus
 
 enum class GenreForme { Rectangle, Ellipse, Polygone, Etoile, Trace };
+
+// calque de dessin : un trait à main levée (coordonnées du calque) ; gomme : efface le dessin sous le trait
+struct Trait {
+    QVector<QPointF> points;
+    QColor couleur = Qt::white;
+    double epaisseur = 8;
+    bool gomme = false;
+};
+// un dessin, affiché de son temps (secondes depuis le début du calque) jusqu'au dessin suivant
+struct ImageDessin {
+    double temps = 0;
+    QVector<Trait> traits;
+};
 
 struct Masque {
     QString nom;
@@ -233,6 +246,13 @@ struct Calque {
     QVector<QStringList> donnees;
     Propriete ligne_donnees{QStringLiteral("ligne_donnees"), {1}};
     QString texteA(double t) const;     // texte affiché (champs remplacés)
+    // calque de dessin : dessins image par image ; réglages du pinceau
+    QVector<ImageDessin> dessins;       // triés par temps
+    double epaisseur_pinceau = 8;
+    bool gomme = false;
+    bool pelures = true;                // pelures d'oignon : dessins d'avant (rouge) et d'après (vert) dans l'aperçu
+    int dessinA(double t) const;        // dessin montré au temps t de la composition (-1 : aucun)
+    ImageDessin &dessinIci(double t, double ips);   // dessin de l'image du temps t (créé vide s'il n'y en a pas)
     // police variable : graisse (100 fin … 900 très gras) et largeur (%), animables
     bool police_variable = false;
     Propriete graisse{QStringLiteral("graisse"), {400}};

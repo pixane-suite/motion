@@ -270,6 +270,12 @@ void LigneTemps::paintEvent(QPaintEvent *)
             p.setRenderHint(QPainter::Antialiasing, false);
             if (k->genre == Genre::Son || k->genre == Genre::Video)
                 dessinerOnde(p, *k, barre, ln, W, texte);
+            if (k->genre == Genre::Dessin) {             // un trait par dessin
+                p.setPen(QPen(QColor(255, 255, 255, 190), 1.5));
+                for (const ImageDessin &dd : k->dessins)
+                    if (const double x = xDe(k->debut + dd.temps); x >= ln && x <= W)
+                        p.drawLine(QPointF(x, y + 5), QPointF(x, y + hl - 6));
+            }
             // résumé des images clés du calque
             if (!k->ouvert) {
                 p.setPen(Qt::NoPen);

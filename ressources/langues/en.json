@@ -874,5 +874,21 @@
  "Pas de nombres dans la colonne « %1 ».": "No numbers in the column “%1”.",
  "Retirer les données": "Remove the data",
  "Tableaux CSV (*.csv *.txt *.tsv)": "CSV tables (*.csv *.txt *.tsv)",
- "Un tableau enregistré en CSV (Excel : Enregistrer sous > CSV) : écrivez {nom de colonne} dans le texte ; la ligne choisie s'affiche, les nombres comptent d'une ligne à l'autre": "A table saved as CSV (Excel: Save as > CSV): write {column name} in the text; the chosen row is shown, numbers count from one row to the next"
+ "Un tableau enregistré en CSV (Excel : Enregistrer sous > CSV) : écrivez {nom de colonne} dans le texte ; la ligne choisie s'affiche, les nombres comptent d'une ligne à l'autre": "A table saved as CSV (Excel: Save as > CSV): write {column name} in the text; the chosen row is shown, numbers count from one row to the next",
+ "%n dessin(s)": "%n drawing(s)",
+ "Copier le dessin ici": "Copy the drawing here",
+ "Couleur du pinceau": "Brush colour",
+ "Dessin": "Drawing",
+ "Dessin (image par image)": "Drawing (frame by frame)",
+ "Dessiner": "Draw",
+ "Dessinez dans l'image avec le bouton gauche (Ctrl : choisir ou déplacer un calque). Chaque image dessinée reste affichée jusqu'au dessin suivant.": "Draw in the picture with the left button (Ctrl: choose or move a layer). Each drawn frame stays shown until the next drawing.",
+ "Dessinez dans l'image avec le bouton gauche ; avancez d'une image (Page suivante) et dessinez la suivante. Ctrl + clic : choisir un autre calque.": "Draw in the picture with the left button; go forward one frame (Page Down) and draw the next one. Ctrl + click: choose another layer.",
+ "Enlever ce dessin": "Remove this drawing",
+ "Gomme": "Eraser",
+ "Image vide ici": "Empty frame here",
+ "Nouveau dessin vide à l'image de la tête de lecture": "New empty drawing at the playhead frame",
+ "Pelures d'oignon": "Onion skins",
+ "Pelures d'oignon (dessin d'avant en rouge, d'après en vert)": "Onion skins (drawing before in red, after in green)",
+ "Recopie le dessin montré à l'image de la tête de lecture, pour le modifier un peu": "Copies the drawing shown to the playhead frame, to change it a little",
+ "Épaisseur du pinceau": "Brush size"
 }

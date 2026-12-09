@@ -339,6 +339,31 @@ bool nombreCase(QString s, double &v, int &decimales, bool &virgule, QString &av
 }
 } // namespace
 
+int Calque::dessinA(double t) const
+{
+    const double tl = t - debut + 1e-6;
+    int r = -1;
+    for (int i = 0; i < dessins.size(); ++i)
+        if (dessins[i].temps <= tl)
+            r = i;
+    return r;
+}
+
+ImageDessin &Calque::dessinIci(double t, double ips)
+{
+    const double f = std::max(1.0, ips);
+    const double tl = std::round((t - debut) * f) / f;
+    int i = 0;
+    while (i < dessins.size() && dessins[i].temps < tl - 1e-6)
+        ++i;
+    if (i < dessins.size() && std::abs(dessins[i].temps - tl) < 1e-6)
+        return dessins[i];
+    ImageDessin d;
+    d.temps = tl;
+    dessins.insert(i, d);
+    return dessins[i];
+}
+
 QString Calque::texteA(double t) const
 {
     if (colonnes.isEmpty() || donnees.isEmpty() || !texte.contains('{'))
@@ -876,6 +901,7 @@ QString nomGenre(Genre g)
     case Genre::Ajustement: return tr("Calque d'effets");
     case Genre::Composition: return tr("Composition");
     case Genre::Camera: return tr("Caméra");
+    case Genre::Dessin: return tr("Dessin");
     }
     return {};
 }
@@ -1097,6 +1123,11 @@ Calque nouveauCalque(Genre g, const Composition &c)
     case Genre::Couleur:
         k.ancrage.valeur = {c.largeur / 2.0, c.hauteur / 2.0};
         break;
+    case Genre::Dessin:
+        k.ancrage.valeur = {c.largeur / 2.0, c.hauteur / 2.0};
+        k.couleur = QColor(232, 54, 111);
+        k.epaisseur_pinceau = std::max(2.0, std::round(c.hauteur / 135.0));
+        break;
     case Genre::Camera: {
         // comme un objectif de 50 mm : un calque à la profondeur 0 garde sa taille
         const double z = c.largeur * 1.38889;
@@ -1272,7 +1303,7 @@ void prop(Propriete &p, const QJsonValue &j)
 }
 
 const QStringList GENRES = {"couleur", "image", "video", "son", "texte", "forme", "nul", "ajustement", "composition",
-                            "camera"};
+                            "camera", "dessin"};
 const QStringList FUSIONS = {"normal", "produit", "ecran", "incrustation", "addition", "difference", "eclaircir",
                              "assombrir", "lumiere"};
 const QStringList CACHES = {"aucun", "alpha", "alpha_inverse", "luminance", "luminance_inverse"};
@@ -1365,6 +1396,27 @@ QJsonObject calqueJson(const Calque &k)
             o["texte"] = x;
         }
         break;
+    case Genre::Dessin: {
+        QJsonArray images;
+        for (const ImageDessin &d : k.dessins) {
+            QJsonArray traits;
+            for (const Trait &tr : d.traits) {
+                QJsonArray pts;
+                for (const QPointF &q : tr.points)
+                    pts << std::round(q.x() * 10) / 10 << std::round(q.y() * 10) / 10;
+                QJsonObject j{{"points", pts}, {"epaisseur", tr.epaisseur}};
+                if (tr.gomme)
+                    j["gomme"] = true;
+                else
+                    j["couleur"] = couleur(tr.couleur);
+                traits << j;
+            }
+            images << QJsonObject{{"temps", d.temps}, {"traits", traits}};
+        }
+        o["dessin"] = QJsonObject{{"images", images}, {"couleur", couleur(k.couleur)}, {"epaisseur", k.epaisseur_pinceau},
+                                  {"gomme", k.gomme}, {"pelures", k.pelures}};
+        break;
+    }
     case Genre::Forme:
         o["forme"] = QJsonObject{{"genre", FORMES[int(k.forme)]}, {"taille", prop(k.taille_forme)},
                                  {"arrondi", prop(k.arrondi)}, {"cotes", k.cotes}, {"creux", prop(k.creux)},
@@ -1497,6 +1549,28 @@ Calque calqueDepuis(const QJsonObject &o)
         k.contourner = x["contour"].toBool();
         k.couleur_contour = QColor(x["couleur_contour"].toString("#ffffff"));
         prop(k.epaisseur, x["epaisseur"]);
+    }
+    if (o.contains("dessin")) {
+        const QJsonObject x = o["dessin"].toObject();
+        k.couleur = QColor(x["couleur"].toString("#e8366f"));
+        k.epaisseur_pinceau = x["epaisseur"].toDouble(8);
+        k.gomme = x["gomme"].toBool();
+        k.pelures = x["pelures"].toBool(true);
+        for (const QJsonValue &vi : x["images"].toArray()) {
+            ImageDessin d;
+            d.temps = vi["temps"].toDouble();
+            for (const QJsonValue &vt : vi["traits"].toArray()) {
+                Trait tr;
+                const QJsonArray pts = vt["points"].toArray();
+                for (int i = 0; i + 1 < pts.size(); i += 2)
+                    tr.points << QPointF(pts[i].toDouble(), pts[i + 1].toDouble());
+                tr.epaisseur = vt["epaisseur"].toDouble(8);
+                tr.gomme = vt["gomme"].toBool();
+                tr.couleur = QColor(vt["couleur"].toString("#ffffff"));
+                d.traits << tr;
+            }
+            k.dessins << d;
+        }
     }
     if (o.contains("forme")) {
         const QJsonObject x = o["forme"].toObject();

@@ -154,7 +154,7 @@ vidéos d'essai, à placer dans les étapes :
 
 - [x] **Suivi planaire** (coller une image sur un mur ou un écran qui bouge en perspective) — étape 5
 - [ ] **Pinceau, clone, gomme** image par image (retouche d'une vidéo) — étape 4
-- [ ] **Calque de dessin** image par image avec pelures d'oignon (comme Grease Pencil) — étape 4
+- [x] **Calque de dessin** image par image avec pelures d'oignon (comme Grease Pencil) — étape 4
 - [x] **Enregistrer un mouvement à la souris** (le calque suit la main) et **lisser** des images clés — étape 2
 - [x] **Polices variables** (animer la graisse, la largeur, graisse lettre par lettre) — étape 2
 - [ ] **Squelette** (os, cinématique inverse) sur la marionnette — étape 4

@@ -597,10 +597,36 @@ QImage Rendu::source(const QString &fichier)
     return img;
 }
 
+void dessinerTraits(QPainter &p, const QVector<Trait> &traits, const QColor *teinte)
+{
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing);
+    for (const Trait &tr : traits) {
+        if (tr.points.isEmpty() || (teinte && tr.gomme))
+            continue;
+        p.setCompositionMode(tr.gomme ? QPainter::CompositionMode_DestinationOut : QPainter::CompositionMode_SourceOver);
+        const QColor c = teinte ? *teinte : tr.gomme ? QColor(Qt::black) : tr.couleur;
+        if (tr.points.size() == 1) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(c);
+            p.drawEllipse(tr.points[0], tr.epaisseur / 2, tr.epaisseur / 2);
+            continue;
+        }
+        // tracé adouci : courbes passant par le milieu de chaque segment
+        QPainterPath ch(tr.points[0]);
+        for (int i = 1; i + 1 < tr.points.size(); ++i)
+            ch.quadTo(tr.points[i], (tr.points[i] + tr.points[i + 1]) / 2);
+        ch.lineTo(tr.points.last());
+        p.strokePath(ch, QPen(c, tr.epaisseur, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    }
+    p.restore();
+}
+
 QRectF Rendu::contenu(const Projet &p, const Calque &k, double t)
 {
     switch (k.genre) {
     case Genre::Couleur:
+    case Genre::Dessin:
         return QRectF(0, 0, k.largeur, k.hauteur);
     case Genre::Image: {
         const QImage s = source(k.fichier);
@@ -679,6 +705,22 @@ void Rendu::dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, doub
     switch (k.genre) {
     case Genre::Couleur:
         pt.fillRect(QRectF(0, 0, k.largeur, k.hauteur), k.couleur);
+        break;
+    case Genre::Dessin:
+        if (const int i = k.dessinA(t); i >= 0 && !k.dessins[i].traits.isEmpty()) {
+            // dessiné à part (la gomme n'efface que le dessin), à la finesse de l'image de sortie
+            const QTransform m = pt.transform();
+            const double f = std::clamp(std::sqrt(std::abs(m.determinant())), 0.05, 4.0);
+            QImage img(std::max(1, int(std::ceil(k.largeur * f))), std::max(1, int(std::ceil(k.hauteur * f))),
+                       QImage::Format_ARGB32_Premultiplied);
+            img.fill(Qt::transparent);
+            {
+                QPainter q(&img);
+                q.scale(f, f);
+                dessinerTraits(q, k.dessins[i].traits);
+            }
+            pt.drawImage(QRectF(0, 0, k.largeur, k.hauteur), img);
+        }
         break;
     case Genre::Image:
         pt.drawImage(0, 0, source(k.fichier));
