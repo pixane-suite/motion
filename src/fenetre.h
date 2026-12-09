@@ -55,6 +55,7 @@ protected:
 public:
     void vueSchema();
     void exporterLottie();
+    void exporterPage();
     void importerPsd(const QString &fichier);
     void animerAuto();
     void lancerScript(const QString &fichier);

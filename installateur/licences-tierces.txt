@@ -19,6 +19,9 @@ replaced by another compatible version.
   LAME / mp3lame (LGPL-2.0), SVT-AV1 (BSD-3-Clause-Clear), OpenH264 (BSD-2), libvpl, AMD AMF, ffnvcodec (MIT),
   libass, fribidi (LGPL-2.1), harfbuzz, freetype (FTL), soxr (LGPL-2.1), libwebp (BSD-3), libiconv (LGPL-2.1),
   zlib, bzip2, brotli, libpng.
+- lottie-web 5.12.2 (Airbnb, Bodymovin) — MIT — https://github.com/airbnb/lottie-web — lecteur recopié dans les
+  pages web interactives exportées, avec son avis de licence / player copied into the exported interactive web pages,
+  with its licence notice. « Copyright (c) 2015 Bodymovin » ; texte complet / full text : MIT License.
 - Bibliothèque d'exécution C++ de Microsoft (msvcp140.dll, vcruntime140*.dll…) : redistribuée comme le permet la
   licence de Visual Studio / redistributed as allowed by the Visual Studio licence.
 

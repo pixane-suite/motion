@@ -163,7 +163,7 @@ vidéos d'essai, à placer dans les étapes :
 - [x] **Animer automatiquement** une affiche ou un PSD (une entrée pour chaque élément, choisie par règles) ; PSD en calques
 - [ ] Affiche **aplatie** (JPEG, PNG) découpée en éléments par l'IA locale (textes, personnes, objets ; fond refait) — étape 5
 - [x] Export **Lottie** — étape 6
-- [ ] Animations **interactives** pour le web (états, boutons) — étape 6
+- [x] Animations **interactives** pour le web (page .html : chargement, apparition, survol, clic par étapes, défilement, souris)
 - [x] **Calage sur le rythme** de la musique (temps trouvés comme dans Pixane Video) — étape 6
 - [x] **Scripts** (JavaScript, menu Scripts, trois exemples)
 - [ ] **Extensions** (panneaux, effets ajoutés par d'autres) — plus tard

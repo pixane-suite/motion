@@ -55,6 +55,25 @@ In the **timeline**:
 **Composition > Precompose the chosen layers** (Ctrl+Shift+C) puts them into a new composition, which replaces
 them with a single layer.
 
+## Interactive web page
+
+**File > Export as an interactive web page…**: a single **.html** file with the animation (Lottie format) and its
+small player, to open in a browser or put as it is on a website. It **plays**:
+
+- **when the page loads** (looping if you want);
+- **when it appears on screen** (looping, or only once);
+- **on mouse hover**: it moves forward, and goes back when the mouse leaves (an animated button);
+- **on click**: there and back at each click; or, with **stops** (e.g. "1; 2.5"), from one step to the next at each
+  click, then back to the start (states: menu closed / open…). It can also be driven from the keyboard (Enter,
+  Space);
+- **following the page scrolling**: from the start when it comes in at the bottom to the end when it leaves at the
+  top;
+- **following the mouse**, from left to right.
+
+**Transparent background**: without the composition background, to sit on the site's colour. If the visitor's
+computer asks for reduced motion (accessibility setting), the page shows the final picture without animating. What
+Lottie cannot do (effects, videos, 3D…) is reported, as for the Lottie export.
+
 ## Scripts
 
 A script is a small **JavaScript** program (.js file) that does a repetitive job in one click: shifting fifty layers,

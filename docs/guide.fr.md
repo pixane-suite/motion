@@ -60,6 +60,25 @@ Dans la **ligne de temps** :
 (Suppr). **Composition > Précomposer les calques choisis** (Ctrl+Maj+C) les met dans une nouvelle composition,
 qui les remplace par un seul calque.
 
+## Page web interactive
+
+**Fichier > Exporter en page web interactive…** : un seul fichier **.html** avec l'animation (au format Lottie) et
+son petit lecteur, à ouvrir dans un navigateur ou à mettre tel quel sur un site. Elle **se joue** :
+
+- **au chargement de la page** (en boucle si on veut) ;
+- **quand elle apparaît à l'écran** (en boucle, ou une seule fois) ;
+- **au survol de la souris** : elle avance, et revient en arrière quand la souris s'en va (un bouton animé) ;
+- **au clic** : aller puis retour à chaque clic ; ou, avec des **arrêts** (ex. « 1 ; 2,5 »), d'une étape à la
+  suivante à chaque clic, puis retour au début (des états : menu fermé / ouvert…). Elle se commande aussi au
+  clavier (Entrée, Espace) ;
+- en **suivant le défilement** de la page : du début quand elle entre par le bas à la fin quand elle sort par le
+  haut ;
+- en **suivant la souris**, de gauche à droite.
+
+**Fond transparent** : sans le fond de la composition, pour se poser sur la couleur du site. Si l'ordinateur de la
+personne demande moins de mouvements (réglage d'accessibilité), la page montre l'image finale sans animer. Ce que
+Lottie ne sait pas faire (effets, vidéos, 3D…) est signalé, comme pour l'export Lottie.
+
 ## Scripts
 
 Un script est un petit programme en **JavaScript** (fichier .js) qui fait en un clic un travail répétitif : décaler

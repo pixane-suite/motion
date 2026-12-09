@@ -11,6 +11,7 @@
 
 namespace motion {
 
-QJsonObject versLottie(const Projet &p, const Composition &c, QStringList *avertissements = nullptr);
+// avecFond = false : sans le calque du fond de la composition (fond transparent)
+QJsonObject versLottie(const Projet &p, const Composition &c, QStringList *avertissements = nullptr, bool avecFond = true);
 
 } // namespace motion

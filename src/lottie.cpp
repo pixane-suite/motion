@@ -118,8 +118,11 @@ class Exporteur
 public:
     Exporteur(const Projet &p, QStringList *av) : m_p(p), m_av(av) {}
 
+    bool avecFond = true;               // faux : sans le fond de la composition principale
+    const Composition *m_principale = nullptr;
     QJsonObject racine(const Composition &c)
     {
+        m_principale = &c;
         QJsonObject o{{"v", "5.7.4"}, {"fr", c.ips}, {"ip", 0}, {"op", std::round(c.duree * c.ips)}, {"w", c.largeur},
                       {"h", c.hauteur}, {"nm", c.nom}, {"ddd", 0}};
         m_fr = c.ips;
@@ -576,7 +579,7 @@ private:
             r << o;
         }
         // fond de la composition : un calque de couleur tout en bas
-        if (c.fond.alpha() > 0) {
+        if ((avecFond || &c != m_principale) && c.fond.alpha() > 0) {
             QJsonObject f{{"ddd", 0}, {"ind", int(c.calques.size()) + 1}, {"ty", 1}, {"nm", tr("Fond")}, {"sr", 1},
                           {"sc", c.fond.name()}, {"sw", c.largeur}, {"sh", c.hauteur}, {"st", 0}, {"ip", 0},
                           {"op", arrondi(c.duree * m_fr)}, {"bm", 0}, {"ao", 0},
@@ -591,9 +594,10 @@ private:
 
 } // namespace
 
-QJsonObject versLottie(const Projet &p, const Composition &c, QStringList *avertissements)
+QJsonObject versLottie(const Projet &p, const Composition &c, QStringList *avertissements, bool avecFond)
 {
     Exporteur e(p, avertissements);
+    e.avecFond = avecFond;
     return e.racine(c);
 }
 

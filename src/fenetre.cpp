@@ -13,6 +13,7 @@
 #include "psd.h"
 #include "auto_anim.h"
 #include "scripts.h"
+#include "page_web.h"
 #include "langue.h"
 #include "dossiers.h"
 #include "rythme.h"
@@ -39,6 +40,7 @@
 #include <QDockWidget>
 #include <QDoubleSpinBox>
 #include <QFileDialog>
+#include <QCheckBox>
 #include <QDirIterator>
 #include <QUrl>
 #include <QStandardPaths>
@@ -427,6 +429,100 @@ void Fenetre::exporterLottie()
                                      QStringLiteral("\n\n• ") + av.join(QStringLiteral("\n• ")));
 }
 
+void Fenetre::exporterPage()
+{
+    const motion::Composition *c = m_doc->comp();
+    if (!c)
+        return;
+    QSettings reg;
+    QDialog d(this);
+    d.setWindowTitle(tr("Page web interactive"));
+    auto *f = new QFormLayout(&d);
+    auto *quand = new QComboBox;
+    quand->addItems({tr("Au chargement de la page"), tr("Quand elle apparaît à l'écran"), tr("Au survol de la souris (retour en la quittant)"),
+                     tr("Au clic (aller-retour, ou d'étape en étape)"), tr("Suit le défilement de la page"),
+                     tr("Suit la souris (de gauche à droite)")});
+    quand->setCurrentIndex(reg.value("page/declencheur", 0).toInt());
+    auto *boucle = new QCheckBox(tr("En boucle"));
+    boucle->setChecked(reg.value("page/boucle", false).toBool());
+    auto *uneFois = new QCheckBox(tr("Une seule fois (ne rejoue pas en revenant)"));
+    uneFois->setChecked(reg.value("page/une_fois", true).toBool());
+    auto *etapes = new QLineEdit;
+    etapes->setPlaceholderText(tr("ex. : 1 ; 2,5 (vide : aller-retour)"));
+    auto *transparent = new QCheckBox(tr("Fond transparent (sans le fond de la composition)"));
+    transparent->setChecked(reg.value("page/transparent", true).toBool());
+    auto *aide = new QLabel(tr("Un seul fichier .html, à ouvrir dans un navigateur ou à mettre sur un site : l'animation "
+                               "(Lottie) et son lecteur sont dedans."));
+    aide->setWordWrap(true);
+    f->addRow(tr("Se joue :"), quand);
+    f->addRow(QString(), boucle);
+    f->addRow(QString(), uneFois);
+    f->addRow(tr("Arrêts à chaque clic (secondes) :"), etapes);
+    f->addRow(QString(), transparent);
+    f->addRow(aide);
+    auto maj = [=] {
+        const int i = quand->currentIndex();
+        boucle->setEnabled(i <= 1);
+        uneFois->setEnabled(i == 1);
+        etapes->setEnabled(i == 3);
+    };
+    connect(quand, &QComboBox::currentIndexChanged, &d, maj);
+    maj();
+    auto *b = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    f->addRow(b);
+    connect(b, &QDialogButtonBox::accepted, &d, &QDialog::accept);
+    connect(b, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+    if (d.exec() != QDialog::Accepted)
+        return;
+    reg.setValue("page/declencheur", quand->currentIndex());
+    reg.setValue("page/boucle", boucle->isChecked());
+    reg.setValue("page/une_fois", uneFois->isChecked());
+    reg.setValue("page/transparent", transparent->isChecked());
+
+    motion::ReglagePage rp;
+    rp.declencheur = motion::Declencheur(quand->currentIndex());
+    rp.boucle = boucle->isChecked();
+    rp.uneFois = uneFois->isChecked();
+    rp.titre = c->nom;
+    for (QString x : etapes->text().split(QRegularExpression(QStringLiteral("[;\\s]+")), Qt::SkipEmptyParts)) {
+        bool ok = false;
+        const double t = x.replace(QLatin1Char(','), QLatin1Char('.')).toDouble(&ok);
+        if (ok)
+            rp.etapes << t;
+    }
+
+    QString dossier = reg.value("export/dossier").toString();
+    if (dossier.isEmpty())
+        dossier = m_doc->chemin.isEmpty() ? QDir::homePath() : QFileInfo(m_doc->chemin).absolutePath();
+    const QString fichier = QFileDialog::getSaveFileName(this, tr("Page web interactive"), QDir(dossier).filePath(c->nom + QStringLiteral(".html")),
+                                                         tr("Page web (*.html)"));
+    if (fichier.isEmpty())
+        return;
+    QStringList av;
+    const QJsonObject o = motion::versLottie(m_doc->projet, *c, &av, !transparent->isChecked());
+    QFile js(QStringLiteral(":/web/lottie.min.js"));
+    js.open(QIODevice::ReadOnly);
+    const QString page = motion::pageInteractive(o, rp, QString::fromUtf8(js.readAll()));
+    QFile fi(fichier);
+    if (!fi.open(QIODevice::WriteOnly) || fi.write(page.toUtf8()) < 0) {
+        QMessageBox::warning(this, tr("Page web interactive"), tr("Impossible d'écrire le fichier : %1").arg(fi.errorString()));
+        return;
+    }
+    fi.close();
+    QMessageBox m(this);
+    m.setWindowTitle(tr("Page web interactive"));
+    m.setIcon(QMessageBox::Information);
+    QString t = tr("Page enregistrée (%1) : %2").arg(QLocale().formattedDataSize(QFileInfo(fichier).size()), QDir::toNativeSeparators(fichier));
+    if (!av.isEmpty())
+        t += QStringLiteral("\n\n") + tr("Ce que Lottie ne sait pas faire :") + QStringLiteral("\n• ") + av.join(QStringLiteral("\n• "));
+    m.setText(t);
+    QPushButton *ouvrir = m.addButton(tr("Ouvrir dans le navigateur"), QMessageBox::AcceptRole);
+    m.addButton(QMessageBox::Close);
+    m.exec();
+    if (m.clickedButton() == ouvrir)
+        QDesktopServices::openUrl(QUrl::fromLocalFile(fichier));
+}
+
 void Fenetre::exporterImage()
 {
     const motion::Composition *c = m_doc->comp();
@@ -491,6 +587,7 @@ void Fenetre::creerMenus()
     action(fichier, tr("Exporter…"), QKeySequence(QStringLiteral("Ctrl+M")), [this] { exporter(); });
     action(fichier, tr("Exporter l'image affichée…"), QKeySequence(QStringLiteral("Ctrl+Alt+S")), [this] { exporterImage(); });
     action(fichier, tr("Exporter en Lottie (sites, applications)…"), {}, [this] { exporterLottie(); });
+    action(fichier, tr("Exporter en page web interactive…"), {}, [this] { exporterPage(); });
     action(fichier, tr("Importer un PSD en calques…"), {}, [this] {
         const QString f = QFileDialog::getOpenFileName(this, tr("Importer un PSD en calques"), {}, tr("Photoshop (*.psd)"));
         if (!f.isEmpty())

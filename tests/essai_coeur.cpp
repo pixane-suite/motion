@@ -8,6 +8,7 @@
 #include "psd.h"
 #include "auto_anim.h"
 #include "scripts.h"
+#include "page_web.h"
 #include "rendu.h"
 #include "suivi.h"
 #include "media.h"
@@ -1573,6 +1574,83 @@ int main(int argc, char **argv)
                  "animer automatiquement : grand élément glissé du bord, ordre de lecture");
         const int n2 = animerAutomatiquement(pa, pa.compositions[0], {}, ra0, ra);
         verifier(n2 == 0, "animer automatiquement : déjà animé, rien n'est écrasé");
+    }
+
+    // ---- page web interactive
+    {
+        const QJsonObject l{{"fr", 30}, {"ip", 0}, {"op", 90}, {"w", 400}, {"h", 200}, {"nm", "Essai <b>"},
+                            {"layers", QJsonArray{QJsonObject{{"nm", "</script><script>alert(1)</script>"}}}}};
+        ReglagePage rp;
+        rp.declencheur = Declencheur::Clic;
+        rp.etapes = {2, 1, 5, 0};                     // triés ; 5 s (hors de l'animation) et 0 enlevés
+        const QString p = pageInteractive(l, rp, QStringLiteral("var lottie = {};"));
+        verifier(p.count(QStringLiteral("</script>")) == 2 && p.contains(QStringLiteral("\"etapes\":[30,60]")) &&
+                     p.contains(QStringLiteral("role=\"button\"")) && p.contains(QStringLiteral("Essai &lt;b&gt;")) &&
+                     p.contains(QStringLiteral("Copyright (c) 2015 Bodymovin")) && p.contains(QStringLiteral("max-width: 400px")),
+                 "page web : réglages, étapes, échappement, avis de licence");
+        Projet pf;
+        Composition cf;
+        cf.fond = Qt::black;
+        cf.calques = {nouveauCalque(Genre::Forme, cf)};
+        pf.compositions = {cf};
+        verifier(versLottie(pf, pf.compositions[0])["layers"].toArray().size() == 2 &&
+                     versLottie(pf, pf.compositions[0], nullptr, false)["layers"].toArray().size() == 1,
+                 "page web : fond transparent (sans le calque du fond)");
+    }
+
+    // pages d'essai pour un vrai navigateur (PIXANE_ESSAI_PAGE=<dossier>) : chaque page simule les gestes et écrit
+    // les images atteintes dans <pre id="essai">
+    if (const QString dos = qEnvironmentVariable("PIXANE_ESSAI_PAGE"); !dos.isEmpty()) {
+        Projet pw;
+        Composition c;
+        c.largeur = 400;
+        c.hauteur = 200;
+        c.ips = 30;
+        c.duree = 3;
+        Calque k = nouveauCalque(Genre::Forme, c);
+        k.position.ajouterCle(0, {50, 100});
+        k.position.ajouterCle(3, {350, 100});
+        c.calques = {k};
+        pw.compositions = {c};
+        pw.active = c.id;
+        QFile js(QCoreApplication::applicationDirPath() + QStringLiteral("/../ressources/web/lottie.min.js"));
+        js.open(QIODevice::ReadOnly);
+        const QString lecteur = QString::fromUtf8(js.readAll());
+        const QString outils = QStringLiteral(
+            // navigateur sans fenêtre : pas de cadence d'images, remplacée par une minuterie (essai seulement)
+            "window.requestAnimationFrame = function (f) { return setTimeout(function () { f(performance.now()); }, 16); };\n"
+            "var A = window.pixaneAnimation, E = document.getElementById('pixane-anim'), N = [];\n"
+            "function note(x) { N.push(x + '=' + Math.round(A.currentFrame + A.firstFrame)); }\n"
+            "function fin() { var p = document.createElement('pre'); p.id = 'essai'; p.textContent = N.join(' '); document.body.appendChild(p); }\n"
+            "function ev(n, o) { E.dispatchEvent(new MouseEvent(n, Object.assign({bubbles: true}, o || {}))); }\n"
+            "function suite(l) { if (!l.length) return fin(); var x = l.shift(); x[0](); setTimeout(function () { suite(l); }, x[1]); }\n"
+            "A.addEventListener('DOMLoaded', function () { setTimeout(function () { suite(ESSAI); }, 300); });\n");
+        struct Cas { const char *nom; Declencheur d; QVector<double> etapes; const char *suite; };
+        const Cas cas[] = {
+            {"chargement", Declencheur::Chargement, {}, "[[function(){note('a')},4000],[function(){note('b')},0]]"},
+            {"clic", Declencheur::Clic, {1, 2},
+             "[[function(){note('a');ev('click')},2000],[function(){note('b');ev('click')},2000],[function(){note('c');ev('click')},2000],"
+             "[function(){note('d');ev('click')},500],[function(){note('e')},0]]"},
+            {"allerretour", Declencheur::Clic, {},
+             "[[function(){ev('click')},4000],[function(){note('a');ev('click')},4000],[function(){note('b')},0]]"},
+            {"survol", Declencheur::Survol, {},
+             "[[function(){ev('mouseenter')},1500],[function(){note('a')},2500],[function(){note('b');ev('mouseleave')},4000],[function(){note('c')},0]]"},
+            {"souris", Declencheur::Souris, {},
+             "[[function(){var b=E.getBoundingClientRect();ev('mousemove',{clientX:b.left+b.width/2,clientY:b.top+5})},300],[function(){note('a')},0]]"},
+            {"defilement", Declencheur::Defilement, {},
+             "[[function(){note('a');var b=E.getBoundingClientRect();window.scrollTo(0,window.scrollY+b.top+b.height/2-innerHeight/2);window.dispatchEvent(new Event('scroll'))},500],"
+             "[function(){note('b')},0]]"},
+        };
+        for (const Cas &x : cas) {
+            ReglagePage rp;
+            rp.declencheur = x.d;
+            rp.etapes = x.etapes;
+            rp.essai = outils + QStringLiteral("var ESSAI = ") + QString::fromLatin1(x.suite) + QStringLiteral(";");
+            QFile f(QDir(dos).filePath(QString::fromLatin1(x.nom) + QStringLiteral(".html")));
+            f.open(QIODevice::WriteOnly);
+            f.write(pageInteractive(versLottie(pw, pw.compositions[0]), rp, lecteur).toUtf8());
+        }
+        std::printf("      (pages d'essai écrites dans %s)\n", qUtf8Printable(dos));
     }
 
     // ---- scripts
