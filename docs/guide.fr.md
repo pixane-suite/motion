@@ -163,6 +163,20 @@ Clic droit sur un losange (ou **Animation > Vitesse des images clés choisies**)
 
 Les losanges en rond sont « doux », les carrés « maintien ».
 
+### L'éditeur de courbes
+
+Onglet **COURBES**, à côté de la LIGNE DE TEMPS : il montre la valeur choisie dans la ligne de temps (clic sur son nom
+ou sur une de ses images clés).
+
+- **Valeur** : chaque composante (x en orange, y en vert…) dans le temps. Tirer une **clé** change son temps et sa
+  valeur (Maj : le temps seul, Ctrl : la valeur seule) ; tirer une **poignée** (rond au bout d'un trait) change la
+  forme de la courbe : départ sec et arrivée douce, ou l'inverse.
+- **Vitesse** : la progression de 0 à 100 % d'une clé à la suivante, la même pour x et y. Une poignée au-dessus de
+  100 % fait dépasser l'arrivée puis revenir (rebond).
+- **Double-clic** : nouvelle image clé sur la courbe. **Clic droit** sur une clé : vitesse vers la suivante,
+  supprimer (ou touche Suppr). **Roulette** : zoom du temps, **Ctrl + roulette** : zoom des valeurs, **F** ou
+  **Tout voir** : tout montrer. Clic ailleurs : déplace la tête de lecture.
+
 ## Animer le texte lettre par lettre
 
 Sur un calque de texte, le bouton **Animer le texte** (en bas des PROPRIÉTÉS) ajoute une animation :
@@ -345,3 +359,4 @@ fond vide devient noir.
 | Ctrl+M, Ctrl+Alt+S | Exporter, exporter l'image affichée |
 | Ctrl+0, Ctrl+1 | Toute la composition, taille réelle |
 | Ctrl+roulette (ligne de temps), Maj+Z | Zoom du temps, tout voir |
+| F, Suppr (COURBES) | Tout voir, supprimer la clé choisie |

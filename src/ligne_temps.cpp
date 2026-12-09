@@ -456,6 +456,7 @@ void LigneTemps::mousePressEvent(QMouseEvent *e)
                 m_doc->clesChoisies.clear();
             if (!deja)
                 m_doc->clesChoisies.append({k->id, l.prop, j});
+            emit proprieteChoisie(k->id, l.prop);
             m_geste = Geste::Cles;
             m_ecart = 0;
             viewport()->update();

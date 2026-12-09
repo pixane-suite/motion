@@ -738,5 +738,16 @@
  "Dégradé du contour": "Stroke gradient",
  "Dégradé du remplissage": "Fill gradient",
  "Une bordure de plus, autour du contour (bordure double, ombre de bord)": "One more border, around the stroke (double border, edge shadow)",
- "Épaisseur du 2e contour": "2nd stroke thickness"
+ "Épaisseur du 2e contour": "2nd stroke thickness",
+ "COURBES": "CURVES",
+ "Choisissez une valeur animée dans la ligne de temps (son nom ou une de ses images clés) pour voir et modifier sa courbe.": "Choose an animated value in the timeline (its name or one of its keyframes) to see and change its curve.",
+ "Déplacer une image clé": "Move a keyframe",
+ "Modifier une courbe": "Change a curve",
+ "Montre toutes les images clés (touche F) ; roulette : zoom du temps, Ctrl + roulette : zoom des valeurs": "Shows all the keyframes (F key); wheel: time zoom, Ctrl + wheel: value zoom",
+ "Supprimer l'image clé": "Delete the keyframe",
+ "Tirer une clé : temps et valeur (Maj : le temps seul, Ctrl : la valeur seule). Tirer une poignée : forme de la courbe. Double-clic : nouvelle clé. Clic droit : vitesse, supprimer": "Drag a key: time and value (Shift: time only, Ctrl: value only). Drag a handle: shape of the curve. Double-click: new key. Right-click: speed, delete",
+ "Tout voir": "See everything",
+ "Valeur": "Value",
+ "Valeur : la valeur dans le temps. Vitesse : la progression d'une clé à la suivante (accélérer, ralentir, dépasser puis revenir)": "Value: the value over time. Speed: the progress from one key to the next (speed up, slow down, overshoot then come back)",
+ "Vitesse vers la clé suivante": "Speed to the next key"
 }

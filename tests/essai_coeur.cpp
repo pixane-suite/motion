@@ -956,6 +956,37 @@ int main(int argc, char **argv)
         pl.save(sortie + "/formes_planche.png");
     }
 
+    // ---- projet pour l'image de l'éditeur de courbes (courbes.pixmot) : position animée, arrivée en rebond
+    {
+        Composition cc;
+        cc.id = "courbes";
+        cc.nom = "Courbes";
+        cc.duree = 4;
+        Calque k = nouveauCalque(Genre::Forme, cc);
+        k.id = "carre";
+        k.nom = "Balle";
+        k.forme = GenreForme::Ellipse;
+        k.taille_forme.valeur = {160, 160};
+        k.position.ajouterCle(0, {300, 200});
+        k.position.ajouterCle(1.5, {1500, 800});
+        k.position.ajouterCle(3, {900, 540});
+        appliquerVitesse(k.position, 0, Vitesse::Douce);
+        appliquerVitesse(k.position, 1, Vitesse::Rebond);
+        cc.calques = {k};
+        Projet pc;
+        pc.compositions = {cc};
+        pc.active = cc.id;
+        QFile fc(sortie + "/courbes.pixmot");
+        if (fc.open(QIODevice::WriteOnly))
+            fc.write(QJsonDocument(pc.versJson()).toJson());
+        verifier(k.position.cles[1].interp == Interpolation::Courbe && k.position.cles[1].sortie.y() > 1,
+                 "courbes : rebond = poignée au-delà de 100 %");
+        const Calque kr = Projet::depuisJson(pc.versJson()).compositions[0].calques[0];
+        verifier(std::abs(kr.position.cles[2].entree.y() - 1) < 1e-9 && std::abs(kr.position.cles[2].entree.x() - 0.64) < 1e-9 &&
+                     std::abs(kr.position.a(2.2)[0] - k.position.a(2.2)[0]) < 1e-6,
+                 "courbes : arrivée sur la dernière clé gardée à l'enregistrement");
+    }
+
     // ---- enregistrer / relire
     const QByteArray j = QJsonDocument(pr.versJson()).toJson();
     const Projet relu = Projet::depuisJson(QJsonDocument::fromJson(j).object());

@@ -70,7 +70,7 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
 1. ✅ (09/12/2026 : dégradés des formes, décalage du tracé, 2e contour ; dégradé de calque dans les styles)
    **Dégradés** de remplissage et de contour (linéaire, radial, **conique** qui tourne), **décalage du tracé**
    (le trait qui fait le tour), plusieurs contours dans une forme : bouton à bordure lumineuse.
-2. **Éditeur de courbes** (vitesse et valeur, poignées) : texte flou, animation créative (arrivées sèches puis douces).
+2. ✅ (09/12/2026) **Éditeur de courbes** (vitesse et valeur, poignées) : texte flou, animation créative (arrivées sèches puis douces).
 3. **Trajectoire** modifiable à la souris, avec poignées : une lettre qui saute de lettre en lettre (rebonds en arcs).
 4. **Texte : contour seul puis remplissage lettre par lettre** (opacité du remplissage et du contour à part dans
    l'animation du texte) ; **reflet** (miroir sous le texte, en fondu).
@@ -93,7 +93,7 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
       relief, dégradé linéaire / radial / conique (09/12/2026) ; la lueur extérieure et l'ombre portée existaient
 - [x] (09/12/2026) **Propriétés publiées** : choisir les valeurs d'une composition (texte, couleur, logo) réglables depuis
       Pixane Video ou depuis la composition parente, sans l'ouvrir ; début et fin protégés quand on l'allonge
-- [ ] Éditeur de **courbes** (vitesse et valeur), poignées de Bézier, clés « itinérantes »
+- [x] Éditeur de **courbes** (vitesse et valeur), poignées de Bézier (09/12/2026) ; plus tard : clés « itinérantes »
 - [ ] Trajectoire modifiable à la souris (poignées), orientation automatique le long du chemin
 - [ ] **Plume** : tracés libres pour les formes et les masques, points modifiables, masques animés
 - [ ] Calques de forme complets : plusieurs tracés, groupes, répéteur, décaler le tracé, arrondir, zigzag,

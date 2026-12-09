@@ -19,6 +19,7 @@
 #include <QScrollBar>
 #include <QSettings>
 #include <QTabWidget>
+#include <QComboBox>
 #include <QDockWidget>
 #include <QTimer>
 
@@ -145,6 +146,18 @@ int main(int argc, char *argv[])
             });
         } else {
             QTimer::singleShot(2000 + 1000 * qEnvironmentVariableIntValue("PIXANE_LIRE"), fenetre.get(), [f = fenetre.get(), capture] {
+                if (const QString cb = qEnvironmentVariable("PIXANE_COURBES"); !cb.isEmpty()) {   // onglet COURBES
+                    for (QDockWidget *dk : f->findChildren<QDockWidget *>())
+                        if (dk->objectName() == QLatin1String("courbes"))
+                            dk->raise();
+                    f->document()->clesChoisies = {{QStringLiteral("carre"), QStringLiteral("position"), 1}};
+                    emit f->document()->selectionChange();
+                    if (cb == QLatin1String("vitesse"))
+                        for (QComboBox *cbx : f->findChildren<QComboBox *>())
+                            if (cbx->count() == 2 && cbx->parent() && cbx->parent()->inherits("EditeurCourbes"))
+                                cbx->setCurrentIndex(1);
+                    QCoreApplication::processEvents();
+                }
                 if (qEnvironmentVariableIntValue("PIXANE_DEFILER") > 0)   // PROPRIÉTÉS défilé jusqu'en bas
                     for (QScrollArea *z : f->findChildren<QScrollArea *>())
                         if (z->inherits("PanneauProprietes"))

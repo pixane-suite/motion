@@ -153,6 +153,20 @@ Right-click a diamond (or **Animation > Speed of the chosen keyframes**):
 
 Round diamonds are "eased", square ones are "hold".
 
+### The curve editor
+
+**CURVES** tab, next to the TIMELINE: it shows the value chosen in the timeline (click its name or one of its
+keyframes).
+
+- **Value**: each component (x in orange, y in green…) over time. Dragging a **key** changes its time and value
+  (Shift: time only, Ctrl: value only); dragging a **handle** (circle at the end of a line) changes the shape of the
+  curve: sharp start and soft arrival, or the other way round.
+- **Speed**: the progress from 0 to 100 % from one key to the next, the same for x and y. A handle above 100 % makes
+  the value overshoot then come back (bounce).
+- **Double-click**: new keyframe on the curve. **Right-click** a key: speed to the next one, delete (or the Delete
+  key). **Wheel**: time zoom, **Ctrl + wheel**: value zoom, **F** or **See everything**: show all. Click elsewhere:
+  moves the playhead.
+
 ## Animating text letter by letter
 
 On a text layer, the **Animate the text** button (at the bottom of PROPERTIES) adds an animation:
@@ -330,3 +344,4 @@ transparency), JPEG, TIFF, WebP or BMP.
 | Ctrl+M, Ctrl+Alt+S | Export, export the displayed frame |
 | Ctrl+0, Ctrl+1 | Whole composition, actual size |
 | Ctrl+wheel (timeline), Shift+Z | Time zoom, see everything |
+| F, Delete (CURVES) | See everything, delete the chosen key |

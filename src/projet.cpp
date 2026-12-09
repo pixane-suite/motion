@@ -796,10 +796,13 @@ QJsonValue prop(const Propriete &p)
         QJsonObject c{{"t", k.temps}, {"v", nombres(k.valeur)}};
         if (k.interp != Interpolation::Lineaire)
             c["interp"] = k.interp == Interpolation::Courbe ? "courbe" : "maintien";
-        if (k.interp == Interpolation::Courbe) {
+        // poignées gardées dès qu'elles ne sont pas celles du linéaire : l'arrivée d'une clé sert à la courbe qui
+        // y mène, même si cette clé-ci n'est pas « courbe » (dernière clé d'un rebond)
+        auto autre = [](QPointF a, double d) { return std::abs(a.x() - d) > 1e-9 || std::abs(a.y() - d) > 1e-9; };
+        if (k.interp == Interpolation::Courbe || autre(k.sortie, 1.0 / 3))
             c["sortie"] = QJsonArray{k.sortie.x(), k.sortie.y()};
+        if (k.interp == Interpolation::Courbe || autre(k.entree, 2.0 / 3))
             c["entree"] = QJsonArray{k.entree.x(), k.entree.y()};
-        }
         cles.append(c);
     }
     o["cles"] = cles;

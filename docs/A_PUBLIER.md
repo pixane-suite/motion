@@ -12,6 +12,8 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   par une file d'exportation en arrière-plan ; exporter l'image affichée.
 - **Formes d'onde** du son dans la ligne de temps ; décodage des vidéos **par la carte graphique** (option).
 - **Journal de bord** (Aide > Ouvrir le dossier des journaux) : actions, erreurs, plantages et fenêtre figée.
+- **Éditeur de courbes** (onglet COURBES) : valeur et vitesse des images clés, poignées à la souris, double-clic pour
+  une clé, zoom.
 - **Formes** : dégradé du remplissage et du contour (linéaire, radial, conique animable), décalage du tracé (le trait
   fait le tour), deuxième contour.
 - **Valeurs publiées** : texte, couleur ou toute valeur d'une composition réglable depuis la composition parente
@@ -39,4 +41,5 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Corrections
 
+- L'arrivée d'une vitesse « Rebond » ou « Élastique » sur la dernière image clé était perdue en rouvrant le projet.
 - Champs du panneau PROPRIÉTÉS (Échelle…) assez larges pour lire la valeur et son unité.

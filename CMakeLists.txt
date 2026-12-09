@@ -57,6 +57,7 @@ add_executable(PixaneMotion WIN32
     src/document.cpp src/document.h
     src/visionneuse.cpp src/visionneuse.h
     src/ligne_temps.cpp src/ligne_temps.h
+    src/editeur_courbes.cpp src/editeur_courbes.h
     src/panneau_proprietes.cpp src/panneau_proprietes.h
     src/theme.cpp src/theme.h
     src/langue.cpp src/langue.h

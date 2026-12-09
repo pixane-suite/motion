@@ -1,6 +1,7 @@
 #include "fenetre.h"
 #include "aide.h"
 #include "dossiers.h"
+#include "editeur_courbes.h"
 #include "preferences.h"
 #include "journal_bord.h"
 #include "journal_bord_qt.h"
@@ -214,7 +215,13 @@ void Fenetre::creerPanneaux()
     dock(tr("PROPRIÉTÉS"), "proprietes", m_props, Qt::RightDockWidgetArea);
     m_ligne = new LigneTemps(m_doc);
     m_ligne->setMinimumHeight(fontMetrics().height() * 12);
-    dock(tr("LIGNE DE TEMPS"), "ligne_temps", m_ligne, Qt::BottomDockWidgetArea);
+    QDockWidget *dLigne = dock(tr("LIGNE DE TEMPS"), "ligne_temps", m_ligne, Qt::BottomDockWidgetArea);
+    // courbes : un onglet à côté de la ligne de temps ; suit la valeur choisie dans la ligne de temps
+    auto *courbes = new EditeurCourbes(m_doc);
+    QDockWidget *dCourbes = dock(tr("COURBES"), "courbes", courbes, Qt::BottomDockWidgetArea);
+    tabifyDockWidget(dLigne, dCourbes);
+    dLigne->raise();
+    connect(m_ligne, &LigneTemps::proprieteChoisie, courbes, &EditeurCourbes::montrer);
     m_file = new FileExport;
     m_dockFile = dock(tr("FILE D'EXPORTATION"), "file_export", m_file, Qt::RightDockWidgetArea);
     m_dockFile->hide();
