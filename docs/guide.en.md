@@ -30,6 +30,11 @@ are.
 - A **composition** is an animation: its size, frames per second, duration and background colour.
   **Composition > New composition…** (Ctrl+N) or **Composition settings…** (Ctrl+K): ready-made formats (HD 1080p,
   4K, 720p, vertical for social media, square, portrait 4:5) or any size.
+- **Colours** (in the composition settings): **8 bits** (usual, fastest), **16 bits** (very soft gradients and fades
+  without "steps") or **32-bit float** (lights can go beyond white: two white layers in **Add** mode make "twice the
+  white", kept up to the **OpenEXR** export). Layers are drawn, faded and blended at this precision; **effects** still
+  work in 8 bits (under an adjustment layer, precision goes back to 8 bits). Then export as 16-bit PNG / TIFF / DPX or
+  OpenEXR to keep the difference.
 - A project can have several compositions; a composition can contain another one as a layer (see *Precompose*).
 
 ## Layers

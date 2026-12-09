@@ -181,7 +181,7 @@ Ce qui manquait encore (le reste est déjà dans les étapes 3 à 5) :
 - [x] **Enlever un objet (remplissage par l'IA)** : décor des autres images, sinon LaMa (moteur IA de la Suite) (10/12/2026)
 - [x] **Pinceau / tampon de clonage / gomme image par image** sur les calques vidéo et image (bord doux, source dans une autre image) (10/12/2026)
 - [x] **Modules OpenFX** (hôte OFX : filtres 8 bits / flottants, réglages animables, module d'essai) (10/12/2026)
-- [ ] Couleurs en **32 bits flottant** (dégradés sans marches, lueurs fortes, EXR)
+- [x] Couleurs en **16 bits et 32 bits flottant** (dessin et mélange des calques, OpenEXR au-delà du blanc, PNG / TIFF 16 bits) ; reste : les effets en flottant (10/12/2026)
 
 ## Idées notées en passant
 

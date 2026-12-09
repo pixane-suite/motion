@@ -12,6 +12,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   par une file d'exportation en arrière-plan ; exporter l'image affichée.
 - **Formes d'onde** du son dans la ligne de temps ; décodage des vidéos **par la carte graphique** (option).
 - **Journal de bord** (Aide > Ouvrir le dossier des journaux) : actions, erreurs, plantages et fenêtre figée.
+- **Couleurs 16 bits et 32 bits flottant** (réglages de la composition) : dégradés sans marches, lumières au-delà du blanc gardées jusqu'à l'OpenEXR, vraies valeurs 16 bits en PNG / TIFF / DPX.
 - **Modules d'effets OpenFX** : les effets OFX installés sur l'ordinateur (filtres) apparaissent dans « Ajouter un effet », réglages animables ; Aide > Modules OpenFX….
 - **Peindre sur une vidéo ou une image** : pinceau, gomme et tampon de clonage image par image (Alt + clic : source, source prise dans une autre image de la vidéo), bord doux ; aussi pour le calque de dessin.
 - **Enlever un élément de la vidéo (IA)** : un cadre autour d'un objet qui bouge ou non ; l'IA l'efface et refait le décor (pris dans les autres images, sinon inventé).
