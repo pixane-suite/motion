@@ -20,9 +20,18 @@ set(PIXANE_COEUR
     src/projet.cpp src/projet.h
     src/effets.cpp src/effets.h
     src/rendu.cpp src/rendu.h
+    src/exportation.cpp src/exportation.h
 )
 add_library(pixane_motion_coeur STATIC ${PIXANE_COEUR})
-target_link_libraries(pixane_motion_coeur PUBLIC Qt6::Widgets)
+target_include_directories(pixane_motion_coeur PUBLIC src "${PIXANE_VCPKG}/include")
+target_link_libraries(pixane_motion_coeur PUBLIC Qt6::Widgets
+    "${PIXANE_VCPKG}/lib/avformat.lib" "${PIXANE_VCPKG}/lib/avcodec.lib" "${PIXANE_VCPKG}/lib/avfilter.lib"
+    "${PIXANE_VCPKG}/lib/avutil.lib" "${PIXANE_VCPKG}/lib/swscale.lib" "${PIXANE_VCPKG}/lib/swresample.lib")
+
+# programme d'exportation à part (file d'exportation)
+add_executable(pixane_motion_export src/pixane_motion_export.cpp src/langue.cpp src/langue.h)
+set_target_properties(pixane_motion_export PROPERTIES OUTPUT_NAME "pixane-motion-export")
+target_link_libraries(pixane_motion_export PRIVATE pixane_motion_coeur Qt6::Gui)
 
 add_executable(PixaneMotion WIN32
     src/main.cpp
@@ -35,6 +44,8 @@ add_executable(PixaneMotion WIN32
     src/langue.cpp src/langue.h
     src/icones.cpp src/icones.h
     src/instance_unique.cpp src/instance_unique.h
+    src/dialogue_export.cpp src/dialogue_export.h
+    src/file_export.cpp src/file_export.h
     ressources/ressources.qrc
     ressources/pixane-motion.rc
 )
@@ -45,9 +56,16 @@ if(MSVC)
     add_compile_options(/utf-8)
     target_compile_options(PixaneMotion PRIVATE /utf-8 /W3)
     target_compile_options(pixane_motion_coeur PRIVATE /utf-8 /W3)
+    target_compile_options(pixane_motion_export PRIVATE /utf-8)
     target_compile_definitions(pixane_motion_coeur PRIVATE _USE_MATH_DEFINES NOMINMAX)
     target_compile_definitions(PixaneMotion PRIVATE _USE_MATH_DEFINES NOMINMAX)
 endif()
+
+# DLL de FFmpeg (et de leurs bibliothèques) à côté du programme
+file(GLOB PIXANE_DLL_FFMPEG "${PIXANE_VCPKG}/bin/*.dll")
+add_custom_command(TARGET PixaneMotion POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${PIXANE_DLL_FFMPEG} "$<TARGET_FILE_DIR:PixaneMotion>"
+    VERBATIM)
 
 # Qt à côté du programme (windeployqt)
 add_custom_command(TARGET PixaneMotion POST_BUILD
@@ -62,3 +80,10 @@ target_include_directories(essai_coeur PRIVATE src)
 if(MSVC)
     target_compile_options(essai_coeur PRIVATE /utf-8)
 endif()
+
+add_executable(essai_export tests/essai_export.cpp)
+target_link_libraries(essai_export PRIVATE pixane_motion_coeur Qt6::Gui)
+if(MSVC)
+    target_compile_options(essai_export PRIVATE /utf-8)
+endif()
+add_dependencies(PixaneMotion pixane_motion_export)

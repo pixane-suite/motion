@@ -1,6 +1,8 @@
 #include "fenetre.h"
 
+#include "dialogue_export.h"
 #include "document.h"
+#include "file_export.h"
 #include "icones.h"
 #include "langue.h"
 #include "ligne_temps.h"
@@ -16,6 +18,7 @@
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QDir>
 #include <QDockWidget>
 #include <QDoubleSpinBox>
 #include <QFileDialog>
@@ -23,12 +26,14 @@
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QImageReader>
+#include <QImageWriter>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPainter>
 #include <QProcess>
 #include <QPushButton>
 #include <QSettings>
@@ -184,6 +189,60 @@ void Fenetre::creerPanneaux()
     m_ligne = new LigneTemps(m_doc);
     m_ligne->setMinimumHeight(fontMetrics().height() * 12);
     dock(tr("LIGNE DE TEMPS"), "ligne_temps", m_ligne, Qt::BottomDockWidgetArea);
+    m_file = new FileExport;
+    m_dockFile = dock(tr("FILE D'EXPORTATION"), "file_export", m_file, Qt::RightDockWidgetArea);
+    m_dockFile->hide();
+    connect(m_file, &FileExport::finie, this, [this](const QString &fichier, bool ok) {
+        statusBar()->showMessage(ok ? tr("Exportation finie : %1").arg(QDir::toNativeSeparators(fichier))
+                                    : tr("Exportation non terminée : %1").arg(QFileInfo(fichier).fileName()), 8000);
+    });
+}
+
+void Fenetre::exporter()
+{
+    const motion::Composition *c = m_doc->comp();
+    if (!c)
+        return;
+    DialogueExport d(*c, m_doc->chemin, this);
+    if (d.exec() != QDialog::Accepted)
+        return;
+    m_file->ajouter(m_doc->projet, d.reglages());
+    m_dockFile->show();
+    m_dockFile->raise();
+}
+
+void Fenetre::exporterImage()
+{
+    const motion::Composition *c = m_doc->comp();
+    if (!c)
+        return;
+    QSettings reg;
+    QString dossier = reg.value("export/dossier").toString();
+    if (dossier.isEmpty())
+        dossier = m_doc->chemin.isEmpty() ? QDir::homePath() : QFileInfo(m_doc->chemin).absolutePath();
+    const int n = int(std::lround(m_doc->temps() * c->ips));
+    const QString propose = QDir(dossier).filePath(QStringLiteral("%1_%2.png").arg(c->nom).arg(n, 5, 10, QLatin1Char('0')));
+    QString filtre;
+    const QString f = QFileDialog::getSaveFileName(this, tr("Exporter l'image affichée"), propose,
+                                                   tr("PNG (*.png);;JPEG (*.jpg);;TIFF (*.tif);;WebP (*.webp);;BMP (*.bmp)"), &filtre);
+    if (f.isEmpty())
+        return;
+    QImage img = m_doc->rendu.image(m_doc->projet, *c, m_doc->temps(), 1.0);
+    const QString ext = QFileInfo(f).suffix().toLower();
+    if (ext == "jpg" || ext == "jpeg" || ext == "bmp") {        // sans transparence : posé sur du noir
+        QImage plein(img.size(), QImage::Format_RGB32);
+        plein.fill(Qt::black);
+        QPainter pt(&plein);
+        pt.drawImage(0, 0, img);
+        pt.end();
+        img = plein;
+    }
+    QImageWriter w(f);
+    w.setQuality(95);
+    if (!w.write(img.convertToFormat(img.hasAlphaChannel() ? QImage::Format_ARGB32 : QImage::Format_RGB32)))
+        QMessageBox::warning(this, tr("Exporter l'image affichée"), tr("Impossible d'écrire l'image : %1").arg(w.errorString()));
+    else
+        statusBar()->showMessage(tr("Image enregistrée : %1").arg(QDir::toNativeSeparators(f)), 6000);
 }
 
 void Fenetre::creerMenus()
@@ -209,6 +268,9 @@ void Fenetre::creerMenus()
     });
     fichier->addSeparator();
     action(fichier, tr("Importer…"), QKeySequence(QStringLiteral("Ctrl+I")), [this] { importer(); });
+    fichier->addSeparator();
+    action(fichier, tr("Exporter…"), QKeySequence(QStringLiteral("Ctrl+M")), [this] { exporter(); });
+    action(fichier, tr("Exporter l'image affichée…"), QKeySequence(QStringLiteral("Ctrl+Alt+S")), [this] { exporterImage(); });
     fichier->addSeparator();
     action(fichier, tr("Quitter"), QKeySequence::Quit, [this] { close(); });
 
@@ -785,6 +847,13 @@ void Fenetre::closeEvent(QCloseEvent *e)
         e->ignore();
         return;
     }
+    if (m_file->occupe() &&
+        QMessageBox::question(this, tr("Quitter"), tr("Des exportations ne sont pas finies. Les arrêter et quitter ?")) !=
+            QMessageBox::Yes) {
+        e->ignore();
+        return;
+    }
+    m_file->toutArreter();
     m_minuterie->stop();
     QSettings().setValue("fenetre/geometrie", saveGeometry());
     QSettings().setValue("fenetre/panneaux", saveState());

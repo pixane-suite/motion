@@ -1,6 +1,8 @@
 // Pixane Motion — logiciel d'animation et d'effets de la Suite Pixane (Licence Pixane 1.3).
 #include "document.h"
+#include "dialogue_export.h"
 #include "fenetre.h"
+#include "file_export.h"
 #include "instance_unique.h"
 #include "langue.h"
 #include "theme.h"
@@ -8,6 +10,7 @@
 #include <QApplication>
 #include <QMessageBox>
 #include <QSettings>
+#include <QDockWidget>
 #include <QTimer>
 
 #include <clocale>
@@ -82,11 +85,40 @@ int main(int argc, char *argv[])
             f->document()->choisir(QStringLiteral("carre"));
             f->document()->allerA(1.0);
         });
-        QTimer::singleShot(2000, fenetre.get(), [f = fenetre.get(), capture] {
-            f->grab().save(capture);
-            f->document()->historique.setClean();
-            f->close();
-        });
+        // PIXANE_EXPORT=<fichier> [PIXANE_EXPORT_FORMAT=<id>] : image de la fenêtre « Exporter » (<capture>_export.png),
+        // exportation par la file, puis image de la fenêtre quand elle est finie
+        const QString exp = qEnvironmentVariable("PIXANE_EXPORT");
+        if (!exp.isEmpty()) {
+            QTimer::singleShot(1200, fenetre.get(), [f = fenetre.get(), capture, exp] {
+                const motion::Composition *c = f->document()->comp();
+                DialogueExport d(*c, QString(), f);
+                d.show();
+                QCoreApplication::processEvents();
+                d.grab().save(QString(capture).replace(QStringLiteral(".png"), QStringLiteral("_export.png")));
+                motion::ReglagesExport r = d.reglages();
+                r.fichier = exp;
+                r.format = qEnvironmentVariable("PIXANE_EXPORT_FORMAT", QStringLiteral("mp4_h264"));
+                d.close();
+                f->fileExport()->ajouter(f->document()->projet, r);
+                f->findChild<QDockWidget *>(QStringLiteral("file_export"))->show();
+                auto *attente = new QTimer(f);
+                QObject::connect(attente, &QTimer::timeout, f, [f, capture, attente] {
+                    if (f->fileExport()->occupe())
+                        return;
+                    attente->stop();
+                    f->grab().save(capture);
+                    f->document()->historique.setClean();
+                    f->close();
+                });
+                attente->start(300);
+            });
+        } else {
+            QTimer::singleShot(2000, fenetre.get(), [f = fenetre.get(), capture] {
+                f->grab().save(capture);
+                f->document()->historique.setClean();
+                f->close();
+            });
+        }
     }
     return app.exec();
 }

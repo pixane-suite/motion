@@ -9,7 +9,7 @@
 #include <QString>
 #include <QStringList>
 
-class QApplication;
+class QCoreApplication;
 
 namespace langue {
 
@@ -24,7 +24,7 @@ QString langueSysteme();
 
 // reglage : « auto », « fr » ou « en ». Installe les traductions (les nôtres et celles de Qt) et renvoie la
 // langue retenue. À appeler avant de créer les fenêtres.
-QString installer(QApplication &app, const QString &reglage);
+QString installer(QCoreApplication &app, const QString &reglage);
 
 QString actuelle();
 

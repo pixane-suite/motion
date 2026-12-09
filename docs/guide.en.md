@@ -112,6 +112,35 @@ the layer in the timeline (↳).
 - **Motion blur**: a fast-moving layer becomes blurred in the direction of movement, as if filmed.
 - **Trim start / Trim end** (shapes): animate them from 0 to 100 % so that a stroke **draws itself**.
 
+## Exporting
+
+**File > Export…** (Ctrl+M): choose the **format**, the **file**, the **duration** (the whole composition or a part),
+the **size** (5 to 400 %), the **quality** and whether to **keep transparency**. The **Add to the export queue** button
+starts the work in the background: you can keep working, and even ask for other exports, which run one after another.
+
+The **EXPORT QUEUE** panel shows each export: waiting, in progress (blue, with the percentage), finished (green),
+failed (red, with the reason). **Stop** interrupts the chosen export (the incomplete file is deleted), **Open folder**
+shows the result, **Remove finished** clears the list. A line's tooltip gives the file path and the encoder used.
+
+The formats, grouped by family:
+
+| Family | Formats |
+|---|---|
+| Share | MP4 in H.264, H.265 (also 10-bit) or AV1; MOV and MKV in H.264 / H.265; MPEG-TS. Computed by the graphics card (NVIDIA, AMD or Intel) when possible, otherwise by the processor. |
+| Web (transparency possible) | WebM VP9 and VP8 **with transparency**, WebM AV1 |
+| Editing (maximum quality) | ProRes 422 Proxy, LT, 422, HQ; **ProRes 4444 and 4444 XQ with transparency**; DNxHR LB, SQ, HQ, HQX, 444 (MOV or MXF); CineForm, QuickTime Animation and MOV PNG with transparency |
+| Lossless (archiving) | FFV1, Ut Video, MagicYUV, HuffYUV, uncompressed AVI (with transparency), uncompressed 10-bit MOV |
+| Older formats | MPEG-2 (DVD), AVI MPEG-4 (Xvid), AVI Motion JPEG, WMV |
+| Web animation | GIF, animated PNG (APNG), animated WebP (with transparency), animated AVIF |
+| Image sequence | PNG (8 or 16-bit), JPEG, TIFF (8 or 16-bit), OpenEXR, DPX, TGA, BMP, WebP, QOI, JPEG 2000 |
+
+To place an animation over a video in Pixane Video or another editing program, choose a format **with transparency**:
+ProRes 4444 (the most common), QuickTime Animation, WebM VP9 or a PNG sequence. Without transparency, the empty
+background becomes black.
+
+**File > Export the displayed frame…** (Ctrl+Alt+S) saves the frame at the current time, full size, as PNG (with
+transparency), JPEG, TIFF, WebP or BMP.
+
 ## Shortcuts
 
 | Key | Action |
@@ -126,5 +155,6 @@ the layer in the timeline (↳).
 | Ctrl+Shift+C | Precompose |
 | Ctrl+N, Ctrl+K | New composition, composition settings |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
+| Ctrl+M, Ctrl+Alt+S | Export, export the displayed frame |
 | Ctrl+0, Ctrl+1 | Whole composition, actual size |
 | Ctrl+wheel (timeline), Shift+Z | Time zoom, see everything |

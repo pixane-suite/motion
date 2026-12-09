@@ -23,8 +23,10 @@ On avance par étapes ; chaque étape donne un logiciel qui marche. [x] = fait, 
       teinte, remplir, inverser, noir et blanc, mosaïque, vignette, grain
 - [x] Tracé qui se dessine (début / fin du tracé), contour des textes et des formes
 - [x] Flou de mouvement (par calque)
-- [ ] **Exportation** : MP4 (H.264 / H.265 NVENC), **vidéo avec transparence** (ProRes 4444, WebM VP9), suite PNG,
-      GIF ; file d'exportation en arrière-plan
+- [x] **Exportation** : 52 formats (MP4 H.264 / H.265 / AV1 par la carte graphique, ProRes dont 4444 avec
+      transparence, DNxHR, CineForm, WebM VP9 / VP8 avec transparence, sans perte, GIF / APNG / WebP / AVIF animés,
+      suites d'images dont OpenEXR et DPX, MPEG-2, WMV…) ; file d'exportation en arrière-plan ; image affichée
+- [ ] Son dans les exportations (quand les calques son existeront) ; Lottie (étape 6)
 - [ ] Lecture fluide : rendu dans un fil à part, images gardées en mémoire, son pendant la lecture
 - [ ] Pixane Video ouvre les .pixmot sur sa ligne de temps
 - [ ] Préférences, aide intégrée (guide), installateur, mise à jour signée

@@ -5,7 +5,7 @@
 Part of the **[Pixane Suite](https://github.com/pixane-suite)**: free programs that look alike and share the same AI engine. Pixane Motion is the third one, after [Pixane Photo](https://github.com/pixane-suite/photo) and [Pixane Video](https://github.com/pixane-suite/video).
 
 > [!WARNING]
-> **Very early development (0.1).** Pixane Motion opens, animates and saves its projects, but it cannot export video yet and many features are missing. The first finished version will be numbered **1.0.0**.
+> **Very early development (0.1).** Pixane Motion opens, animates, saves its projects and exports, but it cannot read video or audio yet and many features are missing. The first finished version will be numbered **1.0.0**.
 
 Free **animation and effects** software for Windows: animated titles, lower thirds, music covers and music videos, social media videos, video branding, visual effects. Interface in French and English. Animations made in Pixane Motion will be usable in [Pixane Video](https://github.com/pixane-suite/video).
 
@@ -32,11 +32,16 @@ Free **animation and effects** software for Windows: animated titles, lower thir
 - **Blend modes** (multiply, screen, overlay, add, difference…)
 - **12 effects**: Gaussian and directional blur, drop shadow, glow, brightness and contrast, tint, fill, invert, black and white, mosaic, vignette, grain
 
+**Export**
+- **52 formats**: MP4 (H.264, H.265, AV1) computed by the graphics card, **ProRes 4444 and WebM with transparency**, ProRes, DNxHR, CineForm, lossless formats, animated GIF, PNG and WebP, image sequences (PNG, TIFF, OpenEXR, DPX…), older formats (DVD, WMV)
+- Background **export queue**: keep working while it computes
+- Export the displayed frame
+
 **Comfort**
 - Interface in **French** and **English**, light or dark theme, same look as the whole Pixane Suite
 - Timeline with bars, trimming, draggable diamonds, time zoom; preview at full, half or quarter quality
 
-What comes next (export, video and audio, graph editor, pen tool, per-letter text animation, expressions, 3D and camera, motion tracking, AI rotoscoping, particles…) is in the [roadmap](docs/FEUILLE_DE_ROUTE.md) (in French).
+What comes next (video and audio, graph editor, pen tool, per-letter text animation, expressions, 3D and camera, motion tracking, AI rotoscoping, particles…) is in the [roadmap](docs/FEUILLE_DE_ROUTE.md) (in French).
 
 ![Pixane Motion: an animated square with its motion path, PROPERTIES panel on the right](docs/images/capture-en.png)
 

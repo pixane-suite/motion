@@ -1,6 +1,6 @@
 #include "langue.h"
 
-#include <QApplication>
+#include <QCoreApplication>
 #include <QFile>
 #include <QHash>
 #include <QJsonDocument>
@@ -66,7 +66,7 @@ QString langueSysteme()
     return codes().contains(code) ? code : QStringLiteral("en");
 }
 
-QString installer(QApplication &app, const QString &reglage)
+QString installer(QCoreApplication &app, const QString &reglage)
 {
     const QString code = (reglage.isEmpty() || reglage == AUTO || !codes().contains(reglage)) ? langueSysteme()
                                                                                               : reglage;

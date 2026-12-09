@@ -6,6 +6,7 @@
 #include <QMainWindow>
 
 class Document;
+class FileExport;
 class LigneTemps;
 class PanneauProprietes;
 class Visionneuse;
@@ -33,6 +34,9 @@ public:
     bool enregistrerSous(const QString &chemin);
     void importerFichiers(const QStringList &fichiers);
     void lireOuPause();
+    void exporter();
+    void exporterImage();
+    FileExport *fileExport() const { return m_file; }
 
 protected:
     void closeEvent(QCloseEvent *e) override;
@@ -62,6 +66,8 @@ private:
     LigneTemps *m_ligne;
     PanneauProprietes *m_props;
     QListWidget *m_liste;
+    FileExport *m_file;
+    class QDockWidget *m_dockFile;
     QLabel *m_temps;
     QToolButton *m_lecture;
     QComboBox *m_qualite;

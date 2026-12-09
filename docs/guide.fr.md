@@ -117,6 +117,37 @@ s'affiche à côté du calque dans la ligne de temps (↳).
 - **Flou de mouvement** : un calque qui bouge vite devient flou dans le sens du mouvement, comme filmé.
 - **Début du tracé / Fin du tracé** (formes) : animez-les de 0 à 100 % pour qu'un contour **se dessine**.
 
+## Exporter
+
+**Fichier > Exporter…** (Ctrl+M) : choisissez le **format**, le **fichier**, la **durée** (toute la composition ou une
+partie), la **taille** (de 5 à 400 %), la **qualité** et s'il faut **garder la transparence**. Le bouton **Ajouter à
+la file d'exportation** lance le calcul en arrière-plan : vous pouvez continuer à travailler, et même demander
+d'autres exportations, qui se feront l'une après l'autre.
+
+Le panneau **FILE D'EXPORTATION** montre chaque exportation : en attente, en cours (en bleu, avec le pourcentage),
+finie (en vert), en échec (en rouge, avec la raison). **Arrêter** interrompt l'exportation choisie (le fichier
+incomplet est effacé), **Ouvrir le dossier** montre le résultat, **Retirer les finies** vide la liste. La bulle d'aide
+d'une ligne donne le chemin du fichier et l'encodeur utilisé.
+
+Les formats, rangés par famille :
+
+| Famille | Formats |
+|---|---|
+| Partager | MP4 en H.264, H.265 (aussi en 10 bits) ou AV1 ; MOV et MKV en H.264 / H.265 ; MPEG-TS. Calculés par la carte graphique (NVIDIA, AMD ou Intel) quand c'est possible, sinon par le processeur. |
+| Web (transparence possible) | WebM VP9 et VP8 **avec transparence**, WebM AV1 |
+| Montage (qualité maximale) | ProRes 422 Proxy, LT, 422, HQ ; **ProRes 4444 et 4444 XQ avec transparence** ; DNxHR LB, SQ, HQ, HQX, 444 (MOV ou MXF) ; CineForm, QuickTime Animation et MOV PNG avec transparence |
+| Sans perte (archives) | FFV1, Ut Video, MagicYUV, HuffYUV, AVI non compressé (avec transparence), MOV non compressé 10 bits |
+| Anciens formats | MPEG-2 (DVD), AVI MPEG-4 (Xvid), AVI Motion JPEG, WMV |
+| Animation pour le web | GIF, PNG animé (APNG), WebP animé (avec transparence), AVIF animé |
+| Suite d'images | PNG (8 ou 16 bits), JPEG, TIFF (8 ou 16 bits), OpenEXR, DPX, TGA, BMP, WebP, QOI, JPEG 2000 |
+
+Pour poser une animation sur une vidéo dans Pixane Video ou un autre logiciel de montage, choisissez un format **avec
+transparence** : ProRes 4444 (le plus courant), QuickTime Animation, WebM VP9 ou une suite PNG. Sans transparence, le
+fond vide devient noir.
+
+**Fichier > Exporter l'image affichée…** (Ctrl+Alt+S) enregistre l'image du temps courant, en pleine taille, en PNG
+(avec transparence), JPEG, TIFF, WebP ou BMP.
+
 ## Raccourcis
 
 | Touche | Action |
@@ -131,5 +162,6 @@ s'affiche à côté du calque dans la ligne de temps (↳).
 | Ctrl+Maj+C | Précomposer |
 | Ctrl+N, Ctrl+K | Nouvelle composition, réglages de la composition |
 | Ctrl+Z, Ctrl+Y | Annuler, rétablir |
+| Ctrl+M, Ctrl+Alt+S | Exporter, exporter l'image affichée |
 | Ctrl+0, Ctrl+1 | Toute la composition, taille réelle |
 | Ctrl+roulette (ligne de temps), Maj+Z | Zoom du temps, tout voir |

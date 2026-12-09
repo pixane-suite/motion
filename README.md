@@ -5,7 +5,7 @@
 Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logiciels gratuits qui se ressemblent et partagent le même moteur IA. Pixane Motion est le troisième, après [Pixane Photo](https://github.com/pixane-suite/photo) et [Pixane Video](https://github.com/pixane-suite/video).
 
 > [!WARNING]
-> **Tout début du développement (0.1).** Pixane Motion s'ouvre, anime et enregistre ses projets, mais il ne sait pas encore exporter de vidéo et beaucoup de fonctions manquent. La première version finie portera le numéro **1.0.0**.
+> **Tout début du développement (0.1).** Pixane Motion s'ouvre, anime, enregistre ses projets et exporte, mais il ne lit pas encore la vidéo ni le son et beaucoup de fonctions manquent. La première version finie portera le numéro **1.0.0**.
 
 Logiciel **d'animation et d'effets** gratuit pour Windows : titres animés, bandeaux, pochettes et clips musicaux, vidéos pour les réseaux sociaux, habillage de vidéos, effets visuels. Interface en français et en anglais. Les animations faites dans Pixane Motion pourront être posées dans [Pixane Video](https://github.com/pixane-suite/video).
 
@@ -32,11 +32,16 @@ Logiciel **d'animation et d'effets** gratuit pour Windows : titres animés, band
 - **Modes de fusion** (produit, écran, incrustation, addition, différence…)
 - **12 effets** : flou gaussien et directionnel, ombre portée, lueur, luminosité et contraste, teinte, remplir, inverser, noir et blanc, mosaïque, vignette, grain
 
+**Exportation**
+- **52 formats** : MP4 (H.264, H.265, AV1) calculé par la carte graphique, **ProRes 4444 et WebM avec transparence**, ProRes, DNxHR, CineForm, formats sans perte, GIF, PNG et WebP animés, suites d'images (PNG, TIFF, OpenEXR, DPX…), anciens formats (DVD, WMV)
+- **File d'exportation** en arrière-plan : on continue à travailler pendant le calcul
+- Exporter l'image affichée
+
 **Confort**
 - Interface en **français** et en **anglais**, thème clair ou sombre, même apparence que toute la Suite Pixane
 - Ligne de temps avec barres, rognage, losanges à glisser, zoom du temps ; aperçu en pleine qualité, moitié ou quart
 
-Ce qui vient ensuite (exportation, vidéo et son, éditeur de courbes, plume, animation du texte lettre par lettre, expressions, 3D et caméra, suivi de mouvement, détourage par l'IA, particules…) est dans la [feuille de route](docs/FEUILLE_DE_ROUTE.md).
+Ce qui vient ensuite (vidéo et son, éditeur de courbes, plume, animation du texte lettre par lettre, expressions, 3D et caméra, suivi de mouvement, détourage par l'IA, particules…) est dans la [feuille de route](docs/FEUILLE_DE_ROUTE.md).
 
 ![Pixane Motion : un carré animé avec sa trajectoire, panneau PROPRIÉTÉS à droite](docs/images/capture-fr.png)
 
@@ -56,7 +61,7 @@ Pour mener à bien **Pixane Motion**, je me fais aider par l'intelligence artifi
 
 ## Compiler
 
-Windows, Visual Studio Build Tools 2022, CMake, Qt 6.10 (msvc2022_64). Les chemins des outils sont en tête de [`CMakeLists.txt`](CMakeLists.txt) (`PIXANE_DEV`). Puis `compiler.cmd` : le programme est dans `build\Pixane Motion.exe`. Essai automatique : `build\essai_coeur.exe <dossier>`.
+Windows, Visual Studio Build Tools 2022, CMake, Qt 6.10 (msvc2022_64). Les chemins des outils sont en tête de [`CMakeLists.txt`](CMakeLists.txt) (`PIXANE_DEV`). Puis `compiler.cmd` : le programme est dans `build\Pixane Motion.exe`. Essais automatiques : `build\essai_coeur.exe <dossier>` et `build\essai_export.exe <dossier>` (exporte dans chaque format et relit le résultat).
 
 | Dossier | Contenu |
 |---|---|
