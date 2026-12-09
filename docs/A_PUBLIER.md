@@ -12,6 +12,8 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   par une file d'exportation en arrière-plan ; exporter l'image affichée.
 - **Formes d'onde** du son dans la ligne de temps ; décodage des vidéos **par la carte graphique** (option).
 - **Journal de bord** (Aide > Ouvrir le dossier des journaux) : actions, erreurs, plantages et fenêtre figée.
+- **Formes** : dégradé du remplissage et du contour (linéaire, radial, conique animable), décalage du tracé (le trait
+  fait le tour), deuxième contour.
 - **Valeurs publiées** : texte, couleur ou toute valeur d'une composition réglable depuis la composition parente
   (et depuis Pixane Video) ; début et fin protégés quand la composition est allongée.
 - **Styles de calque** : contour, lueur intérieure, ombre intérieure, biseau et relief, dégradé linéaire / radial /

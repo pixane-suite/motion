@@ -273,6 +273,11 @@ the layer in the timeline (↳).
   Change the **Variant** for another noise pattern.
 - **Motion blur**: a fast-moving layer becomes blurred in the direction of movement, as if filmed.
 - **Trim start / Trim end** (shapes): animate them from 0 to 100 % so that a stroke **draws itself**.
+  **Trim offset**: the drawn part slides along the shape and goes round (animate from 0 to 100 %: a line running
+  around a button).
+- **Fill / stroke gradient** (shapes): linear, radial or **conic** towards a second colour; **Gradient angle** can be
+  animated (a turning conic gradient + the Glow effect = glowing border).
+- **Second stroke** (shapes): one more border around the stroke, with its colour and thickness.
 
 ## Exporting
 

@@ -357,6 +357,49 @@ QPainterPath partieChemin(const QPainterPath &c, double debut, double fin)
     return r;
 }
 
+// partie du tracé avec un décalage (0..1, fait le tour : la partie peut passer par le point de départ)
+QPainterPath partieDecalee(const QPainterPath &c, double debut, double fin, double decalage)
+{
+    if ((debut <= 0 && fin >= 1) || std::abs(decalage) < 1e-9)
+        return partieChemin(c, debut, fin);
+    debut = std::clamp(debut, 0.0, 1.0) + decalage;
+    fin = std::clamp(fin, 0.0, 1.0) + decalage;
+    const double tours = std::floor(debut);
+    debut -= tours;
+    fin -= tours;
+    if (fin <= 1)
+        return partieChemin(c, debut, fin);
+    QPainterPath r = partieChemin(c, debut, 1);
+    r.addPath(partieChemin(c, 0, std::min(1.0, fin - 1)));
+    return r;
+}
+
+// pinceau d'un dégradé (1 linéaire, 2 radial, 3 conique) de a vers b sur la boîte
+QBrush pinceauDegrade(int genre, const QColor &a, const QColor &b, double angle, const QRectF &boite)
+{
+    const QPointF c = boite.center();
+    const double an = angle * M_PI / 180;
+    if (genre == 1) {
+        const QPointF u(std::cos(an), std::sin(an));
+        const double demi = std::max(1.0, (std::abs(boite.width() * u.x()) + std::abs(boite.height() * u.y())) / 2);
+        QLinearGradient g(c - u * demi, c + u * demi);
+        g.setColorAt(0, a);
+        g.setColorAt(1, b);
+        return g;
+    }
+    if (genre == 2) {
+        QRadialGradient g(c, std::max(1.0, std::hypot(boite.width(), boite.height()) / 2));
+        g.setColorAt(0, a);
+        g.setColorAt(1, b);
+        return g;
+    }
+    QConicalGradient g(c, -angle);                  // tour complet : a, b, puis a (sans couture)
+    g.setColorAt(0, a);
+    g.setColorAt(0.5, b);
+    g.setColorAt(1, a);
+    return g;
+}
+
 QTransform Rendu::matrice(const Composition &c, const Calque &k, double t)
 {
     QTransform m;
@@ -404,7 +447,7 @@ QRectF Rendu::contenu(const Projet &p, const Calque &k, double t)
     case Genre::Texte:
         return cheminTexte(k, t).boundingRect();
     case Genre::Forme: {
-        const double e = k.contourner ? k.epaisseur.a1(t) / 2 : 0;
+        const double e = (k.contourner ? k.epaisseur.a1(t) / 2 : 0) + (k.contour_ext ? k.epaisseur_ext.a1(t) : 0);
         return cheminForme(k, t).boundingRect().adjusted(-e, -e, e, e);
     }
     default:
@@ -502,14 +545,25 @@ void Rendu::dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, doub
     case Genre::Forme: {
         const QPainterPath c = cheminForme(k, t);
         pt.setRenderHint(QPainter::Antialiasing);
-        const double d = k.debut_trace.a1(t) / 100, f = k.fin_trace.a1(t) / 100;
-        if (k.remplir && d <= 0 && f >= 1)
-            pt.fillPath(c, k.couleur);
-        if (k.contourner && k.epaisseur.a1(t) > 0)
-            pt.strokePath(partieChemin(c, d, f),
-                          QPen(k.couleur_contour, k.epaisseur.a1(t), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        else if (k.remplir && (d > 0 || f < 1))   // sans contour : le remplissage se révèle le long du tracé
-            pt.fillPath(partieChemin(c, d, f), k.couleur);
+        const double d = k.debut_trace.a1(t) / 100, f = k.fin_trace.a1(t) / 100, o = k.decalage_trace.a1(t) / 100;
+        const QRectF boite = c.boundingRect();
+        const double ang = k.angle_degrade.a1(t);
+        const QBrush remp = k.degrade_remplir ? pinceauDegrade(k.degrade_remplir, k.couleur, k.couleur2, ang, boite)
+                                              : QBrush(k.couleur);
+        const QBrush trait = k.degrade_contour ? pinceauDegrade(k.degrade_contour, k.couleur_contour, k.couleur_contour2, ang, boite)
+                                               : QBrush(k.couleur_contour);
+        const bool entier = d <= 0 && f >= 1;
+        const QPainterPath partie = entier ? c : partieDecalee(c, d, f, o);
+        const double ep = k.contourner ? k.epaisseur.a1(t) : 0;
+        if (k.contour_ext && k.epaisseur_ext.a1(t) > 0)   // deuxième contour : sous le premier, plus large
+            pt.strokePath(k.contourner ? partie : c, QPen(k.couleur_ext, ep + 2 * k.epaisseur_ext.a1(t), Qt::SolidLine,
+                                                          Qt::RoundCap, Qt::RoundJoin));
+        if (k.remplir && entier)
+            pt.fillPath(c, remp);
+        if (ep > 0)
+            pt.strokePath(partie, QPen(trait, ep, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        else if (k.remplir && !entier)            // sans contour : le remplissage se révèle le long du tracé
+            pt.fillPath(partie, remp);
         break;
     }
     default:

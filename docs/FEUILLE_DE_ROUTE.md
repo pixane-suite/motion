@@ -67,7 +67,8 @@ les pages ; le contenu exact reste à voir (captures de Christophe, ou télécha
 
 Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; ensuite seulement les refaire pour comparer.
 
-1. **Dégradés** de remplissage et de contour (linéaire, radial, **conique** qui tourne), **décalage du tracé**
+1. ✅ (09/12/2026 : dégradés des formes, décalage du tracé, 2e contour ; dégradé de calque dans les styles)
+   **Dégradés** de remplissage et de contour (linéaire, radial, **conique** qui tourne), **décalage du tracé**
    (le trait qui fait le tour), plusieurs contours dans une forme : bouton à bordure lumineuse.
 2. **Éditeur de courbes** (vitesse et valeur, poignées) : texte flou, animation créative (arrivées sèches puis douces).
 3. **Trajectoire** modifiable à la souris, avec poignées : une lettre qui saute de lettre en lettre (rebonds en arcs).

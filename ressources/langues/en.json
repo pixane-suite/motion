@@ -728,5 +728,15 @@
  "Reprend les valeurs choisies dans la composition elle-même": "Goes back to the values chosen in the composition itself",
  "Réglage de la composition": "Composition setting",
  "Valeurs d'origine": "Original values",
- "Valeurs publiées": "Published values"
+ "Valeurs publiées": "Published values",
+ "Angle du dégradé": "Gradient angle",
+ "Conique": "Conic",
+ "Couleur du 2e contour": "2nd stroke colour",
+ "Deuxième contour": "Second stroke",
+ "Deuxième couleur du dégradé": "Second gradient colour",
+ "Décalage du tracé": "Trim offset",
+ "Dégradé du contour": "Stroke gradient",
+ "Dégradé du remplissage": "Fill gradient",
+ "Une bordure de plus, autour du contour (bordure double, ombre de bord)": "One more border, around the stroke (double border, edge shadow)",
+ "Épaisseur du 2e contour": "2nd stroke thickness"
 }

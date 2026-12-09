@@ -849,6 +849,113 @@ int main(int argc, char **argv)
                  "valeurs publiées : valeur écrite dans le fichier (pour Pixane Video)");
     }
 
+    // ---- formes : décalage du tracé, dégradés, deuxième contour
+    {
+        Composition cf;
+        cf.id = "formes";
+        cf.largeur = 400;
+        cf.hauteur = 400;
+        cf.fond = Qt::black;
+        Calque fo = nouveauCalque(Genre::Forme, cf);
+        fo.forme = GenreForme::Rectangle;
+        fo.taille_forme.valeur = {200, 200};
+        fo.remplir = false;
+        fo.contourner = true;
+        fo.epaisseur.valeur = {10};
+        fo.couleur_contour = Qt::white;
+        fo.debut_trace.valeur = {0};
+        fo.fin_trace.valeur = {25};               // un côté sur quatre
+        auto rendre = [&](const Calque &k) {
+            Composition c = cf;
+            c.calques = {k};
+            Projet pf;
+            pf.compositions = {c};
+            pf.active = c.id;
+            Rendu rf;
+            return rf.image(pf, pf.compositions[0], 0, 1);
+        };
+        // le rectangle commence en haut à gauche (100, 100) et va vers la droite
+        QImage i0 = rendre(fo);
+        Calque f2 = fo;
+        f2.decalage_trace.valeur = {50};          // la partie passe au côté opposé (en bas)
+        QImage i1 = rendre(f2);
+        Calque f3 = fo;
+        f3.decalage_trace.valeur = {87.5};        // à cheval sur le départ : moitié côté gauche, moitié côté haut
+        QImage i2 = rendre(f3);
+        auto blanc = [](const QImage &i, int x, int y) { return qRed(i.pixel(x, y)) > 200; };
+        verifier(blanc(i0, 200, 100) && !blanc(i0, 200, 300) && blanc(i1, 200, 300) && !blanc(i1, 200, 100),
+                 "décalage du tracé : la partie tracée fait le tour");
+        verifier(blanc(i2, 120, 100) && blanc(i2, 100, 120) && !blanc(i2, 200, 300), "décalage du tracé : passe par le départ");
+        Calque g = nouveauCalque(Genre::Forme, cf);
+        g.forme = GenreForme::Rectangle;
+        g.taille_forme.valeur = {200, 200};
+        g.couleur = QColor(255, 0, 0);
+        g.couleur2 = QColor(0, 0, 255);
+        g.degrade_remplir = 1;
+        QImage gl = rendre(g);
+        verifier(qRed(gl.pixel(105, 200)) > 230 && qBlue(gl.pixel(295, 200)) > 230, "dégradé linéaire du remplissage");
+        g.degrade_remplir = 3;
+        QImage gc0 = rendre(g);
+        g.angle_degrade.valeur = {180};
+        QImage gc1 = rendre(g);
+        verifier(qRed(gc0.pixel(290, 201)) > 200 && qBlue(gc1.pixel(290, 201)) > 200, "dégradé conique : tourne avec l'angle");
+        Calque e = fo;
+        e.fin_trace.valeur = {100};
+        e.contour_ext = true;
+        e.couleur_ext = QColor(0, 255, 0);
+        e.epaisseur_ext.valeur = {6};
+        QImage ie = rendre(e);
+        verifier(qGreen(ie.pixel(200, 91)) > 200 && qRed(ie.pixel(200, 100)) > 200, "deuxième contour autour du premier");
+        Calque j2 = fo;
+        j2.decalage_trace.valeur = {12};
+        j2.degrade_contour = 3;
+        j2.contour_ext = true;
+        Projet pj;
+        Composition cj = cf;
+        cj.calques = {j2};
+        pj.compositions = {cj};
+        pj.active = cj.id;
+        const Calque j2b = Projet::depuisJson(pj.versJson()).compositions[0].calques[0];
+        verifier(j2b.decalage_trace.a1(0) == 12 && j2b.degrade_contour == 3 && j2b.contour_ext, "formes : nouveaux réglages relus");
+
+        // planche : bouton à bordure lumineuse (contour conique qui tourne + lueur), 4 moments
+        Calque bo = nouveauCalque(Genre::Forme, cf);
+        bo.forme = GenreForme::Rectangle;
+        bo.taille_forme.valeur = {320, 110};
+        bo.arrondi.valeur = {55};
+        bo.couleur = QColor(22, 24, 34);
+        bo.contourner = true;
+        bo.epaisseur.valeur = {6};
+        bo.couleur_contour = QColor(255, 201, 74);
+        bo.couleur_contour2 = QColor(232, 54, 111);
+        bo.degrade_contour = 3;
+        bo.angle_degrade.ajouterCle(0, {0});
+        bo.angle_degrade.ajouterCle(4, {360});
+        bo.effets = {nouvelEffet("lueur")};
+        bo.effets[0].param("couleur")->valeur = {255, 120, 90};
+        bo.effets[0].param("rayon")->valeur = {18};
+        Calque tr2 = fo;
+        tr2.taille_forme.valeur = {320, 110};
+        tr2.arrondi.valeur = {55};
+        tr2.epaisseur.valeur = {3};
+        tr2.fin_trace.valeur = {20};
+        tr2.decalage_trace.ajouterCle(0, {0});
+        tr2.decalage_trace.ajouterCle(4, {100});
+        QImage pl(1600, 400, QImage::Format_ARGB32_Premultiplied);
+        QPainter q(&pl);
+        for (int n = 0; n < 4; ++n) {
+            Composition c = cf;
+            c.calques = {tr2, bo};
+            Projet pf;
+            pf.compositions = {c};
+            pf.active = c.id;
+            Rendu rf;
+            q.drawImage(n * 400, 0, rf.image(pf, pf.compositions[0], n * 0.7, 1));
+        }
+        q.end();
+        pl.save(sortie + "/formes_planche.png");
+    }
+
     // ---- enregistrer / relire
     const QByteArray j = QJsonDocument(pr.versJson()).toJson();
     const Projet relu = Projet::depuisJson(QJsonDocument::fromJson(j).object());

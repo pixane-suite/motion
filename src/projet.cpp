@@ -250,7 +250,11 @@ QVector<Propriete *> Calque::proprietes()
             l << &arrondi;
         if (forme == GenreForme::Etoile)
             l << &creux;
-        l << &debut_trace << &fin_trace;
+        l << &debut_trace << &fin_trace << &decalage_trace;
+        if (degrade_remplir || degrade_contour)
+            l << &angle_degrade;
+        if (contour_ext)
+            l << &epaisseur_ext;
     }
     if (genre == Genre::Video || genre == Genre::Son || genre == Genre::Composition) {
         l << &volume;
@@ -500,6 +504,8 @@ QString nomPropriete(const QString &id)
         {"rotation", N_("Rotation")}, {"opacite", N_("Opacité")}, {"taille_texte", N_("Taille du texte")},
         {"interlettre", N_("Espace entre les lettres")}, {"taille_forme", N_("Taille")}, {"arrondi", N_("Coins arrondis")},
         {"creux", N_("Creux de l'étoile")}, {"epaisseur", N_("Épaisseur du contour")}, {"debut_trace", N_("Début du tracé")},
+        {"decalage_trace", N_("Décalage du tracé")}, {"angle_degrade", N_("Angle du dégradé")},
+        {"epaisseur_ext", N_("Épaisseur du 2e contour")},
         {"fin_trace", N_("Fin du tracé")}, {"volume", N_("Volume")}, {"temps", N_("Temps de la source")},
         {"copies_espacement", N_("Écart entre les copies")}, {"copies_rayon", N_("Rayon du cercle")},
         {"copies_angle", N_("Place de la première copie")}, {"copies_rotation", N_("Rotation à chaque copie")},
@@ -921,7 +927,11 @@ QJsonObject calqueJson(const Calque &k)
                                  {"trace", points(k.trace)}, {"remplir", k.remplir}, {"couleur", couleur(k.couleur)},
                                  {"contour", k.contourner}, {"couleur_contour", couleur(k.couleur_contour)},
                                  {"epaisseur", prop(k.epaisseur)}, {"debut_trace", prop(k.debut_trace)},
-                                 {"fin_trace", prop(k.fin_trace)}};
+                                 {"fin_trace", prop(k.fin_trace)}, {"decalage_trace", prop(k.decalage_trace)},
+                                 {"degrade_remplir", k.degrade_remplir}, {"degrade_contour", k.degrade_contour},
+                                 {"couleur2", couleur(k.couleur2)}, {"couleur_contour2", couleur(k.couleur_contour2)},
+                                 {"angle_degrade", prop(k.angle_degrade)}, {"contour_ext", k.contour_ext},
+                                 {"couleur_ext", couleur(k.couleur_ext)}, {"epaisseur_ext", prop(k.epaisseur_ext)}};
         break;
     default:
         break;
@@ -1033,6 +1043,15 @@ Calque calqueDepuis(const QJsonObject &o)
         prop(k.epaisseur, x["epaisseur"]);
         prop(k.debut_trace, x["debut_trace"]);
         prop(k.fin_trace, x["fin_trace"]);
+        prop(k.decalage_trace, x["decalage_trace"]);
+        k.degrade_remplir = x["degrade_remplir"].toInt();
+        k.degrade_contour = x["degrade_contour"].toInt();
+        k.couleur2 = QColor(x["couleur2"].toString("#4f7cff"));
+        k.couleur_contour2 = QColor(x["couleur_contour2"].toString("#a78bfa"));
+        prop(k.angle_degrade, x["angle_degrade"]);
+        k.contour_ext = x["contour_ext"].toBool();
+        k.couleur_ext = QColor(x["couleur_ext"].toString("#14141e"));
+        prop(k.epaisseur_ext, x["epaisseur_ext"]);
     }
     for (const QJsonValue &mv : o["masques"].toArray()) {
         const QJsonObject m = mv.toObject();

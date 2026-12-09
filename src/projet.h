@@ -202,6 +202,15 @@ struct Calque {
     Propriete epaisseur{QStringLiteral("epaisseur"), {6}};
     Propriete debut_trace{QStringLiteral("debut_trace"), {0}};   // trait qui se dessine (0..100)
     Propriete fin_trace{QStringLiteral("fin_trace"), {100}};
+    Propriete decalage_trace{QStringLiteral("decalage_trace"), {0}};   // % : la partie tracée fait le tour
+    // dégradés (0 aucun, 1 linéaire, 2 radial, 3 conique) du remplissage et du contour, vers une 2e couleur
+    int degrade_remplir = 0, degrade_contour = 0;
+    QColor couleur2{79, 124, 255}, couleur_contour2{167, 139, 250};
+    Propriete angle_degrade{QStringLiteral("angle_degrade"), {0}};     // degrés (conique : fait tourner le dégradé)
+    // deuxième contour, autour du premier (bordure double)
+    bool contour_ext = false;
+    QColor couleur_ext{20, 20, 30};
+    Propriete epaisseur_ext{QStringLiteral("epaisseur_ext"), {8}};
 
     // son (vidéo, son, composition imbriquée)
     Propriete volume{QStringLiteral("volume"), {0}};            // dB (0 = tel quel, -60 = muet)

@@ -286,6 +286,11 @@ s'affiche à côté du calque dans la ligne de temps (↳).
   Changez la **Variante** pour un autre dessin du bruit.
 - **Flou de mouvement** : un calque qui bouge vite devient flou dans le sens du mouvement, comme filmé.
 - **Début du tracé / Fin du tracé** (formes) : animez-les de 0 à 100 % pour qu'un contour **se dessine**.
+  **Décalage du tracé** : la partie tracée glisse le long de la forme et fait le tour (animez de 0 à 100 % : un trait
+  qui tourne autour d'un bouton).
+- **Dégradé du remplissage / du contour** (formes) : linéaire, radial ou **conique** vers une deuxième couleur ;
+  **Angle du dégradé** s'anime (un dégradé conique qui tourne + l'effet Lueur = bordure lumineuse).
+- **Deuxième contour** (formes) : une bordure de plus autour du contour, avec sa couleur et son épaisseur.
 
 ## Exporter
 

@@ -98,6 +98,7 @@ QString PanneauProprietes::signature() const
     }
     s += QString::number(k->masques.size());
     s += QStringLiteral("|d%1%2").arg(k->copies.actif).arg(int(k->copies.disposition));
+    s += QStringLiteral("|f%1%2%3").arg(k->degrade_remplir).arg(k->degrade_contour).arg(k->contour_ext);
     if (k->genre == Genre::Composition) {     // valeurs publiées de la composition et réglages choisis
         if (const Composition *ci = d->projet.composition(k->fichier))
             for (const Publiee &p : ci->publiees)
@@ -525,6 +526,56 @@ void PanneauProprietes::reconstruire()
             if (k.genre == Genre::Forme) {
                 f->addRow(nomPropriete("debut_trace"), ligneValeur(id, "debut_trace", {}, 1, 0, 100, 1, QStringLiteral(" %")));
                 f->addRow(nomPropriete("fin_trace"), ligneValeur(id, "fin_trace", {}, 1, 0, 100, 1, QStringLiteral(" %")));
+                f->addRow(nomPropriete("decalage_trace"), ligneValeur(id, "decalage_trace", {}, 1, -100000, 100000, 1, QStringLiteral(" %")));
+                // dégradés du remplissage et du contour
+                auto ligneDegrade = [this, d, id, &f](const QString &titre, int genre, const QColor &c2, bool contour) {
+                    auto *w = new QWidget;
+                    auto *h = new QHBoxLayout(w);
+                    h->setContentsMargins(0, 0, 0, 0);
+                    auto *g = new QComboBox;
+                    g->addItems({tr("Aucun"), tr("Linéaire"), tr("Radial"), tr("Conique")});
+                    g->setCurrentIndex(genre);
+                    connect(g, &QComboBox::currentIndexChanged, this, [d, id, contour](int v) {
+                        surCalque(d, tr("Dégradé"), id, [&](Calque &k) { (contour ? k.degrade_contour : k.degrade_remplir) = v; });
+                    });
+                    h->addWidget(g, 1);
+                    if (genre) {
+                        auto *b = boutonCouleur(c2);
+                        b->setToolTip(tr("Deuxième couleur du dégradé"));
+                        connect(b, &QPushButton::clicked, this, [this, d, id, c2, contour] {
+                            const QColor c = QColorDialog::getColor(c2, this, tr("Deuxième couleur du dégradé"), QColorDialog::ShowAlphaChannel);
+                            if (c.isValid())
+                                surCalque(d, tr("Dégradé"), id, [&](Calque &x) { (contour ? x.couleur_contour2 : x.couleur2) = c; });
+                        });
+                        h->addWidget(b);
+                    }
+                    f->addRow(titre, w);
+                };
+                ligneDegrade(tr("Dégradé du remplissage"), k.degrade_remplir, k.couleur2, false);
+                ligneDegrade(tr("Dégradé du contour"), k.degrade_contour, k.couleur_contour2, true);
+                if (k.degrade_remplir || k.degrade_contour)
+                    f->addRow(nomPropriete("angle_degrade"), ligneValeur(id, "angle_degrade", {}, 1, -100000, 100000, 1, QStringLiteral(" °")));
+                auto *ext = new QCheckBox(tr("Deuxième contour"));
+                ext->setChecked(k.contour_ext);
+                ext->setToolTip(tr("Une bordure de plus, autour du contour (bordure double, ombre de bord)"));
+                connect(ext, &QCheckBox::toggled, this, [d, id](bool v) {
+                    surCalque(d, tr("Deuxième contour"), id, [&](Calque &k) { k.contour_ext = v; });
+                });
+                auto *ce = boutonCouleur(k.couleur_ext);
+                connect(ce, &QPushButton::clicked, this, [this, d, id, k] {
+                    const QColor c = QColorDialog::getColor(k.couleur_ext, this, tr("Couleur du 2e contour"), QColorDialog::ShowAlphaChannel);
+                    if (c.isValid())
+                        surCalque(d, tr("Couleur du 2e contour"), id, [&](Calque &x) { x.couleur_ext = c; });
+                });
+                auto *le = new QWidget;
+                auto *he = new QHBoxLayout(le);
+                he->setContentsMargins(0, 0, 0, 0);
+                he->addWidget(ext);
+                he->addWidget(ce);
+                he->addStretch();
+                f->addRow(le);
+                if (k.contour_ext)
+                    f->addRow(nomPropriete("epaisseur_ext"), ligneValeur(id, "epaisseur_ext", {}, 1, 0, 500, 0.5, QStringLiteral(" px")));
             }
         }
         if (k.genre == Genre::Couleur) {
