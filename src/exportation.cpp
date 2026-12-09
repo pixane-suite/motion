@@ -574,6 +574,7 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
             Composition ref = comp;
             ref.duree = dureeOrigine;
             t = ref.tempsAjuste(t, r.duree);
+            t = std::min(t, dureeOrigine - 0.5 / comp.ips);   // plus longue sans fin protégée : dernière image gardée
         }
         QImage img = rendu.image(p, comp, t, 1.0);
         if (img.width() != w || img.height() != h)
