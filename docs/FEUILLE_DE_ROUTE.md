@@ -88,7 +88,8 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
       accélération), sans images clés (09/12/2026)
 - [x] **Duplicateur** (copies en ligne, en grille, en cercle) avec rotation, échelle, opacité et retard d'une copie à
       l'autre, valeurs animables (09/12/2026) ; plus tard : le long d'un tracé
-- [ ] **Styles de calque** en un clic : contour, lueur intérieure et extérieure, biseau, dégradé, ombre intérieure
+- [x] **Styles de calque** : contour (extérieur, centré, intérieur), lueur intérieure, ombre intérieure, biseau et
+      relief, dégradé linéaire / radial / conique (09/12/2026) ; la lueur extérieure et l'ombre portée existaient
 - [ ] **Propriétés publiées** : choisir les valeurs d'une composition (texte, couleur, logo) réglables depuis
       Pixane Video ou depuis la composition parente, sans l'ouvrir ; début et fin protégés quand on l'allonge
 - [ ] Éditeur de **courbes** (vitesse et valeur), poignées de Bézier, clés « itinérantes »

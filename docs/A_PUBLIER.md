@@ -12,6 +12,8 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   par une file d'exportation en arrière-plan ; exporter l'image affichée.
 - **Formes d'onde** du son dans la ligne de temps ; décodage des vidéos **par la carte graphique** (option).
 - **Journal de bord** (Aide > Ouvrir le dossier des journaux) : actions, erreurs, plantages et fenêtre figée.
+- **Styles de calque** : contour, lueur intérieure, ombre intérieure, biseau et relief, dégradé linéaire / radial /
+  conique.
 - **Duplicateur** : copies du calque en ligne, en grille ou en cercle, avec rotation, échelle, opacité et retard
   (cascade) d'une copie à la suivante.
 - **Comportements** : 12 mouvements tout prêts sans images clés (flotter, trembler, tourner, tomber, lancer…) et

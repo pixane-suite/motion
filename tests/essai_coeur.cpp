@@ -675,6 +675,101 @@ int main(int argc, char **argv)
         }
     }
 
+    // ---- styles de calque
+    {
+        // carré blanc de 100 px au milieu d'une image de 300 × 300
+        auto carre = [] {
+            QImage i(300, 300, QImage::Format_ARGB32_Premultiplied);
+            i.fill(Qt::transparent);
+            QPainter q(&i);
+            q.fillRect(100, 100, 100, 100, QColor(128, 128, 128));
+            return i;
+        };
+        auto avec = [](const QString &type, const QMap<QString, QVector<double>> &v) {
+            Effet e = nouvelEffet(type);
+            for (auto it = v.cbegin(); it != v.cend(); ++it)
+                if (Propriete *q = e.param(it.key()))
+                    q->valeur = it.value();
+            return e;
+        };
+        QImage i = carre();
+        appliquerEffet(i, avec("contour", {{"taille", {10}}, {"couleur", {255, 0, 0}}}), 0, 1);
+        verifier(qRed(i.pixel(95, 150)) > 240 && qAlpha(i.pixel(95, 150)) > 240 && qAlpha(i.pixel(85, 150)) < 10 &&
+                     qRed(i.pixel(150, 150)) == 128,
+                 "contour extérieur : 10 px de large, le calque intact");
+        verifier(qAlpha(i.pixel(95, 95)) > 240 && qAlpha(i.pixel(90, 90)) < 10, "contour extérieur : coins arrondis");
+        i = carre();
+        appliquerEffet(i, avec("contour", {{"taille", {10}}, {"couleur", {255, 0, 0}}, {"position", {2}}}), 0, 1);
+        verifier(qRed(i.pixel(105, 150)) > 240 && qRed(i.pixel(115, 150)) == 128 && qAlpha(i.pixel(95, 150)) == 0,
+                 "contour intérieur : dans la forme seulement");
+        i = carre();
+        appliquerEffet(i, avec("lueur_interieure", {{"rayon", {20}}, {"couleur", {255, 255, 255}}}), 0, 1);
+        verifier(qRed(i.pixel(102, 150)) > qRed(i.pixel(150, 150)) + 30 && qAlpha(i.pixel(95, 150)) == 0,
+                 "lueur intérieure : plus claire près du bord, rien dehors");
+        i = carre();
+        appliquerEffet(i, avec("ombre_interieure", {{"distance", {10}}, {"douceur", {4}}}), 0, 1);
+        verifier(qRed(i.pixel(104, 150)) < 60 && qRed(i.pixel(196, 150)) > 110,
+                 "ombre intérieure : du côté opposé à la lumière (en haut à gauche)");
+        i = carre();
+        appliquerEffet(i, avec("biseau", {{"taille", {10}}}), 0, 1);
+        verifier(qRed(i.pixel(103, 150)) > 160 && qRed(i.pixel(197, 150)) < 100 && std::abs(qRed(i.pixel(150, 150)) - 128) < 4,
+                 "biseau : bord éclairé en haut à gauche, sombre en bas à droite, centre à plat");
+        i = carre();
+        appliquerEffet(i, avec("degrade", {{"couleur1", {0, 0, 0}}, {"couleur2", {255, 255, 255}}, {"angle", {0}}}), 0, 1);
+        verifier(qRed(i.pixel(101, 150)) < 10 && qRed(i.pixel(198, 150)) > 245 && std::abs(qRed(i.pixel(150, 150)) - 128) < 6 &&
+                     qAlpha(i.pixel(90, 150)) == 0,
+                 "dégradé linéaire : d'un bord à l'autre, dans la forme seulement");
+        i = carre();
+        appliquerEffet(i, avec("degrade", {{"couleur1", {0, 0, 0}}, {"couleur2", {255, 255, 255}}, {"genre", {2}}, {"angle", {0}}}), 0, 1);
+        verifier(qRed(i.pixel(190, 151)) < 40 && qRed(i.pixel(110, 151)) > 215, "dégradé conique : tour complet");
+
+        // planche : un texte avec chaque style ; temps en HD
+        Composition cs;
+        cs.id = "styles";
+        cs.largeur = 1500;
+        cs.hauteur = 200;
+        cs.fond = QColor(40, 44, 56);
+        Calque tx = nouveauCalque(Genre::Texte, cs);
+        tx.texte = QStringLiteral("PIXANE");
+        tx.taille_texte.valeur = {150};
+        tx.couleur = QColor(255, 201, 74);
+        tx.position.valeur = {250, 100};
+        const QStringList types = {"contour", "lueur_interieure", "ombre_interieure", "biseau", "degrade", "degrade"};
+        QImage planche(1500, 200 * types.size(), QImage::Format_ARGB32_Premultiplied);
+        QPainter q(&planche);
+        for (int n = 0; n < types.size(); ++n) {
+            Calque kk = tx;
+            Effet e = nouvelEffet(types[n]);
+            if (n == 5)
+                e.param("genre")->valeur = {2};
+            kk.effets = {e};
+            kk.texte = types[n] == "degrade" && n == 5 ? QStringLiteral("CONIQUE") : tx.texte;
+            Projet ps;
+            cs.calques = {kk};
+            ps.compositions = {cs};
+            ps.active = cs.id;
+            Rendu rs;
+            q.drawImage(0, n * 200, rs.image(ps, ps.compositions[0], 0));
+        }
+        q.end();
+        planche.save(sortie + "/styles_planche.png");
+        QImage hd(1920, 1080, QImage::Format_ARGB32_Premultiplied);
+        hd.fill(Qt::transparent);
+        {
+            QPainter qh(&hd);
+            qh.setBrush(Qt::white);
+            qh.drawEllipse(QPointF(960, 540), 400, 300);
+        }
+        for (const QString &ty : {QStringLiteral("contour"), QStringLiteral("lueur_interieure"), QStringLiteral("biseau"),
+                                  QStringLiteral("degrade")}) {
+            QImage x = hd;
+            QElapsedTimer ch;
+            ch.start();
+            appliquerEffet(x, nouvelEffet(ty), 0, 1);
+            std::printf("      %s en HD : %lld ms\n", qUtf8Printable(ty), qlonglong(ch.elapsed()));
+        }
+    }
+
     // ---- enregistrer / relire
     const QByteArray j = QJsonDocument(pr.versJson()).toJson();
     const Projet relu = Projet::depuisJson(QJsonDocument::fromJson(j).object());

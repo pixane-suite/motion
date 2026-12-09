@@ -68,6 +68,29 @@ const QVector<DescriptionEffet> &catalogueEffets()
           {"largeur_bord", N_("Largeur du bord brûlé"), {8}, 0, 100},
           {"couleur_bord", N_("Couleur du bord"), {255, 120, 20}, 0, 255, true},
           {"evolution", N_("Évolution"), {0}, -100000, 100000}, {"variante", N_("Variante"), {1}, 1, 1000}}},
+        {"contour", N_("Contour"), N_("Styles de calque"),
+         {{"couleur", N_("Couleur"), {255, 255, 255}, 0, 255, true}, {"taille", N_("Épaisseur"), {6}, 0, 500},
+          {"position", N_("Position"), {0}, 0, 2, false, {N_("Extérieur"), N_("Centré"), N_("Intérieur")}},
+          {"opacite", N_("Opacité"), {100}, 0, 100}}},
+        {"lueur_interieure", N_("Lueur intérieure"), N_("Styles de calque"),
+         {{"couleur", N_("Couleur"), {255, 240, 200}, 0, 255, true}, {"rayon", N_("Rayon"), {15}, 0, 500},
+          {"force", N_("Intensité"), {100}, 0, 400}}},
+        {"ombre_interieure", N_("Ombre intérieure"), N_("Styles de calque"),
+         {{"couleur", N_("Couleur"), {0, 0, 0}, 0, 255, true}, {"opacite", N_("Opacité"), {70}, 0, 100},
+          {"angle", N_("Direction"), {135}, -360, 360}, {"distance", N_("Distance"), {8}, 0, 1000},
+          {"douceur", N_("Douceur"), {8}, 0, 500}}},
+        {"biseau", N_("Biseau et relief"), N_("Styles de calque"),
+         {{"taille", N_("Taille"), {12}, 1, 500}, {"profondeur", N_("Profondeur"), {100}, 0, 1000},
+          {"angle", N_("Direction de la lumière"), {135}, -360, 360}, {"hauteur", N_("Hauteur de la lumière"), {35}, 0, 90},
+          {"lumiere", N_("Couleur de la lumière"), {255, 255, 255}, 0, 255, true},
+          {"force_lumiere", N_("Force de la lumière"), {75}, 0, 100},
+          {"ombre", N_("Couleur de l'ombre"), {0, 0, 0}, 0, 255, true}, {"force_ombre", N_("Force de l'ombre"), {60}, 0, 100}}},
+        {"degrade", N_("Dégradé"), N_("Styles de calque"),
+         {{"couleur1", N_("Couleur de départ"), {255, 201, 74}, 0, 255, true},
+          {"couleur2", N_("Couleur d'arrivée"), {240, 106, 42}, 0, 255, true},
+          {"genre", N_("Genre"), {0}, 0, 2, false, {N_("Linéaire"), N_("Radial"), N_("Conique (tour complet)")}},
+          {"angle", N_("Angle"), {90}, -3600, 3600}, {"echelle", N_("Étendue"), {100}, 1, 1000},
+          {"decalage", N_("Décalage"), {0}, -100000, 100000}, {"opacite", N_("Opacité"), {100}, 0, 100}}},
         {"echo", N_("Écho (traînées)"), N_("Temps"),
          {{"nombre", N_("Nombre d'échos"), {6}, 1, 50}, {"delai", N_("Écart (secondes)"), {0.04}, -2, 2},
           {"attenuation", N_("Force gardée à chaque écho"), {70}, 0, 100}}},
@@ -408,6 +431,118 @@ inline int pointsParPasse(double L)
     return std::clamp(int(std::ceil(std::cbrt(std::max(1.0, L)))), 1, 12);
 }
 
+// ---- styles de calque : transparence, distances au bord
+std::vector<float> alphas(const QImage &img)
+{
+    std::vector<float> a(size_t(img.width()) * img.height());
+    for (int y = 0; y < img.height(); ++y) {
+        const QRgb *l = reinterpret_cast<const QRgb *>(img.constScanLine(y));
+        for (int x = 0; x < img.width(); ++x)
+            a[size_t(y) * img.width() + x] = qAlpha(l[x]) / 255.f;
+    }
+    return a;
+}
+
+// distance (au carré) 1D de Felzenszwalb et Huttenlocher : d[i] = min_j (i - j)² + f[j]
+void distance1D(const float *f, float *d, int n, std::vector<int> &v, std::vector<float> &z)
+{
+    const float infini = 1e20f;
+    v.resize(size_t(n));
+    z.resize(size_t(n) + 1);
+    int k = 0;
+    v[0] = 0;
+    z[0] = -infini;
+    z[1] = infini;
+    for (int q = 1; q < n; ++q) {
+        float s;
+        while (true) {
+            const int p = v[size_t(k)];
+            s = ((f[q] + float(q) * q) - (f[p] + float(p) * p)) / (2.f * q - 2.f * p);
+            if (s <= z[size_t(k)] && k > 0)
+                --k;
+            else
+                break;
+        }
+        if (s <= z[size_t(k)]) {             // k == 0
+            v[0] = q;
+            z[0] = -infini;
+            z[1] = infini;
+            continue;
+        }
+        ++k;
+        v[size_t(k)] = q;
+        z[size_t(k)] = s;
+        z[size_t(k) + 1] = infini;
+    }
+    k = 0;
+    for (int q = 0; q < n; ++q) {
+        while (z[size_t(k) + 1] < q)
+            ++k;
+        const int p = v[size_t(k)];
+        d[q] = float(q - p) * (q - p) + f[p];
+    }
+}
+
+// distance (pixels) de chaque pixel au plus proche pixel « dedans » (opaque à moitié ou plus) ou « dehors »
+std::vector<float> distances(const std::vector<float> &a, int w, int h, bool versOpaque)
+{
+    const float infini = 1e20f;
+    std::vector<float> g(a.size());
+    for (size_t i = 0; i < a.size(); ++i)
+        g[i] = ((a[i] >= 0.5f) == versOpaque) ? 0.f : infini;
+    parLignes(h, [&](int y) {
+        thread_local std::vector<int> v;
+        thread_local std::vector<float> z, f, d;
+        f.assign(g.begin() + qsizetype(y) * w, g.begin() + qsizetype(y + 1) * w);
+        d.resize(size_t(w));
+        distance1D(f.data(), d.data(), w, v, z);
+        std::copy(d.begin(), d.end(), g.begin() + qsizetype(y) * w);
+    });
+    parLignes(w, [&](int x) {
+        thread_local std::vector<int> v;
+        thread_local std::vector<float> z, f, d;
+        f.resize(size_t(h));
+        d.resize(size_t(h));
+        for (int y = 0; y < h; ++y)
+            f[size_t(y)] = g[size_t(y) * w + x];
+        distance1D(f.data(), d.data(), h, v, z);
+        for (int y = 0; y < h; ++y)
+            g[size_t(y) * w + x] = std::sqrt(d[size_t(y)]);
+    });
+    return g;
+}
+
+// image d'une couleur unie dont la transparence est donnée (0..1 par pixel)
+QImage depuisAlphas(const std::vector<float> &a, int w, int h, const QColor &c, double opacite)
+{
+    QImage s(w, h, QImage::Format_ARGB32_Premultiplied);
+    for (int y = 0; y < h; ++y) {
+        QRgb *l = reinterpret_cast<QRgb *>(s.scanLine(y));
+        for (int x = 0; x < w; ++x) {
+            const int al = std::clamp(int(a[size_t(y) * w + x] * opacite * 255 + 0.5), 0, 255);
+            l[x] = qRgba(c.red() * al / 255, c.green() * al / 255, c.blue() * al / 255, al);
+        }
+    }
+    return s;
+}
+
+// rectangle des pixels visibles (vide : rien)
+QRect boiteVisible(const QImage &img)
+{
+    int x0 = img.width(), y0 = img.height(), x1 = -1, y1 = -1;
+    for (int y = 0; y < img.height(); ++y) {
+        const QRgb *l = reinterpret_cast<const QRgb *>(img.constScanLine(y));
+        for (int x = 0; x < img.width(); ++x)
+            if (qAlpha(l[x]) > 4) {
+                x0 = std::min(x0, x);
+                x1 = std::max(x1, x);
+                y0 = std::min(y0, y);
+                y1 = std::max(y1, y);
+            }
+    }
+    return x1 < 0 ? QRect() : QRect(QPoint(x0, y0), QPoint(x1, y1));
+}
+
 } // namespace
 
 void flouter(QImage &img, double rayonX, double rayonY)
@@ -457,6 +592,127 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
         p.drawImage(0, 0, img);
         p.end();
         img = res;
+    } else if (ty == "contour") {
+        const int w = img.width(), h = img.height();
+        const double ep = val(e, "taille", t) * echelle, op = val(e, "opacite", t) / 100;
+        const int pos = int(val(e, "position", t) + 0.5);
+        const QColor k = couleurParam(e, "couleur", t);
+        const std::vector<float> a = alphas(img);
+        QImage res(img.size(), QImage::Format_ARGB32_Premultiplied);
+        res.fill(Qt::transparent);
+        QPainter p(&res);
+        if (pos != 2) {                         // extérieur (ou moitié dehors) : sous le calque
+            const double e2 = pos == 1 ? ep / 2 : ep;
+            std::vector<float> d = distances(a, w, h, true);
+            for (float &v : d)
+                v = float(std::clamp(e2 + 0.5 - v, 0.0, 1.0));
+            p.drawImage(0, 0, depuisAlphas(d, w, h, k, op));
+        }
+        p.drawImage(0, 0, img);
+        if (pos != 0) {                         // intérieur (ou moitié dedans) : sur le calque, dans sa forme
+            const double e2 = pos == 1 ? ep / 2 : ep;
+            std::vector<float> d = distances(a, w, h, false);
+            for (size_t i = 0; i < d.size(); ++i)
+                d[i] = float(std::clamp(e2 + 0.5 - d[i], 0.0, 1.0));
+            p.setCompositionMode(QPainter::CompositionMode_SourceAtop);
+            p.drawImage(0, 0, depuisAlphas(d, w, h, k, op));
+        }
+        p.end();
+        img = res;
+    } else if (ty == "lueur_interieure" || ty == "ombre_interieure") {
+        // l'extérieur du calque (transparence inversée), flouté, vu seulement à l'intérieur
+        const bool ombre = ty == "ombre_interieure";
+        const int w = img.width(), h = img.height();
+        std::vector<float> a = alphas(img);
+        for (float &v : a)
+            v = 1.f - v;
+        QImage s = depuisAlphas(a, w, h, couleurParam(e, "couleur", t), 1);
+        if (ombre) {
+            const double an = val(e, "angle", t) * M_PI / 180, d = val(e, "distance", t) * echelle;
+            QImage dec(img.size(), QImage::Format_ARGB32_Premultiplied);
+            dec.fill(couleurParam(e, "couleur", t));    // ce qui entre par le bord opposé : de l'ombre aussi
+            QPainter q(&dec);
+            q.setCompositionMode(QPainter::CompositionMode_Source);
+            q.drawImage(QPointF(std::sin(an) * d, -std::cos(an) * d), s);
+            q.end();
+            s = dec;
+            flouter(s, val(e, "douceur", t) * echelle, val(e, "douceur", t) * echelle);
+        } else {
+            const double rr = val(e, "rayon", t) * echelle;
+            flouter(s, rr, rr);
+        }
+        QPainter p(&img);
+        p.setCompositionMode(QPainter::CompositionMode_SourceAtop);
+        double force = ombre ? val(e, "opacite", t) / 100 : val(e, "force", t) / 100;
+        while (force > 0) {
+            p.setOpacity(std::min(1.0, force));
+            p.drawImage(0, 0, s);
+            force -= 1;
+        }
+    } else if (ty == "biseau") {
+        // relief : la transparence floutée sert de hauteur ; chaque pixel est éclairé selon sa pente
+        const int w = img.width(), h = img.height();
+        const double taille = std::max(1.0, val(e, "taille", t) * echelle);
+        QImage haut = depuisAlphas(alphas(img), w, h, Qt::white, 1);
+        flouter(haut, taille, taille);
+        std::vector<float> z = alphas(haut);
+        const std::vector<float> a0 = alphas(img);
+        for (size_t i = 0; i < z.size(); ++i)
+            z[i] = std::min(z[i], a0[i]);            // le bord monte depuis le contour vers l'intérieur
+        const double an = val(e, "angle", t) * M_PI / 180, alt = val(e, "hauteur", t) * M_PI / 180;
+        const double k = taille * val(e, "profondeur", t) / 100 * 1.5;
+        const double lx = -std::sin(an) * std::cos(alt), ly = std::cos(an) * std::cos(alt), lz = std::sin(alt);
+        const QColor cl = couleurParam(e, "lumiere", t), co = couleurParam(e, "ombre", t);
+        const double fl = val(e, "force_lumiere", t) / 100, fo = val(e, "force_ombre", t) / 100;
+        pixels(img, [&](double &r, double &g, double &b, int x, int y) {
+            auto Z = [&](int xx, int yy) {
+                return z[size_t(std::clamp(yy, 0, h - 1)) * w + std::clamp(xx, 0, w - 1)];
+            };
+            const double dx = (Z(x + 1, y) - Z(x - 1, y)) / 2 * k, dy = (Z(x, y + 1) - Z(x, y - 1)) / 2 * k;
+            const double n = std::sqrt(dx * dx + dy * dy + 1);
+            // pente vers la lumière : plus claire ; à l'opposé : plus sombre ; à plat : inchangée
+            const double eclair = (-dx * lx - dy * ly + lz) / n - lz;
+            if (eclair > 0) {
+                const double f = std::min(1.0, eclair * 2) * fl;
+                r += (cl.redF() - r) * f;
+                g += (cl.greenF() - g) * f;
+                b += (cl.blueF() - b) * f;
+            } else if (eclair < 0) {
+                const double f = std::min(1.0, -eclair * 2) * fo;
+                r += (co.redF() - r) * f;
+                g += (co.greenF() - g) * f;
+                b += (co.blueF() - b) * f;
+            }
+        });
+    } else if (ty == "degrade") {
+        const QRect bo = boiteVisible(img);
+        if (bo.isEmpty())
+            return;
+        const QColor c1 = couleurParam(e, "couleur1", t), c2 = couleurParam(e, "couleur2", t);
+        const int genre = int(val(e, "genre", t) + 0.5);
+        const double an = val(e, "angle", t) * M_PI / 180, et = std::max(0.01, val(e, "echelle", t) / 100);
+        const double dec = val(e, "decalage", t) / 100, op = val(e, "opacite", t) / 100;
+        const QPointF centre = QRectF(bo).center();
+        const double ux = std::cos(an), uy = std::sin(an);
+        const double demi = (std::abs(bo.width() * ux) + std::abs(bo.height() * uy)) / 2 * et;
+        const double rayon = std::hypot(bo.width(), bo.height()) / 2 * et;
+        pixels(img, [&](double &r, double &g, double &b, int x, int y) {
+            const double px = x + 0.5 - centre.x(), py = y + 0.5 - centre.y();
+            double u;
+            if (genre == 0) {
+                u = 0.5 + (px * ux + py * uy) / (2 * std::max(1.0, demi)) + dec;
+                u = std::clamp(u, 0.0, 1.0);
+            } else if (genre == 1) {
+                u = std::clamp(std::hypot(px, py) / std::max(1.0, rayon) + dec, 0.0, 1.0);
+            } else {                            // conique : tour complet, de la 1re à la 2e couleur et retour
+                double v = (std::atan2(py, px) - an) / (2 * M_PI) + dec;
+                v -= std::floor(v);
+                u = 1 - std::abs(2 * v - 1);
+            }
+            r += (c1.redF() + (c2.redF() - c1.redF()) * u - r) * op;
+            g += (c1.greenF() + (c2.greenF() - c1.greenF()) * u - g) * op;
+            b += (c1.blueF() + (c2.blueF() - c1.blueF()) * u - b) * op;
+        });
     } else if (ty == "couleurs") {
         const double l = val(e, "luminosite", t) / 100, c = 1 + val(e, "contraste", t) / 100,
                      s = 1 + val(e, "saturation", t) / 100;

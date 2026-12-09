@@ -221,6 +221,21 @@ Dans PROPRIÉTÉS, cadre **Copies (duplicateur)**, case **Dupliquer le calque** 
 - Ces valeurs s'animent (chronomètre) et peuvent recevoir un comportement (par exemple faire osciller le rayon).
 - Les masques et les effets du calque s'appliquent à l'ensemble des copies.
 
+## Styles de calque
+
+Dans **Ajouter un effet > Styles de calque** :
+
+- **Contour** : un trait autour de la forme (texte, logo, image détourée), **extérieur**, **centré** ou **intérieur**,
+  avec épaisseur, couleur et opacité ; coins arrondis.
+- **Lueur intérieure** : la couleur entre par les bords, vers l'intérieur.
+- **Ombre intérieure** : comme si la forme était creusée (direction, distance, douceur).
+- **Biseau et relief** : bords bombés, éclairés d'un côté et sombres de l'autre (taille, profondeur, direction et
+  hauteur de la lumière, couleurs et forces de la lumière et de l'ombre) : texte en métal ou en or avec un dégradé.
+- **Dégradé** : deux couleurs **linéaire**, **radial** ou **conique** (tour complet) sur la forme ; **Décalage** et
+  **Angle** s'animent : un dégradé qui défile ou qui tourne (bordure lumineuse d'un bouton).
+
+Comme tous les effets, ils s'empilent dans l'ordre (par exemple Dégradé, puis Biseau, puis Contour) et s'animent.
+
 ## Parent
 
 Dans PROPRIÉTÉS, **Parent** : le calque suit les déplacements, l'échelle et la rotation d'un autre. Exemple : une

@@ -209,6 +209,21 @@ In PROPERTIES, **Copies (duplicator)** box, **Duplicate the layer** checkbox: th
 - These values can be animated (stopwatch) and can receive a behaviour (for example make the radius oscillate).
 - The layer's masks and effects apply to all the copies together.
 
+## Layer styles
+
+In **Add an effect > Layer styles**:
+
+- **Contour**: a line around the shape (text, logo, cut-out image), **outside**, **centred** or **inside**, with
+  thickness, colour and opacity; rounded corners.
+- **Inner glow**: the colour comes in from the edges.
+- **Inner shadow**: as if the shape were carved in (direction, distance, softness).
+- **Bevel and emboss**: rounded edges, lit on one side and dark on the other (size, depth, light direction and
+  height, light and shadow colours and strengths): metal or gold text together with a gradient.
+- **Gradient**: two colours, **linear**, **radial** or **conic** (full turn) on the shape; **Offset** and **Angle**
+  can be animated: a scrolling or turning gradient (glowing button border).
+
+Like all effects, they stack in order (for example Gradient, then Bevel, then Contour) and can be animated.
+
 ## Parent
 
 In PROPERTIES, **Parent**: the layer follows the movement, scale and rotation of another one. Example: a moon
