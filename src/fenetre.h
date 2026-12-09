@@ -2,6 +2,8 @@
 // TEMPS en bas ; menus Fichier, Édition, Composition, Calque, Animation, Affichage, Aide.
 #pragma once
 
+#include "cles.h"
+
 #include <QElapsedTimer>
 #include <QMainWindow>
 #include <QPointer>
@@ -97,6 +99,11 @@ private:
     QMenu *m_recents = nullptr;
     QTimer *m_autoSauvegarde = nullptr;
     LigneTemps *m_ligne;
+    QVector<motion::CleCopiee> m_clesCopiees;
+    QVector<motion::Calque> m_calquesCopies;
+    void copier();
+    void coller();
+    void allerCle(int sens);
     PanneauProprietes *m_props;
     QListWidget *m_liste;
     FileExport *m_file;

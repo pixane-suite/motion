@@ -307,6 +307,21 @@ A **keyframe** remembers a value at a moment; between two keyframes, Pixane Moti
 - The **motion path** of the position is drawn in the viewer (dotted line, one dot per frame, one square per
   keyframe).
 
+### Dope sheet: timing many keyframes at once
+
+- **View > Dope sheet** (U): the timeline only shows the animated values of every layer (closed ones too). Press
+  again to go back to the full view.
+- On a layer's row, a **small diamond** sums up every moment where it has keyframes: a click chooses them all (Ctrl:
+  add), then drag them together.
+- **Alt + drag** chosen diamonds: **stretch** or **squeeze** them from the first one (the animation gets slower or
+  faster). **Animation > Stretch or squeeze…** does it with an exact percentage.
+- **Ctrl+C / Ctrl+V**: copies the chosen diamonds and pastes them at the **playhead** (on the chosen layer if they
+  came from a single layer); with no diamond chosen, copies and pastes **layers**.
+- **Animation > Time-reverse the chosen keyframes**: the movement plays backwards (speeds included); handy to make an
+  exit out of an entrance.
+- **Animation > Spread evenly**: spaces the chosen diamonds equally between the first and the last.
+- **Alt+← / Alt+→**: previous / next keyframe (of the chosen layers, otherwise of all).
+
 ### Speed
 
 Right-click a diamond (or **Animation > Speed of the chosen keyframes**):
@@ -634,6 +649,10 @@ What Lottie cannot do (effects, videos, sounds, 3D, motion blur…) is listed at
 | Home / End | Start / end of the composition |
 | K | Keyframe here |
 | F9 | Easy ease on the chosen keyframes |
+| U | Dope sheet (animated properties only) |
+| Alt+← / Alt+→ | Previous / next keyframe |
+| Alt + drag diamonds | Stretch / squeeze keyframes |
+| Ctrl+C, Ctrl+V | Copy, paste (keyframes at the playhead, or layers) |
 | Ctrl+T, Ctrl+Shift+F | New text, new shape |
 | Ctrl+Shift+B | New drawing layer |
 | Ctrl+Shift+P | Puppet (pins) |

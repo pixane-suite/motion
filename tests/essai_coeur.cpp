@@ -13,6 +13,7 @@
 #include "incrustation.h"
 #include "etalonnage.h"
 #include "modeles.h"
+#include "cles.h"
 #include "rendu.h"
 #include "suivi.h"
 #include "media.h"
@@ -1728,6 +1729,75 @@ int main(int argc, char **argv)
                 q.end();
                 fond.save(QDir(dos).filePath(QStringLiteral("%1_%2.png").arg(de.type).arg(t)));
             }
+        }
+    }
+
+    // ---- feuille d'exposition : opérations sur les images clés
+    {
+        Composition c;
+        c.largeur = 640;
+        c.hauteur = 360;
+        Calque a = nouveauCalque(Genre::Forme, c), b = nouveauCalque(Genre::Forme, c);
+        a.id = QStringLiteral("A");
+        b.id = QStringLiteral("B");
+        a.position.ajouterCle(0, {0, 0});
+        a.position.ajouterCle(1, {10, 0});
+        a.position.ajouterCle(3, {30, 0});
+        appliquerVitesse(a.position, 0, Vitesse::Entree);
+        appliquerVitesse(a.position, 1, Vitesse::Rebond);
+        a.opacite.ajouterCle(1, {50});
+        c.calques = {a, b};
+        auto pos = [&](const QString &id) -> Propriete & { return c.calques[c.indice(id)].position; };
+        auto temps = [&](const Propriete &p) {
+            QVector<double> l;
+            for (const ImageCle &k : p.cles)
+                l << std::round(p.cles.isEmpty() ? 0 : k.temps * 1000) / 1000;
+            return l;
+        };
+        verifier(tempsDesCles(c, {}) == QVector<double>({0, 1, 3}) && clesAuTemps(c.calques[0], 1, 1e-6).size() == 2,
+                 "feuille d'exposition : temps des clés et clés d'un calque à un temps");
+        // copier (position à 1 s, opacité à 1 s) puis coller à 5 s
+        const QVector<RefCle> deux = {{QStringLiteral("A"), QStringLiteral("position"), 1}, {QStringLiteral("A"), QStringLiteral("opacite"), 0}};
+        const auto copie = copierCles(c, deux);
+        auto poses = collerCles(c, copie, 5);
+        verifier(poses.size() == 2 && temps(pos("A")) == QVector<double>({0, 1, 3, 5}) &&
+                     c.calques[0].opacite.cles.size() == 2 && pos("A").cles[3].valeur == QVector<double>({10, 0}),
+                 "feuille d'exposition : copier / coller des clés à la tête de lecture");
+        poses = collerCles(c, copie, 2, QStringLiteral("B"));
+        verifier(poses.size() == 2 && temps(pos("B")) == QVector<double>({2}) && c.calques[1].opacite.cles.size() == 1,
+                 "feuille d'exposition : coller sur un autre calque");
+        // étirer × 2 depuis 0 : 0, 1, 3 → 0, 2, 6
+        QVector<RefCle> trois = {{QStringLiteral("A"), QStringLiteral("position"), 0}, {QStringLiteral("A"), QStringLiteral("position"), 1},
+                                 {QStringLiteral("A"), QStringLiteral("position"), 2}};
+        pos("A").cles.removeLast();     // la clé collée à 5 s
+        trois = etirerCles(c, trois, 0, 2);
+        verifier(trois.size() == 3 && temps(pos("A")) == QVector<double>({0, 2, 6}), "feuille d'exposition : étirer (0, 1, 3 s → 0, 2, 6 s)");
+        // inverser : le mouvement joué à l'envers, vitesses comprises
+        const Propriete avant = pos("A");
+        trois = inverserCles(c, trois);
+        double ecart = 0;
+        for (double t = 0; t <= 6; t += 0.05)
+            ecart = std::max(ecart, std::abs(pos("A").brut(t).value(0) - avant.brut(6 - t).value(0)));
+        verifier(temps(pos("A")) == QVector<double>({0, 4, 6}) && ecart < 1e-3,
+                 qPrintable(QStringLiteral("feuille d'exposition : inverser (écart au miroir %1)").arg(ecart)));
+        trois = repartirCles(c, trois);
+        verifier(temps(pos("A")) == QVector<double>({0, 3, 6}) && pos("A").cles[0].valeur.value(0) == 30,
+                 "feuille d'exposition : répartir régulièrement");
+        double d0 = 0, d1 = 0;
+        verifier(bornesCles(c, trois, d0, d1) && d0 == 0 && d1 == 6, "feuille d'exposition : bornes des clés choisies");
+        // PIXANE_ESSAI_EXPOSITION=<fichier.pixmot> : un projet animé (le bandeau) pour regarder la feuille d'exposition
+        if (const QString f = qEnvironmentVariable("PIXANE_ESSAI_EXPOSITION"); !f.isEmpty()) {
+            Composition parent;
+            parent.largeur = 1920;
+            parent.hauteur = 1080;
+            Projet pe;
+            Composition m = creerModele(0, parent);
+            m.fond = QColor(40, 44, 56);
+            pe.compositions = {m};
+            pe.active = m.id;
+            QFile fichier(f);
+            if (fichier.open(QIODevice::WriteOnly))
+                fichier.write(QJsonDocument(pe.versJson()).toJson());
         }
     }
 

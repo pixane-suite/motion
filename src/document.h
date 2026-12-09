@@ -2,6 +2,7 @@
 // Chaque modification passe par modifier() : une copie du projet avant / après dans l'historique.
 #pragma once
 
+#include "cles.h"
 #include "projet.h"
 #include "rendu.h"
 
@@ -48,7 +49,7 @@ public:
     void finGeste() { ++m_geste; }
 
     // image clé choisie : (calque, propriété, indice)
-    struct CleChoisie { QString calque, prop; int indice = -1; };
+    using CleChoisie = motion::RefCle;
     QVector<CleChoisie> clesChoisies;
 
 signals:

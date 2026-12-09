@@ -173,7 +173,7 @@ vidéos d'essai, à placer dans les étapes :
 Ce qui manquait encore (le reste est déjà dans les étapes 3 à 5) :
 
 - [x] **Modèles prêts à l'emploi** : bandeaux nom / fonction, titres, transitions, logo animé, bouton « S'abonner » (8)
-- [ ] **Feuille d'exposition** : toutes les images clés de tous les calques sur une vue, à décaler ensemble
+- [x] **Feuille d'exposition** : toutes les images clés de tous les calques sur une vue, à décaler ensemble
 - [ ] **Rendu en ligne de commande** (sans fenêtre, pour automatiser)
 - [ ] Export en **suite TIFF / OpenEXR**
 - [ ] Couleurs en **32 bits flottant** (dégradés sans marches, lueurs fortes, EXR)

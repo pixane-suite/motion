@@ -1159,5 +1159,22 @@
  "Transition : cercle qui s'ouvre": "Transition: opening circle",
  "Transition : volets de couleur": "Transition: colour wipes",
  "Volet %1": "Wipe %1",
- "Votre titre": "Your title"
+ "Votre titre": "Your title",
+ "%n calque(s) copié(s).": "%n layer(s) copied.",
+ "%n image(s) clé(s) copiée(s).": "%n keyframe(s) copied.",
+ "Choisissez d'abord au moins %1 images clés (losanges) dans la ligne de temps.": "First choose at least %1 keyframes (diamonds) in the timeline.",
+ "Coller (à la tête de lecture)": "Paste (at the playhead)",
+ "Coller des calques": "Paste layers",
+ "Coller des images clés": "Paste keyframes",
+ "Copier (images clés ou calques)": "Copy (keyframes or layers)",
+ "Durée en % (200 : deux fois plus lent, 50 : deux fois plus vite) :": "Duration in % (200: twice as slow, 50: twice as fast):",
+ "Feuille d'exposition : seulement les propriétés animées": "Dope sheet: animated properties only",
+ "Inverser le temps des images clés choisies": "Time-reverse the chosen keyframes",
+ "Inverser les images clés": "Reverse keyframes",
+ "Rien à coller ici : ce calque n'a pas ces propriétés.": "Nothing to paste here: this layer does not have these properties.",
+ "Répartir les images clés": "Spread keyframes",
+ "Répartir régulièrement les images clés choisies": "Spread the chosen keyframes evenly",
+ "Étirer des images clés": "Stretch keyframes",
+ "Étirer les images clés": "Stretch keyframes",
+ "Étirer ou resserrer les images clés choisies…": "Stretch or squeeze the chosen keyframes…"
 }

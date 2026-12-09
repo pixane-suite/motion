@@ -16,6 +16,7 @@
 #include "page_web.h"
 #include "particules.h"
 #include "modeles.h"
+#include "cles.h"
 #include "langue.h"
 #include "dossiers.h"
 #include "rythme.h"
@@ -606,6 +607,8 @@ void Fenetre::creerMenus()
     edition->addAction(annuler);
     edition->addAction(retablir);
     edition->addSeparator();
+    action(edition, tr("Copier (images clés ou calques)"), QKeySequence::Copy, [this] { copier(); });
+    action(edition, tr("Coller (à la tête de lecture)"), QKeySequence::Paste, [this] { coller(); });
     action(edition, tr("Dupliquer"), QKeySequence(QStringLiteral("Ctrl+D")), [this] { dupliquerCalque(); });
     action(edition, tr("Couper le calque ici"), QKeySequence(QStringLiteral("Ctrl+Shift+D")), [this] { scinderCalque(); });
     action(edition, tr("Supprimer"), QKeySequence::Delete, [this] { supprimerSelection(); });
@@ -691,6 +694,38 @@ void Fenetre::creerMenus()
         emit m_doc->selectionChange();
     });
     action(anim, tr("Animer automatiquement (affiche, PSD)"), {}, [this] { animerAuto(); });
+    anim->addSeparator();
+    action(anim, tr("Image clé précédente"), QKeySequence(QStringLiteral("Alt+Left")), [this] { allerCle(-1); });
+    action(anim, tr("Image clé suivante"), QKeySequence(QStringLiteral("Alt+Right")), [this] { allerCle(1); });
+    auto surCles = [this](const QString &nom, int minimum, const std::function<QVector<RefCle>(Composition &, const QVector<RefCle> &)> &f) {
+        auto choisies = m_doc->clesChoisies;
+        if (choisies.size() < minimum) {
+            statusBar()->showMessage(tr("Choisissez d'abord au moins %1 images clés (losanges) dans la ligne de temps.").arg(minimum), 6000);
+            return;
+        }
+        m_doc->modifier(nom, [&](Projet &p) { choisies = f(*p.composition(p.active), choisies); });
+        m_doc->clesChoisies = choisies;
+        emit m_doc->selectionChange();
+    };
+    action(anim, tr("Inverser le temps des images clés choisies"), {}, [this, surCles] {
+        surCles(tr("Inverser les images clés"), 2, [](Composition &c, const QVector<RefCle> &r) { return inverserCles(c, r); });
+    });
+    action(anim, tr("Répartir régulièrement les images clés choisies"), {}, [this, surCles] {
+        surCles(tr("Répartir les images clés"), 3, [](Composition &c, const QVector<RefCle> &r) { return repartirCles(c, r); });
+    });
+    action(anim, tr("Étirer ou resserrer les images clés choisies…"), {}, [this, surCles] {
+        bool ok = false;
+        const double pc = QInputDialog::getDouble(this, tr("Étirer les images clés"),
+                                                  tr("Durée en % (200 : deux fois plus lent, 50 : deux fois plus vite) :"),
+                                                  100, 1, 10000, 0, &ok);
+        if (!ok)
+            return;
+        double a = 0, b = 0;
+        if (m_doc->comp())
+            bornesCles(*m_doc->comp(), m_doc->clesChoisies, a, b);
+        surCles(tr("Étirer des images clés"), 2, [a, pc](Composition &c, const QVector<RefCle> &r) { return etirerCles(c, r, a, pc / 100); });
+    });
+    anim->addSeparator();
     QAction *epingles = anim->addAction(tr("Marionnette : planter et tirer des épingles"));
     epingles->setCheckable(true);
     epingles->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+P")));
@@ -750,6 +785,12 @@ void Fenetre::creerMenus()
     vitesse->actions().at(1)->setShortcut(QKeySequence(QStringLiteral("F9")));
 
     QMenu *affichage = menuBar()->addMenu(tr("A&ffichage"));
+    {
+        QAction *seul = affichage->addAction(tr("Feuille d'exposition : seulement les propriétés animées"));
+        seul->setCheckable(true);
+        seul->setShortcut(QKeySequence(QStringLiteral("U")));
+        connect(seul, &QAction::toggled, this, [this](bool oui) { m_ligne->setSeulementAnimees(oui); });
+    }
     action(affichage, tr("Zoom avant"), QKeySequence(QStringLiteral("Ctrl+=")), [this] {
         m_vue->setZoom((m_vue->zoom() > 0 ? m_vue->zoom() : 0.5) * 1.25);
     });
@@ -1307,6 +1348,91 @@ void Fenetre::supprimerSelection()
                 k.parent.clear();
     });
     m_doc->choisir({});
+}
+
+// Ctrl+C : les images clés choisies, sinon les calques choisis
+void Fenetre::copier()
+{
+    const Composition *c = m_doc->comp();
+    if (!c)
+        return;
+    if (!m_doc->clesChoisies.isEmpty()) {
+        m_clesCopiees = copierCles(*c, m_doc->clesChoisies);
+        m_calquesCopies.clear();
+        statusBar()->showMessage(tr("%n image(s) clé(s) copiée(s).", nullptr, int(m_clesCopiees.size())), 4000);
+        return;
+    }
+    m_calquesCopies.clear();
+    for (const Calque &k : c->calques)
+        if (m_doc->choisis().contains(k.id))
+            m_calquesCopies.append(k);
+    if (!m_calquesCopies.isEmpty())
+        m_clesCopiees.clear();
+    statusBar()->showMessage(tr("%n calque(s) copié(s).", nullptr, int(m_calquesCopies.size())), 4000);
+}
+
+// Ctrl+V : les clés à la tête de lecture (sur le calque choisi si elles venaient d'un seul calque), ou les calques
+void Fenetre::coller()
+{
+    if (!m_doc->comp())
+        return;
+    const double t = m_doc->temps();
+    if (!m_clesCopiees.isEmpty()) {
+        const QString cible = m_doc->choisi();
+        QVector<RefCle> poses;
+        m_doc->modifier(tr("Coller des images clés"), [&](Projet &p) {
+            poses = collerCles(*p.composition(p.active), m_clesCopiees, t, cible);
+        });
+        m_doc->clesChoisies = poses;
+        emit m_doc->selectionChange();
+        if (poses.isEmpty())
+            statusBar()->showMessage(tr("Rien à coller ici : ce calque n'a pas ces propriétés."), 6000);
+        return;
+    }
+    if (m_calquesCopies.isEmpty())
+        return;
+    QStringList nouveaux;
+    m_doc->modifier(tr("Coller des calques"), [&](Projet &p) {
+        Composition *cc = p.composition(p.active);
+        int ou = 0;
+        if (const int i = cc->indice(m_doc->choisi()); i >= 0)
+            ou = i;
+        // nouveaux identifiants ; les parents copiés ensemble restent liés entre eux
+        QMap<QString, QString> ids;
+        for (const Calque &k : m_calquesCopies)
+            ids[k.id] = nouvelId("c");
+        for (int n = m_calquesCopies.size() - 1; n >= 0; --n) {
+            Calque k = m_calquesCopies[n];
+            k.id = ids[k.id];
+            if (ids.contains(k.parent))
+                k.parent = ids[k.parent];
+            else if (!k.parent.isEmpty() && cc->indice(k.parent) < 0)
+                k.parent.clear();
+            cc->calques.insert(ou, k);
+            nouveaux.prepend(k.id);
+        }
+    });
+    if (!nouveaux.isEmpty())
+        m_doc->choisir(nouveaux.first());
+}
+
+// Alt+← / Alt+→ : tête de lecture sur la clé précédente / suivante (des calques choisis, sinon de tous)
+void Fenetre::allerCle(int sens)
+{
+    const Composition *c = m_doc->comp();
+    if (!c)
+        return;
+    const QVector<double> l = tempsDesCles(*c, m_doc->choisis());
+    const double t = m_doc->temps(), eps = 0.5 / c->ips;
+    if (sens > 0) {
+        for (double x : l)
+            if (x > t + eps)
+                return m_doc->allerA(x);
+    } else {
+        for (int i = l.size() - 1; i >= 0; --i)
+            if (l[i] < t - eps)
+                return m_doc->allerA(l[i]);
+    }
 }
 
 void Fenetre::dupliquerCalque()

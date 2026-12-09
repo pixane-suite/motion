@@ -34,6 +34,7 @@ set(PIXANE_COEUR
     src/incrustation.cpp src/incrustation.h
     src/etalonnage.cpp src/etalonnage.h
     src/modeles.cpp src/modeles.h
+    src/cles.cpp src/cles.h
     src/journal_bord.cpp src/journal_bord.h
 )
 add_library(pixane_motion_coeur STATIC ${PIXANE_COEUR})
@@ -116,6 +117,7 @@ target_link_libraries(essai_coeur PRIVATE pixane_motion_coeur Qt6::Gui)
 target_include_directories(essai_coeur PRIVATE src)
 if(MSVC)
     target_compile_options(essai_coeur PRIVATE /utf-8)
+    target_link_options(essai_coeur PRIVATE /STACK:16777216)   # main() très long : beaucoup de calques en même temps
 endif()
 
 add_executable(essai_export tests/essai_export.cpp)

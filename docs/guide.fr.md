@@ -320,6 +320,21 @@ Une **image clé** retient une valeur à un moment ; entre deux images clés, Pi
 - La **trajectoire** de la position est dessinée dans la visionneuse (pointillés, un point par image, un carré par
   image clé).
 
+### Feuille d'exposition : régler le temps de plusieurs clés
+
+- **Affichage > Feuille d'exposition** (U) : la ligne de temps ne montre plus que les valeurs animées, de tous les
+  calques (même fermés). Un appui de plus revient à la vue complète.
+- Sur la ligne d'un calque, un **petit losange** résume chaque moment où il a des images clés : un clic les choisit
+  toutes (Ctrl : en ajouter), on peut alors les glisser ensemble.
+- **Alt + glisser** des losanges choisis : les **étirer** ou les **resserrer** depuis le premier (l'animation devient
+  plus lente ou plus rapide). **Animation > Étirer ou resserrer…** le fait avec un pourcentage précis.
+- **Ctrl+C / Ctrl+V** : copie les losanges choisis et les colle à la **tête de lecture** (sur le calque choisi s'ils
+  venaient d'un seul calque) ; sans losange choisi, copie et colle les **calques**.
+- **Animation > Inverser le temps des images clés choisies** : le mouvement est joué à l'envers (vitesses comprises) ;
+  pratique pour faire une sortie à partir d'une entrée.
+- **Animation > Répartir régulièrement** : espace les losanges choisis de façon égale entre le premier et le dernier.
+- **Alt+← / Alt+→** : image clé précédente / suivante (des calques choisis, sinon de tous).
+
 ### Vitesse
 
 Clic droit sur un losange (ou **Animation > Vitesse des images clés choisies**) :
@@ -660,6 +675,10 @@ caches, modes de fusion, masques. Les comportements sont calculés image par ima
 | Origine / Fin | Début / fin de la composition |
 | K | Image clé ici |
 | F9 | Vitesse douce sur les images clés choisies |
+| U | Feuille d'exposition (propriétés animées seules) |
+| Alt+← / Alt+→ | Image clé précédente / suivante |
+| Alt + glisser des losanges | Étirer / resserrer les images clés |
+| Ctrl+C, Ctrl+V | Copier, coller (images clés à la tête de lecture, ou calques) |
 | Ctrl+T, Ctrl+Maj+F | Nouveau texte, nouvelle forme |
 | Ctrl+Maj+B | Nouveau calque de dessin |
 | Ctrl+Maj+P | Marionnette (épingles) |

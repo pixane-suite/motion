@@ -1,5 +1,6 @@
 #include "ligne_temps.h"
 
+#include "cles.h"
 #include "document.h"
 #include "effets.h"
 #include "media.h"
@@ -124,6 +125,27 @@ double LigneTemps::tDe(double x) const
     return m_debutVue + (x - largeurNoms()) / m_pxSeconde;
 }
 
+// glisser les clés choisies ; avec Alt : les étirer ou les resserrer depuis la première
+void LigneTemps::commencerGlisserCles(bool etirer)
+{
+    m_geste = Geste::Cles;
+    m_ecart = 0;
+    double a = 0, b = 0;
+    if (etirer && m_doc->comp() && bornesCles(*m_doc->comp(), m_doc->clesChoisies, a, b) && b - a > 1e-6) {
+        m_geste = Geste::Etirer;
+        m_pivot = a;
+        m_etendue = m_etendueDepart = b - a;
+    }
+    viewport()->update();
+}
+
+void LigneTemps::setSeulementAnimees(bool oui)
+{
+    m_seulementAnimees = oui;
+    construire();
+    viewport()->update();
+}
+
 void LigneTemps::construire()
 {
     m_lignes.clear();
@@ -131,8 +153,15 @@ void LigneTemps::construire()
     if (c) {
         for (const Calque &k : c->calques) {
             m_lignes.append({k.id, {}, k.nom, 0});
-            if (!k.ouvert)
+            if (!k.ouvert && !m_seulementAnimees)
                 continue;
+            if (m_seulementAnimees) {                 // feuille d'exposition : seulement ce qui bouge, calques fermés compris
+                Calque copie = k;
+                for (const ValeurNommee &v : valeursNommees(copie))
+                    if (v.propriete && v.propriete->animee())
+                        m_lignes.append({k.id, v.chemin, v.nom, 1});
+                continue;
+            }
             for (const Propriete *p : k.proprietes())
                 m_lignes.append({k.id, p->id, nomPropriete(p->id), 1});
             for (int i = 0; i < k.masques.size(); ++i)
@@ -277,16 +306,35 @@ void LigneTemps::paintEvent(QPaintEvent *)
                         p.drawLine(QPointF(x, y + 5), QPointF(x, y + hl - 6));
             }
             // résumé des images clés du calque
-            if (!k->ouvert) {
-                p.setPen(Qt::NoPen);
-                p.setBrush(QColor(co.texte));
-                for (const Propriete *pr : k->proprietes())
-                    for (const ImageCle &cle : pr->cles) {
-                        const double x = xDe(cle.temps);
-                        if (x >= ln)
-                            p.drawEllipse(QPointF(x, y + hl / 2.0), 2.5, 2.5);
-                    }
+            if (!k->ouvert || m_seulementAnimees) {
+                // résumé : un petit losange par temps où le calque a des clés (cliquer : les choisir toutes)
+                p.setRenderHint(QPainter::Antialiasing);
+                for (const double tc : tempsDesCles(*c, {k->id})) {
+                    const double x = xDe(tc);
+                    if (x < ln || x > W)
+                        continue;
+                    bool sel = false;
+                    for (const auto &cc : m_doc->clesChoisies)
+                        sel |= cc.calque == k->id;
+                    sel = sel && [&] {
+                        for (const RefCle &rc : clesAuTemps(*k, tc, 1e-6)) {
+                            bool trouve = false;
+                            for (const auto &cc : m_doc->clesChoisies)
+                                trouve |= cc.calque == rc.calque && cc.prop == rc.prop && cc.indice == rc.indice;
+                            if (!trouve)
+                                return false;
+                        }
+                        return true;
+                    }();
+                    const double cy = y + hl / 2.0, r = 4.5;
+                    QPolygonF l;
+                    l << QPointF(x, cy - r) << QPointF(x + r, cy) << QPointF(x, cy + r) << QPointF(x - r, cy);
+                    p.setPen(QPen(QColor(0, 0, 0, 120), 1));
+                    p.setBrush(sel ? accent : QColor(co.texte));
+                    p.drawPolygon(l);
+                }
                 p.setBrush(Qt::NoBrush);
+                p.setRenderHint(QPainter::Antialiasing, false);
             }
         } else {
             Calque copie = *k;
@@ -475,9 +523,7 @@ void LigneTemps::mousePressEvent(QMouseEvent *e)
             if (!deja)
                 m_doc->clesChoisies.append({k->id, l.prop, j});
             emit proprieteChoisie(k->id, l.prop);
-            m_geste = Geste::Cles;
-            m_ecart = 0;
-            viewport()->update();
+            commencerGlisserCles(e->modifiers() & Qt::AltModifier);
             return;
         }
         if (!ctrl)
@@ -487,6 +533,23 @@ void LigneTemps::mousePressEvent(QMouseEvent *e)
         viewport()->update();
         return;
     }
+    // losange du résumé (calque fermé) : toutes les clés du calque à ce temps
+    if (!k->ouvert || m_seulementAnimees)
+        for (const double tc : tempsDesCles(*c, {k->id}))
+            if (std::abs(xDe(tc) - pos.x()) <= 5) {
+                if (!ctrl)
+                    m_doc->clesChoisies.clear();
+                for (const RefCle &rc : clesAuTemps(*k, tc, 1e-6)) {
+                    bool deja = false;
+                    for (const auto &cc : m_doc->clesChoisies)
+                        deja |= cc.calque == rc.calque && cc.prop == rc.prop && cc.indice == rc.indice;
+                    if (!deja)
+                        m_doc->clesChoisies.append(rc);
+                }
+                m_doc->choisir(k->id, ctrl);
+                commencerGlisserCles(e->modifiers() & Qt::AltModifier);
+                return;
+            }
     // barre du calque
     const double x0 = xDe(k->entree), x1 = xDe(k->sortie);
     if (pos.x() >= x0 - 5 && pos.x() <= x1 + 5 && !k->verrou) {
@@ -583,6 +646,19 @@ void LigneTemps::mouseMoveEvent(QMouseEvent *e)
                 }
             }
         }, QStringLiteral("cles"));
+        m_doc->clesChoisies = choisies;
+        viewport()->update();
+    } else if (m_geste == Geste::Etirer) {
+        const double voulue = std::max(1.0 / c->ips, image(m_etendueDepart + dt));
+        if (std::abs(voulue - m_etendue) < 1e-9)
+            return;
+        const double f = voulue / m_etendue;
+        m_etendue = voulue;
+        auto choisies = m_doc->clesChoisies;
+        const double pivot = m_pivot;
+        m_doc->modifier(tr("Étirer des images clés"), [&](Projet &p) {
+            choisies = etirerCles(*p.composition(p.active), choisies, pivot, f);
+        }, QStringLiteral("etirer"));
         m_doc->clesChoisies = choisies;
         viewport()->update();
     } else if (m_geste == Geste::Ordre) {

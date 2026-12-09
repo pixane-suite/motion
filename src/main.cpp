@@ -6,6 +6,7 @@
 #include "document.h"
 #include "dialogue_export.h"
 #include "fenetre.h"
+#include "ligne_temps.h"
 #include "visionneuse.h"
 #include "dialogue_suivi.h"
 #include "vue_schema.h"
@@ -127,6 +128,9 @@ int main(int argc, char *argv[])
                 });
                 f->nouveauCalque(int(motion::Genre::Camera));
             }
+            if (qEnvironmentVariableIntValue("PIXANE_EXPOSITION") > 0)   // feuille d'exposition : propriétés animées seules
+                if (auto *lt = f->findChild<LigneTemps *>())
+                    lt->setSeulementAnimees(true);
             if (const QString imp = qEnvironmentVariable("PIXANE_IMPORTER"); !imp.isEmpty())
                 f->importerFichiers({imp});
             if (const int s = qEnvironmentVariableIntValue("PIXANE_LIRE"); s > 0) {   // lecture pendant s secondes

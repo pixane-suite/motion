@@ -23,6 +23,8 @@ public:
 
     void zoomer(double facteur);
     void toutVoir();
+    void setSeulementAnimees(bool oui);
+    bool seulementAnimees() const { return m_seulementAnimees; }
 
 signals:
     void proprieteChoisie(const QString &idCalque, const QString &idProp);
@@ -47,6 +49,7 @@ private:
         int niveau = 0;
     };
     void construire();
+    void commencerGlisserCles(bool etirer);
     int hauteurLigne() const;
     int largeurNoms() const;
     int hauteurRegle() const;
@@ -60,10 +63,12 @@ private:
     double m_pxSeconde = 80;      // zoom du temps
     double m_debutVue = 0;        // temps au bord gauche
 
-    enum class Geste { Aucun, Temps, Barre, BordDebut, BordFin, Cles, Ordre, Rectangle } m_geste = Geste::Aucun;
+    enum class Geste { Aucun, Temps, Barre, BordDebut, BordFin, Cles, Ordre, Rectangle, Etirer } m_geste = Geste::Aucun;
     QPointF m_depart;
     QString m_calqueGeste;
     double m_ecart = 0;
     int m_ordreCible = -1;
     QRectF m_rectangle;
+    bool m_seulementAnimees = false;
+    double m_pivot = 0, m_etendue = 0, m_etendueDepart = 0;   // Alt + glisser des clés : étirer
 };
