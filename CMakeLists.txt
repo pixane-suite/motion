@@ -36,6 +36,7 @@ set(PIXANE_COEUR
     src/modeles.cpp src/modeles.h
     src/cles.cpp src/cles.h
     src/ligne_commande.cpp src/ligne_commande.h
+    src/lumieres.cpp src/lumieres.h
     src/journal_bord.cpp src/journal_bord.h
 )
 add_library(pixane_motion_coeur STATIC ${PIXANE_COEUR})

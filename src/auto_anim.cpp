@@ -21,7 +21,7 @@ int animerAutomatiquement(const Projet &p, Composition &c, const QStringList &id
         const Calque &k = c.calques[i];
         if (!ids.isEmpty() ? !ids.contains(k.id) : !k.visible)
             continue;
-        if (k.genre == Genre::Son || k.genre == Genre::Nul || k.genre == Genre::Camera || k.genre == Genre::Ajustement)
+        if (k.genre == Genre::Son || k.genre == Genre::Nul || k.genre == Genre::Camera || k.genre == Genre::Lumiere || k.genre == Genre::Ajustement)
             continue;
         const QRectF b = Rendu::matrice(c, k, t0).mapRect(rendu.contenu(p, k, t0)).intersected(QRectF(0, 0, c.largeur, c.hauteur));
         if (b.isEmpty())

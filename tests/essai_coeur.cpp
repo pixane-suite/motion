@@ -1802,6 +1802,112 @@ int main(int argc, char **argv)
         }
     }
 
+    // ---- lumières 3D et ombres
+    {
+        Projet pl;
+        Composition c;
+        c.id = QStringLiteral("lum");
+        c.largeur = 640;
+        c.hauteur = 360;
+        c.duree = 2;
+        c.fond = Qt::black;
+        Calque fond = nouveauCalque(Genre::Couleur, c);
+        fond.couleur = Qt::white;
+        fond.largeur = 640;
+        fond.hauteur = 360;
+        fond.trois_d = true;
+        fond.recoit_ombres = true;
+        Calque carre = nouveauCalque(Genre::Forme, c);
+        carre.couleur = QColor(255, 255, 255);
+        carre.taille_forme.valeur = {60, 60};
+        carre.position.valeur = {320, 180};
+        carre.position_z.valeur = {-150};
+        carre.trois_d = true;
+        carre.projette_ombres = true;
+        Calque lum = nouveauCalque(Genre::Lumiere, c);
+        lum.lumiere = GenreLumiere::Projecteur;
+        lum.couleur = Qt::white;
+        lum.position.valeur = {250, 110};
+        lum.position_z.valeur = {-400};
+        lum.cible.valeur = {320, 180, 0};
+        lum.cone.valeur = {60};
+        lum.cone_doux.valeur = {30};
+        lum.ombre_douceur.valeur = {2};
+        lum.ombre_obscurite.valeur = {80};
+        c.calques = {lum, carre, fond};
+        pl.compositions = {c};
+        pl.active = c.id;
+        Rendu rl;
+        auto lum1 = [](const QImage &im, int x, int y) { return qGray(im.pixel(x, y)); };
+        QImage im = rl.image(pl, c, 0.5, 1);
+        // le centre de l'ombre sur le fond : la droite lumière → carré prolongée jusqu'à Z = 0
+        const double k = (0 - -400.0) / (-150.0 - -400.0);
+        const int ox = int(250 + (320 - 250) * k), oy = int(110 + (180 - 110) * k);
+        const int eclaire = lum1(im, 2 * 320 - ox, 2 * 180 - oy), ombre = lum1(im, ox, oy), coin = lum1(im, 5, 355);
+        std::printf("      (projecteur : éclairé %d, ombre en %d,%d : %d, coin hors du cône %d)\n", eclaire, ox, oy, ombre, coin);
+        verifier(eclaire > 150 && coin < 20, "lumières : le projecteur éclaire son cône, pas les coins");
+        verifier(ombre < eclaire * 0.45, "lumières : le carré fait une ombre au bon endroit sur le fond");
+        if (const QString dos = qEnvironmentVariable("PIXANE_ESSAI_LUMIERES"); !dos.isEmpty()) {
+            im.save(QDir(dos).filePath(QStringLiteral("projecteur.png")));
+            Projet pf = pl;                  // projet pour regarder la fenêtre (calques « carre » et « lumiere »)
+            pf.compositions[0].calques[0].id = QStringLiteral("lumiere");
+            pf.compositions[0].calques[1].id = QStringLiteral("carre");
+            QFile f(QDir(dos).filePath(QStringLiteral("lumiere.pixmot")));
+            if (f.open(QIODevice::WriteOnly))
+                f.write(QJsonDocument(pf.versJson()).toJson());
+        }
+        // sans ombre (le carré ne projette plus) : le même point est éclairé
+        pl.compositions[0].calques[1].projette_ombres = false;
+        QImage sans = rl.image(pl, pl.compositions[0], 0.5, 1);
+        verifier(lum1(sans, ox, oy) > eclaire * 0.8, "lumières : sans « projette une ombre », pas d'ombre");
+        // ambiante à 50 % seule : tout le fond à moitié
+        Composition &c2 = pl.compositions[0];
+        c2.calques[0].lumiere = GenreLumiere::Ambiante;
+        c2.calques[0].intensite.valeur = {50};
+        im = rl.image(pl, c2, 0.5, 1);
+        verifier(std::abs(lum1(im, 30, 30) - 128) <= 3 && std::abs(lum1(im, 600, 330) - 128) <= 3, "lumières : ambiante à 50 % = fond à moitié");
+        // parallèle de face puis fond tourné de 60° : luminosité × cos 60° (loi de Lambert)
+        c2.calques[0].lumiere = GenreLumiere::Parallele;
+        c2.calques[0].intensite.valeur = {100};
+        c2.calques[0].position.valeur = {320, 180};
+        c2.calques[0].position_z.valeur = {-1000};
+        c2.calques[0].ombres = false;
+        c2.calques.removeAt(1);
+        im = rl.image(pl, c2, 0.5, 1);
+        const int face = lum1(im, 320, 180);
+        c2.calques[1].rotation_y.valeur = {60};
+        im = rl.image(pl, c2, 0.5, 1);
+        const int penche = lum1(im, 320, 180);
+        std::printf("      (parallèle : de face %d, tourné de 60° %d)\n", face, penche);
+        verifier(face >= 250 && std::abs(penche - 128) <= 8, "lumières : parallèle, éclairage selon l'angle (Lambert)");
+        // reflets : un fond brillant devient plus clair là où la lumière se reflète vers la caméra
+        c2.calques[1].rotation_y.valeur = {0};
+        c2.calques[1].couleur = QColor(80, 80, 80);
+        c2.calques[1].brillance.valeur = {100};
+        im = rl.image(pl, c2, 0.5, 1);
+        verifier(lum1(im, 320, 180) > 80 + 60, "lumières : brillance (reflet)");
+        // enregistré et relu
+        Calque lj = nouveauCalque(Genre::Lumiere, c);
+        lj.lumiere = GenreLumiere::Ponctuelle;
+        lj.intensite.valeur = {140};
+        lj.portee.valeur = {900};
+        lj.ombres = false;
+        lj.couleur = QColor(40, 120, 250);
+        Composition cj = c;
+        cj.calques = {lj, fond};
+        cj.calques[1].projette_ombres = true;
+        cj.calques[1].brillance.valeur = {35};
+        Projet pj;
+        pj.compositions = {cj};
+        pj.active = cj.id;
+        const Projet relu = Projet::depuisJson(pj.versJson());
+        const Calque &a0 = relu.compositions[0].calques[0], &a1 = relu.compositions[0].calques[1];
+        verifier(a0.genre == Genre::Lumiere && a0.lumiere == GenreLumiere::Ponctuelle && a0.intensite.valeur.value(0) == 140 &&
+                     a0.portee.valeur.value(0) == 900 && !a0.ombres && a0.position_z.valeur.value(0) == lj.position_z.valeur.value(0) &&
+                     a1.projette_ombres && a1.brillance.valeur.value(0) == 35 && a0.couleur == QColor(40, 120, 250),
+                 "lumières : enregistrées et relues");
+    }
+
     // ---- rendu en ligne de commande
     {
         verifier(formatDepuisExtension(QStringLiteral("a.mp4")) == QLatin1String("mp4_h264") &&

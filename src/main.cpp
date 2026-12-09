@@ -115,7 +115,7 @@ int main(int argc, char *argv[])
     if (const QString capture = qEnvironmentVariable("PIXANE_CAPTURE"); !capture.isEmpty()) {
         // PIXANE_IMPORTER=<fichier> : importé (calque choisi) ; PIXANE_LIRE=1 : lecture (avec le son) pendant 1 s
         QTimer::singleShot(600, fenetre.get(), [f = fenetre.get()] {
-            f->document()->choisir(QStringLiteral("carre"));
+            f->document()->choisir(qEnvironmentVariable("PIXANE_CHOISIR", QStringLiteral("carre")));   // PIXANE_CHOISIR : un autre calque
             f->document()->allerA(qEnvironmentVariable("PIXANE_TEMPS", QStringLiteral("1")).toDouble()); // PIXANE_TEMPS : autre moment
             if (qEnvironmentVariableIntValue("PIXANE_CAMERA") > 0) {    // PIXANE_CAMERA=1 : « carre » en 3D, caméra choisie
                 f->document()->modifier(QStringLiteral("3D"), [](motion::Projet &p) {

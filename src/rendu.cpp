@@ -448,14 +448,14 @@ QMatrix4x4 monde3D(const Composition &c, const Calque &k, double t, int garde = 
 {
     QMatrix4x4 m;
     const auto a = k.ancrage.a(t), p = k.position.a(t), s = k.echelle.a(t);
-    const bool td = k.trois_d || k.genre == Genre::Camera;
+    const bool td = k.trois_d || k.genre == Genre::Camera || k.genre == Genre::Lumiere;
     m.translate(float(p.value(0)), float(p.value(1)), td ? float(k.position_z.a1(t)) : 0.f);
     m.rotate(float(rotationZ(k, t)), 0, 0, 1);
     if (td) {
         m.rotate(float(k.rotation_y.a1(t)), 0, 1, 0);
         m.rotate(float(k.rotation_x.a1(t)), 1, 0, 0);
     }
-    if (k.genre != Genre::Camera) {
+    if (k.genre != Genre::Camera && k.genre != Genre::Lumiere) {
         m.scale(float(s.value(0) / 100), float(s.value(1) / 100), 1.f);
         m.translate(-float(a.value(0)), -float(a.value(1)), 0.f);
     }
@@ -480,12 +480,92 @@ QMatrix4x4 vueCamera(const Composition &c, double t, double *zoom)
 
 } // namespace
 
+// lumières, position de la caméra et calques qui font de l'ombre, pour cet instant
+Scene3D Rendu::scene3D(const Projet &p, const Composition &c, double t)
+{
+    Scene3D s;
+    for (const Calque &k : c.calques) {
+        if (k.genre != Genre::Lumiere || !k.visible || !k.actifA(t))
+            continue;
+        LumiereScene l;
+        l.genre = int(k.lumiere);
+        l.position = monde3D(c, k, t).map(QVector3D(0, 0, 0));
+        const auto ci = k.cible.a(t);
+        const QVector3D cible(float(ci.value(0)), float(ci.value(1)), float(ci.value(2)));
+        l.direction = (cible - l.position).length() > 1e-3 ? (cible - l.position).normalized() : QVector3D(0, 0, 1);
+        const double in = std::max(0.0, k.intensite.a1(t)) / 100;
+        l.couleur = QVector3D(float(k.couleur.redF() * in), float(k.couleur.greenF() * in), float(k.couleur.blueF() * in));
+        const double demi = std::clamp(k.cone.a1(t), 1.0, 179.0) / 2 * M_PI / 180;
+        const double doux = std::clamp(k.cone_doux.a1(t), 0.0, 100.0) / 100;
+        l.cosExterieur = std::cos(demi);
+        l.cosInterieur = std::cos(demi * (1 - doux));
+        l.portee = std::max(0.0, k.portee.a1(t));
+        l.ombres = k.ombres && k.lumiere != GenreLumiere::Ambiante;
+        l.obscurite = std::clamp(k.ombre_obscurite.a1(t) / 100, 0.0, 1.0);
+        s.lumieres.append(l);
+    }
+    if (s.lumieres.isEmpty())
+        return s;
+    double zoom = 1;
+    s.camera = vueCamera(c, t, &zoom).inverted().map(QVector3D(0, 0, 0));
+    double douceur = 0;
+    for (const Calque &k : c.calques)
+        if (k.genre == Genre::Lumiere && k.visible && k.actifA(t) && k.ombres)
+            douceur = std::max(douceur, k.ombre_douceur.a1(t));
+    for (const Calque &k : c.calques) {
+        if (!k.trois_d || !k.projette_ombres || !k.visible || !k.actifA(t) || k.genre == Genre::Camera ||
+            k.genre == Genre::Lumiere || k.genre == Genre::Son || k.genre == Genre::Nul)
+            continue;
+        ProjecteurOmbre o;
+        o.id = k.id;
+        const QMatrix4x4 m = monde3D(c, k, t);
+        o.origine = m.map(QVector3D(0, 0, 0));
+        o.ex = m.map(QVector3D(1, 0, 0)) - o.origine;
+        o.ey = m.map(QVector3D(0, 1, 0)) - o.origine;
+        o.rect = contenu(p, k, t);
+        if (o.rect.isEmpty())
+            continue;
+        o.echelle = std::min(1.0, 640.0 / std::max(o.rect.width(), o.rect.height()));
+        // marge pour l'ombre adoucie
+        const double marge = douceur * 2;
+        o.rect.adjust(-marge, -marge, marge, marge);
+        o.alpha = vide(QSize(std::max(1, int(std::ceil(o.rect.width() * o.echelle))), std::max(1, int(std::ceil(o.rect.height() * o.echelle)))));
+        {
+            QPainter q(&o.alpha);
+            q.setRenderHint(QPainter::Antialiasing);
+            q.setRenderHint(QPainter::SmoothPixmapTransform);
+            q.scale(o.echelle, o.echelle);
+            q.translate(-o.rect.x(), -o.rect.y());
+            dessinerContenu(q, p, k, t, o.echelle, 1);
+        }
+        if (douceur * o.echelle > 0.3)
+            flouter(o.alpha, douceur * o.echelle, douceur * o.echelle);
+        s.ombres.append(o);
+    }
+    return s;
+}
+
 const Calque *cameraActive(const Composition &c, double t)
 {
     for (const Calque &k : c.calques)
         if (k.genre == Genre::Camera && k.visible && k.actifA(t))
             return &k;
     return nullptr;
+}
+
+bool projeter3D(const Composition &c, const QVector3D &monde, double t, QPointF *ecran)
+{
+    double zoom = 1;
+    const QVector3D w = vueCamera(c, t, &zoom).map(monde);
+    if (w.z() < 1)
+        return false;
+    *ecran = QPointF(c.largeur / 2.0 + zoom * w.x() / w.z(), c.hauteur / 2.0 + zoom * w.y() / w.z());
+    return true;
+}
+
+QVector3D positionMonde(const Composition &c, const Calque &k, double t)
+{
+    return monde3D(c, k, t).map(QVector3D(0, 0, 0));
 }
 
 double profondeur3D(const Composition &c, const Calque &k, double t)
@@ -1005,10 +1085,11 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
             ordre << g.second;
     }
     const Calque *camera = cameraActive(c, t);
+    const Scene3D scene = scene3D(p, c, t);
     for (const int i : ordre) {
         const Calque &k = c.calques[i];
         if (estCache[i] || !k.visible || (solo && !k.solo) || !k.actifA(t) || k.genre == Genre::Son ||
-            k.genre == Genre::Nul || k.genre == Genre::Camera)
+            k.genre == Genre::Nul || k.genre == Genre::Camera || k.genre == Genre::Lumiere)
             continue;
         const double op = std::clamp(k.opacite.a1(t) / 100, 0.0, 1.0);
         if (op <= 0)
@@ -1036,6 +1117,9 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
         } else {
             img = calque(p, c, k, t, echelle, profondeur);
         }
+        if (k.trois_d && k.recoit_lumiere && scene.active())    // lumières 3D : éclairage, reflets, ombres portées
+            eclairer(img, scene, monde3D(c, k, t), matrice(c, k, t) * QTransform::fromScale(echelle, echelle), k.id,
+                     k.recoit_ombres, std::clamp(k.brillance.a1(t), 0.0, 400.0) / 100);
         if (k.trois_d && camera && camera->profondeur_champ) {   // profondeur de champ : flou selon la distance
             const double net = std::max(1.0, camera->mise_au_point.a1(t));
             const double rf = camera->ouverture.a1(t) * std::abs(profondeur3D(c, k, t) - net) / net * echelle;

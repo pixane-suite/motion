@@ -639,6 +639,19 @@ QVector<Propriete *> Calque::proprietes()
     QVector<Propriete *> l = {&ancrage, &position, &echelle, &rotation, &opacite};
     if (trois_d || genre == Genre::Camera)
         l << &position_z << &rotation_x << &rotation_y;
+    if (genre == Genre::Lumiere) {
+        l << &position_z << &intensite;
+        if (lumiere != GenreLumiere::Ambiante)
+            l << &cible;
+        if (lumiere == GenreLumiere::Projecteur)
+            l << &cone << &cone_doux;
+        if (lumiere == GenreLumiere::Ponctuelle || lumiere == GenreLumiere::Projecteur)
+            l << &portee;
+        if (ombres && lumiere != GenreLumiere::Ambiante)
+            l << &ombre_obscurite << &ombre_douceur;
+    }
+    if (trois_d && genre != Genre::Camera && genre != Genre::Lumiere)
+        l << &brillance;
     if (genre == Genre::Camera) {
         l << &zoom;
         if (profondeur_champ)
@@ -903,6 +916,7 @@ QString nomGenre(Genre g)
     case Genre::Ajustement: return tr("Calque d'effets");
     case Genre::Composition: return tr("Composition");
     case Genre::Camera: return tr("Caméra");
+    case Genre::Lumiere: return tr("Lumière");
     case Genre::Dessin: return tr("Dessin");
     }
     return {};
@@ -917,6 +931,9 @@ QString nomPropriete(const QString &id)
         {"creux", N_("Creux de l'étoile")}, {"epaisseur", N_("Épaisseur du contour")}, {"debut_trace", N_("Début du tracé")},
         {"decalage_trace", N_("Décalage du tracé")},
         {"position_z", N_("Profondeur (Z)")}, {"rotation_x", N_("Rotation X")}, {"rotation_y", N_("Rotation Y")},
+        {"intensite", N_("Intensité")}, {"cible", N_("Point visé")}, {"cone", N_("Angle du cône")},
+        {"cone_doux", N_("Bord du cône adouci")}, {"portee", N_("Portée")}, {"ombre_obscurite", N_("Obscurité de l'ombre")},
+        {"ombre_douceur", N_("Douceur de l'ombre")}, {"brillance", N_("Brillance (reflets)")},
         {"zoom", N_("Zoom de la caméra")}, {"mise_au_point", N_("Distance nette")}, {"ouverture", N_("Flou hors de la distance nette")}, {"angle_degrade", N_("Angle du dégradé")},
         {"epaisseur_ext", N_("Épaisseur du 2e contour")},
         {"fin_trace", N_("Fin du tracé")}, {"volume", N_("Volume")}, {"temps", N_("Temps de la source")},
@@ -1132,6 +1149,14 @@ Calque nouveauCalque(Genre g, const Composition &c)
         k.couleur = QColor(232, 54, 111);
         k.epaisseur_pinceau = std::max(2.0, std::round(c.hauteur / 135.0));
         break;
+    case Genre::Lumiere:
+        // au-dessus à gauche, devant, tournée vers le centre
+        k.couleur = QColor(255, 248, 236);
+        k.position.valeur = {c.largeur * 0.3, c.hauteur * 0.15};
+        k.position_z.valeur = {-c.largeur * 0.45};
+        k.cible.valeur = {c.largeur / 2.0, c.hauteur / 2.0, 0};
+        k.portee.valeur = {0};
+        break;
     case Genre::Camera: {
         // comme un objectif de 50 mm : un calque à la profondeur 0 garde sa taille
         const double z = c.largeur * 1.38889;
@@ -1307,7 +1332,8 @@ void prop(Propriete &p, const QJsonValue &j)
 }
 
 const QStringList GENRES = {"couleur", "image", "video", "son", "texte", "forme", "nul", "ajustement", "composition",
-                            "camera", "dessin"};
+                            "camera", "dessin", "lumiere"};
+const QStringList LUMIERES = {"ponctuelle", "projecteur", "parallele", "ambiante"};
 const QStringList FUSIONS = {"normal", "produit", "ecran", "incrustation", "addition", "difference", "eclaircir",
                              "assombrir", "lumiere"};
 const QStringList CACHES = {"aucun", "alpha", "alpha_inverse", "luminance", "luminance_inverse"};
@@ -1345,7 +1371,17 @@ QJsonObject calqueJson(const Calque &k)
     for (const Propriete *p : {&k.ancrage, &k.position, &k.echelle, &k.rotation, &k.opacite})
         t[p->id] = prop(*p);
     o["transformation"] = t;
-    if (k.trois_d || k.genre == Genre::Camera) {
+    if (k.genre == Genre::Lumiere) {
+        QJsonObject x{{"genre", LUMIERES[int(k.lumiere)]}, {"ombres", k.ombres}};
+        for (const Propriete *p : {&k.intensite, &k.cible, &k.cone, &k.cone_doux, &k.portee, &k.ombre_obscurite, &k.ombre_douceur})
+            x[p->id] = prop(*p);
+        o["lumiere"] = x;
+        o["couleur"] = couleur(k.couleur);
+    }
+    if (k.trois_d && (!k.recoit_lumiere || k.projette_ombres || !k.recoit_ombres || k.brillance.animee() || k.brillance.valeur.value(0) != 0))
+        o["materiau"] = QJsonObject{{"recoit_lumiere", k.recoit_lumiere}, {"projette_ombres", k.projette_ombres},
+                                    {"recoit_ombres", k.recoit_ombres}, {"brillance", prop(k.brillance)}};
+    if (k.trois_d || k.genre == Genre::Camera || k.genre == Genre::Lumiere) {
         QJsonObject x{{"actif", k.trois_d}};
         for (const Propriete *p : {&k.position_z, &k.rotation_x, &k.rotation_y})
             x[p->id] = prop(*p);
@@ -1502,6 +1538,22 @@ Calque calqueDepuis(const QJsonObject &o)
             if (x.contains(p->id))
                 prop(*p, x[p->id]);
         k.profondeur_champ = x["profondeur_champ"].toBool();
+    }
+    if (o.contains("lumiere")) {
+        const QJsonObject x = o["lumiere"].toObject();
+        k.lumiere = GenreLumiere(std::max(0, int(LUMIERES.indexOf(x["genre"].toString()))));
+        k.ombres = x["ombres"].toBool(true);
+        for (Propriete *p : {&k.intensite, &k.cible, &k.cone, &k.cone_doux, &k.portee, &k.ombre_obscurite, &k.ombre_douceur})
+            if (x.contains(p->id))
+                prop(*p, x[p->id]);
+    }
+    if (o.contains("materiau")) {
+        const QJsonObject x = o["materiau"].toObject();
+        k.recoit_lumiere = x["recoit_lumiere"].toBool(true);
+        k.projette_ombres = x["projette_ombres"].toBool();
+        k.recoit_ombres = x["recoit_ombres"].toBool(true);
+        if (x.contains("brillance"))
+            prop(k.brillance, x["brillance"]);
     }
     if (o.contains("copies")) {
         const QJsonObject x = o["copies"].toObject();

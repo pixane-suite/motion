@@ -159,6 +159,36 @@ void Visionneuse::paintEvent(QPaintEvent *)
     p.setRenderHint(QPainter::Antialiasing);
     const QColor accent(coul.accent);
     const double t = m_doc->temps();
+    // lumières 3D : un soleil à leur place, un trait pointillé vers le point visé
+    for (const Calque &kl : c->calques) {
+        if (kl.genre != Genre::Lumiere || !kl.visible || !kl.actifA(t))
+            continue;
+        QPointF q;
+        if (!projeter3D(*c, positionMonde(*c, kl, t), t, &q))
+            continue;
+        const QPointF e = v.map(q);
+        const bool choisie = m_doc->choisis().contains(kl.id);
+        const QColor col = choisie ? accent : QColor(255, 236, 160);
+        if (kl.lumiere != GenreLumiere::Ambiante) {
+            const auto ci = kl.cible.a(t);
+            QPointF qc;
+            if (projeter3D(*c, QVector3D(float(ci.value(0)), float(ci.value(1)), float(ci.value(2))), t, &qc)) {
+                p.setPen(QPen(col, 1.2, Qt::DashLine));
+                p.drawLine(e, v.map(qc));
+                p.drawEllipse(v.map(qc), 4, 4);
+            }
+        }
+        p.setPen(QPen(QColor(0, 0, 0, 160), 4));
+        p.drawEllipse(e, 7, 7);
+        p.setPen(QPen(col, 2));
+        p.setBrush(kl.couleur);
+        p.drawEllipse(e, 7, 7);
+        p.setBrush(Qt::NoBrush);
+        for (int i = 0; i < 8; ++i) {
+            const double a = i * M_PI / 4;
+            p.drawLine(e + QPointF(std::cos(a), std::sin(a)) * 10, e + QPointF(std::cos(a), std::sin(a)) * 15);
+        }
+    }
     // marionnette : les épingles du calque choisi
     if (const Calque *ke = m_doc->calqueChoisi(); ke && !ke->epingles.isEmpty()) {
         const QTransform m = Rendu::matrice(*c, *ke, t) * v;
@@ -495,7 +525,7 @@ void Visionneuse::mousePressEvent(QMouseEvent *e)
         const bool attacher = e->modifiers() & Qt::ShiftModifier;
         const Composition *c = m_doc->comp();
         const Calque *k = m_doc->calqueChoisi();
-        if (c && k && k->genre != Genre::Nul && k->genre != Genre::Son && k->genre != Genre::Camera) {
+        if (c && k && k->genre != Genre::Nul && k->genre != Genre::Son && k->genre != Genre::Camera && k->genre != Genre::Lumiere) {
             m_epingle = epingleSous(e->position());
             if (m_epingle < 0) {             // nouvelle épingle là où on clique
                 const double t = m_doc->temps();

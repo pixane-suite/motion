@@ -106,6 +106,9 @@ QString PanneauProprietes::signature() const
     s += QStringLiteral("|d%1%2").arg(k->copies.actif).arg(int(k->copies.disposition));
     s += QStringLiteral("|f%1%2%3").arg(k->degrade_remplir).arg(k->degrade_contour).arg(k->contour_ext);
     s += QStringLiteral("|3%1%2%3").arg(k->trois_d).arg(k->profondeur_champ).arg(k->police_variable);
+    s += QStringLiteral("|l%1%2%3%4%5").arg(int(k->lumiere)).arg(k->ombres).arg(k->recoit_lumiere).arg(k->projette_ombres).arg(k->recoit_ombres);
+    if (k->genre == Genre::Lumiere)
+        s += k->couleur.name();
     s += QStringLiteral("|d%1|%2").arg(k->colonnes.join('|')).arg(k->donnees.size());
     for (const Epingle &e : k->epingles)
         s += QLatin1Char('|') + e.position.id + QLatin1Char('>') + e.parent;
@@ -431,7 +434,7 @@ void PanneauProprietes::reconstruire()
         connect(fusion, &QComboBox::currentIndexChanged, this, [d, id](int i) {
             surCalque(d, tr("Mode de fusion"), id, [&](Calque &k) { k.fusion = Fusion(i); });
         });
-        if (k.genre != Genre::Camera)
+        if (k.genre != Genre::Camera && k.genre != Genre::Lumiere)
             f->addRow(tr("Fusion"), fusion);
         else
             fusion->deleteLater();
@@ -443,7 +446,7 @@ void PanneauProprietes::reconstruire()
         connect(cache, &QComboBox::currentIndexChanged, this, [d, id](int i) {
             surCalque(d, tr("Cache"), id, [&](Calque &k) { k.cache = Cache(i); });
         });
-        if (k.genre != Genre::Camera)
+        if (k.genre != Genre::Camera && k.genre != Genre::Lumiere)
             f->addRow(tr("Cache"), cache);
         else
             cache->deleteLater();
@@ -452,7 +455,7 @@ void PanneauProprietes::reconstruire()
         connect(flou, &QCheckBox::toggled, this, [d, id](bool v) {
             surCalque(d, tr("Flou de mouvement"), id, [&](Calque &k) { k.flou_mouvement = v; });
         });
-        if (k.genre != Genre::Camera)
+        if (k.genre != Genre::Camera && k.genre != Genre::Lumiere)
             f->addRow(QString(), flou);
         else
             flou->deleteLater();
@@ -775,7 +778,8 @@ void PanneauProprietes::reconstruire()
     // ---- transformation
     if (k.genre != Genre::Son && k.genre != Genre::Ajustement) {
         groupe(tr("Transformation"), &f);
-        const bool cam = k.genre == Genre::Camera;
+        const bool cam = k.genre == Genre::Camera || k.genre == Genre::Lumiere;
+        const bool lum = k.genre == Genre::Lumiere;
         if (!cam)
             f->addRow(nomPropriete("ancrage"), ligneValeur(id, "ancrage", {}, 2, -100000, 100000, 1, {}));
         f->addRow(nomPropriete("position"), ligneValeur(id, "position", {}, 2, -100000, 100000, 1, {}));
@@ -783,11 +787,12 @@ void PanneauProprietes::reconstruire()
             f->addRow(nomPropriete("position_z"), ligneValeur(id, "position_z", {}, 1, -1000000, 1000000, 1, {}));
         if (!cam)
             f->addRow(nomPropriete("echelle"), ligneValeur(id, "echelle", {}, 2, -100000, 100000, 1, QStringLiteral(" %")));
-        if (k.trois_d || cam) {
+        if ((k.trois_d || cam) && !lum) {
             f->addRow(nomPropriete("rotation_x"), ligneValeur(id, "rotation_x", {}, 1, -100000, 100000, 1, QStringLiteral("°")));
             f->addRow(nomPropriete("rotation_y"), ligneValeur(id, "rotation_y", {}, 1, -100000, 100000, 1, QStringLiteral("°")));
         }
-        f->addRow(nomPropriete("rotation"), ligneValeur(id, "rotation", {}, 1, -100000, 100000, 1, QStringLiteral("°")));
+        if (!lum)
+            f->addRow(nomPropriete("rotation"), ligneValeur(id, "rotation", {}, 1, -100000, 100000, 1, QStringLiteral("°")));
         if (!cam && k.genre != Genre::Nul) {
             auto *td = new QCheckBox(tr("Calque 3D"));
             td->setChecked(k.trois_d);
@@ -798,6 +803,63 @@ void PanneauProprietes::reconstruire()
             });
             f->addRow(td);
         }
+    }
+    if (k.genre == Genre::Lumiere) {
+        groupe(tr("Lumière"), &f);
+        auto *genre = new QComboBox;
+        genre->addItems({tr("Ponctuelle (ampoule)"), tr("Projecteur (cône)"), tr("Parallèle (soleil)"), tr("Ambiante (partout)")});
+        genre->setCurrentIndex(int(k.lumiere));
+        connect(genre, &QComboBox::currentIndexChanged, this, [d, id](int i) {
+            surCalque(d, tr("Genre de lumière"), id, [&](Calque &x) { x.lumiere = GenreLumiere(i); });
+        });
+        f->addRow(tr("Genre"), genre);
+        auto *coul = boutonCouleur(k.couleur);
+        connect(coul, &QPushButton::clicked, this, [this, d, id, c = k.couleur] {
+            const QColor n = QColorDialog::getColor(c, this, tr("Couleur de la lumière"));
+            if (n.isValid())
+                surCalque(d, tr("Couleur de la lumière"), id, [&](Calque &x) { x.couleur = n; });
+        });
+        f->addRow(tr("Couleur"), coul);
+        f->addRow(nomPropriete("intensite"), ligneValeur(id, "intensite", {}, 1, 0, 10000, 5, QStringLiteral(" %")));
+        if (k.lumiere != GenreLumiere::Ambiante)
+            f->addRow(nomPropriete("cible"), ligneValeur(id, "cible", {}, 3, -1000000, 1000000, 1, {}));
+        if (k.lumiere == GenreLumiere::Projecteur) {
+            f->addRow(nomPropriete("cone"), ligneValeur(id, "cone", {}, 1, 1, 179, 1, QStringLiteral("°")));
+            f->addRow(nomPropriete("cone_doux"), ligneValeur(id, "cone_doux", {}, 1, 0, 100, 1, QStringLiteral(" %")));
+        }
+        if (k.lumiere == GenreLumiere::Ponctuelle || k.lumiere == GenreLumiere::Projecteur) {
+            auto *po = ligneValeur(id, "portee", {}, 1, 0, 1000000, 10, QStringLiteral(" px"));
+            po->setToolTip(tr("Distance où la lumière s'éteint (0 : elle éclaire à toute distance)"));
+            f->addRow(nomPropriete("portee"), po);
+        }
+        if (k.lumiere != GenreLumiere::Ambiante) {
+            auto *om = new QCheckBox(tr("Fait des ombres"));
+            om->setChecked(k.ombres);
+            om->setToolTip(tr("Les calques 3D réglés sur « Projette une ombre » font de l'ombre aux autres"));
+            connect(om, &QCheckBox::toggled, this, [d, id](bool v) { surCalque(d, tr("Ombres"), id, [&](Calque &x) { x.ombres = v; }); });
+            f->addRow(om);
+            if (k.ombres) {
+                f->addRow(nomPropriete("ombre_obscurite"), ligneValeur(id, "ombre_obscurite", {}, 1, 0, 100, 1, QStringLiteral(" %")));
+                f->addRow(nomPropriete("ombre_douceur"), ligneValeur(id, "ombre_douceur", {}, 1, 0, 500, 1, QStringLiteral(" px")));
+            }
+        }
+    }
+    if (k.trois_d && k.genre != Genre::Camera && k.genre != Genre::Lumiere &&
+        std::any_of(d->comp()->calques.begin(), d->comp()->calques.end(), [](const Calque &x) { return x.genre == Genre::Lumiere; })) {
+        groupe(tr("Matériau (lumières 3D)"), &f);
+        auto *rl = new QCheckBox(tr("Reçoit la lumière"));
+        rl->setChecked(k.recoit_lumiere);
+        connect(rl, &QCheckBox::toggled, this, [d, id](bool v) { surCalque(d, tr("Reçoit la lumière"), id, [&](Calque &x) { x.recoit_lumiere = v; }); });
+        f->addRow(rl);
+        auto *po = new QCheckBox(tr("Projette une ombre"));
+        po->setChecked(k.projette_ombres);
+        connect(po, &QCheckBox::toggled, this, [d, id](bool v) { surCalque(d, tr("Projette une ombre"), id, [&](Calque &x) { x.projette_ombres = v; }); });
+        f->addRow(po);
+        auto *ro = new QCheckBox(tr("Reçoit les ombres"));
+        ro->setChecked(k.recoit_ombres);
+        connect(ro, &QCheckBox::toggled, this, [d, id](bool v) { surCalque(d, tr("Reçoit les ombres"), id, [&](Calque &x) { x.recoit_ombres = v; }); });
+        f->addRow(ro);
+        f->addRow(nomPropriete("brillance"), ligneValeur(id, "brillance", {}, 1, 0, 400, 5, QStringLiteral(" %")));
     }
     if (k.genre == Genre::Camera) {
         groupe(tr("Caméra"), &f);
@@ -814,7 +876,7 @@ void PanneauProprietes::reconstruire()
             f->addRow(nomPropriete("ouverture"), ligneValeur(id, "ouverture", {}, 1, 0, 1000, 0.5, QStringLiteral(" px")));
         }
     }
-    if (k.genre != Genre::Son && k.genre != Genre::Camera) {
+    if (k.genre != Genre::Son && k.genre != Genre::Camera && k.genre != Genre::Lumiere) {
         if (!f || k.genre == Genre::Ajustement)
             groupe(tr("Calque"), &f);
         f->addRow(nomPropriete("opacite"), ligneValeur(id, "opacite", {}, 1, 0, 100, 1, QStringLiteral(" %")));
@@ -1244,7 +1306,7 @@ void PanneauProprietes::reconstruire()
         }
 
     // ---- duplicateur
-    if (k.genre != Genre::Son && k.genre != Genre::Nul && k.genre != Genre::Ajustement && k.genre != Genre::Camera) {
+    if (k.genre != Genre::Son && k.genre != Genre::Nul && k.genre != Genre::Ajustement && k.genre != Genre::Camera && k.genre != Genre::Lumiere) {
         groupe(tr("Copies (duplicateur)"), &f);
         auto *actif = new QCheckBox(tr("Dupliquer le calque"));
         actif->setChecked(k.copies.actif);

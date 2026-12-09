@@ -3,6 +3,7 @@
 #pragma once
 
 #include "media.h"
+#include "lumieres.h"
 #include "projet.h"
 
 #include <QHash>
@@ -44,6 +45,9 @@ private:
     void dessinerTexteAnime(QPainter &pt, const Calque &k, double t);
     void dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, double t, double echelle, int profondeur);
     QImage source(const QString &fichier);
+public:
+    Scene3D scene3D(const Projet &p, const Composition &c, double t);
+private:
 
     QMutex m_verrou;
     QHash<QString, QImage> m_images;
@@ -72,5 +76,9 @@ QFont policeTexte(const Calque &k, double t, double graisseEnPlus = 0);
 const Calque *cameraActive(const Composition &c, double t);
 // Distance d'un calque 3D à la caméra (pixels, le long de son axe) ; trier et flouter
 double profondeur3D(const Composition &c, const Calque &k, double t);
+// Point de l'espace vu par la caméra (coordonnées de la composition) ; faux s'il est derrière elle
+bool projeter3D(const Composition &c, const QVector3D &monde, double t, QPointF *ecran);
+// Place d'un calque (lumière, caméra…) dans l'espace
+QVector3D positionMonde(const Composition &c, const Calque &k, double t);
 
 } // namespace motion

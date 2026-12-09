@@ -101,7 +101,8 @@ double courbe(double x, QPointF p1, QPointF p2);
 QPointF pointTrajet(QPointF a, QPointF ta, QPointF tb, QPointF b, double s);
 
 // ------------------------------------------------------------------ calques
-enum class Genre { Couleur, Image, Video, Son, Texte, Forme, Nul, Ajustement, Composition, Camera, Dessin };
+enum class Genre { Couleur, Image, Video, Son, Texte, Forme, Nul, Ajustement, Composition, Camera, Dessin, Lumiere };
+enum class GenreLumiere { Ponctuelle, Projecteur, Parallele, Ambiante };
 enum class Fusion { Normal, Produit, Ecran, Incrustation, Addition, Difference, Eclaircir, Assombrir, Lumiere };
 enum class Cache { Aucun, Alpha, AlphaInverse, Luminance, LuminanceInverse };  // cache par le calque du dessus
 
@@ -237,6 +238,19 @@ struct Calque {
     bool profondeur_champ = false;
     Propriete mise_au_point{QStringLiteral("mise_au_point"), {2666.7}};   // distance nette (pixels)
     Propriete ouverture{QStringLiteral("ouverture"), {25}};                // flou (pixels) à deux fois la distance
+    // lumière (calque « Lumière », couleur = couleur du calque) : éclaire les calques 3D
+    GenreLumiere lumiere = GenreLumiere::Projecteur;
+    Propriete intensite{QStringLiteral("intensite"), {100}};               // %
+    Propriete cible{QStringLiteral("cible"), {960, 540, 0}};               // point visé (projecteur, parallèle)
+    Propriete cone{QStringLiteral("cone"), {70}};                          // angle du cône (degrés)
+    Propriete cone_doux{QStringLiteral("cone_doux"), {50}};                // bord du cône adouci (%)
+    Propriete portee{QStringLiteral("portee"), {0}};                       // 0 : éclaire à toute distance
+    bool ombres = true;                                                     // fait des ombres
+    Propriete ombre_obscurite{QStringLiteral("ombre_obscurite"), {65}};    // %
+    Propriete ombre_douceur{QStringLiteral("ombre_douceur"), {12}};        // pixels
+    // matériau d'un calque 3D, avec des lumières
+    bool recoit_lumiere = true, projette_ombres = false, recoit_ombres = true;
+    Propriete brillance{QStringLiteral("brillance"), {0}};                 // reflets (%)
 
     // contenu
     QString fichier;                    // image, vidéo, son, composition (id)

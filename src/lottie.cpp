@@ -524,6 +524,9 @@ private:
             case Genre::Camera:
                 avertir(tr("Caméra et 3D : exportées à plat (2D)"));
                 continue;
+            case Genre::Lumiere:
+                avertir(tr("Lumières 3D : non exportées"));
+                continue;
             }
             o["st"] = arrondi(st * m_fr);
             o["ip"] = arrondi(k.entree * m_fr);

@@ -495,6 +495,22 @@ Pixane Video reads these values too: right-click a Pixane Motion project in MEDI
   photos. A floor (a shape laid down, X rotation 90°) can pass under the camera.
 - The camera can have a **Parent** (a null object) to orbit around a point.
 
+### Lights and shadows
+
+**Layer > New > Light** lights the **3D layers** (2D layers do not change). As soon as there is a light, what it does
+not reach turns dark: add a weak **ambient** light to open up the shadows.
+
+- **Type**: **point** (a bulb, in every direction), **spot** (a cone toward the point of interest, adjustable edge),
+  **parallel** (the sun: the same rays everywhere), **ambient** (everywhere, no shadow).
+- Settings: **colour**, **intensity** (above 100 % for a strong light), **point of interest** (X, Y, Z), **cone
+  angle** and **feather** (spot), **range** (distance where the light fades out; 0: any distance). Everything can be
+  animated; the light also moves with its position and depth (Z), or by linking it to a parent.
+- In the image, a **small sun** shows the light and a dotted line its point of interest.
+- **Shadows**: tick "Casts shadows" on the light (darkness and softness adjustable), then, on a 3D layer, **Casts a
+  shadow** (in "Material"): its shape, transparency included, shades the other 3D layers behind it.
+- **Material** of each 3D layer: accepts lights, casts a shadow, accepts shadows, **shininess** (highlights of the
+  light toward the camera).
+
 ## Link diagram
 
 **View > Link diagram** (F4): a window shows each composition as a column (the open one first, then those it

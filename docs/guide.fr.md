@@ -517,6 +517,23 @@ Pixane Video lit aussi ces valeurs : clic droit sur un projet Pixane Motion dans
   histoire racontée avec des photos. Un sol (forme couchée, Rotation X 90°) peut passer sous la caméra.
 - La caméra peut avoir un **Parent** (un objet nul) pour la faire tourner autour d'un point.
 
+### Lumières et ombres
+
+**Calque > Nouveau > Lumière** éclaire les **calques 3D** (les calques 2D ne changent pas). Dès qu'il y a une
+lumière, ce qu'elle n'atteint pas devient sombre : ajoutez une lumière **ambiante** faible pour déboucher les ombres.
+
+- **Genre** : **ponctuelle** (une ampoule, dans toutes les directions), **projecteur** (un cône vers le point visé,
+  bord réglable), **parallèle** (le soleil : mêmes rayons partout), **ambiante** (partout, sans ombre).
+- Réglages : **couleur**, **intensité** (plus de 100 % pour une lumière forte), **point visé** (X, Y, Z), **angle du
+  cône** et **bord adouci** (projecteur), **portée** (distance où la lumière s'éteint ; 0 : toute distance). Tout
+  s'anime ; la lumière se déplace aussi avec sa position et sa profondeur (Z), ou en la liant à un parent.
+- Dans l'image, un **petit soleil** montre la lumière et un pointillé le point visé.
+- **Ombres** : cochez « Fait des ombres » sur la lumière (obscurité et douceur réglables), puis, sur un calque 3D,
+  **Projette une ombre** (dans « Matériau ») : sa forme, transparence comprise, fait de l'ombre sur les autres calques
+  3D placés derrière lui.
+- **Matériau** de chaque calque 3D : reçoit la lumière, projette une ombre, reçoit les ombres, **brillance** (reflets
+  de la lumière vers la caméra).
+
 ## Schéma des liens
 
 **Affichage > Schéma des liens** (F4) : une fenêtre montre chaque composition en colonne (celle ouverte d'abord, puis
