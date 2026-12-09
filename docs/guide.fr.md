@@ -60,6 +60,45 @@ Dans la **ligne de temps** :
 (Suppr). **Composition > Précomposer les calques choisis** (Ctrl+Maj+C) les met dans une nouvelle composition,
 qui les remplace par un seul calque.
 
+## Scripts
+
+Un script est un petit programme en **JavaScript** (fichier .js) qui fait en un clic un travail répétitif : décaler
+cinquante calques, créer un compte à rebours, placer des éléments au hasard… Menu **Scripts** :
+
+- **Exemples** : trois scripts livrés (calques en escalier, compte à rebours, placer au hasard) ;
+- **Mes scripts** : les fichiers .js du dossier *Documents\Pixane Motion\Scripts* ;
+- **Ouvrir le dossier des scripts** : l'ouvre, avec une copie des exemples à modifier librement ;
+- **Lancer un script…** : un fichier .js pris ailleurs.
+
+La première ligne du fichier donne son nom dans le menu : `// Nom français | English name`. Un script travaille sur
+une copie du projet : s'il s'arrête sur une erreur, rien n'est changé (le message dit laquelle et à quelle ligne) ;
+s'il réussit, **Ctrl+Z** annule tout son travail d'un coup. Une boucle sans fin est arrêtée au bout de 20 s.
+N'utilisez que des scripts dont vous connaissez l'auteur.
+
+Ce que le script peut faire, avec l'objet `motion` (un calque est désigné par son identifiant ou son nom) :
+
+| Fonction | Rôle |
+|---|---|
+| `motion.temps()` | temps de la tête de lecture (secondes) |
+| `motion.composition()` | `{id, nom, largeur, hauteur, ips, duree}` |
+| `motion.calques()` | liste `{id, nom, genre}`, du haut vers le bas |
+| `motion.choisis()` | identifiants des calques choisis |
+| `motion.proprietes(calque)` | noms des propriétés (`position`, `echelle`, `rotation`, `opacite`…) |
+| `motion.valeur(calque, propriété, temps?)` | valeur (nombre ou tableau) |
+| `motion.poser(calque, propriété, valeur, temps?)` | change la valeur (ou la clé à ce temps) |
+| `motion.cle(calque, propriété, temps, valeur, vitesse?)` | image clé ; vitesse : `lineaire`, `douce`, `entree`, `sortie`, `rebond`, `elastique`, `maintien` |
+| `motion.effacerCles(calque, propriété)` | enlève l'animation |
+| `motion.lire(calque, champ)` / `motion.regler(calque, champ, valeur)` | `nom`, `texte`, `couleur`, `visible`, `entree`, `sortie`, `debut`, `police`, `parent` |
+| `motion.nouveauCalque(genre, nom?)` | `couleur`, `texte`, `forme`, `nul`, `dessin`, `camera` ; rend l'identifiant |
+| `motion.dupliquer(calque)` / `motion.supprimer(calque)` | copie / enlève un calque |
+| `motion.decaler(calque, secondes)` | tout le calque plus tard (clés comprises) |
+| `motion.comportement(calque, nom, temps?)` | ajoute un comportement (`Flotter`, `Battement`…) |
+| `motion.choisir([calques])` | calques choisis à la fin |
+| `motion.ecrire(texte)` | message affiché à la fin |
+| `motion.projetJson()` / `motion.remplacerProjet(objet)` | tout le projet (format .pixmot), pour les cas avancés |
+
+Exemple : `motion.cle("Titre", "opacite", 0, 0); motion.cle("Titre", "opacite", 1, 100, "douce");`
+
 ## Affiche ou PSD : calques et animation automatique
 
 **Fichier > Importer un PSD en calques…** (ou un .psd glissé, puis **Chaque calque**) : chaque calque du document

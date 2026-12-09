@@ -165,7 +165,8 @@ vidéos d'essai, à placer dans les étapes :
 - [x] Export **Lottie** — étape 6
 - [ ] Animations **interactives** pour le web (états, boutons) — étape 6
 - [x] **Calage sur le rythme** de la musique (temps trouvés comme dans Pixane Video) — étape 6
-- [ ] **Scripts et extensions** pour ajouter des fonctions — plus tard
+- [x] **Scripts** (JavaScript, menu Scripts, trois exemples)
+- [ ] **Extensions** (panneaux, effets ajoutés par d'autres) — plus tard
 
 ## Idées notées en passant
 

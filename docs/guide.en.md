@@ -55,6 +55,46 @@ In the **timeline**:
 **Composition > Precompose the chosen layers** (Ctrl+Shift+C) puts them into a new composition, which replaces
 them with a single layer.
 
+## Scripts
+
+A script is a small **JavaScript** program (.js file) that does a repetitive job in one click: shifting fifty layers,
+making a countdown, placing elements at random… **Scripts** menu:
+
+- **Examples**: three scripts included (staggered layers, countdown, random placement);
+- **My scripts**: the .js files of the *Documents\Pixane Motion\Scripts* folder;
+- **Open the scripts folder**: opens it, with a copy of the examples to change freely;
+- **Run a script…**: a .js file from elsewhere.
+
+The first line of the file gives its name in the menu: `// Nom français | English name`. A script works on a copy of
+the project: if it stops on an error, nothing is changed (the message says which one and on which line); if it
+succeeds, **Ctrl+Z** undoes all its work at once. An endless loop is stopped after 20 s. Only use scripts whose
+author you know.
+
+What the script can do, with the `motion` object (a layer is given by its id or its name; function and field names
+are in French):
+
+| Function | Role |
+|---|---|
+| `motion.temps()` | playhead time (seconds) |
+| `motion.composition()` | `{id, nom, largeur, hauteur, ips, duree}` (name, width, height, fps, duration) |
+| `motion.calques()` | list of `{id, nom, genre}`, top to bottom |
+| `motion.choisis()` | ids of the chosen layers |
+| `motion.proprietes(layer)` | property names (`position`, `echelle` scale, `rotation`, `opacite` opacity…) |
+| `motion.valeur(layer, property, time?)` | value (number or array) |
+| `motion.poser(layer, property, value, time?)` | sets the value (or the key at that time) |
+| `motion.cle(layer, property, time, value, speed?)` | keyframe; speed: `lineaire`, `douce` (ease), `entree`, `sortie`, `rebond` (bounce), `elastique`, `maintien` (hold) |
+| `motion.effacerCles(layer, property)` | removes the animation |
+| `motion.lire(layer, field)` / `motion.regler(layer, field, value)` | `nom`, `texte`, `couleur`, `visible`, `entree`, `sortie`, `debut`, `police` (font), `parent` |
+| `motion.nouveauCalque(kind, name?)` | `couleur` (solid), `texte`, `forme` (shape), `nul`, `dessin` (drawing), `camera`; returns the id |
+| `motion.dupliquer(layer)` / `motion.supprimer(layer)` | copies / removes a layer |
+| `motion.decaler(layer, seconds)` | the whole layer later (keys included) |
+| `motion.comportement(layer, name, time?)` | adds a behaviour (by its French name: `Flotter`, `Battement`…) |
+| `motion.choisir([layers])` | layers chosen at the end |
+| `motion.ecrire(text)` | message shown at the end |
+| `motion.projetJson()` / `motion.remplacerProjet(object)` | the whole project (.pixmot format), for advanced cases |
+
+Example: `motion.cle("Title", "opacite", 0, 0); motion.cle("Title", "opacite", 1, 100, "douce");`
+
 ## Poster or PSD: layers and automatic animation
 
 **File > Import a PSD as layers…** (or drop a .psd, then **Each layer**): each layer of the Photoshop document becomes

@@ -14,7 +14,7 @@ set(PIXANE_QT "${PIXANE_DEV}/Qt/6.10.3/msvc2022_64")
 set(PIXANE_VCPKG "${PIXANE_DEV}/deps/vcpkg_installed/x64-windows")
 list(APPEND CMAKE_PREFIX_PATH "${PIXANE_QT}")
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets Svg Network Multimedia)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Svg Network Multimedia Qml)
 
 set(PIXANE_COEUR
     src/projet.cpp src/projet.h
@@ -28,11 +28,12 @@ set(PIXANE_COEUR
     src/marionnette.cpp src/marionnette.h
     src/psd.cpp src/psd.h
     src/auto_anim.cpp src/auto_anim.h
+    src/scripts.cpp src/scripts.h
     src/journal_bord.cpp src/journal_bord.h
 )
 add_library(pixane_motion_coeur STATIC ${PIXANE_COEUR})
 target_include_directories(pixane_motion_coeur PUBLIC src "${PIXANE_VCPKG}/include")
-target_link_libraries(pixane_motion_coeur PUBLIC Qt6::Widgets
+target_link_libraries(pixane_motion_coeur PUBLIC Qt6::Widgets Qt6::Qml
     "${PIXANE_VCPKG}/lib/avformat.lib" "${PIXANE_VCPKG}/lib/avcodec.lib" "${PIXANE_VCPKG}/lib/avfilter.lib"
     "${PIXANE_VCPKG}/lib/avutil.lib" "${PIXANE_VCPKG}/lib/swscale.lib" "${PIXANE_VCPKG}/lib/swresample.lib")
 

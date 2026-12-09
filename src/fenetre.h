@@ -57,6 +57,7 @@ public:
     void exporterLottie();
     void importerPsd(const QString &fichier);
     void animerAuto();
+    void lancerScript(const QString &fichier);
 
 private:
     QDialog *m_schema = nullptr;

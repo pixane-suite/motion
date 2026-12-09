@@ -944,5 +944,18 @@
  "Modes de fusion remplacés par Normal : %1.": "Blending modes replaced by Normal: %1.",
  "Photoshop (*.psd)": "Photoshop (*.psd)",
  "Rien à animer : les éléments sont déjà animés (ou cachés).": "Nothing to animate: the elements are already animated (or hidden).",
- "« %1 » : importer chaque calque, ou l'image aplatie ?": "“%1”: import each layer, or the flattened image?"
+ "« %1 » : importer chaque calque, ou l'image aplatie ?": "“%1”: import each layer, or the flattened image?",
+ "&Scripts": "&Scripts",
+ "(aucun : mettez des fichiers .js dans le dossier des scripts)": "(none: put .js files in the scripts folder)",
+ "Exemples": "Examples",
+ "Lancer un script": "Run a script",
+ "Lancer un script…": "Run a script…",
+ "Le projet n'a pas été changé.": "The project was not changed.",
+ "Le script « %1 » s'est arrêté : %2": "The script “%1” stopped: %2",
+ "Mes scripts": "My scripts",
+ "Ouvrir le dossier des scripts": "Open the scripts folder",
+ "Script : %1": "Script: %1",
+ "Script « %1 » fini (Ctrl+Z pour revenir).": "Script “%1” done (Ctrl+Z to undo).",
+ "Scripts": "Scripts",
+ "Scripts (*.js)": "Scripts (*.js)"
 }

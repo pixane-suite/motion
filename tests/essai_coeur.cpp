@@ -7,6 +7,7 @@
 #include "marionnette.h"
 #include "psd.h"
 #include "auto_anim.h"
+#include "scripts.h"
 #include "rendu.h"
 #include "suivi.h"
 #include "media.h"
@@ -1572,6 +1573,69 @@ int main(int argc, char **argv)
                  "animer automatiquement : grand élément glissé du bord, ordre de lecture");
         const int n2 = animerAutomatiquement(pa, pa.compositions[0], {}, ra0, ra);
         verifier(n2 == 0, "animer automatiquement : déjà animé, rien n'est écrasé");
+    }
+
+    // ---- scripts
+    {
+        Projet ps;
+        Composition c;
+        c.duree = 15;
+        Calque a = nouveauCalque(Genre::Forme, c);
+        a.id = "a";
+        a.nom = "Carré";
+        a.position.ajouterCle(1, {100, 100});
+        a.position.ajouterCle(2, {200, 100});
+        Calque b = nouveauCalque(Genre::Texte, c);
+        b.id = "b";
+        c.calques = {a, b};
+        ps.compositions = {c};
+        ps.active = c.id;
+        auto lire = [](const QString &f) {   // exemples : dans les sources (ressources/scripts)
+            QFile x(QCoreApplication::applicationDirPath() + QStringLiteral("/../ressources/scripts/") + QString(f).remove(QStringLiteral(":/scripts/")));
+            x.open(QIODevice::ReadOnly);
+            return QString::fromUtf8(x.readAll());
+        };
+        // API de base
+        ResultatScript r = lancerScript(ps, R"(
+            var ids = motion.calques().map(function (k) { return k.id; });
+            motion.cle("Carré", "rotation", 0, 0);
+            motion.cle("Carré", "rotation", 2, 90, "rebond");
+            motion.poser("b", "echelle", 50, 0);
+            motion.regler("b", "texte", "Bonjour");
+            motion.regler("b", "couleur", "#ff0000");
+            motion.ecrire(ids.join(",") + " ; " + motion.valeur("a", "position", 1.5));
+            motion.comportement("a", "Flotter");
+            var n = motion.nouveauCalque("nul", "Contrôle");
+            motion.regler("a", "parent", n);
+        )", 0, {});
+        std::printf("      (script : %s %s)\n", qUtf8Printable(r.erreur), qUtf8Printable(r.messages.join(" | ")));
+        const Composition &cs = ps.compositions[0];
+        verifier(r.ok && r.messages.value(0) == "a,b ; 150,100" && cs.calques.size() == 3 && cs.calques[0].genre == Genre::Nul &&
+                     cs.calques[1].rotation.cles.size() == 2 && cs.calques[1].parent == cs.calques[0].id &&
+                     cs.calques[2].texte == "Bonjour" && cs.calques[2].couleur == QColor(255, 0, 0) &&
+                     cs.calques[2].echelle.valeur == QVector<double>{50, 50} &&
+                     std::any_of(cs.calques[1].proprietes().begin(), cs.calques[1].proprietes().end(),
+                                 [](const Propriete *x) { return !x->modulateurs.isEmpty(); }),
+                 "script : calques, clés avec vitesse, valeurs, texte, couleur, comportement, parent");
+        // une erreur : le projet n'est pas touché
+        const QJsonObject avant = ps.versJson();
+        r = lancerScript(ps, "motion.regler('a', 'nom', 'x'); motion.cle('a', 'inconnue', 0, 1);", 0, {});
+        verifier(!r.ok && r.erreur.contains("inconnue") && ps.versJson() == avant, "script : erreur signalée, projet intact");
+        // boucle sans fin : arrêtée
+        r = lancerScript(ps, "while (true) {}", 0, {}, 1);
+        verifier(!r.ok && r.erreur.contains("1 s"), "script : boucle sans fin arrêtée");
+        // les exemples livrés
+        r = lancerScript(ps, lire(":/scripts/compte_a_rebours.js"), 0, {});
+        verifier(r.ok && ps.compositions[0].calques.size() == 14 && ps.compositions[0].calques[0].texte == "0" &&
+                     std::abs(ps.compositions[0].calques[0].entree - 10) < 1e-9,
+                 "script : exemple « compte à rebours »");
+        r = lancerScript(ps, lire(":/scripts/escalier.js"), 0, {"a", "b"});
+        const Calque *ka = ps.compositions[0].calque("a"), *kb = ps.compositions[0].calque("b");
+        verifier(r.ok && kb && ka && ka->entree == 0 && std::abs(kb->entree - 0.15) < 1e-9, "script : exemple « escalier »");
+        r = lancerScript(ps, "motion.decaler('a', 0.5)", 0, {});
+        verifier(r.ok && std::abs(ps.compositions[0].calque("a")->position.cles[0].temps - 1.5) < 1e-9, "script : décaler (clés comprises)");
+        r = lancerScript(ps, lire(":/scripts/hasard.js"), 0, {"a"});
+        verifier(r.ok && ps.compositions[0].calque("a")->echelle.cles.size() == 2, "script : exemple « au hasard »");
     }
 
     // ---- squelette : cinématique inverse (longueurs gardées, racine fixe, enfants qui suivent)

@@ -6,5 +6,8 @@
         <file>langues/en.json</file>
         <file>licence-pixane.png</file>
         <file>licence-pixane-en.png</file>
+        <file>scripts/escalier.js</file>
+        <file>scripts/compte_a_rebours.js</file>
+        <file>scripts/hasard.js</file>
     </qresource>
 </RCC>

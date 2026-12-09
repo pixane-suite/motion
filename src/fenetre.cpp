@@ -12,6 +12,8 @@
 #include "lottie.h"
 #include "psd.h"
 #include "auto_anim.h"
+#include "scripts.h"
+#include "langue.h"
 #include "dossiers.h"
 #include "rythme.h"
 #include "document.h"
@@ -37,6 +39,10 @@
 #include <QDockWidget>
 #include <QDoubleSpinBox>
 #include <QFileDialog>
+#include <QDirIterator>
+#include <QUrl>
+#include <QStandardPaths>
+#include <QDesktopServices>
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -324,6 +330,54 @@ void Fenetre::importerPsd(const QString &fichier)
     if (!nonGardees.isEmpty())
         message += QLatin1Char(' ') + tr("Modes de fusion remplacés par Normal : %1.").arg(nonGardees.join(QStringLiteral(", ")));
     statusBar()->showMessage(message, 12000);
+}
+
+namespace {
+QString dossierScripts()
+{
+    return QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath(QStringLiteral("Pixane Motion/Scripts"));
+}
+// nom d'un script : sa première ligne « // Nom français | English name » (sinon le nom du fichier)
+QString nomScript(const QString &fichier)
+{
+    QFile f(fichier);
+    QString l;
+    if (f.open(QIODevice::ReadOnly))
+        l = QString::fromUtf8(f.readLine()).trimmed();
+    if (!l.startsWith(QLatin1String("//")))
+        return QFileInfo(fichier).completeBaseName();
+    l = l.mid(2).trimmed();
+    const QStringList p = l.split(QStringLiteral(" | "));
+    return (langue::actuelle().startsWith(QLatin1String("en")) && p.size() > 1 ? p[1] : p[0]).trimmed();
+}
+} // namespace
+
+void Fenetre::lancerScript(const QString &fichier)
+{
+    QFile f(fichier);
+    if (!f.open(QIODevice::ReadOnly)) {
+        QMessageBox::warning(this, tr("Scripts"), tr("Impossible de lire « %1 ».").arg(fichier));
+        return;
+    }
+    const QString code = QString::fromUtf8(f.readAll());
+    const QString nom = nomScript(fichier);
+    JB_INFO("script : %s", qUtf8Printable(fichier));
+    motion::Projet copie = m_doc->projet;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    const motion::ResultatScript r = motion::lancerScript(copie, code, m_doc->temps(), m_doc->choisis());
+    QApplication::restoreOverrideCursor();
+    if (!r.ok) {
+        QString t = tr("Le script « %1 » s'est arrêté : %2").arg(nom, r.erreur);
+        if (!r.messages.isEmpty())
+            t += QStringLiteral("\n\n") + r.messages.join(QLatin1Char('\n'));
+        QMessageBox::warning(this, tr("Scripts"), t + QStringLiteral("\n\n") + tr("Le projet n'a pas été changé."));
+        return;
+    }
+    m_doc->modifier(tr("Script : %1").arg(nom), [&](motion::Projet &p) { p = copie; });
+    if (!r.choisis.isEmpty())
+        m_doc->choisir(r.choisis.first());
+    statusBar()->showMessage(r.messages.isEmpty() ? tr("Script « %1 » fini (Ctrl+Z pour revenir).").arg(nom)
+                                                  : r.messages.join(QStringLiteral(" · ")), 10000);
 }
 
 void Fenetre::animerAuto()
@@ -640,6 +694,45 @@ void Fenetre::creerMenus()
     for (QDockWidget *d : findChildren<QDockWidget *>())
         fenetres->addAction(d->toggleViewAction());
 
+    QMenu *scripts = menuBar()->addMenu(tr("&Scripts"));
+    connect(scripts, &QMenu::aboutToShow, this, [this, scripts] {
+        scripts->clear();
+        scripts->addAction(tr("Lancer un script…"), this, [this] {
+            const QString f = QFileDialog::getOpenFileName(this, tr("Lancer un script"), dossierScripts(), tr("Scripts (*.js)"));
+            if (!f.isEmpty())
+                lancerScript(f);
+        });
+        scripts->addSeparator();
+        auto liste = [&](const QString &dossier) {
+            QStringList fichiers;
+            for (QDirIterator it(dossier, {QStringLiteral("*.js")}, QDir::Files); it.hasNext();)
+                fichiers << it.next();
+            std::sort(fichiers.begin(), fichiers.end(), [](const QString &a, const QString &b) {
+                return nomScript(a).localeAwareCompare(nomScript(b)) < 0;
+            });
+            for (const QString &f : fichiers)
+                scripts->addAction(nomScript(f), this, [this, f] { lancerScript(f); });
+            return !fichiers.isEmpty();
+        };
+        scripts->addSection(tr("Exemples"));
+        liste(QStringLiteral(":/scripts"));
+        scripts->addSection(tr("Mes scripts"));
+        if (!liste(dossierScripts()))
+            scripts->addAction(tr("(aucun : mettez des fichiers .js dans le dossier des scripts)"))->setEnabled(false);
+        scripts->addSeparator();
+        scripts->addAction(tr("Ouvrir le dossier des scripts"), this, [] {
+            QDir().mkpath(dossierScripts());
+            // les exemples y sont recopiés (à modifier librement)
+            for (QDirIterator it(QStringLiteral(":/scripts"), {QStringLiteral("*.js")}, QDir::Files); it.hasNext();) {
+                const QString src = it.next();
+                const QString dst = QDir(dossierScripts()).filePath(QStringLiteral("exemple_") + QFileInfo(src).fileName());
+                if (!QFile::exists(dst) && QFile::copy(src, dst))
+                    QFile::setPermissions(dst, QFile::ReadOwner | QFile::WriteOwner);
+            }
+            QDesktopServices::openUrl(QUrl::fromLocalFile(dossierScripts()));
+        });
+    });
+    scripts->addAction(QString());               // le menu s'affiche (rempli à l'ouverture)
     QMenu *aide = menuBar()->addMenu(tr("A&ide"));
     action(aide, tr("Guide de Pixane Motion"), {}, [this] { guide(); });
     action(aide, tr("Raccourcis"), QKeySequence(Qt::Key_F1), [this] { guide(tr("Raccourcis")); });
