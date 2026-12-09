@@ -59,6 +59,24 @@ les pages ; le contenu exact reste à voir (captures de Christophe, ou télécha
    flou de mouvement fort, flou radial / tournoyant, écho (traînées), rampes de vitesse (remappage, fait), déformations
    en tourbillon.
 
+### Ce que montrent les vidéos d'essai (regardées le 09/12/2026, dans D:\dev-pixane\epreuves, hors dépôt)
+
+Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; ensuite seulement les refaire pour comparer.
+
+1. **Dégradés** de remplissage et de contour (linéaire, radial, **conique** qui tourne), **décalage du tracé**
+   (le trait qui fait le tour), plusieurs contours dans une forme : bouton à bordure lumineuse.
+2. **Éditeur de courbes** (vitesse et valeur, poignées) : texte flou, animation créative (arrivées sèches puis douces).
+3. **Trajectoire** modifiable à la souris, avec poignées : une lettre qui saute de lettre en lettre (rebonds en arcs).
+4. **Texte : contour seul puis remplissage lettre par lettre** (opacité du remplissage et du contour à part dans
+   l'animation du texte) ; **reflet** (miroir sous le texte, en fondu).
+5. **Calques 3D, caméra** (travelling, zoom), **profondeur de champ** : images à plat placées dans l'espace (parallaxe,
+   effet 2,5D), comme une histoire racontée avec des photos.
+6. **Matière** : **biseau / relief** éclairé (à partir de la transparence), **Cellules** (motif de fissures de Voronoï),
+   **Niveaux / Courbes / Seuil** pour fabriquer des caches à partir du bruit, texture vue à travers le texte (cache
+   déjà fait), rayons de lumière, poussière.
+7. **Aberration chromatique** (couleurs décalées), **lueur** plus forte (déjà faite), **flou par lettre** (fait).
+8. **Suivi de caméra** pour poser un titre dans une vue aérienne qui bouge (aftermovie) ; étalonnage chaud de cinéma.
+
 ## Étape 2 — animation avancée
 
 - [ ] Éditeur de **courbes** (vitesse et valeur), poignées de Bézier, clés « itinérantes »
