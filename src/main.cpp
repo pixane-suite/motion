@@ -6,6 +6,7 @@
 #include "document.h"
 #include "dialogue_export.h"
 #include "fenetre.h"
+#include "aide.h"
 #include "file_export.h"
 #include "instance_unique.h"
 #include "langue.h"
@@ -148,12 +149,34 @@ int main(int argc, char *argv[])
                             z->verticalScrollBar()->setValue(z->verticalScrollBar()->maximum());
                 QCoreApplication::processEvents();
                 f->grab().save(capture);
+                if (qEnvironmentVariableIntValue("PIXANE_AIDE") > 0) {   // aussi : guide (<capture>_guide.png), À propos
+                    aide::FenetreGuide g(f);
+                    g.ouvrir(qEnvironmentVariable("PIXANE_CHAPITRE", QStringLiteral("Animer le texte")));
+                    QCoreApplication::processEvents();
+                    g.grab().save(QString(capture).replace(QStringLiteral(".png"), QStringLiteral("_guide.png")));
+                    g.close();
+                    aide::APropos ap(f);
+                    ap.show();
+                    QCoreApplication::processEvents();
+                    ap.grab().save(QString(capture).replace(QStringLiteral(".png"), QStringLiteral("_apropos.png")));
+                    ap.close();
+                    aide::FenetreTiers ti(f);
+                    ti.show();
+                    QCoreApplication::processEvents();
+                    ti.grab().save(QString(capture).replace(QStringLiteral(".png"), QStringLiteral("_tiers.png")));
+                    ti.close();
+                }
                 f->document()->historique.setClean();
                 f->close();
             });
         }
     }
+    // recherche d'une nouvelle version au démarrage (si cochée dans Aide), sans rien montrer si tout est à jour
+    if (QSettings().value("maj_auto", false).toBool() && qEnvironmentVariableIsEmpty("PIXANE_CAPTURE"))
+        QTimer::singleShot(8000, fenetre.get(), [f = fenetre.get()] { f->chercherMiseAJour(true); });
     const int code = app.exec();
+    fenetre.reset();
     jb::arreter();
+    aide::MisesAJour::installerSiPrete();   // mise à jour téléchargée et vérifiée : installée après la fermeture
     return code;
 }

@@ -84,6 +84,12 @@ grandit ou rapetisse avec lui) ; elle apparaît quelques instants après l'impor
 processeur. Utile si le processeur est peu puissant ; sur un processeur récent, il est souvent plus rapide de laisser
 la case décochée (réglage de départ). S'applique aux vidéos ouvertes ensuite, et aux exportations.
 
+## Aide
+
+Menu **Aide** : ce **guide** (chapitres à gauche, recherche en haut), **Raccourcis** (F1), **Rechercher une mise à
+jour** (sur demande, ou au démarrage si la case est cochée : la nouvelle version est téléchargée, sa signature
+vérifiée, puis installée à la fermeture), **À propos** (licence, éléments tiers, page du projet).
+
 ## Journal de bord
 
 **Aide > Ouvrir le dossier des journaux** : le journal de bord de la Suite Pixane (`%LOCALAPPDATA%\Pixane\logs`),
@@ -226,6 +232,7 @@ fond vide devient noir.
 
 | Touche | Action |
 |---|---|
+| F1 | Raccourcis (ce tableau) |
 | Espace | Lire / pause |
 | Page précédente / suivante | Image précédente / suivante (Maj : 10 images) |
 | Origine / Fin | Début / fin de la composition |

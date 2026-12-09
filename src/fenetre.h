@@ -4,6 +4,7 @@
 
 #include <QElapsedTimer>
 #include <QMainWindow>
+#include <QPointer>
 
 class Document;
 class FileExport;
@@ -17,6 +18,8 @@ class QListWidget;
 class QTimer;
 class QToolButton;
 
+namespace aide { class FenetreGuide; class MisesAJour; }
+
 class Fenetre : public QMainWindow
 {
     Q_OBJECT
@@ -28,6 +31,7 @@ public:
     void ouvrirDemande(const QStringList &fichiers);
     Document *document() const { return m_doc; }
     Visionneuse *visionneuse() const { return m_vue; }
+    void chercherMiseAJour(bool silencieux);
 
     // actions (aussi pour les essais automatiques)
     void nouveauCalque(int genre);
@@ -60,10 +64,13 @@ private:
     void precomposer();
     void ajouterCleIci();
     void aPropos();
+    void guide(const QString &chapitre = QString());
     void changerTheme(const QString &mode);
 
     Document *m_doc;
     Visionneuse *m_vue;
+    QPointer<aide::FenetreGuide> m_guide;
+    aide::MisesAJour *m_misesAJour = nullptr;
     LigneTemps *m_ligne;
     PanneauProprietes *m_props;
     QListWidget *m_liste;

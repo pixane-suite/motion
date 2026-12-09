@@ -36,7 +36,20 @@ set_target_properties(pixane_motion_export PROPERTIES OUTPUT_NAME "pixane-motion
 target_link_libraries(pixane_motion_export PRIVATE pixane_motion_coeur Qt6::Gui)
 target_compile_definitions(pixane_motion_export PRIVATE PIXANE_VERSION="${PROJECT_VERSION}")
 
+# clé publique de la Suite (vérification des mises à jour), lue dans ressources/cle-publique-maj.pem
+set(PIXANE_CLE_MAJ_FICHIER "${CMAKE_SOURCE_DIR}/ressources/cle-publique-maj.pem")
+set(PIXANE_CLE_MAJ "")
+if(EXISTS "${PIXANE_CLE_MAJ_FICHIER}")
+    file(READ "${PIXANE_CLE_MAJ_FICHIER}" PIXANE_CLE_MAJ)
+    string(REPLACE "\r" "" PIXANE_CLE_MAJ "${PIXANE_CLE_MAJ}")
+    string(REPLACE "\n" "\\n" PIXANE_CLE_MAJ "${PIXANE_CLE_MAJ}")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/ressources")
+configure_file(src/cle_maj.h.in "${CMAKE_BINARY_DIR}/cle_maj.h" @ONLY)
+
 add_executable(PixaneMotion WIN32
+    src/aide.cpp src/aide.h
+    src/signature_maj.cpp src/signature_maj.h
     src/main.cpp
     src/fenetre.cpp src/fenetre.h
     src/document.cpp src/document.h
@@ -56,8 +69,9 @@ add_executable(PixaneMotion WIN32
     ressources/pixane-motion.rc
 )
 set_target_properties(PixaneMotion PROPERTIES OUTPUT_NAME "Pixane Motion")
-target_compile_definitions(PixaneMotion PRIVATE PIXANE_VERSION="${PROJECT_VERSION}")
-target_link_libraries(PixaneMotion PRIVATE pixane_motion_coeur Qt6::Widgets Qt6::Svg Qt6::Network Qt6::Multimedia dwmapi advapi32)
+target_compile_definitions(PixaneMotion PRIVATE PIXANE_VERSION="${PROJECT_VERSION}" PIXANE_RACINE="${CMAKE_SOURCE_DIR}")
+target_include_directories(PixaneMotion PRIVATE "${CMAKE_BINARY_DIR}")
+target_link_libraries(PixaneMotion PRIVATE pixane_motion_coeur Qt6::Widgets Qt6::Svg Qt6::Network Qt6::Multimedia dwmapi advapi32 bcrypt crypt32)
 if(MSVC)
     add_compile_options(/utf-8)
     target_compile_options(PixaneMotion PRIVATE /utf-8 /W3)

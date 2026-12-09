@@ -76,6 +76,12 @@ shrinks with it); it appears a moment after importing, the time to read the soun
 Useful if the processor is not powerful; on a recent processor it is often faster to leave it unchecked (the default).
 Applies to videos opened afterwards, and to exports.
 
+## Help
+
+**Help** menu: this **guide** (chapters on the left, search at the top), **Shortcuts** (F1), **Check for an update**
+(on request, or at start-up if the box is ticked: the new version is downloaded, its signature checked, then it is
+installed when you close the program), **About** (licence, third-party components, project page).
+
 ## Log
 
 **Help > Open the logs folder**: the Pixane Suite log (`%LOCALAPPDATA%\Pixane\logs`), one file per program and per
@@ -214,6 +220,7 @@ transparency), JPEG, TIFF, WebP or BMP.
 
 | Key | Action |
 |---|---|
+| F1 | Shortcuts (this table) |
 | Space | Play / pause |
 | Page Up / Page Down | Previous / next frame (Shift: 10 frames) |
 | Home / End | Start / end of the composition |

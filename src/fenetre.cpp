@@ -1,4 +1,5 @@
 #include "fenetre.h"
+#include "aide.h"
 #include "journal_bord.h"
 #include "journal_bord_qt.h"
 
@@ -396,6 +397,18 @@ void Fenetre::creerMenus()
         fenetres->addAction(d->toggleViewAction());
 
     QMenu *aide = menuBar()->addMenu(tr("A&ide"));
+    action(aide, tr("Guide de Pixane Motion"), {}, [this] { guide(); });
+    action(aide, tr("Raccourcis"), QKeySequence(Qt::Key_F1), [this] { guide(tr("Raccourcis")); });
+    aide->addSeparator();
+    m_misesAJour = new aide::MisesAJour(this);
+    action(aide, tr("Rechercher une mise à jour…"), {}, [this] { m_misesAJour->chercher(false); });
+    {
+        QAction *a = aide->addAction(tr("Vérifier les mises à jour au démarrage"));
+        a->setCheckable(true);
+        a->setChecked(QSettings().value("maj_auto", false).toBool());
+        connect(a, &QAction::toggled, this, [](bool v) { QSettings().setValue("maj_auto", v); });
+    }
+    aide->addSeparator();
     QAction *journaux = action(aide, tr("Ouvrir le dossier des journaux"), {}, [] { jb::ouvrirDossier(); });
     journaux->setToolTip(tr("Journal de bord de la Suite Pixane : ce que fait le logiciel, ses erreurs et ses plantages, "
                             "jour par jour (gardé 14 jours, rien n'est envoyé). Utile pour trouver la cause d'un problème."));
@@ -881,11 +894,29 @@ void Fenetre::ouvrirDemande(const QStringList &fichiers)
 
 void Fenetre::aPropos()
 {
-    QMessageBox::about(this, tr("À propos de Pixane Motion"),
-                       tr("<h3>Pixane Motion %1</h3><p>Animation et effets, logiciel de la Suite Pixane.</p>"
-                          "<p>Gratuit, non commercial, sous Licence Pixane 1.3.</p>"
-                          "<p>Copyright © 2026 Georges Christophe (chrypox).</p>")
-                           .arg(QApplication::applicationVersion()));
+    aide::APropos d(this);
+    connect(&d, &aide::APropos::guideDemande, this, [this] { guide(); });
+    d.exec();
+}
+
+void Fenetre::chercherMiseAJour(bool silencieux)
+{
+    if (m_misesAJour)
+        m_misesAJour->chercher(silencieux);
+}
+
+void Fenetre::guide(const QString &chapitre)
+{
+    // refaite si le thème a changé depuis (couleurs de la page)
+    if (m_guide && m_guide->sombre() != theme::courantes().sombre) {
+        m_guide->deleteLater();
+        m_guide = nullptr;
+    }
+    if (!m_guide) {
+        m_guide = new aide::FenetreGuide(this);
+        m_guide->setAttribute(Qt::WA_DeleteOnClose);
+    }
+    m_guide->ouvrir(chapitre);
 }
 
 void Fenetre::keyPressEvent(QKeyEvent *e)
