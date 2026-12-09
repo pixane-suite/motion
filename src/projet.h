@@ -141,6 +141,7 @@ struct AnimTexte {
     Propriete force_couleur{QStringLiteral("force_couleur"), {0}};  // %
     Propriete opacite_remplir{QStringLiteral("opacite_remplir"), {100}};   // % : remplissage seul (contour gardé)
     Propriete opacite_contour{QStringLiteral("opacite_contour"), {100}};   // % : contour seul
+    Propriete graisse{QStringLiteral("graisse"), {0}};                     // ajoutée (police variable)
 
     QVector<Propriete *> proprietes();
     QVector<const Propriete *> proprietes() const;
@@ -214,6 +215,10 @@ struct Calque {
     bool gras = true, italique = false;
     int alignement = 1;                 // 0 gauche, 1 centre, 2 droite
     Propriete interlettre{QStringLiteral("interlettre"), {0}};
+    // police variable : graisse (100 fin … 900 très gras) et largeur (%), animables
+    bool police_variable = false;
+    Propriete graisse{QStringLiteral("graisse"), {400}};
+    Propriete largeur_police{QStringLiteral("largeur_police"), {100}};
     // forme
     GenreForme forme = GenreForme::Rectangle;
     Propriete taille_forme{QStringLiteral("taille_forme"), {400, 400}};

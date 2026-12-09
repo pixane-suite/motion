@@ -1435,6 +1435,86 @@ int main(int argc, char **argv)
         rr.image(pp, pp.compositions[0], 0, 1).save(sortie + "/trois_d_planche.png");
     }
 
+    // ---- police variable : graisse et largeur
+    {
+        Composition cv;
+        cv.largeur = 800;
+        cv.hauteur = 200;
+        Calque tv = nouveauCalque(Genre::Texte, cv);
+        tv.texte = QStringLiteral("Pixane");
+        tv.police = QStringLiteral("Bahnschrift");
+        tv.taille_texte.valeur = {100};
+        tv.police_variable = true;
+        auto surface = [](const QPainterPath &c) {     // pixels couverts
+            QImage im(900, 300, QImage::Format_ARGB32_Premultiplied);
+            im.fill(Qt::transparent);
+            QPainter q(&im);
+            q.translate(450, 150);
+            q.fillPath(c, Qt::white);
+            q.end();
+            int n = 0;
+            for (int y = 0; y < im.height(); ++y)
+                for (int x = 0; x < im.width(); ++x)
+                    n += qAlpha(im.pixel(x, y)) > 128;
+            return n;
+        };
+        tv.graisse.valeur = {300};
+        const int fin = surface(cheminTexte(tv, 0));
+        tv.graisse.valeur = {700};
+        const int gras = surface(cheminTexte(tv, 0));
+        tv.graisse.valeur = {500};
+        const int moyen = surface(cheminTexte(tv, 0));
+        std::printf("      (police variable : graisse 300 / 500 / 700 : %d / %d / %d px)\n", fin, moyen, gras);
+        verifier(gras > fin * 1.3 && moyen > fin && moyen < gras, "police variable : la graisse change en douceur");
+        tv.graisse.valeur = {400};
+        const double l100 = cheminTexte(tv, 0).boundingRect().width();
+        tv.largeur_police.valeur = {75};
+        const double l75 = cheminTexte(tv, 0).boundingRect().width();
+        verifier(l75 < l100 * 0.92, "police variable : lettres plus étroites");
+        // graisse par lettre (animateur)
+        tv.largeur_police.valeur = {100};
+        AnimTexte an;
+        an.graisse.valeur = {300};
+        an.fin.valeur = {50};
+        tv.animations_texte = {an};
+        const int moitie = surface(cheminTexte(tv, 0));
+        verifier(moitie > surface([&] { Calque x = tv; x.animations_texte.clear(); return cheminTexte(x, 0); }()) * 1.05,
+                 "police variable : graisse animée lettre par lettre");
+        {   // planche : graisse croissante d'une lettre à l'autre, puis une ligne étroite
+            QImage pl(900, 300, QImage::Format_ARGB32_Premultiplied);
+            pl.fill(QColor(14, 16, 26));
+            QPainter q(&pl);
+            q.setRenderHint(QPainter::Antialiasing);
+            Calque a1 = tv;
+            a1.texte = QStringLiteral("VARIABLE");
+            a1.graisse.valeur = {300};
+            AnimTexte rampe;
+            rampe.graisse.valeur = {400};
+            rampe.forme = FormeSelection::Montee;
+            a1.animations_texte = {rampe};
+            q.translate(450, 90);
+            q.fillPath(cheminTexte(a1, 0), QColor(167, 139, 250));
+            Calque a2 = tv;
+            a2.texte = QStringLiteral("étroit et gras");
+            a2.animations_texte.clear();
+            a2.graisse.valeur = {700};
+            a2.largeur_police.valeur = {75};
+            q.translate(0, 130);
+            q.fillPath(cheminTexte(a2, 0), QColor(79, 124, 255));
+            q.end();
+            pl.save(sortie + "/variable_planche.png");
+        }
+        Projet pv;
+        Composition cj = cv;
+        cj.calques = {tv};
+        pv.compositions = {cj};
+        pv.active = cj.id;
+        const Projet rv = Projet::depuisJson(pv.versJson());
+        const Calque &kv = rv.compositions[0].calques[0];
+        verifier(kv.police_variable && kv.graisse.a1(0) == 400 && kv.animations_texte[0].graisse.a1(0) == 300,
+                 "police variable : enregistrée et relue");
+    }
+
     // ---- mouvement enregistré : une clé par image, simplifié ; lissage
     {
         Propriete pos{QStringLiteral("position"), {0, 0}};

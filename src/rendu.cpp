@@ -108,20 +108,35 @@ QPainterPath cheminForme(const Calque &k, double t)
     return c;
 }
 
+QFont policeTexte(const Calque &k, double t, double graisseEnPlus)
+{
+    QFont f(k.police);
+    f.setPixelSize(std::max(1, int(k.taille_texte.a1(t) + 0.5)));
+    f.setItalic(k.italique);
+    f.setLetterSpacing(QFont::AbsoluteSpacing, k.interlettre.a1(t));
+    if (k.police_variable || std::abs(graisseEnPlus) > 1e-6) {
+        const double g = std::clamp((k.police_variable ? k.graisse.a1(t) : (k.gras ? 700.0 : 400.0)) + graisseEnPlus, 1.0, 1000.0);
+        f.setWeight(QFont::Weight(std::clamp(int(std::lround(g / 100.0) * 100), 100, 900)));
+        f.setVariableAxis(QFont::Tag("wght"), float(g));
+        if (k.police_variable)
+            f.setVariableAxis(QFont::Tag("wdth"), float(std::clamp(k.largeur_police.a1(t), 1.0, 1000.0)));
+    } else {
+        f.setBold(k.gras);
+    }
+    return f;
+}
+
 QPainterPath cheminTexte(const Calque &k, double t)
 {
     if (texteAnime(k)) {
         QPainterPath c;
+        c.setFillRule(Qt::WindingFill);
         for (const MorceauTexte &m : morceauxTexte(k, t))
             if (m.opacite > 0)
                 c.addPath(m.chemin);
         return c;
     }
-    QFont f(k.police);
-    f.setPixelSize(std::max(1, int(k.taille_texte.a1(t) + 0.5)));
-    f.setBold(k.gras);
-    f.setItalic(k.italique);
-    f.setLetterSpacing(QFont::AbsoluteSpacing, k.interlettre.a1(t));
+    const QFont f = policeTexte(k, t);
     const QFontMetricsF fm(f);
     const QStringList lignes = k.texte.split('\n');
     QPainterPath c;
@@ -133,6 +148,8 @@ QPainterPath cheminTexte(const Calque &k, double t)
         c.addText(x, y, f, l);
         y += fm.lineSpacing();
     }
+    if (k.police_variable)               // contours qui se chevauchent (polices variables) : réunis
+        c = c.simplified();
     return c;
 }
 
@@ -211,15 +228,11 @@ QVector<double> rangs(const AnimTexte &a, int n)
 
 QVector<MorceauTexte> morceauxTexte(const Calque &k, double t)
 {
-    QFont f(k.police);
-    f.setPixelSize(std::max(1, int(k.taille_texte.a1(t) + 0.5)));
-    f.setBold(k.gras);
-    f.setItalic(k.italique);
-    f.setLetterSpacing(QFont::AbsoluteSpacing, k.interlettre.a1(t));
+    const QFont f = policeTexte(k, t);
     const QFontMetricsF fm(f);
     const QStringList lignes = k.texte.split('\n');
     // lettres placées une à une, avec leur mot et leur ligne
-    struct Lettre { QPainterPath chemin; QRectF case_; int mot, ligne; };
+    struct Lettre { QPainterPath chemin; QRectF case_; int mot, ligne; QString car; double x, y; };
     QVector<Lettre> lettres;
     int mot = 0;
     const double haut = fm.lineSpacing() * lignes.size();
@@ -243,9 +256,14 @@ QVector<MorceauTexte> morceauxTexte(const Calque &k, double t)
             const double xa = x0 + fm.horizontalAdvance(l.left(j)), xb = x0 + fm.horizontalAdvance(l.left(j + n));
             Lettre le;
             le.chemin.addText(xa, y, f, ch);
+            if (k.police_variable)       // contours qui se chevauchent (polices variables) : réunis
+                le.chemin = le.chemin.simplified();
             le.case_ = QRectF(xa, y - fm.ascent(), std::max(1.0, xb - xa), fm.ascent() + fm.descent());
             le.mot = mot;
             le.ligne = li;
+            le.car = ch;
+            le.x = xa;
+            le.y = y;
             lettres.append(le);
             j += n;
         }
@@ -255,7 +273,7 @@ QVector<MorceauTexte> morceauxTexte(const Calque &k, double t)
     }
     // par lettre : décalage, échelle, rotation, opacité, flou, couleur (toutes les animations additionnées)
     struct Effet1 { QPointF dp; double sx = 1, sy = 1, rot = 0, op = 1, flou = 0; QColor couleur; double force = 0;
-                    double opr = 1, opc = 1; };
+                    double opr = 1, opc = 1, graisse = 0; };
     QVector<Effet1> ef(lettres.size());
     for (const AnimTexte &a : k.animations_texte) {
         if (!a.actif)
@@ -285,6 +303,7 @@ QVector<MorceauTexte> morceauxTexte(const Calque &k, double t)
         const auto p = a.position.a(t), e = a.echelle.a(t), c = a.couleur.a(t);
         const double rot = a.rotation.a1(t), op = a.opacite.a1(t) / 100.0, fl = a.flou.a1(t), fc = a.force_couleur.a1(t) / 100.0;
         const double opr = a.opacite_remplir.a1(t) / 100.0, opc = a.opacite_contour.a1(t) / 100.0;
+        const double gr = a.graisse.a1(t);
         const QColor coul(std::clamp(int(c.value(0)), 0, 255), std::clamp(int(c.value(1)), 0, 255), std::clamp(int(c.value(2)), 0, 255));
         QVector<double> parts(n);
         for (int u = 0; u < n; ++u)
@@ -312,12 +331,23 @@ QVector<MorceauTexte> morceauxTexte(const Calque &k, double t)
             x.opr *= 1 + v * (opr - 1);
             x.opc *= 1 + v * (opc - 1);
             x.flou += fl * v;
+            x.graisse += gr * v;
             if (fc * v > 0) {
                 x.couleur = coul;
                 x.force = std::clamp(fc * v, 0.0, 1.0);
             }
         }
     }
+    // graisse changée lettre par lettre (police variable) : la lettre est redessinée, centrée sur sa place
+    for (int i = 0; i < lettres.size(); ++i)
+        if (std::abs(ef[i].graisse) > 0.5) {
+            const QFont f2 = policeTexte(k, t, ef[i].graisse);
+            const QFontMetricsF fm2(f2);
+            const double dx = (lettres[i].case_.width() - fm2.horizontalAdvance(lettres[i].car)) / 2;
+            QPainterPath ch;
+            ch.addText(lettres[i].x + dx, lettres[i].y, f2, lettres[i].car);
+            lettres[i].chemin = ch.simplified();
+        }
     QVector<MorceauTexte> r;
     r.reserve(lettres.size());
     for (int i = 0; i < lettres.size(); ++i) {

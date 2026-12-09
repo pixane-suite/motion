@@ -204,6 +204,11 @@ letter; **Whole units** takes a letter entirely or not at all. Several animation
 text menu) first shows the text as an outline only, then fills each letter one after another (the stroke is turned
 on if it was not).
 
+**Variable font** (box in PROPERTIES, under the text size): with a variable font such as **Bahnschrift** or **Segoe
+UI Variable** (shipped with Windows), the **Weight** (100 thin … 900 black) and the **Letter width** animate smoothly.
+A text animation can also change the **Weight** letter by letter (a wave of letters getting bolder). With an ordinary
+font, the weight jumps from one step to the next.
+
 **Reflection** effect (Add an effect > Layer styles): a flipped copy under the text, fading out (gap, opacity, fade
 length, blur).
 

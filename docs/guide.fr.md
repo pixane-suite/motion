@@ -216,6 +216,11 @@ prend une lettre entièrement ou pas du tout. Plusieurs animations s'additionnen
 remplissage** (menu Animer le texte) montre d'abord le texte en contour seul, puis remplit chaque lettre l'une après
 l'autre (le contour est activé s'il ne l'était pas).
 
+**Police variable** (case dans PROPRIÉTÉS, sous la taille du texte) : avec une police variable comme **Bahnschrift**
+ou **Segoe UI Variable** (livrées avec Windows), la **Graisse** (100 fin … 900 très gras) et la **Largeur des
+lettres** s'animent en douceur. Une animation du texte peut aussi changer la **Graisse** lettre par lettre (une
+vague de lettres qui s'épaississent). Avec une police ordinaire, la graisse passe d'un palier à l'autre.
+
 Effet **Reflet** (Ajouter un effet > Styles de calque) : une copie retournée sous le texte, qui s'efface (écart,
 opacité, longueur du fondu, flou).
 

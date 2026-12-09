@@ -156,7 +156,7 @@ vidéos d'essai, à placer dans les étapes :
 - [ ] **Pinceau, clone, gomme** image par image (retouche d'une vidéo) — étape 4
 - [ ] **Calque de dessin** image par image avec pelures d'oignon (comme Grease Pencil) — étape 4
 - [x] **Enregistrer un mouvement à la souris** (le calque suit la main) et **lisser** des images clés — étape 2
-- [ ] **Polices variables** (animer la graisse, la largeur) — étape 2
+- [x] **Polices variables** (animer la graisse, la largeur, graisse lettre par lettre) — étape 2
 - [ ] **Squelette** (os, cinématique inverse) sur la marionnette — étape 4
 - [ ] **Animations pilotées par des données** (fichier CSV / Excel : graphiques, listes, résultats) — étape 6
 - [ ] **Vue « schéma »** des liens entre calques, parents, caches et compositions — étape 6

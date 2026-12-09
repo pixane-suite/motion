@@ -99,7 +99,7 @@ QString PanneauProprietes::signature() const
     s += QString::number(k->masques.size());
     s += QStringLiteral("|d%1%2").arg(k->copies.actif).arg(int(k->copies.disposition));
     s += QStringLiteral("|f%1%2%3").arg(k->degrade_remplir).arg(k->degrade_contour).arg(k->contour_ext);
-    s += QStringLiteral("|3%1%2").arg(k->trois_d).arg(k->profondeur_champ);
+    s += QStringLiteral("|3%1%2%3").arg(k->trois_d).arg(k->profondeur_champ).arg(k->police_variable);
     if (k->genre == Genre::Composition) {     // valeurs publiées de la composition et réglages choisis
         if (const Composition *ci = d->projet.composition(k->fichier))
             for (const Publiee &p : ci->publiees)
@@ -487,6 +487,22 @@ void PanneauProprietes::reconstruire()
             f->addRow(ligne);
             f->addRow(nomPropriete("taille_texte"), ligneValeur(id, "taille_texte", {}, 1, 1, 2000, 1, QStringLiteral(" px")));
             f->addRow(nomPropriete("interlettre"), ligneValeur(id, "interlettre", {}, 1, -200, 500, 0.5, QStringLiteral(" px")));
+            auto *var = new QCheckBox(tr("Police variable (graisse et largeur animables)"));
+            var->setChecked(k.police_variable);
+            var->setToolTip(tr("Pour les polices variables (Bahnschrift, Segoe UI Variable…) : la graisse et la largeur "
+                               "changent en douceur ; les autres polices passent d'une graisse à l'autre"));
+            connect(var, &QCheckBox::toggled, this, [d, id](bool v) {
+                surCalque(d, tr("Police variable"), id, [&](Calque &k) {
+                    k.police_variable = v;
+                    if (v && !k.graisse.animee())
+                        k.graisse.valeur = {k.gras ? 700.0 : 400.0};
+                });
+            });
+            f->addRow(var);
+            if (k.police_variable) {
+                f->addRow(nomPropriete("graisse"), ligneValeur(id, "graisse", {}, 1, 1, 1000, 10, {}));
+                f->addRow(nomPropriete("largeur_police"), ligneValeur(id, "largeur_police", {}, 1, 25, 200, 1, QStringLiteral(" %")));
+            }
         }
         if (k.genre == Genre::Forme) {
             auto *genre = new QComboBox;
@@ -812,6 +828,7 @@ void PanneauProprietes::reconstruire()
         f->addRow(nomParamTexte("opacite_remplir"), ligneValeur(id, pre + "opacite_remplir", {}, 1, 0, 100, 1, QStringLiteral(" %")));
         f->addRow(nomParamTexte("opacite_contour"), ligneValeur(id, pre + "opacite_contour", {}, 1, 0, 100, 1, QStringLiteral(" %")));
         f->addRow(nomParamTexte("flou"), ligneValeur(id, pre + "flou", {}, 1, 0, 1000, 1, QStringLiteral(" px")));
+        f->addRow(nomParamTexte("graisse"), ligneValeur(id, pre + "graisse", {}, 1, -900, 900, 10, {}));
         {
             const auto v = a.couleur.valeur;
             const QColor c(int(v.value(0)), int(v.value(1)), int(v.value(2)));

@@ -363,6 +363,8 @@ QVector<Propriete *> Calque::proprietes()
     }
     if (genre == Genre::Texte)
         l << &taille_texte << &interlettre;
+    if (genre == Genre::Texte && police_variable)
+        l << &graisse << &largeur_police;
     if (genre == Genre::Forme) {
         l << &taille_forme << &epaisseur;
         if (forme == GenreForme::Rectangle)
@@ -399,7 +401,7 @@ QVector<Propriete *> Duplicateur::proprietes()
 QVector<Propriete *> AnimTexte::proprietes()
 {
     return {&debut, &fin, &decalage, &position, &echelle, &rotation, &opacite, &flou, &couleur, &force_couleur,
-            &opacite_remplir, &opacite_contour};
+            &opacite_remplir, &opacite_contour, &graisse};
 }
 
 QVector<const Propriete *> AnimTexte::proprietes() const
@@ -623,7 +625,7 @@ QString nomPropriete(const QString &id)
     static const QHash<QString, const char *> noms = {
         {"ancrage", N_("Point d'ancrage")}, {"position", N_("Position")}, {"echelle", N_("Échelle")},
         {"rotation", N_("Rotation")}, {"opacite", N_("Opacité")}, {"taille_texte", N_("Taille du texte")},
-        {"interlettre", N_("Espace entre les lettres")}, {"taille_forme", N_("Taille")}, {"arrondi", N_("Coins arrondis")},
+        {"interlettre", N_("Espace entre les lettres")}, {"graisse", N_("Graisse")}, {"largeur_police", N_("Largeur des lettres")}, {"taille_forme", N_("Taille")}, {"arrondi", N_("Coins arrondis")},
         {"creux", N_("Creux de l'étoile")}, {"epaisseur", N_("Épaisseur du contour")}, {"debut_trace", N_("Début du tracé")},
         {"decalage_trace", N_("Décalage du tracé")},
         {"position_z", N_("Profondeur (Z)")}, {"rotation_x", N_("Rotation X")}, {"rotation_y", N_("Rotation Y")},
@@ -646,7 +648,7 @@ QString nomParamTexte(const QString &id)
         {"position", N_("Position")}, {"echelle", N_("Échelle")}, {"rotation", N_("Rotation")},
         {"opacite", N_("Opacité")}, {"flou", N_("Flou")}, {"couleur", N_("Couleur")},
         {"force_couleur", N_("Force de la couleur")}, {"opacite_remplir", N_("Opacité du remplissage")},
-        {"opacite_contour", N_("Opacité du contour")},
+        {"opacite_contour", N_("Opacité du contour")}, {"graisse", N_("Graisse")},
     };
     const auto i = noms.constFind(id);
     return i == noms.constEnd() ? id : tr(i.value());
@@ -1077,6 +1079,13 @@ QJsonObject calqueJson(const Calque &k)
                                  {"interlettre", prop(k.interlettre)}, {"couleur", couleur(k.couleur)},
                                  {"contour", k.contourner}, {"couleur_contour", couleur(k.couleur_contour)},
                                  {"epaisseur", prop(k.epaisseur)}};
+        if (k.police_variable) {
+            QJsonObject x = o["texte"].toObject();
+            x["variable"] = true;
+            x["graisse"] = prop(k.graisse);
+            x["largeur"] = prop(k.largeur_police);
+            o["texte"] = x;
+        }
         break;
     case Genre::Forme:
         o["forme"] = QJsonObject{{"genre", FORMES[int(k.forme)]}, {"taille", prop(k.taille_forme)},
@@ -1189,6 +1198,11 @@ Calque calqueDepuis(const QJsonObject &o)
         k.italique = x["italique"].toBool();
         k.alignement = x["alignement"].toInt(1);
         prop(k.interlettre, x["interlettre"]);
+        k.police_variable = x["variable"].toBool();
+        if (x.contains("graisse"))
+            prop(k.graisse, x["graisse"]);
+        if (x.contains("largeur"))
+            prop(k.largeur_police, x["largeur"]);
         k.couleur = QColor(x["couleur"].toString("#ffffff"));
         k.contourner = x["contour"].toBool();
         k.couleur_contour = QColor(x["couleur_contour"].toString("#ffffff"));

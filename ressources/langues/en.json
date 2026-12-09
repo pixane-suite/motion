@@ -825,5 +825,10 @@
  "Enregistrer un mouvement": "Record a movement",
  "Enregistrer un mouvement à la souris (position)": "Record a movement with the mouse (position)",
  "Lisser les images clés": "Smooth keyframes",
- "Lisser les images clés choisies": "Smooth the chosen keyframes"
+ "Lisser les images clés choisies": "Smooth the chosen keyframes",
+ "Graisse": "Weight",
+ "Largeur des lettres": "Letter width",
+ "Police variable": "Variable font",
+ "Police variable (graisse et largeur animables)": "Variable font (animatable weight and width)",
+ "Pour les polices variables (Bahnschrift, Segoe UI Variable…) : la graisse et la largeur changent en douceur ; les autres polices passent d'une graisse à l'autre": "For variable fonts (Bahnschrift, Segoe UI Variable…): weight and width change smoothly; other fonts jump from one weight to the next"
 }
