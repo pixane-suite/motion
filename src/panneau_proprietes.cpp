@@ -103,6 +103,8 @@ QString PanneauProprietes::signature() const
     s += QStringLiteral("|f%1%2%3").arg(k->degrade_remplir).arg(k->degrade_contour).arg(k->contour_ext);
     s += QStringLiteral("|3%1%2%3").arg(k->trois_d).arg(k->profondeur_champ).arg(k->police_variable);
     s += QStringLiteral("|d%1|%2").arg(k->colonnes.join('|')).arg(k->donnees.size());
+    for (const Epingle &e : k->epingles)
+        s += QLatin1Char('|') + e.position.id;
     s += QStringLiteral("|p%1%2%3|%4").arg(k->gomme).arg(k->pelures).arg(k->dessins.size()).arg(k->couleur.name(QColor::HexArgb));
     if (k->genre == Genre::Composition) {     // valeurs publiées de la composition et réglages choisis
         if (const Composition *ci = d->projet.composition(k->fichier))
@@ -979,6 +981,40 @@ void PanneauProprietes::reconstruire()
             f->addRow(nomParamTexte("couleur"), b);
         }
         f->addRow(nomParamTexte("force_couleur"), ligneValeur(id, pre + "force_couleur", {}, 1, 0, 100, 1, QStringLiteral(" %")));
+    }
+
+    // ---- marionnette
+    if (!k.epingles.isEmpty()) {
+        groupe(tr("Marionnette"), &f);
+        auto *aide = new QLabel(tr("Animation > Marionnette (Ctrl+Maj+P) : cliquez pour planter, tirez pour plier. "
+                                   "Chronomètre d'une épingle (ligne de temps) : son mouvement s'anime."));
+        aide->setWordWrap(true);
+        aide->setObjectName("discret");
+        f->addRow(aide);
+        for (int i = 0; i < k.epingles.size(); ++i) {
+            const QString pid = k.epingles[i].position.id;
+            auto *ligne = new QWidget;
+            auto *h = new QHBoxLayout(ligne);
+            h->setContentsMargins(0, 0, 0, 0);
+            h->addWidget(ligneValeur(id, pid, {}, 2, -100000, 100000, 1, {}), 1);
+            auto *suppr = new QToolButton;
+            suppr->setText(QStringLiteral("✕"));
+            suppr->setToolTip(tr("Enlever l'épingle"));
+            connect(suppr, &QToolButton::clicked, this, [d, id, pid] {
+                surCalque(d, tr("Enlever l'épingle"), id, [&](Calque &x) {
+                    x.epingles.erase(std::remove_if(x.epingles.begin(), x.epingles.end(),
+                                                    [&](const Epingle &e) { return e.position.id == pid; }),
+                                     x.epingles.end());
+                });
+            });
+            h->addWidget(suppr);
+            f->addRow(nomPropriete(pid), ligne);
+        }
+        auto *tout = new QPushButton(tr("Enlever toutes les épingles"));
+        connect(tout, &QPushButton::clicked, this, [d, id] {
+            surCalque(d, tr("Enlever toutes les épingles"), id, [&](Calque &x) { x.epingles.clear(); });
+        });
+        f->addRow(tout);
     }
 
     // ---- masques

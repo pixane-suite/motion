@@ -200,6 +200,31 @@ int main(int argc, char *argv[])
                     v->setEnregistrement(false);
                     QCoreApplication::processEvents();
                 }
+                if (qEnvironmentVariableIntValue("PIXANE_MARIONNETTE") > 0) {   // forme, 3 épingles plantées, la 3e tirée
+                    f->nouveauCalque(int(motion::Genre::Forme));
+                    f->document()->modifier(QStringLiteral("essai"), [](motion::Projet &pj) {
+                        motion::Calque &k = pj.composition(pj.active)->calques[0];
+                        k.taille_forme.valeur = {900, 140};
+                    });
+                    Visionneuse *v = f->visionneuse();
+                    v->setEpingles(true);
+                    const QPointF c(v->width() / 2.0, v->height() / 2.0);
+                    const double l = v->width() * 0.2;
+                    auto souris = [v](QEvent::Type ty, QPointF q) {
+                        QMouseEvent e(ty, q, v->mapToGlobal(q), Qt::LeftButton,
+                                      ty == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+                        QCoreApplication::sendEvent(v, &e);
+                    };
+                    for (double dx : {-l, 0.0, l}) {
+                        souris(QEvent::MouseButtonPress, c + QPointF(dx, 0));
+                        souris(QEvent::MouseButtonRelease, c + QPointF(dx, 0));
+                    }
+                    souris(QEvent::MouseButtonPress, c + QPointF(l, 0));
+                    for (int i = 1; i <= 10; ++i)
+                        souris(QEvent::MouseMove, c + QPointF(l - i * 4, -i * 12));
+                    souris(QEvent::MouseButtonRelease, c + QPointF(l - 40, -120));
+                    QCoreApplication::processEvents();
+                }
                 if (qEnvironmentVariableIntValue("PIXANE_DESSIN") > 0) {   // calque de dessin : un trait à 0 s, un autre 2 images plus loin
                     f->nouveauCalque(int(motion::Genre::Dessin));
                     Visionneuse *v = f->visionneuse();

@@ -338,6 +338,21 @@ contains) and its layers as boxes, with the links: **parent** (yellow), **matte*
 big project. A click chooses the layer; double-click opens its composition. Wheel: zoom; drag: move the view. The
 diagram follows every change.
 
+## Puppet: bending a picture with pins
+
+To move a character, an arm, a plant, a soft logo: choose the layer (image, shape, text, drawing, composition…), then
+**Animation > Puppet: put and drag pins** (Ctrl+Shift+P).
+
+- **Click** the layer to put a pin: at the joints and ends (shoulder, elbow, hand).
+- **Drag** a pin: the picture bends around it while keeping its shapes (it does not stretch like rubber). Pins you
+  do not drag hold their part in place.
+- **Animate**: in the timeline, each pin has its stopwatch (Pin 1, 2…); move forward in time and drag again.
+  Positions can also be set in PROPERTIES > Puppet (✕: remove a pin).
+- Ctrl + click: choose another layer; uncheck the menu to get the usual moving back.
+
+Tip: one pin moves everything; two pins rotate; three or more bend. For an arm, pin the shoulder, the elbow and the
+hand, then drag only the hand.
+
 ## Parent
 
 In PROPERTIES, **Parent**: the layer follows the movement, scale and rotation of another one. Example: a moon
@@ -466,6 +481,7 @@ What Lottie cannot do (effects, videos, sounds, 3D, motion blur…) is listed at
 | F9 | Easy ease on the chosen keyframes |
 | Ctrl+T, Ctrl+Shift+F | New text, new shape |
 | Ctrl+Shift+B | New drawing layer |
+| Ctrl+Shift+P | Puppet (pins) |
 | F4 | Link diagram |
 | Ctrl+D, Ctrl+Shift+D, Del | Duplicate, split layer, delete |
 | Ctrl+Shift+C | Precompose |

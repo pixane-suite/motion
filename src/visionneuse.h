@@ -30,6 +30,9 @@ public:
     // mode « enregistrer un mouvement » : appuyer sur un calque lance le temps, la position suit la souris
     void setEnregistrement(bool oui);
     bool enregistrement() const { return m_modeEnreg; }
+    // marionnette : un clic sur le calque choisi plante une épingle ; tirer une épingle la déplace
+    void setEpingles(bool oui);
+    bool epingles() const { return m_modeEpingles; }
 
 signals:
     void zoomChange(double z);
@@ -84,4 +87,7 @@ private:
     bool m_dessine = false;
     QString m_idDessin;
     bool calqueDessinChoisi(Qt::KeyboardModifiers m) const;
+    bool m_modeEpingles = false;
+    int m_epingle = -1;                  // épingle tirée
+    int epingleSous(QPointF ecran) const;
 };

@@ -358,6 +358,21 @@ dessus (vert, tirets), **composition imbriquée** (violet, vers sa colonne), **v
 Pratique pour s'y retrouver dans un gros projet. Un clic choisit le calque ; double-clic : ouvre sa composition.
 Roulette : zoom ; glisser : déplacer la vue. Le schéma suit chaque modification.
 
+## Marionnette : plier une image avec des épingles
+
+Pour faire bouger un personnage, un bras, une plante, un logo souple : choisissez le calque (image, forme, texte,
+dessin, composition…), puis **Animation > Marionnette : planter et tirer des épingles** (Ctrl+Maj+P).
+
+- **Cliquez** sur le calque pour planter une épingle : aux articulations et aux bouts (épaule, coude, main).
+- **Tirez** une épingle : l'image se plie autour en gardant ses formes (elle ne s'étire pas comme du caoutchouc).
+  Les épingles non tirées tiennent leur partie en place.
+- **Animer** : dans la ligne de temps, chaque épingle a son chronomètre (Épingle 1, 2…) ; avancez dans le temps et
+  tirez de nouveau. Les positions se règlent aussi dans PROPRIÉTÉS > Marionnette (✕ : enlever une épingle).
+- Ctrl + clic : choisir un autre calque ; décochez le menu pour retrouver le déplacement habituel.
+
+Conseil : une épingle seule déplace tout ; deux épingles font tourner ; trois ou plus plient. Pour un bras, plantez
+l'épaule, le coude et la main, puis ne tirez que la main.
+
 ## Parent
 
 Dans PROPRIÉTÉS, **Parent** : le calque suit les déplacements, l'échelle et la rotation d'un autre. Exemple : une
@@ -490,6 +505,7 @@ caches, modes de fusion, masques. Les comportements sont calculés image par ima
 | F9 | Vitesse douce sur les images clés choisies |
 | Ctrl+T, Ctrl+Maj+F | Nouveau texte, nouvelle forme |
 | Ctrl+Maj+B | Nouveau calque de dessin |
+| Ctrl+Maj+P | Marionnette (épingles) |
 | F4 | Schéma des liens |
 | Ctrl+D, Ctrl+Maj+D, Suppr | Dupliquer, couper le calque, supprimer |
 | Ctrl+Maj+C | Précomposer |

@@ -669,6 +669,8 @@ QVector<Propriete *> Calque::proprietes()
     }
     if (copies.actif)
         l << copies.proprietes();
+    for (Epingle &e : epingles)
+        l << &e.position;
     return l;
 }
 
@@ -923,6 +925,8 @@ QString nomPropriete(const QString &id)
         {"copies_echelle", N_("Échelle à chaque copie")}, {"copies_opacite", N_("Opacité à chaque copie")},
         {"copies_delai", N_("Retard à chaque copie")},
     };
+    if (id.startsWith(QLatin1String("epingle")))
+        return tr("Épingle %1").arg(id.mid(7));
     const auto i = noms.constFind(id);
     return i == noms.constEnd() ? id : tr(i.value());
 }
@@ -1101,7 +1105,7 @@ AnimTexte preregTexte(int n, bool entree, double t0, double duree, double taille
 int dimensions(const QString &id)
 {
     static const QStringList deux = {"ancrage", "position", "echelle", "taille_forme", "copies_espacement"};
-    return deux.contains(id) ? 2 : 1;
+    return deux.contains(id) || id.startsWith(QLatin1String("epingle")) ? 2 : 1;
 }
 
 Calque nouveauCalque(Genre g, const Composition &c)
@@ -1440,6 +1444,13 @@ QJsonObject calqueJson(const Calque &k)
                                  {"expansion", prop(m.expansion)}});
         o["masques"] = a;
     }
+    if (!k.epingles.isEmpty()) {
+        QJsonArray a;
+        for (const Epingle &e : k.epingles)
+            a.append(QJsonObject{{"repos", QJsonArray{e.repos.x(), e.repos.y()}}, {"position", prop(e.position)},
+                                 {"id", e.position.id}});
+        o["epingles"] = a;
+    }
     if (!k.animations_texte.isEmpty()) {
         QJsonArray a;
         for (const AnimTexte &x : k.animations_texte) {
@@ -1611,6 +1622,15 @@ Calque calqueDepuis(const QJsonObject &o)
         prop(x.opacite, m["opacite"]);
         prop(x.expansion, m["expansion"]);
         k.masques.append(x);
+    }
+    for (const QJsonValue &ev : o["epingles"].toArray()) {
+        const QJsonObject e = ev.toObject();
+        Epingle x;
+        const QJsonArray rp = e["repos"].toArray();
+        x.repos = QPointF(rp.at(0).toDouble(), rp.at(1).toDouble());
+        x.position = {e["id"].toString(QStringLiteral("epingle%1").arg(k.epingles.size() + 1)), {x.repos.x(), x.repos.y()}};
+        prop(x.position, e["position"]);
+        k.epingles.append(x);
     }
     for (const QJsonValue &av : o["animations_texte"].toArray()) {
         const QJsonObject a = av.toObject();

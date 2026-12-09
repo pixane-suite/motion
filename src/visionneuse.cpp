@@ -1,5 +1,6 @@
 #include "journal_bord.h"
 #include "visionneuse.h"
+#include "marionnette.h"
 
 #include "document.h"
 #include "theme.h"
@@ -158,6 +159,18 @@ void Visionneuse::paintEvent(QPaintEvent *)
     p.setRenderHint(QPainter::Antialiasing);
     const QColor accent(coul.accent);
     const double t = m_doc->temps();
+    // marionnette : les épingles du calque choisi
+    if (const Calque *ke = m_doc->calqueChoisi(); ke && !ke->epingles.isEmpty()) {
+        const QTransform m = Rendu::matrice(*c, *ke, t) * v;
+        for (const Epingle &ep : ke->epingles) {
+            const auto val = ep.position.a(t);
+            const QPointF q = m.map(QPointF(val.value(0), val.value(1)));
+            p.setPen(QPen(QColor(20, 20, 30), 1.5));
+            p.setBrush(m_modeEpingles ? QColor(255, 201, 74) : QColor(255, 201, 74, 120));
+            p.drawEllipse(q, m_modeEpingles ? 6 : 4, m_modeEpingles ? 6 : 4);
+        }
+        p.setBrush(Qt::NoBrush);
+    }
     // calque de dessin : pelures d'oignon (dessin d'avant en rouge, d'après en vert) et trait en cours
     if (const Calque *kd = m_doc->calqueChoisi(); kd && kd->genre == Genre::Dessin) {
         const QTransform m = Rendu::matrice(*c, *kd, t) * v;
@@ -434,6 +447,33 @@ void Visionneuse::finirEnregistrement()
     m_doc->finGeste();
 }
 
+void Visionneuse::setEpingles(bool oui)
+{
+    m_modeEpingles = oui;
+    setCursor(oui ? Qt::CrossCursor : Qt::ArrowCursor);
+    update();
+}
+
+int Visionneuse::epingleSous(QPointF ecran) const
+{
+    const Composition *c = m_doc->comp();
+    const Calque *k = const_cast<Document *>(m_doc)->calqueChoisi();
+    if (!c || !k)
+        return -1;
+    const QTransform m = Rendu::matrice(*c, *k, m_doc->temps()) * vue();
+    int r = -1;
+    double meilleur = 10;
+    for (int i = 0; i < k->epingles.size(); ++i) {
+        const auto v = k->epingles[i].position.a(m_doc->temps());
+        const double d = QLineF(m.map(QPointF(v.value(0), v.value(1))), ecran).length();
+        if (d < meilleur) {
+            meilleur = d;
+            r = i;
+        }
+    }
+    return r;
+}
+
 bool Visionneuse::calqueDessinChoisi(Qt::KeyboardModifiers m) const
 {
     const Calque *k = m_doc->calqueChoisi();
@@ -443,6 +483,43 @@ bool Visionneuse::calqueDessinChoisi(Qt::KeyboardModifiers m) const
 
 void Visionneuse::mousePressEvent(QMouseEvent *e)
 {
+    if (e->button() == Qt::LeftButton && m_modeEpingles && !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
+        const Composition *c = m_doc->comp();
+        const Calque *k = m_doc->calqueChoisi();
+        if (c && k && k->genre != Genre::Nul && k->genre != Genre::Son && k->genre != Genre::Camera) {
+            m_epingle = epingleSous(e->position());
+            if (m_epingle < 0) {             // nouvelle épingle là où on clique
+                const double t = m_doc->temps();
+                const QPointF q = (Rendu::matrice(*c, *k, t) * vue()).inverted().map(e->position());
+                QVector<QPointF> repos, vers;
+                for (const Epingle &ep : k->epingles) {
+                    const auto v = ep.position.a(t);
+                    repos << ep.repos;
+                    vers << QPointF(v.value(0), v.value(1));
+                }
+                const QPointF rp = reposDe(repos, vers, q);
+                const QString id = k->id;
+                m_doc->modifier(tr("Planter une épingle"), [&](Projet &pj) {
+                    Composition *cc = pj.composition(pj.active);
+                    const int i = cc ? cc->indice(id) : -1;
+                    if (i < 0)
+                        return;
+                    Calque &kk = cc->calques[i];
+                    int n = 0;
+                    for (const Epingle &x : kk.epingles)
+                        n = std::max(n, x.position.id.mid(7).toInt());
+                    Epingle ep;
+                    ep.repos = rp;
+                    ep.position = {QStringLiteral("epingle%1").arg(n + 1), {q.x(), q.y()}};
+                    // calque déjà animé par ses épingles : la nouvelle reste à sa place pendant toute l'animation
+                    kk.epingles.append(ep);
+                });
+                m_epingle = int(m_doc->calqueChoisi()->epingles.size()) - 1;
+            }
+            update();
+            return;
+        }
+    }
     if (e->button() == Qt::LeftButton && !m_modeEnreg && calqueDessinChoisi(e->modifiers())) {
         // calque de dessin choisi : le bouton gauche dessine (Ctrl : choisir / déplacer comme d'habitude)
         const Composition *c = m_doc->comp();
@@ -505,6 +582,15 @@ void Visionneuse::mousePressEvent(QMouseEvent *e)
 
 void Visionneuse::mouseMoveEvent(QMouseEvent *e)
 {
+    if (m_epingle >= 0 && (e->buttons() & Qt::LeftButton)) {
+        const Composition *c = m_doc->comp();
+        const Calque *k = m_doc->calqueChoisi();
+        if (c && k && m_epingle < k->epingles.size()) {
+            const QPointF q = (Rendu::matrice(*c, *k, m_doc->temps()) * vue()).inverted().map(e->position());
+            m_doc->poserPropriete(k->id, k->epingles[m_epingle].position.id, {q.x(), q.y()}, "glisser-epingle");
+        }
+        return;
+    }
     if (m_dessine) {
         const Composition *c = m_doc->comp();
         const Calque *k = c ? c->calque(m_idDessin) : nullptr;
@@ -607,6 +693,11 @@ void Visionneuse::mouseMoveEvent(QMouseEvent *e)
 
 void Visionneuse::mouseReleaseEvent(QMouseEvent *)
 {
+    if (m_epingle >= 0) {
+        m_epingle = -1;
+        m_doc->finGeste();
+        return;
+    }
     if (m_dessine) {
         m_dessine = false;
         const QString id = m_idDessin;

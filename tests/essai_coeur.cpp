@@ -4,6 +4,7 @@
 #include "effets.h"
 #include "projet.h"
 #include "lottie.h"
+#include "marionnette.h"
 #include "rendu.h"
 #include "suivi.h"
 #include "media.h"
@@ -1463,6 +1464,52 @@ int main(int argc, char **argv)
         verifier(m.ajout(1.5, 0) < 1 && m.ajout(2.0, 0) > 9.9, "au rythme : un temps sur deux");
         verifier(tempsRythmeProche({1.0, 1.5, 2.0}, 1.3) == 1.5 && tempsRythmeProche({1.0, 1.5}, 0.2) == 1.0,
                  "rythme : temps le plus proche");
+    }
+
+    // ---- marionnette : déformation par épingles
+    {
+        // une épingle : simple déplacement ; deux épingles tournées : rotation rigide
+        verifier(QLineF(deformer({{0, 0}}, {{10, 5}}, QPointF(3, 3)), QPointF(13, 8)).length() < 1e-9 &&
+                     QLineF(deformer({{0, 0}, {100, 0}}, {{0, 0}, {0, 100}}, QPointF(50, 0)), QPointF(0, 50)).length() < 1e-6,
+                 "marionnette : déplacement et rotation rigides");
+        const QVector<QPointF> rp = {{0, 0}, {200, 0}, {200, 100}}, vs = {{0, 0}, {180, 60}, {150, 150}};
+        const QPointF c = deformer(rp, vs, QPointF(120, 40));
+        verifier(QLineF(reposDe(rp, vs, c), QPointF(120, 40)).length() < 0.01, "marionnette : place de repos retrouvée");
+        // bras : un rectangle long, épingle à l'épaule fixe et à la main levée -> le bout monte, l'épaule reste
+        Composition cm;
+        cm.largeur = 400;
+        cm.hauteur = 300;
+        cm.duree = 2;
+        cm.fond = Qt::black;
+        Calque bras = nouveauCalque(Genre::Forme, cm);
+        bras.taille_forme.valeur = {240, 30};
+        bras.couleur = QColor(255, 0, 0);
+        bras.position.valeur = {200, 200};
+        Epingle e1, e2, e3;
+        e1.repos = {-110, 0};
+        e1.position = {QStringLiteral("epingle1"), {-110, 0}};
+        e2.repos = {0, 0};
+        e2.position = {QStringLiteral("epingle2"), {0, 0}};
+        e3.repos = {110, 0};
+        e3.position = {QStringLiteral("epingle3"), {110, 0}};
+        e3.position.ajouterCle(0, {110, 0});
+        e3.position.ajouterCle(1, {60, -100});
+        bras.epingles = {e1, e2, e3};
+        cm.calques = {bras};
+        Projet pm;
+        pm.compositions = {cm};
+        pm.active = cm.id;
+        Rendu rm;
+        const QImage a = rm.image(pm, pm.compositions[0], 0, 1), b = rm.image(pm, pm.compositions[0], 1, 1);
+        b.save(sortie + "/marionnette.png");
+        verifier(qRed(a.pixel(300, 200)) > 200 && qRed(b.pixel(300, 200)) < 60 && qRed(b.pixel(260, 100)) > 200 &&
+                     qRed(b.pixel(95, 200)) > 200,
+                 "marionnette : le bout du bras monte, l'épaule reste");
+        const Projet rj = Projet::depuisJson(pm.versJson());
+        const Calque &kj = rj.compositions[0].calques[0];
+        verifier(kj.epingles.size() == 3 && kj.epingles[2].position.cles.size() == 2 && kj.epingles[0].repos == QPointF(-110, 0) &&
+                     const_cast<Calque &>(kj).propriete("epingle3") != nullptr,
+                 "marionnette : épingles enregistrées et relues, animables");
     }
 
     // ---- export Lottie : structure, temps, vitesses (valeurs recalculées depuis le JSON = valeurs de Motion)

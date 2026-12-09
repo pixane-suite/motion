@@ -917,5 +917,13 @@
  "Sons : non exportés": "Sounds: not exported",
  "Texte animé lettre par lettre : les formes suivent, pas les couleurs, flous et opacités de chaque lettre": "Text animated letter by letter: shapes follow, not the colours, blurs and opacities of each letter",
  "Valeurs publiées réglées dans un calque de composition : les valeurs d'origine sont exportées": "Published values set in a composition layer: the original values are exported",
- "Vidéos : Lottie ne les lit pas (calques non exportés)": "Videos: Lottie does not play them (layers not exported)"
+ "Vidéos : Lottie ne les lit pas (calques non exportés)": "Videos: Lottie does not play them (layers not exported)",
+ "Animation > Marionnette (Ctrl+Maj+P) : cliquez pour planter, tirez pour plier. Chronomètre d'une épingle (ligne de temps) : son mouvement s'anime.": "Animation > Puppet (Ctrl+Shift+P): click to pin, drag to bend. Stopwatch of a pin (timeline): its movement is animated.",
+ "Cliquez sur le calque choisi pour planter des épingles (articulations, bouts), puis tirez-les : l'image se plie autour. Ctrl + clic : choisir un autre calque.": "Click the chosen layer to put pins (joints, ends), then drag them: the picture bends around them. Ctrl + click: choose another layer.",
+ "Enlever l'épingle": "Remove the pin",
+ "Enlever toutes les épingles": "Remove all pins",
+ "Marionnette": "Puppet",
+ "Marionnette : planter et tirer des épingles": "Puppet: put and drag pins",
+ "Planter une épingle": "Put a pin",
+ "Épingle %1": "Pin %1"
 }

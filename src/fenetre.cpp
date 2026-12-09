@@ -423,6 +423,15 @@ void Fenetre::creerMenus()
         m_doc->clesChoisies.clear();
         emit m_doc->selectionChange();
     });
+    QAction *epingles = anim->addAction(tr("Marionnette : planter et tirer des épingles"));
+    epingles->setCheckable(true);
+    epingles->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+P")));
+    connect(epingles, &QAction::toggled, this, [this](bool oui) {
+        m_vue->setEpingles(oui);
+        if (oui)
+            statusBar()->showMessage(tr("Cliquez sur le calque choisi pour planter des épingles (articulations, bouts), puis "
+                                        "tirez-les : l'image se plie autour. Ctrl + clic : choisir un autre calque."), 12000);
+    });
     QAction *enreg = anim->addAction(tr("Enregistrer un mouvement à la souris (position)"));
     enreg->setCheckable(true);
     connect(enreg, &QAction::toggled, this, [this](bool oui) {

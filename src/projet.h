@@ -120,6 +120,13 @@ struct ImageDessin {
     QVector<Trait> traits;
 };
 
+// marionnette : une épingle plantée dans le calque (place de repos) ; sa position (animable, coordonnées du calque)
+// déforme l'image autour d'elle
+struct Epingle {
+    QPointF repos;
+    Propriete position;                 // id « epingle1 », « epingle2 »…
+};
+
 struct Masque {
     QString nom;
     QVector<QPointF> points;            // tracé fermé (coordonnées du calque)
@@ -288,6 +295,7 @@ struct Calque {
     Propriete temps{QStringLiteral("temps"), {0}};
 
     QVector<Masque> masques;
+    QVector<Epingle> epingles;          // marionnette
     QVector<Effet> effets;
     QVector<AnimTexte> animations_texte;   // calque de texte
     Duplicateur copies;

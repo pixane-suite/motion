@@ -1,4 +1,5 @@
 #include "rendu.h"
+#include "marionnette.h"
 
 #include "effets.h"
 
@@ -702,6 +703,37 @@ void Rendu::dessinerTexteAnime(QPainter &pt, const Calque &k, double t)
 
 void Rendu::dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, double t, double echelle, int profondeur)
 {
+    if (!k.epingles.isEmpty()) {
+        // marionnette : le contenu dessiné à part, puis déformé par les épingles
+        QRectF r = contenu(p, k, t);
+        if (!r.isEmpty()) {
+            r.adjust(-2, -2, 2, 2);
+            const double f = std::clamp(std::sqrt(std::abs(pt.transform().determinant())), 0.05, 4.0);
+            QImage src(std::max(1, int(std::ceil(r.width() * f))), std::max(1, int(std::ceil(r.height() * f))),
+                       QImage::Format_ARGB32_Premultiplied);
+            src.fill(Qt::transparent);
+            {
+                QPainter q(&src);
+                q.setRenderHint(QPainter::Antialiasing);
+                q.setRenderHint(QPainter::SmoothPixmapTransform);
+                q.scale(double(src.width()) / r.width(), double(src.height()) / r.height());
+                q.translate(-r.topLeft());
+                Calque sans = k;
+                sans.epingles.clear();
+                dessinerContenu(q, p, sans, t, echelle, profondeur);
+            }
+            QVector<QPointF> repos, vers;
+            for (const Epingle &e : k.epingles) {
+                const auto v = e.position.a(t);
+                repos << e.repos;
+                vers << QPointF(v.value(0), v.value(1));
+            }
+            QRectF rs;
+            const QImage img = deformerImage(src, r, double(src.width()) / r.width(), repos, vers, &rs);
+            pt.drawImage(rs, img);
+            return;
+        }
+    }
     switch (k.genre) {
     case Genre::Couleur:
         pt.fillRect(QRectF(0, 0, k.largeur, k.hauteur), k.couleur);
