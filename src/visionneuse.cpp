@@ -210,7 +210,8 @@ void Visionneuse::paintEvent(QPaintEvent *)
         p.setBrush(Qt::NoBrush);
     }
     // calque de dessin : pelures d'oignon (dessin d'avant en rouge, d'après en vert) et trait en cours
-    if (const Calque *kd = m_doc->calqueChoisi(); kd && kd->genre == Genre::Dessin) {
+    if (const Calque *kd = m_doc->calqueChoisi();
+        kd && (kd->genre == Genre::Dessin || ((kd->genre == Genre::Image || kd->genre == Genre::Video) && kd->peindre))) {
         const QTransform m = Rendu::matrice(*c, *kd, t) * v;
         p.save();
         p.setClipRect(cadre);
@@ -236,9 +237,22 @@ void Visionneuse::paintEvent(QPaintEvent *)
         if (m_dessine && !m_trait.isEmpty()) {
             Trait tr;
             tr.points = m_trait;
-            tr.couleur = kd->gomme ? QColor(255, 255, 255, 140) : kd->couleur;
+            tr.couleur = kd->gomme || kd->tampon ? QColor(255, 255, 255, 140) : kd->couleur;
             tr.epaisseur = kd->epaisseur_pinceau;
             dessinerTraits(p, {tr});
+        }
+        if (kd->tampon) {   // tampon : croix sur le point source (suit le pinceau pendant le trait)
+            QPointF s = m_sourceTampon;
+            if (m_dessine && !m_trait.isEmpty())
+                s = m_trait.last() + (m_sourceNouvelle ? m_sourceTampon - m_trait.first() : kd->tampon_decalage);
+            if (m_dessine || m_sourceNouvelle) {
+                const double r = std::max(4.0, kd->epaisseur_pinceau / 2);
+                p.setPen(QPen(QColor(255, 255, 255, 220), 0));
+                p.setBrush(Qt::NoBrush);
+                p.drawEllipse(s, r, r);
+                p.drawLine(s - QPointF(r, 0), s + QPointF(r, 0));
+                p.drawLine(s - QPointF(0, r), s + QPointF(0, r));
+            }
         }
         p.restore();
     }
@@ -515,7 +529,8 @@ int Visionneuse::epingleSous(QPointF ecran) const
 bool Visionneuse::calqueDessinChoisi(Qt::KeyboardModifiers m) const
 {
     const Calque *k = m_doc->calqueChoisi();
-    return k && k->genre == Genre::Dessin && k->visible && !(m & (Qt::ControlModifier | Qt::AltModifier)) &&
+    return k && (k->genre == Genre::Dessin || ((k->genre == Genre::Image || k->genre == Genre::Video) && k->peindre)) && k->visible &&
+           !(m & (Qt::ControlModifier | Qt::AltModifier)) &&
            m_doc->choisis().size() == 1;
 }
 
@@ -566,6 +581,15 @@ void Visionneuse::mousePressEvent(QMouseEvent *e)
             update();
             return;
         }
+    }
+    if (e->button() == Qt::LeftButton && !m_modeEnreg && (e->modifiers() & Qt::AltModifier) &&
+        calqueDessinChoisi(e->modifiers() & ~Qt::AltModifier) && m_doc->calqueChoisi()->tampon) {
+        // tampon de clonage : Alt + clic choisit le point source
+        const Calque *k = m_doc->calqueChoisi();
+        m_sourceTampon = (Rendu::matrice(*m_doc->comp(), *k, m_doc->temps()) * vue()).inverted().map(e->position());
+        m_sourceNouvelle = true;
+        update();
+        return;
     }
     if (e->button() == Qt::LeftButton && !m_modeEnreg && calqueDessinChoisi(e->modifiers())) {
         // calque de dessin choisi : le bouton gauche dessine (Ctrl : choisir / déplacer comme d'habitude)
@@ -793,8 +817,19 @@ void Visionneuse::mouseReleaseEvent(QMouseEvent *)
             tr.couleur = k.couleur;
             tr.epaisseur = k.epaisseur_pinceau;
             tr.gomme = k.gomme;
+            tr.douceur = k.douceur_pinceau;
+            if (k.tampon) {
+                // le décalage vient du dernier Alt + clic (il reste ensuite le même : traits alignés)
+                if (m_sourceNouvelle && !pts.isEmpty())
+                    k.tampon_decalage = m_sourceTampon - pts.first();
+                tr.clone = true;
+                tr.gomme = false;
+                tr.decalage = k.tampon_decalage;
+                tr.decalage_temps = k.tampon_temps;
+            }
             k.dessinIci(t, cc->ips).traits << tr;
         });
+        m_sourceNouvelle = false;
         oublier();
         update();
         return;

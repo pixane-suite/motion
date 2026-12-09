@@ -704,6 +704,81 @@ void dessinerTraits(QPainter &p, const QVector<Trait> &traits, const QColor *tei
     p.restore();
 }
 
+void peindreTraits(QImage &img, double f, const QVector<Trait> &traits, const std::function<QImage(double)> &source)
+{
+    if (img.format() != QImage::Format_ARGB32_Premultiplied)
+        img = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    QHash<qint64, QImage> sources;   // une image d'origine par décalage de temps
+    for (const Trait &tr : traits) {
+        if (tr.points.isEmpty())
+            continue;
+        if (!tr.clone && tr.douceur <= 0.001) {   // trait net : comme avant
+            QPainter q(&img);
+            q.scale(f, f);
+            dessinerTraits(q, {tr});
+            continue;
+        }
+        // masque du trait (blanc), dessiné un peu plus fin puis flouté (écart type 0,2 × flou) : le bord adouci reste
+        // centré sur le trait, le milieu reste plein
+        const double flou = std::clamp(tr.douceur, 0.0, 1.0) * tr.epaisseur / 2;
+        double x0 = tr.points[0].x(), x1 = x0, y0 = tr.points[0].y(), y1 = y0;   // (un QRectF nul est ignoré par « | »)
+        for (const QPointF &q : tr.points) {
+            x0 = std::min(x0, q.x());
+            x1 = std::max(x1, q.x());
+            y0 = std::min(y0, q.y());
+            y1 = std::max(y1, q.y());
+        }
+        const QRectF zone(x0, y0, x1 - x0, y1 - y0);
+        const double m = tr.epaisseur / 2 + flou * 2 + 2;
+        const QRect z = QRectF(zone.left() * f - m * f, zone.top() * f - m * f, zone.width() * f + 2 * m * f, zone.height() * f + 2 * m * f)
+                            .toAlignedRect() & img.rect();
+        if (z.isEmpty())
+            continue;
+        QImage masque(z.size(), QImage::Format_ARGB32_Premultiplied);
+        masque.fill(Qt::transparent);
+        {
+            QPainter q(&masque);
+            q.translate(-z.topLeft());
+            q.scale(f, f);
+            Trait blanc = tr;
+            blanc.gomme = false;
+            blanc.couleur = Qt::white;
+            blanc.epaisseur = std::max(0.5, tr.epaisseur - 0.8 * flou);
+            dessinerTraits(q, {blanc});
+        }
+        if (flou * f > 0.3)
+            flouter(masque, flou * f * 0.4, flou * f * 0.4);
+        QPainter p(&img);
+        if (tr.gomme && !tr.clone) {
+            p.setCompositionMode(QPainter::CompositionMode_DestinationOut);
+            p.drawImage(z.topLeft(), masque);
+            continue;
+        }
+        QImage morceau(z.size(), QImage::Format_ARGB32_Premultiplied);
+        if (tr.clone) {
+            const qint64 cle = qint64(std::llround(tr.decalage_temps * 1000));
+            if (!sources.contains(cle)) {
+                QImage s = source ? source(tr.decalage_temps) : QImage();
+                if (!s.isNull() && s.size() != img.size())
+                    s = s.scaled(img.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+                sources.insert(cle, s);
+            }
+            const QImage &s = sources[cle];
+            morceau.fill(Qt::transparent);
+            QPainter q(&morceau);
+            q.drawImage(QPointF(-z.x() - tr.decalage.x() * f, -z.y() - tr.decalage.y() * f), s);   // destination x ← source x + décalage
+            q.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+            q.drawImage(0, 0, masque);
+        } else {
+            morceau.fill(tr.couleur);
+            QPainter q(&morceau);
+            q.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+            q.drawImage(0, 0, masque);
+        }
+        p.drawImage(z.topLeft(), morceau);
+    }
+}
+
 QRectF Rendu::contenu(const Projet &p, const Calque &k, double t)
 {
     switch (k.genre) {
@@ -827,16 +902,22 @@ void Rendu::dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, doub
             QImage img(std::max(1, int(std::ceil(k.largeur * f))), std::max(1, int(std::ceil(k.hauteur * f))),
                        QImage::Format_ARGB32_Premultiplied);
             img.fill(Qt::transparent);
-            {
-                QPainter q(&img);
-                q.scale(f, f);
-                dessinerTraits(q, k.dessins[i].traits);
-            }
+            const QImage vide = img;
+            QImage *cible = &img;
+            // tampon : recopie le dessin tel qu'il est avant le trait
+            peindreTraits(img, f, k.dessins[i].traits, [cible, &vide](double) { return cible->isNull() ? vide : cible->copy(); });
             pt.drawImage(QRectF(0, 0, k.largeur, k.hauteur), img);
         }
         break;
     case Genre::Image:
-        pt.drawImage(0, 0, source(k.fichier));
+        if (const int i = k.dessinA(t); i >= 0 && !k.dessins[i].traits.isEmpty()) {   // peinture sur l'image
+            const QImage s = source(k.fichier);
+            QImage img = s;
+            peindreTraits(img, 1, k.dessins[i].traits, [&s](double) { return s; });
+            pt.drawImage(0, 0, img);
+        } else {
+            pt.drawImage(0, 0, source(k.fichier));
+        }
         break;
     case Genre::Video:
         {
@@ -844,6 +925,19 @@ void Rendu::dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, doub
             QImage f = video ? video(k.fichier, ts) : m_videos.image(k.fichier, ts);
             if (!f.isNull() && !k.retouche_ia.isEmpty())
                 appliquerRetoucheIA(f, k.retouche_ia, ts);  // élément enlevé par l'IA
+            if (const int di = k.dessinA(t); !f.isNull() && di >= 0 && !k.dessins[di].traits.isEmpty()) {
+                // peinture sur la vidéo (pinceau, gomme, tampon pris dans une autre image du fichier)
+                const double fx = double(f.width()) / std::max(1, k.largeur);
+                peindreTraits(f, fx, k.dessins[di].traits, [&, origine = f](double dt) {
+                    if (std::abs(dt) < 1e-6)
+                        return origine;
+                    const double ts2 = k.tempsSource(t + dt);   // l'image montrée dt secondes plus tard (vitesse, sens)
+                    QImage o = video ? video(k.fichier, ts2) : m_videos.image(k.fichier, ts2);
+                    if (!o.isNull() && !k.retouche_ia.isEmpty())
+                        appliquerRetoucheIA(o, k.retouche_ia, ts2);
+                    return o;
+                });
+            }
             if (!f.isNull() && !k.masque_ia.isEmpty())
                 appliquerDetourageIA(f, k, t, ts);        // rotoscopie par l'IA : le reste devient transparent
             if (!f.isNull())

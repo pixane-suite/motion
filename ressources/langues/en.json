@@ -1252,5 +1252,21 @@
  "Remettre l'élément": "Bring the object back",
  "Tracez un cadre autour d'un élément : l'IA l'efface dans toute la vidéo et refait le décor derrière lui": "Draw a box around an object: the AI erases it through the whole video and rebuilds the background behind it",
  "Tracez un cadre autour de l'élément à enlever (une personne, un objet, un logo…), sur cette image. L'IA le retrouve dans toutes les images du calque et refait le décor derrière lui (pris dans les autres images, sinon inventé).": "Draw a box around the object to remove (a person, a thing, a logo…) on this frame. The AI finds it in every frame of the layer and rebuilds the background behind it (taken from the other frames, otherwise made up).",
- "Élément enlevé": "Object removed"
+ "Élément enlevé": "Object removed",
+ "Alt + clic : point source, puis peignez : l'image y est recopiée. Le décalage reste le même pour les traits suivants.": "Alt + click: source point, then paint: the picture is copied from there. The offset stays the same for the next strokes.",
+ "Bord du pinceau adouci (0 % : net)": "Brush edge feather (0 %: sharp)",
+ "Douceur du pinceau": "Brush softness",
+ "Décalage du tampon": "Clone offset",
+ "Le pinceau, la gomme et le tampon de clonage agissent directement sur l'image du calque, image par image": "The brush, the eraser and the clone stamp act directly on the layer's picture, frame by frame",
+ "Outil": "Tool",
+ "Peignez dans l'image avec le bouton gauche (Ctrl : choisir ou déplacer le calque). Chaque image peinte reste jusqu'à la suivante : « Image vide ici » pour repartir de l'image d'origine.": "Paint in the picture with the left button (Ctrl: choose or move the layer). Each painted frame stays until the next one: “Empty frame here” to start again from the original picture.",
+ "Peindre sur ce calque": "Paint on this layer",
+ "Peinture (pinceau, tampon, gomme)": "Paint (brush, clone, eraser)",
+ "Pinceau": "Brush",
+ "Prendre la source dans une autre image de la vidéo (par exemple −0,5 s : quand l'élément à cacher n'était pas encore là)": "Take the source from another frame of the video (for example −0.5 s: when the object to hide was not there yet)",
+ "Source : décalage x": "Source: x offset",
+ "Source : décalage y": "Source: y offset",
+ "Source : temps": "Source: time",
+ "Tampon de clonage": "Clone stamp",
+ "Tampon de clonage : non exporté": "Clone stamp: not exported"
 }

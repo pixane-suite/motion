@@ -114,6 +114,12 @@ struct Trait {
     QColor couleur = Qt::white;
     double epaisseur = 8;
     bool gomme = false;
+    double douceur = 0;                 // bord adouci (0 : net ; 1 : tout le rayon)
+    // tampon de clonage : recopie l'image d'origine prise à « decalage » (source − destination, coordonnées du calque)
+    // et « decalage_temps » secondes plus loin (vidéo)
+    bool clone = false;
+    QPointF decalage;
+    double decalage_temps = 0;
 };
 // un dessin, affiché de son temps (secondes depuis le début du calque) jusqu'au dessin suivant
 struct ImageDessin {
@@ -279,6 +285,11 @@ struct Calque {
     QVector<ImageDessin> dessins;       // triés par temps
     double epaisseur_pinceau = 8;
     bool gomme = false;
+    bool tampon = false;                // outil tampon de clonage (Alt + clic : point source)
+    double douceur_pinceau = 0;         // 0 à 1
+    QPointF tampon_decalage{40, 0};     // source − destination
+    double tampon_temps = 0;            // secondes (vidéo : image prise plus tôt ou plus tard)
+    bool peindre = false;               // calque vidéo / image : le pinceau peint directement sur lui
     bool pelures = true;                // pelures d'oignon : dessins d'avant (rouge) et d'après (vert) dans l'aperçu
     int dessinA(double t) const;        // dessin montré au temps t de la composition (-1 : aucun)
     ImageDessin &dessinIci(double t, double ips);   // dessin de l'image du temps t (créé vide s'il n'y en a pas)

@@ -441,10 +441,26 @@ ligne de temps).
 
 - Avancez d'une ou deux images (Page suivante) et dessinez la suivante : c'est l'animation traditionnelle.
 - **Pelures d'oignon** : le dessin d'avant apparaît en rouge, celui d'après en vert, seulement dans l'aperçu.
-- PROPRIÉTÉS > Dessin : **couleur**, **épaisseur**, **gomme** (efface le dessin seulement), **Image vide ici**,
+- PROPRIÉTÉS > Dessin : **couleur**, **épaisseur**, **outil** (pinceau, gomme qui efface le dessin seulement, tampon de
+  clonage), **douceur** du bord, **Image vide ici**,
   **Copier le dessin ici** (pour le modifier un peu), **Enlever ce dessin**. Ctrl+Z retire le dernier trait.
 - Le calque se déplace, s'anime et reçoit des effets comme les autres (par exemple une lueur sur des traits
   dessinés par-dessus une vidéo).
+
+### Peindre sur une vidéo ou une image (pinceau, tampon de clonage, gomme)
+
+Pour retoucher une vidéo image par image (cacher un fil, une tache, un reflet…) : choisissez le calque vidéo ou image,
+puis PROPRIÉTÉS > **Peinture** > cochez **Peindre sur ce calque**. Le bouton gauche peint alors directement sur son
+image (Ctrl + clic : choisir ou déplacer le calque).
+
+- **Outil** : **Pinceau** (couleur), **Gomme** (rend le calque transparent sous le trait), **Tampon de clonage**
+  (recopie une autre partie de l'image). **Douceur** : bord net (0 %) ou fondu.
+- Tampon : **Alt + clic** sur l'endroit à recopier (une croix le montre), puis peignez là où il faut cacher quelque
+  chose ; le décalage reste le même pour les traits suivants (il se règle aussi à la main). **Source : temps** prend
+  la source dans une autre image de la vidéo, par exemple −0,5 s, quand l'élément à cacher n'était pas encore là.
+- Chaque image peinte reste jusqu'à la suivante, comme pour le dessin : avancez d'une image et faites **Image vide
+  ici** pour repartir de l'image d'origine, ou **Copier le dessin ici** pour garder les traits et les ajuster.
+- Le tampon recopie toujours l'image d'origine (pas ce qui est déjà peint).
 
 ## Données : textes et graphiques depuis un tableau
 

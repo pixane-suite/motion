@@ -423,9 +423,25 @@ drawing stays shown until the next drawing (one white mark per drawing on the ti
 
 - Go forward one or two frames (Page Down) and draw the next one: this is traditional animation.
 - **Onion skins**: the drawing before shows in red, the one after in green, only in the preview.
-- PROPERTIES > Drawing: **colour**, **size**, **eraser** (erases the drawing only), **Empty frame here**, **Copy the
+- PROPERTIES > Drawing: **colour**, **size**, **tool** (brush, eraser that erases the drawing only, clone stamp),
+  edge **softness**, **Empty frame here**, **Copy the
   drawing here** (to change it a little), **Remove this drawing**. Ctrl+Z takes back the last stroke.
 - The layer moves, animates and takes effects like the others (for example a glow on strokes drawn over a video).
+
+### Paint on a video or a picture (brush, clone stamp, eraser)
+
+To retouch a video frame by frame (hide a wire, a spot, a reflection…): choose the video or picture layer, then
+PROPERTIES > **Paint** > tick **Paint on this layer**. The left button then paints directly on its picture (Ctrl +
+click: choose or move the layer).
+
+- **Tool**: **Brush** (colour), **Eraser** (makes the layer transparent under the stroke), **Clone stamp** (copies
+  another part of the picture). **Softness**: sharp edge (0 %) or feathered.
+- Clone stamp: **Alt + click** on the place to copy (a cross shows it), then paint where something must be hidden;
+  the offset stays the same for the next strokes (it can also be set by hand). **Source: time** takes the source from
+  another frame of the video, for example −0.5 s, when the object to hide was not there yet.
+- Each painted frame stays until the next one, as for drawing: go forward one frame and use **Empty frame here** to
+  start again from the original picture, or **Copy the drawing here** to keep the strokes and adjust them.
+- The clone stamp always copies the original picture (not what is already painted).
 
 ## Data: text and charts from a table
 

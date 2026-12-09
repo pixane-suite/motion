@@ -113,7 +113,8 @@ QString PanneauProprietes::signature() const
     s += QStringLiteral("|d%1|%2").arg(k->colonnes.join('|')).arg(k->donnees.size());
     for (const Epingle &e : k->epingles)
         s += QLatin1Char('|') + e.position.id + QLatin1Char('>') + e.parent;
-    s += QStringLiteral("|p%1%2%3|%4").arg(k->gomme).arg(k->pelures).arg(k->dessins.size()).arg(k->couleur.name(QColor::HexArgb));
+    s += QStringLiteral("|p%1%2%3|%4|%5%6").arg(k->gomme).arg(k->pelures).arg(k->dessins.size()).arg(k->couleur.name(QColor::HexArgb))
+             .arg(k->tampon).arg(k->peindre);
     if (k->genre == Genre::Composition) {     // valeurs publiées de la composition et réglages choisis
         if (const Composition *ci = d->projet.composition(k->fichier))
             for (const Publiee &p : ci->publiees)
@@ -469,11 +470,26 @@ void PanneauProprietes::reconstruire()
         f->addRow(QString(), orienter);
     }
 
-    // ---- calque de dessin
-    if (k.genre == Genre::Dessin) {
-        groupe(tr("Dessin"), &f);
-        auto *aide = new QLabel(tr("Dessinez dans l'image avec le bouton gauche (Ctrl : choisir ou déplacer un calque). "
-                                   "Chaque image dessinée reste affichée jusqu'au dessin suivant."));
+    // ---- calque de dessin ; peinture sur un calque vidéo / image (pinceau, gomme, tampon de clonage)
+    if (k.genre == Genre::Dessin || k.genre == Genre::Image || k.genre == Genre::Video) {
+        const bool dessin = k.genre == Genre::Dessin;
+        groupe(dessin ? tr("Dessin") : tr("Peinture (pinceau, tampon, gomme)"), &f);
+        if (!dessin) {
+            auto *pe = new QCheckBox(tr("Peindre sur ce calque"));
+            pe->setToolTip(tr("Le pinceau, la gomme et le tampon de clonage agissent directement sur l'image du calque, "
+                              "image par image"));
+            pe->setChecked(k.peindre);
+            connect(pe, &QCheckBox::toggled, this, [d, id](bool v) { surCalque(d, tr("Peindre sur ce calque"), id, [&](Calque &x) { x.peindre = v; }); });
+            f->addRow(pe);
+        }
+    }
+    if (k.genre == Genre::Dessin || ((k.genre == Genre::Image || k.genre == Genre::Video) && k.peindre)) {
+        auto *aide = new QLabel(k.genre == Genre::Dessin
+                                    ? tr("Dessinez dans l'image avec le bouton gauche (Ctrl : choisir ou déplacer un calque). "
+                                         "Chaque image dessinée reste affichée jusqu'au dessin suivant.")
+                                    : tr("Peignez dans l'image avec le bouton gauche (Ctrl : choisir ou déplacer le calque). "
+                                         "Chaque image peinte reste jusqu'à la suivante : « Image vide ici » pour repartir "
+                                         "de l'image d'origine."));
         aide->setWordWrap(true);
         aide->setObjectName("discret");
         f->addRow(aide);
@@ -493,10 +509,59 @@ void PanneauProprietes::reconstruire()
             surCalque(d, tr("Épaisseur du pinceau"), id, [&](Calque &x) { x.epaisseur_pinceau = v; }, QStringLiteral("pinceau"));
         });
         f->addRow(tr("Épaisseur"), ep);
-        auto *gomme = new QCheckBox(tr("Gomme"));
-        gomme->setChecked(k.gomme);
-        connect(gomme, &QCheckBox::toggled, this, [d, id](bool v) { surCalque(d, tr("Gomme"), id, [&](Calque &x) { x.gomme = v; }); });
-        f->addRow(QString(), gomme);
+        auto *outil = new QComboBox;
+        outil->addItems({tr("Pinceau"), tr("Gomme"), tr("Tampon de clonage")});
+        outil->setCurrentIndex(k.tampon ? 2 : k.gomme ? 1 : 0);
+        connect(outil, &QComboBox::currentIndexChanged, this, [d, id](int i) {
+            surCalque(d, tr("Outil"), id, [&](Calque &x) {
+                x.gomme = i == 1;
+                x.tampon = i == 2;
+            });
+        });
+        f->addRow(tr("Outil"), outil);
+        auto *dou = new QSpinBox;
+        dou->setRange(0, 100);
+        dou->setSuffix(QStringLiteral(" %"));
+        dou->setValue(int(std::lround(k.douceur_pinceau * 100)));
+        dou->setToolTip(tr("Bord du pinceau adouci (0 % : net)"));
+        connect(dou, &QSpinBox::valueChanged, this, [d, id](int v) {
+            surCalque(d, tr("Douceur du pinceau"), id, [&](Calque &x) { x.douceur_pinceau = v / 100.0; }, QStringLiteral("douceur"));
+        });
+        f->addRow(tr("Douceur"), dou);
+        if (k.tampon) {
+            auto *aideT = new QLabel(tr("Alt + clic : point source, puis peignez : l'image y est recopiée. Le décalage reste "
+                                        "le même pour les traits suivants."));
+            aideT->setWordWrap(true);
+            aideT->setObjectName("discret");
+            f->addRow(aideT);
+            for (int axe = 0; axe < 2; ++axe) {
+                auto *sp = new QDoubleSpinBox;
+                sp->setRange(-10000, 10000);
+                sp->setDecimals(0);
+                sp->setSuffix(QStringLiteral(" px"));
+                sp->setValue(axe ? k.tampon_decalage.y() : k.tampon_decalage.x());
+                connect(sp, &QDoubleSpinBox::valueChanged, this, [d, id, axe](double v) {
+                    surCalque(d, tr("Décalage du tampon"), id, [&](Calque &x) {
+                        (axe ? x.tampon_decalage.ry() : x.tampon_decalage.rx()) = v;
+                    }, QStringLiteral("tampon%1").arg(axe));
+                });
+                f->addRow(axe ? tr("Source : décalage y") : tr("Source : décalage x"), sp);
+            }
+            if (k.genre == Genre::Video) {
+                auto *tps = new QDoubleSpinBox;
+                tps->setRange(-3600, 3600);
+                tps->setDecimals(2);
+                tps->setSingleStep(1.0 / std::max(1.0, d->comp() ? d->comp()->ips : 25.0));
+                tps->setSuffix(QStringLiteral(" s"));
+                tps->setValue(k.tampon_temps);
+                tps->setToolTip(tr("Prendre la source dans une autre image de la vidéo (par exemple −0,5 s : quand "
+                                   "l'élément à cacher n'était pas encore là)"));
+                connect(tps, &QDoubleSpinBox::valueChanged, this, [d, id](double v) {
+                    surCalque(d, tr("Temps de la source"), id, [&](Calque &x) { x.tampon_temps = v; }, QStringLiteral("tampont"));
+                });
+                f->addRow(tr("Source : temps"), tps);
+            }
+        }
         auto *pel = new QCheckBox(tr("Pelures d'oignon (dessin d'avant en rouge, d'après en vert)"));
         pel->setChecked(k.pelures);
         connect(pel, &QCheckBox::toggled, this, [d, id](bool v) { surCalque(d, tr("Pelures d'oignon"), id, [&](Calque &x) { x.pelures = v; }); });

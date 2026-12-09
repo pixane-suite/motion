@@ -1859,6 +1859,39 @@ int main(int argc, char **argv)
         re.son = false;
         const bool video = exporter(pv, re, nullptr).ok;
         verifier(video, "détourage IA : vidéo de synthèse écrite");
+        if (video) {   // tampon de clonage dans le temps : le décor d'une autre image recouvre le disque
+            Projet pt2;
+            Composition ct;
+            ct.id = QStringLiteral("tampon");
+            ct.largeur = 640;
+            ct.hauteur = 360;
+            ct.ips = 25;
+            ct.duree = 2;
+            Calque kv = nouveauCalque(Genre::Video, ct);
+            kv.fichier = re.fichier;
+            kv.largeur = 640;
+            kv.hauteur = 360;
+            kv.ancrage.valeur = {320, 180};
+            kv.peindre = true;
+            Trait tc;
+            tc.points = {QPointF(320, 180)};
+            tc.epaisseur = 60;
+            tc.clone = true;
+            tc.decalage_temps = -0.8;   // à 0,2 s le disque était en x = 184 : en 320, 180, le fond
+            kv.dessinIci(1.0, 25).traits << tc;
+            ct.calques = {kv};
+            pt2.compositions = {ct};
+            pt2.active = ct.id;
+            Rendu rt;
+            const QImage it = rt.image(pt2, ct, 1.0, 1);
+            const QColor cc = it.pixelColor(320, 180), bord = it.pixelColor(320, 138);
+            std::printf("      (tampon dans le temps : centre %d,%d,%d ; haut du disque %d,%d,%d)\n", cc.red(), cc.green(), cc.blue(),
+                        bord.red(), bord.green(), bord.blue());
+            verifier(std::abs(cc.red() - 30) < 25 && std::abs(cc.blue() - 90) < 25 && bord.red() > 200 && bord.blue() < 80,
+                     "peinture : tampon de clonage pris dans une autre image de la vidéo");
+            if (const QString dos = qEnvironmentVariable("PIXANE_ESSAI_PEINTURE"); !dos.isEmpty())
+                it.save(QDir(dos).filePath(QStringLiteral("tampon_temps.png")));
+        }
         const QString ia = qEnvironmentVariable("PIXANE_IA");
         if (video && !ia.isEmpty() && modelesSuiviManquants().isEmpty()) {
             const QString masques = QDir(sortie).filePath(QStringLiteral("disque.masques"));
@@ -1952,6 +1985,74 @@ int main(int argc, char **argv)
         } else {
             std::printf("      (moteur IA non essayé : PIXANE_IA absent ou modèles manquants)\n");
         }
+    }
+
+    // ---- peinture sur un calque image : tampon de clonage, gomme, pinceau doux ; enregistrement
+    {
+        QImage src(200, 100, QImage::Format_RGB32);
+        src.fill(QColor(220, 30, 30));
+        for (int y = 0; y < 100; ++y)
+            for (int x = 100; x < 200; ++x)
+                src.setPixelColor(x, y, QColor(30, 30, 220));
+        const QString fi = QDir(sortie).filePath(QStringLiteral("peinture.png"));
+        src.save(fi);
+        Projet pp;
+        Composition cp;
+        cp.id = QStringLiteral("peinture");
+        cp.largeur = 200;
+        cp.hauteur = 100;
+        cp.ips = 25;
+        cp.duree = 2;
+        cp.fond = Qt::black;
+        Calque ki = nouveauCalque(Genre::Image, cp);
+        ki.fichier = fi;
+        ki.ancrage.valeur = {100, 50};
+        ki.position.valeur = {100, 50};
+        ki.peindre = true;
+        Trait tc;                        // tampon : le bleu de droite recopié à gauche
+        tc.points = {QPointF(45, 50), QPointF(65, 50)};
+        tc.epaisseur = 20;
+        tc.clone = true;
+        tc.decalage = {100, 0};
+        Trait tg;                        // gomme : un trou à droite
+        tg.points = {QPointF(150, 20)};
+        tg.epaisseur = 12;
+        tg.gomme = true;
+        Trait tp;                        // pinceau doux blanc
+        tp.points = {QPointF(30, 75)};
+        tp.epaisseur = 40;
+        tp.douceur = 1;
+        tp.couleur = Qt::white;
+        ki.dessinIci(0, 25).traits << tc << tg << tp;
+        cp.calques = {ki};
+        pp.compositions = {cp};
+        pp.active = cp.id;
+        Rendu rp;
+        const QImage ip = rp.image(pp, cp, 0.5, 1);
+        const QColor clo = ip.pixelColor(55, 50), rouge = ip.pixelColor(55, 20), trou = ip.pixelColor(150, 20),
+                     bleu = ip.pixelColor(150, 60), centre = ip.pixelColor(30, 75), mi = ip.pixelColor(44, 75), loin = ip.pixelColor(30 + 24, 75);
+        std::printf("      (peinture : tampon %d,%d,%d ; gomme %d,%d,%d ; doux centre %d,%d,%d, à 14 px %d,%d,%d, à 24 px %d,%d,%d)\n",
+                    clo.red(), clo.green(), clo.blue(), trou.red(), trou.green(), trou.blue(), centre.red(), centre.green(), centre.blue(),
+                    mi.red(), mi.green(), mi.blue(), loin.red(), loin.green(), loin.blue());
+        const QColor clo2 = ip.pixelColor(38, 50), clo3 = ip.pixelColor(72, 50);   // les deux bouts arrondis du trait
+        verifier(clo.blue() > 200 && clo.red() < 50 && rouge.red() > 200 && clo2.blue() > 200 && clo3.blue() > 200,
+                 "peinture : tampon de clonage (décalage)");
+        verifier(trou.red() + trou.green() + trou.blue() < 10 && bleu.blue() > 200, "peinture : gomme sur le calque (transparent)");
+        verifier(centre.green() > 230 && mi.green() > 40 && mi.green() < 215 && loin.green() < 40, "peinture : pinceau au bord adouci");
+        // enregistré puis relu : le même rendu
+        const Projet relu = Projet::depuisJson(pp.versJson());
+        const Calque *kr = relu.compositions.isEmpty() ? nullptr : relu.compositions[0].calque(ki.id);
+        if (kr)
+            std::printf("      (relu : peindre %d, dessins %d, traits %d, même image %d)\n", kr->peindre, int(kr->dessins.size()),
+                        kr->dessins.isEmpty() ? -1 : int(kr->dessins[0].traits.size()), rp.image(relu, relu.compositions[0], 0.5, 1) == ip);
+        else
+            std::printf("      (relu : calque introuvable)\n");
+        verifier(kr && kr->peindre && kr->dessins.size() == 1 && kr->dessins[0].traits.size() == 3 && kr->dessins[0].traits[0].clone &&
+                     kr->dessins[0].traits[0].decalage == QPointF(100, 0) && kr->dessins[0].traits[2].douceur == 1 &&
+                     rp.image(relu, relu.compositions[0], 0.5, 1) == ip,
+                 "peinture : enregistrée et relue (même image)");
+        if (const QString dos = qEnvironmentVariable("PIXANE_ESSAI_PEINTURE"); !dos.isEmpty())
+            ip.scaled(800, 400).save(QDir(dos).filePath(QStringLiteral("peinture.png")));
     }
 
     // ---- lumières 3D et ombres

@@ -18,6 +18,10 @@ namespace motion {
 
 // traits d'un dessin (coordonnées du calque) ; teinte : tous de cette couleur et gommes ignorées (pelures d'oignon)
 void dessinerTraits(QPainter &p, const QVector<Trait> &traits, const QColor *teinte = nullptr);
+// Peint les traits sur une image (calque de dessin, ou image / vidéo du calque) : pinceau (bord adouci), gomme, tampon
+// de clonage. f : pixels de l'image par unité du calque ; source(decalage_temps) : image d'origine pour le tampon, à
+// la taille de « img » (le tampon recopie l'origine, pas ce qui est déjà peint).
+void peindreTraits(QImage &img, double f, const QVector<Trait> &traits, const std::function<QImage(double)> &source);
 
 // Fournit l'image d'une vidéo au temps donné (secondes dans la source) ; image nulle si inconnue.
 using SourceVideo = std::function<QImage(const QString &fichier, double temps)>;

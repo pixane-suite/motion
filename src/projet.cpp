@@ -1347,6 +1347,41 @@ QString couleur(const QColor &c)
     return c.name(c.alpha() < 255 ? QColor::HexArgb : QColor::HexRgb);
 }
 
+// calque de dessin, ou peinture sur un calque vidéo / image
+QJsonObject jsonDessin(const Calque &k)
+{
+    QJsonArray images;
+    for (const ImageDessin &d : k.dessins) {
+        QJsonArray traits;
+        for (const Trait &tr : d.traits) {
+            QJsonArray pts;
+            for (const QPointF &q : tr.points)
+                pts << std::round(q.x() * 10) / 10 << std::round(q.y() * 10) / 10;
+            QJsonObject j{{"points", pts}, {"epaisseur", tr.epaisseur}};
+            if (tr.douceur > 0)
+                j["douceur"] = tr.douceur;
+            if (tr.clone)
+                j["clone"] = QJsonArray{tr.decalage.x(), tr.decalage.y(), tr.decalage_temps};
+            else if (tr.gomme)
+                j["gomme"] = true;
+            else
+                j["couleur"] = couleur(tr.couleur);
+            traits << j;
+        }
+        images << QJsonObject{{"temps", d.temps}, {"traits", traits}};
+    }
+    QJsonObject x{{"images", images}, {"couleur", couleur(k.couleur)}, {"epaisseur", k.epaisseur_pinceau},
+                  {"gomme", k.gomme}, {"pelures", k.pelures}};
+    if (k.tampon)
+        x["tampon"] = true;
+    if (k.douceur_pinceau > 0)
+        x["douceur"] = k.douceur_pinceau;
+    x["source"] = QJsonArray{k.tampon_decalage.x(), k.tampon_decalage.y(), k.tampon_temps};
+    if (k.peindre)
+        x["peindre"] = true;
+    return x;
+}
+
 QJsonObject calqueJson(const Calque &k)
 {
     QJsonObject o{{"id", k.id}, {"nom", k.nom}, {"genre", GENRES[int(k.genre)]}, {"debut", k.debut},
@@ -1444,27 +1479,15 @@ QJsonObject calqueJson(const Calque &k)
             o["texte"] = x;
         }
         break;
-    case Genre::Dessin: {
-        QJsonArray images;
-        for (const ImageDessin &d : k.dessins) {
-            QJsonArray traits;
-            for (const Trait &tr : d.traits) {
-                QJsonArray pts;
-                for (const QPointF &q : tr.points)
-                    pts << std::round(q.x() * 10) / 10 << std::round(q.y() * 10) / 10;
-                QJsonObject j{{"points", pts}, {"epaisseur", tr.epaisseur}};
-                if (tr.gomme)
-                    j["gomme"] = true;
-                else
-                    j["couleur"] = couleur(tr.couleur);
-                traits << j;
-            }
-            images << QJsonObject{{"temps", d.temps}, {"traits", traits}};
-        }
-        o["dessin"] = QJsonObject{{"images", images}, {"couleur", couleur(k.couleur)}, {"epaisseur", k.epaisseur_pinceau},
-                                  {"gomme", k.gomme}, {"pelures", k.pelures}};
+    case Genre::Dessin:
+        o["dessin"] = jsonDessin(k);
+        break;
+    default:
         break;
     }
+    if (k.genre != Genre::Dessin && (k.peindre || !k.dessins.isEmpty()))
+        o["dessin"] = jsonDessin(k);
+    switch (k.genre) {
     case Genre::Forme:
         o["forme"] = QJsonObject{{"genre", FORMES[int(k.forme)]}, {"taille", prop(k.taille_forme)},
                                  {"arrondi", prop(k.arrondi)}, {"cotes", k.cotes}, {"creux", prop(k.creux)},
@@ -1639,6 +1662,13 @@ Calque calqueDepuis(const QJsonObject &o)
         k.couleur = QColor(x["couleur"].toString("#e8366f"));
         k.epaisseur_pinceau = x["epaisseur"].toDouble(8);
         k.gomme = x["gomme"].toBool();
+        k.tampon = x["tampon"].toBool();
+        k.douceur_pinceau = x["douceur"].toDouble();
+        k.peindre = x["peindre"].toBool();
+        if (const QJsonArray so = x["source"].toArray(); so.size() >= 3) {
+            k.tampon_decalage = {so[0].toDouble(), so[1].toDouble()};
+            k.tampon_temps = so[2].toDouble();
+        }
         k.pelures = x["pelures"].toBool(true);
         for (const QJsonValue &vi : x["images"].toArray()) {
             ImageDessin d;
@@ -1650,6 +1680,12 @@ Calque calqueDepuis(const QJsonObject &o)
                     tr.points << QPointF(pts[i].toDouble(), pts[i + 1].toDouble());
                 tr.epaisseur = vt["epaisseur"].toDouble(8);
                 tr.gomme = vt["gomme"].toBool();
+                tr.douceur = vt["douceur"].toDouble();
+                if (const QJsonArray cl = vt["clone"].toArray(); cl.size() >= 3) {
+                    tr.clone = true;
+                    tr.decalage = {cl[0].toDouble(), cl[1].toDouble()};
+                    tr.decalage_temps = cl[2].toDouble();
+                }
                 tr.couleur = QColor(vt["couleur"].toString("#ffffff"));
                 d.traits << tr;
             }

@@ -84,6 +84,8 @@ private:
     QString m_idEnreg;
     // calque de dessin : trait en cours (coordonnées du calque)
     QVector<QPointF> m_trait;
+    QPointF m_sourceTampon;              // tampon : point source choisi par Alt + clic (coordonnées du calque)
+    bool m_sourceNouvelle = false;        // le prochain trait part de ce point source
     bool m_dessine = false;
     QString m_idDessin;
     bool calqueDessinChoisi(Qt::KeyboardModifiers m) const;

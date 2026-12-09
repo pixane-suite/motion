@@ -134,6 +134,15 @@ int main(int argc, char *argv[])
                     lt->setSeulementAnimees(true);
             if (const QString imp = qEnvironmentVariable("PIXANE_IMPORTER"); !imp.isEmpty())
                 f->importerFichiers({imp});
+            if (qEnvironmentVariableIsSet("PIXANE_PEINDRE"))   // peinture au tampon sur le calque choisi (images)
+                f->document()->modifier(QStringLiteral("essai"), [d = f->document()](motion::Projet &pj) {
+                    motion::Composition *cc = pj.composition(pj.active);
+                    if (const int i = cc ? cc->indice(d->choisi()) : -1; i >= 0) {
+                        cc->calques[i].peindre = true;
+                        cc->calques[i].tampon = true;
+                        cc->calques[i].douceur_pinceau = 0.3;
+                    }
+                });
             if (const QString dt = qEnvironmentVariable("PIXANE_DETOURER"); !dt.isEmpty()) {   // fenêtre du détourage (image)
                 auto *dd = new DialogueDetourage(f->document(), f->document()->choisi(), dt.endsWith(QLatin1String("enlever.png")), f);
                 dd->show();

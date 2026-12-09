@@ -369,6 +369,10 @@ private:
             const double f1 = d + 1 < k.dessins.size() ? (k.debut + k.dessins[d + 1].temps) * m_fr : 1e9;
             QJsonArray it;
             for (const Trait &tr0 : k.dessins[d].traits) {
+                if (tr0.clone) {
+                    avertir(tr("Tampon de clonage : non exporté"));
+                    continue;
+                }
                 if (tr0.gomme) {
                     avertir(tr("Gomme des calques de dessin : non exportée (les traits effacés réapparaissent)"));
                     continue;
