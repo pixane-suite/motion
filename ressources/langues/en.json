@@ -1059,5 +1059,22 @@
  "Émetteur : vertical (%)": "Emitter: vertical (%)",
  "Émission": "Emission",
  "Étincelle": "Spark",
- "Étincelles": "Sparks"
+ "Étincelles": "Sparks",
+ "Adoucir les bords (pixels)": "Soften the edges (pixels)",
+ "Cache (noir et blanc)": "Matte (black and white)",
+ "Couleur du fond": "Screen colour",
+ "Débordement : limite": "Spill: limit",
+ "Débordement enlevé (sans transparence)": "Spill removed (without transparency)",
+ "Enlever (au-dessus : transparent, %)": "Remove (above: transparent, %)",
+ "Garder (en dessous : opaque, %)": "Keep (below: opaque, %)",
+ "Garder la lumière du débordement (%)": "Keep the light of the spill (%)",
+ "Incrustation (fond vert, fond bleu)": "Keying (green screen, blue screen)",
+ "La plus forte des autres (fort)": "The strongest of the others (strong)",
+ "Moyenne des autres couleurs (doux)": "Average of the other colours (gentle)",
+ "Nettoyer le cache (bruit dans le fond et le sujet, %)": "Clean the matte (noise in the background and subject, %)",
+ "Resserrer (+) / élargir (−) les bords (pixels)": "Shrink (+) / grow (−) the edges (pixels)",
+ "Résultat": "Result",
+ "Supprimer le débordement (%)": "Remove the spill (%)",
+ "Voir": "Show",
+ "Fond vert et détourage": "Green screen and cut-out"
 }

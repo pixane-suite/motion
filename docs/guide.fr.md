@@ -60,6 +60,22 @@ Dans la **ligne de temps** :
 (Suppr). **Composition > Précomposer les calques choisis** (Ctrl+Maj+C) les met dans une nouvelle composition,
 qui les remplace par un seul calque.
 
+## Fond vert (incrustation)
+
+Sur une vidéo filmée devant un fond vert (ou bleu) : **Ajouter un effet > Fond vert et détourage > Incrustation**.
+Le fond devient transparent, même s'il est éclairé inégalement ; les calques du dessous apparaissent à sa place.
+
+- **Couleur du fond** : vert par défaut ; choisir la couleur de votre fond (bleu, ou une autre) ;
+- **Garder / Enlever** : en dessous de « Garder », c'est le sujet (opaque) ; au-dessus d'« Enlever », c'est le fond
+  (transparent) ; entre les deux, les cheveux, les voiles et le flou de mouvement restent à moitié transparents ;
+- **Supprimer le débordement** : enlève le vert renvoyé par le fond sur les bords, la peau et les cheveux ;
+  « Garder la lumière » rend cette lumière en gris pour ne pas assombrir ; limite douce ou forte ;
+- **Resserrer / élargir les bords**, **Adoucir les bords**, **Nettoyer le cache** (petits restes dans le fond ou
+  trous dans le sujet) ;
+- **Voir > Cache (noir et blanc)** : blanc = gardé, noir = enlevé ; le meilleur moyen de régler les deux seuils.
+
+Pour enlever ce qui dépasse du fond vert (pieds de projecteur, bords du studio), ajoutez un **masque** autour du sujet.
+
 ## Particules : feu, fumée, neige, explosion…
 
 **Calque > Nouveau > Particules** crée un calque transparent avec un modèle prêt à l'emploi :

@@ -10,6 +10,7 @@
 #include "scripts.h"
 #include "page_web.h"
 #include "particules.h"
+#include "incrustation.h"
 #include "rendu.h"
 #include "suivi.h"
 #include "media.h"
@@ -1726,6 +1727,54 @@ int main(int argc, char **argv)
                 fond.save(QDir(dos).filePath(QStringLiteral("%1_%2.png").arg(de.type).arg(t)));
             }
         }
+    }
+
+    // ---- incrustation (fond vert)
+    {
+        // fond vert éclairé inégalement et bruité ; sujet rouge, bord avec débordement vert, mèche à moitié transparente
+        QImage im(200, 100, QImage::Format_ARGB32_Premultiplied);
+        quint32 g = 7;
+        for (int y = 0; y < 100; ++y)
+            for (int x = 0; x < 200; ++x) {
+                g = g * 1664525u + 1013904223u;
+                const int bruit = int((g >> 24) % 13) - 6;
+                const double ecl = 0.8 + 0.4 * x / 200.0;          // plus sombre à gauche
+                QColor c(std::clamp(int(10 * ecl) + bruit, 0, 255), std::clamp(int(180 * ecl) + bruit, 0, 255),
+                         std::clamp(int(70 * ecl) + bruit, 0, 255));
+                if (x >= 60 && x < 140 && y >= 20 && y < 80)
+                    c = QColor(200, 60, 50);                          // sujet
+                if ((x == 140 || x == 141) && y >= 20 && y < 80)
+                    c = QColor(150, 150, 60);                         // bord taché de vert
+                if (x >= 150 && x < 155)
+                    c = QColor(35, 115, 55);                          // mèche de cheveux bruns, à moitié sur le vert
+                im.setPixel(x, y, c.rgba());
+            }
+        Effet e = nouvelEffet("incrustation");
+        QImage r = im;
+        incruster(r, e, 0, 1);
+        auto A = [&](int x, int y) { return qAlpha(r.pixel(x, y)); };
+        const QColor bord = QColor::fromRgba(qUnpremultiply(r.pixel(140, 50)));
+        std::printf("      (fond %d / %d, sujet %d, bord %d (vert %d rouge %d), mèche %d)\n", A(10, 10), A(195, 90), A(100, 50),
+                    A(140, 50), bord.green(), bord.red(), A(152, 50));
+        verifier(A(10, 10) < 8 && A(195, 90) < 8 && A(100, 50) > 250, "incrustation : fond enlevé, sujet gardé (éclairage inégal, bruit)");
+        verifier(A(140, 50) > 200 && bord.green() < bord.red(), "incrustation : débordement vert enlevé du bord");
+        verifier(A(152, 50) > 40 && A(152, 50) < 230, "incrustation : mèche à moitié transparente");
+        QImage cache = im;
+        Propriete *vue = e.param("vue");
+        vue->valeur = {1};
+        incruster(cache, e, 0, 1);
+        verifier(qGray(cache.pixel(10, 10)) < 8 && qGray(cache.pixel(100, 50)) > 250 && qAlpha(cache.pixel(10, 10)) == 255,
+                 "incrustation : vue du cache en noir et blanc");
+        vue->valeur = {0};
+        e.param("resserrer")->valeur = {3};
+        e.param("adoucir")->valeur = {0};
+        QImage serre = im;
+        incruster(serre, e, 0, 1);
+        verifier(qAlpha(serre.pixel(61, 50)) < 10 && qAlpha(serre.pixel(64, 50)) > 250, "incrustation : bords resserrés");
+        e.param("cle")->valeur = {20, 60, 220};                        // fond bleu : le vert n'est plus enlevé
+        QImage bleu = im;
+        incruster(bleu, e, 0, 1);
+        verifier(qAlpha(bleu.pixel(10, 10)) > 250, "incrustation : couleur du fond réglable (bleu)");
     }
 
     // ---- page web interactive

@@ -1,5 +1,6 @@
 #include "effets.h"
 #include "particules.h"
+#include "incrustation.h"
 
 #include <QPainter>
 
@@ -134,6 +135,7 @@ const QVector<DescriptionEffet> &catalogueEffets()
           {"attenuation", N_("Force gardée à chaque écho"), {70}, 0, 100}}},
     };
     v += effetsParticules();
+    v += effetsIncrustation();
     return v;
     }();
     return c;
@@ -1199,6 +1201,8 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
                                  int(std::clamp(b, 0.0, 1.0) * A + 0.5), A);
                 }
             });
+    } else if (estIncrustation(ty)) {
+        incruster(img, e, t, echelle);
     } else if (estParticules(ty)) {
         dessinerParticules(img, e, t, echelle);
     } else if (ty == "bruit") {

@@ -119,7 +119,7 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
 ## Étape 4 — effets
 
 - [ ] Couleurs : courbes, niveaux, roues, LUT .cube, balance des blancs, teinte / saturation, colorama
-- [ ] Incrustation : **fond vert**, pinceau de détourage, nettoyage des bords, suppression du débordement
+- [x] Incrustation : **fond vert** / bleu / toute couleur, nettoyage des bords, suppression du débordement (le détourage à la main se fait par les masques)
 - [x] Bruit fractal (doux, turbulent, crêtes ; fumée), turbulence, vagues, tourbillon, flou radial et tournoyant, bords
       rongés / brûlure, écho (09/12/2026)
 - [ ] Distorsion (marionnette à épingles : faite) : déformation par maillage, sphère, miroir, kaléidoscope, déplacement par un

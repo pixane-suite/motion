@@ -55,6 +55,22 @@ In the **timeline**:
 **Composition > Precompose the chosen layers** (Ctrl+Shift+C) puts them into a new composition, which replaces
 them with a single layer.
 
+## Green screen (keying)
+
+On a video shot in front of a green (or blue) screen: **Add an effect > Green screen and cut-out > Keying**. The
+background becomes transparent, even when unevenly lit; the layers below show in its place.
+
+- **Screen colour**: green by default; choose your screen colour (blue, or another);
+- **Keep / Remove**: below "Keep" is the subject (opaque); above "Remove" is the background (transparent); in between,
+  hair, veils and motion blur stay half transparent;
+- **Remove the spill**: removes the green thrown by the screen on edges, skin and hair; "Keep the light" gives this
+  light back as grey so it does not get darker; gentle or strong limit;
+- **Shrink / grow the edges**, **Soften the edges**, **Clean the matte** (small leftovers in the background or holes in
+  the subject);
+- **Show > Matte (black and white)**: white = kept, black = removed; the best way to set the two thresholds.
+
+To remove what goes beyond the screen (light stands, studio edges), add a **mask** around the subject.
+
 ## Particles: fire, smoke, snow, explosion…
 
 **Layer > New > Particles** creates a transparent layer with a ready-made model:
