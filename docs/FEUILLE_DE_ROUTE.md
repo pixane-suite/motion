@@ -76,10 +76,10 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
    l'animation du texte) ; **reflet** (miroir sous le texte, en fondu).
 5. **Calques 3D, caméra** (travelling, zoom), **profondeur de champ** : images à plat placées dans l'espace (parallaxe,
    effet 2,5D), comme une histoire racontée avec des photos.
-6. **Matière** : **biseau / relief** éclairé (à partir de la transparence), **Cellules** (motif de fissures de Voronoï),
+6. ✅ (09/12/2026 ; poussière : avec Grain / Bruit) **Matière** : **biseau / relief** éclairé (à partir de la transparence), **Cellules** (motif de fissures de Voronoï),
    **Niveaux / Courbes / Seuil** pour fabriquer des caches à partir du bruit, texture vue à travers le texte (cache
    déjà fait), rayons de lumière, poussière.
-7. **Aberration chromatique** (couleurs décalées), **lueur** plus forte (déjà faite), **flou par lettre** (fait).
+7. ✅ (09/12/2026) **Aberration chromatique** (couleurs décalées), **lueur** plus forte (déjà faite), **flou par lettre** (fait).
 8. **Suivi de caméra** pour poser un titre dans une vue aérienne qui bouge (aftermovie) ; étalonnage chaud de cinéma.
 
 ## Étape 2 — animation avancée

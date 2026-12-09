@@ -301,7 +301,15 @@ the layer in the timeline (↳).
   - **Radial blur (zoom)** and **Spin blur** around a centre: a feeling of speed, of fast rotation;
   - **Eaten edges, burn**: animate **Progress** from 0 to 100 %: the layer is eaten away and disappears, with a
     burnt edge in the chosen colour (width 0: no burn);
-  - **Echo (trails)**: the layer leaves paler and paler copies where it went.
+  - **Echo (trails)**: the layer leaves paler and paler copies where it went;
+  - **Cells**: cracks, stones or bubbles; **Evolution** makes the pattern move, **Blend** mode for a cracked wall,
+    **Transparency** mode to cut the layer into pieces;
+  - **Levels**, **Curves** (shadows, midtones, highlights), **Threshold** (sharp black and white, with softness): to
+    adjust an image, or to make a sharp matte from a noise (put Threshold after Fractal noise);
+  - **Temperature**: a warmer (orange) or cooler (blue) image, and a green / magenta tint;
+  - **Light rays**: the bright parts stretch out from a centre (on an adjustment layer above a text: rays coming
+    out behind the letters);
+  - **Chromatic aberration**: red and blue shifted towards the edges, like a cheap lens or a glitch.
   Change the **Variant** for another noise pattern.
 - **Motion blur**: a fast-moving layer becomes blurred in the direction of movement, as if filmed.
 - **Trim start / Trim end** (shapes): animate them from 0 to 100 % so that a stroke **draws itself**.

@@ -3,6 +3,7 @@
 #include <QPainter>
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <execution>
 #include <numeric>
@@ -91,6 +92,31 @@ const QVector<DescriptionEffet> &catalogueEffets()
           {"genre", N_("Genre"), {0}, 0, 2, false, {N_("Linéaire"), N_("Radial"), N_("Conique (tour complet)")}},
           {"angle", N_("Angle"), {90}, -3600, 3600}, {"echelle", N_("Étendue"), {100}, 1, 1000},
           {"decalage", N_("Décalage"), {0}, -100000, 100000}, {"opacite", N_("Opacité"), {100}, 0, 100}}},
+        {"cellules", N_("Cellules (fissures, pierres)"), N_("Bruit"),
+         {{"genre", N_("Genre"), {0}, 0, 2, false, {N_("Fissures"), N_("Pierres"), N_("Bulles (doux)")}},
+          {"taille", N_("Taille"), {120}, 4, 5000}, {"epaisseur", N_("Épaisseur des fissures"), {6}, 0.5, 200},
+          {"evolution", N_("Évolution"), {0}, -100000, 100000}, {"contraste", N_("Contraste"), {100}, 0, 1000},
+          {"luminosite", N_("Luminosité"), {0}, -100, 100},
+          {"mode", N_("Mode"), {0}, 0, 2, false, {N_("Remplacer les couleurs"), N_("Transparence (fumée, brume)"), N_("Mélanger (incrustation)")}},
+          {"opacite", N_("Opacité"), {100}, 0, 100}, {"variante", N_("Variante"), {1}, 1, 1000}}},
+        {"niveaux", N_("Niveaux"), N_("Couleurs"),
+         {{"noir_entree", N_("Noir (entrée)"), {0}, 0, 255}, {"blanc_entree", N_("Blanc (entrée)"), {255}, 0, 255},
+          {"gamma", N_("Tons moyens (gamma)"), {1}, 0.1, 10}, {"noir_sortie", N_("Noir (sortie)"), {0}, 0, 255},
+          {"blanc_sortie", N_("Blanc (sortie)"), {255}, 0, 255}}},
+        {"courbes", N_("Courbes"), N_("Couleurs"),
+         {{"ombres", N_("Ombres"), {0}, -100, 100}, {"tons_moyens", N_("Tons moyens"), {0}, -100, 100},
+          {"hautes_lumieres", N_("Hautes lumières"), {0}, -100, 100}}},
+        {"seuil", N_("Seuil (noir et blanc net)"), N_("Couleurs"),
+         {{"niveau", N_("Niveau"), {50}, 0, 100}, {"douceur", N_("Douceur"), {0}, 0, 50}}},
+        {"temperature", N_("Température (chaud, froid)"), N_("Couleurs"),
+         {{"temperature", N_("Température"), {30}, -100, 100}, {"teinte", N_("Teinte (vert, magenta)"), {0}, -100, 100}}},
+        {"rayons", N_("Rayons de lumière"), N_("Styles"),
+         {{"centre_x", N_("Centre horizontal (%)"), {50}, -100, 200}, {"centre_y", N_("Centre vertical (%)"), {30}, -100, 200},
+          {"longueur", N_("Longueur"), {40}, 0, 95}, {"intensite", N_("Intensité"), {100}, 0, 400},
+          {"seuil", N_("Seuil de lumière"), {60}, 0, 100}, {"couleur", N_("Couleur"), {255, 230, 180}, 0, 255, true}}},
+        {"aberration", N_("Aberration chromatique"), N_("Styles"),
+         {{"force", N_("Force"), {8}, -200, 200}, {"centre_x", N_("Centre horizontal (%)"), {50}, -100, 200},
+          {"centre_y", N_("Centre vertical (%)"), {50}, -100, 200}}},
         {"reflet", N_("Reflet"), N_("Styles de calque"),
          {{"distance", N_("Écart"), {0}, -1000, 1000}, {"opacite", N_("Opacité"), {40}, 0, 100},
           {"longueur", N_("Longueur du fondu"), {60}, 1, 100}, {"flou", N_("Flou"), {0}, 0, 200}}},
@@ -434,6 +460,18 @@ inline int pointsParPasse(double L)
     return std::clamp(int(std::ceil(std::cbrt(std::max(1.0, L)))), 1, 12);
 }
 
+// ---- cellules : un point par case de la grille, toujours le même pour une variante
+inline uint32_t hacher(int x, int y, int v)
+{
+    uint32_t h = uint32_t(x) * 374761393u + uint32_t(y) * 668265263u + uint32_t(v) * 2246822519u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    return h ^ (h >> 16);
+}
+inline double hasard01(uint32_t h)
+{
+    return (h & 0xffffff) / double(0x1000000);
+}
+
 // ---- styles de calque : transparence, distances au bord
 std::vector<float> alphas(const QImage &img)
 {
@@ -560,6 +598,11 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
 {
     if (!e.actif)
         return;
+    // image à soi avant tout calcul en parallèle : une image partagée (calque d'effets) serait sinon « détachée »
+    // par plusieurs fils à la fois (plantage)
+    if (img.format() != QImage::Format_ARGB32_Premultiplied)
+        img = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    (void)img.bits();
     const QString &ty = e.type;
     if (ty == "flou") {
         const double r = val(e, "rayon", t) * echelle;
@@ -716,6 +759,182 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
             g += (c1.greenF() + (c2.greenF() - c1.greenF()) * u - g) * op;
             b += (c1.blueF() + (c2.blueF() - c1.blueF()) * u - b) * op;
         });
+    } else if (ty == "cellules") {
+        // motif de Voronoï : distance au point le plus proche (F1) et au 2e (F2) ; fissures = là où F2 ≈ F1
+        const int var = int(val(e, "variante", t, 1));
+        const int genre = std::clamp(int(val(e, "genre", t) + 0.5), 0, 2), mode = std::clamp(int(val(e, "mode", t) + 0.5), 0, 2);
+        const double taille = std::max(4.0, val(e, "taille", t)), ep = std::max(0.5, val(e, "epaisseur", t, 6));
+        const double evo = val(e, "evolution", t) * M_PI / 180;
+        const double contraste = val(e, "contraste", t, 100) / 100, lum = val(e, "luminosite", t) / 100;
+        const double op = val(e, "opacite", t, 100) / 100;
+        parLignes(img.height(), [&](int y) {
+            QRgb *l = reinterpret_cast<QRgb *>(img.scanLine(y));
+            for (int x = 0; x < img.width(); ++x) {
+                const int a = qAlpha(l[x]);
+                if (a == 0)
+                    continue;
+                const double X = (x + 0.5) / echelle / taille, Y = (y + 0.5) / echelle / taille;
+                const int cx = int(std::floor(X)), cy = int(std::floor(Y));
+                // points des 5 × 5 cases voisines ; le plus proche donne la cellule, la distance au bord est
+                // celle de la plus proche médiatrice (bord exact, sans traînées près des coins)
+                double ptx[25], pty[25];
+                uint32_t hs[25];
+                int k = 0, plus = 0;
+                double f1 = 1e9;
+                for (int j = -2; j <= 2; ++j)
+                    for (int i = -2; i <= 2; ++i, ++k) {
+                        const uint32_t h = hacher(cx + i, cy + j, var);
+                        // le point tourne doucement dans sa case quand l'évolution avance
+                        const double ph = hasard01(h * 7u + 3u) * 2 * M_PI;
+                        ptx[k] = cx + i + 0.5 + 0.38 * std::cos(evo + ph) * (0.4 + hasard01(h));
+                        pty[k] = cy + j + 0.5 + 0.38 * std::sin(evo * 0.8 + ph) * (0.4 + hasard01(h >> 3));
+                        hs[k] = h;
+                        const double d = std::hypot(X - ptx[k], Y - pty[k]);
+                        if (d < f1) {
+                            f1 = d;
+                            plus = k;
+                        }
+                    }
+                double bord = 1e9;
+                for (int q = 0; q < 25; ++q) {
+                    if (q == plus)
+                        continue;
+                    const double ux = ptx[q] - ptx[plus], uy = pty[q] - pty[plus], lu = std::hypot(ux, uy);
+                    if (lu < 1e-9)
+                        continue;
+                    const double mx = (ptx[q] + ptx[plus]) / 2, my = (pty[q] + pty[plus]) / 2;
+                    bord = std::min(bord, ((mx - X) * ux + (my - Y) * uy) / lu);
+                }
+                const uint32_t id = hs[plus];
+                const double f2 = f1 + 2 * std::max(0.0, bord);     // (f2 - f1) remplacé par 2 × distance au bord
+                double n;
+                if (genre == 0)                  // fissures : noir sur le bord des cellules, blanc dedans
+                    n = std::clamp((f2 - f1) * taille / ep, 0.0, 1.0);
+                else if (genre == 1)             // pierres : une teinte par cellule, joints sombres
+                    n = (0.35 + 0.65 * hasard01(id >> 5)) * std::clamp((f2 - f1) * taille / ep, 0.0, 1.0);
+                else                             // bulles : clair au centre, sombre au bord
+                    n = std::clamp(1 - f1 * 1.4, 0.0, 1.0);
+                n = std::clamp((n - 0.5) * contraste + 0.5 + lum, 0.0, 1.0);
+                const double r0 = qRed(l[x]) / double(a), g0 = qGreen(l[x]) / double(a), b0 = qBlue(l[x]) / double(a);
+                double rr = n, gg = n, bb = n, al = a / 255.0;
+                if (mode == 1) {
+                    rr = r0, gg = g0, bb = b0;
+                    al *= 1 - op + op * n;
+                } else {
+                    if (mode == 2) {
+                        auto inc = [&](double c) { return c < 0.5 ? 2 * c * n : 1 - 2 * (1 - c) * (1 - n); };
+                        rr = inc(r0), gg = inc(g0), bb = inc(b0);
+                    }
+                    rr = r0 + (rr - r0) * op, gg = g0 + (gg - g0) * op, bb = b0 + (bb - b0) * op;
+                }
+                const int A = std::clamp(int(al * 255 + 0.5), 0, 255);
+                l[x] = qRgba(int(std::clamp(rr, 0.0, 1.0) * A + 0.5), int(std::clamp(gg, 0.0, 1.0) * A + 0.5),
+                             int(std::clamp(bb, 0.0, 1.0) * A + 0.5), A);
+            }
+        });
+    } else if (ty == "niveaux" || ty == "courbes" || ty == "seuil" || ty == "temperature") {
+        // table de 256 valeurs (ou calcul direct pour la température)
+        std::array<double, 256> lut{};
+        if (ty == "niveaux") {
+            const double ni = val(e, "noir_entree", t) / 255, bi = std::max(ni + 1e-3, val(e, "blanc_entree", t, 255) / 255);
+            const double g = std::clamp(val(e, "gamma", t, 1), 0.1, 10.0);
+            const double no = val(e, "noir_sortie", t) / 255, bo = val(e, "blanc_sortie", t, 255) / 255;
+            for (int i = 0; i < 256; ++i) {
+                const double v = std::clamp((i / 255.0 - ni) / (bi - ni), 0.0, 1.0);
+                lut[i] = no + (bo - no) * std::pow(v, 1 / g);
+            }
+        } else if (ty == "courbes") {
+            // courbe douce passant par 0, 1/4 (ombres), 1/2 (tons moyens), 3/4 (hautes lumières), 1
+            const double ys[5] = {0, 0.25 + val(e, "ombres", t) / 400, 0.5 + val(e, "tons_moyens", t) / 400,
+                                  0.75 + val(e, "hautes_lumieres", t) / 400, 1};
+            for (int i = 0; i < 256; ++i) {
+                const double x = i / 255.0 * 4;
+                const int k = std::min(3, int(x));
+                const double u = x - k;
+                auto Y = [&](int j) { return ys[std::clamp(j, 0, 4)]; };
+                const double p0 = Y(k - 1), p1 = Y(k), p2 = Y(k + 1), p3 = Y(k + 2);   // Catmull-Rom
+                lut[i] = std::clamp(0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u +
+                                           (3 * p1 - p0 - 3 * p2 + p3) * u * u * u), 0.0, 1.0);
+            }
+        }
+        if (ty == "niveaux" || ty == "courbes") {
+            pixels(img, [&](double &r, double &g, double &b, int, int) {
+                for (double *v : {&r, &g, &b})
+                    *v = lut[std::clamp(int(*v * 255 + 0.5), 0, 255)];
+            });
+        } else if (ty == "seuil") {
+            const double niv = val(e, "niveau", t, 50) / 100, dz = std::max(1e-4, val(e, "douceur", t) / 100);
+            pixels(img, [&](double &r, double &g, double &b, int, int) {
+                const double y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                const double s = std::clamp((y - niv) / (2 * dz) + 0.5, 0.0, 1.0);
+                r = g = b = s * s * (3 - 2 * s);
+            });
+        } else {
+            const double te = val(e, "temperature", t) / 100, ti = val(e, "teinte", t) / 100;
+            pixels(img, [&](double &r, double &g, double &b, int, int) {
+                r *= 1 + 0.25 * te;
+                b *= 1 - 0.25 * te;
+                g *= 1 - 0.18 * ti;
+                r *= 1 + 0.06 * ti;
+                b *= 1 + 0.06 * ti;
+            });
+        }
+    } else if (ty == "rayons") {
+        // les parties claires, étirées depuis le centre (rayons), ajoutées à l'image
+        const double cx = val(e, "centre_x", t, 50) / 100 * img.width(), cy = val(e, "centre_y", t, 30) / 100 * img.height();
+        const double q = std::clamp(val(e, "longueur", t, 40) / 100, 0.0, 0.95), force = val(e, "intensite", t, 100) / 100;
+        const double seuil = val(e, "seuil", t, 60) / 100;
+        const QColor k = couleurParam(e, "couleur", t);
+        if (q > 1e-3 && force > 0) {
+            QImage lum(img.size(), QImage::Format_ARGB32_Premultiplied);
+            for (int y = 0; y < img.height(); ++y) {
+                const QRgb *s = reinterpret_cast<const QRgb *>(img.constScanLine(y));
+                QRgb *dl = reinterpret_cast<QRgb *>(lum.scanLine(y));
+                for (int x = 0; x < img.width(); ++x) {
+                    const double y8 = (0.2126 * qRed(s[x]) + 0.7152 * qGreen(s[x]) + 0.0722 * qBlue(s[x])) / 255;
+                    const double v = std::clamp((y8 - seuil) / std::max(1e-3, 1 - seuil), 0.0, 1.0);
+                    const int a = int(v * 255 + 0.5);
+                    dl[x] = qRgba(k.red() * a / 255, k.green() * a / 255, k.blue() * a / 255, a);
+                }
+            }
+            const double L = q * std::max({std::hypot(cx, cy), std::hypot(img.width() - cx, cy), std::hypot(cx, img.height() - cy),
+                                           std::hypot(img.width() - cx, img.height() - cy)});
+            const double lg = -std::log(1 - q);
+            flouChemin(lum, pointsParPasse(L), false, [&](double x, double y, double s, double &sx, double &sy) {
+                const double f = std::exp(-lg * s);
+                sx = cx + (x - cx) * f;
+                sy = cy + (y - cy) * f;
+            });
+            QPainter p(&img);
+            p.setCompositionMode(QPainter::CompositionMode_Plus);
+            double f = force;
+            while (f > 0) {
+                p.setOpacity(std::min(1.0, f));
+                p.drawImage(0, 0, lum);
+                f -= 1;
+            }
+        }
+    } else if (ty == "aberration") {
+        // rouge un peu agrandi, bleu un peu réduit autour du centre : franges colorées vers les bords
+        const double fo = val(e, "force", t, 8) * echelle;
+        const double cx = val(e, "centre_x", t, 50) / 100 * img.width(), cy = val(e, "centre_y", t, 50) / 100 * img.height();
+        const double rmax = std::max(1.0, std::hypot(std::max(cx, img.width() - cx), std::max(cy, img.height() - cy)));
+        if (std::abs(fo) > 0.05) {
+            const QImage src = img.copy();
+            const double k = fo / rmax;
+            parLignes(img.height(), [&](int y) {
+                QRgb *l = reinterpret_cast<QRgb *>(img.scanLine(y));
+                for (int x = 0; x < img.width(); ++x) {
+                    const double X = x + 0.5, Y = y + 0.5;
+                    double vr[4], vg[4], vb[4];
+                    lire(src, cx + (X - cx) * (1 - k) - 0.5, cy + (Y - cy) * (1 - k) - 0.5, vr);
+                    lire(src, X - 0.5, Y - 0.5, vg);
+                    lire(src, cx + (X - cx) * (1 + k) - 0.5, cy + (Y - cy) * (1 + k) - 0.5, vb);
+                    const int a = std::clamp(int(std::max({vr[3], vg[3], vb[3]}) + 0.5), 0, 255);
+                    l[x] = qRgba(std::min(a, int(vr[0] + 0.5)), std::min(a, int(vg[1] + 0.5)), std::min(a, int(vb[2] + 0.5)), a);
+                }
+            });
+        }
     } else if (ty == "reflet") {
         // copie retournée sous le bas de ce qui est visible, de plus en plus transparente
         const QRect bo = boiteVisible(img);

@@ -12,6 +12,8 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   par une file d'exportation en arrière-plan ; exporter l'image affichée.
 - **Formes d'onde** du son dans la ligne de temps ; décodage des vidéos **par la carte graphique** (option).
 - **Journal de bord** (Aide > Ouvrir le dossier des journaux) : actions, erreurs, plantages et fenêtre figée.
+- **Effets** : Cellules (fissures, pierres, bulles), Niveaux, Courbes, Seuil, Température, Rayons de lumière,
+  Aberration chromatique.
 - **Texte** : opacité du remplissage et du contour à part dans l'animation du texte, préréglage « Contour puis
   remplissage » ; effet **Reflet**.
 - **Trajectoire en arc** : poignées tirées depuis les points du chemin dans l'image (Ctrl + glisser), vitesse
@@ -45,5 +47,6 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Corrections
 
+- Plantage possible avec certains effets (bruit fractal, turbulence, vagues…) sur un calque d'effets.
 - L'arrivée d'une vitesse « Rebond » ou « Élastique » sur la dernière image clé était perdue en rouvrant le projet.
 - Champs du panneau PROPRIÉTÉS (Échelle…) assez larges pour lire la valeur et son unité.

@@ -34,6 +34,7 @@ static QRgb px(const QImage &i, int x, int y)
 
 int main(int argc, char **argv)
 {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);     // sortie immédiate (un plantage ne la coupe pas)
     QGuiApplication app(argc, argv);
     const QString sortie = argc > 1 ? QString::fromLocal8Bit(argv[1]) : QStringLiteral(".");
     QDir().mkpath(sortie);
@@ -1160,6 +1161,127 @@ int main(int argc, char **argv)
             }());
         q.end();
         pl.save(sortie + "/texte4_planche.png");
+    }
+
+    // ---- effets : cellules, niveaux, courbes, seuil, température, rayons, aberration
+    {
+        auto avec = [](const QString &type, const QMap<QString, QVector<double>> &v) {
+            Effet e = nouvelEffet(type);
+            for (auto it = v.cbegin(); it != v.cend(); ++it)
+                if (Propriete *q = e.param(it.key()))
+                    q->valeur = it.value();
+            return e;
+        };
+        auto gris = [](int g) {
+            QImage i(64, 64, QImage::Format_ARGB32_Premultiplied);
+            i.fill(QColor(g, g, g));
+            return i;
+        };
+        QImage i = gris(128);
+        appliquerEffet(i, avec("niveaux", {{"noir_entree", {128}}}), 0, 1);
+        QImage i2 = gris(128);
+        appliquerEffet(i2, avec("niveaux", {{"gamma", {2}}}), 0, 1);
+        verifier(qRed(i.pixel(5, 5)) < 3 && qRed(i2.pixel(5, 5)) > 170, "niveaux : noir d'entrée, gamma");
+        i = gris(77);
+        appliquerEffet(i, nouvelEffet("courbes"), 0, 1);
+        i2 = gris(77);
+        appliquerEffet(i2, avec("courbes", {{"ombres", {60}}}), 0, 1);
+        verifier(std::abs(qRed(i.pixel(5, 5)) - 77) <= 1 && qRed(i2.pixel(5, 5)) > 100, "courbes : neutre à 0, ombres éclaircies");
+        i = gris(100);
+        appliquerEffet(i, nouvelEffet("seuil"), 0, 1);
+        i2 = gris(160);
+        appliquerEffet(i2, nouvelEffet("seuil"), 0, 1);
+        verifier(qRed(i.pixel(5, 5)) == 0 && qRed(i2.pixel(5, 5)) == 255, "seuil : noir ou blanc net");
+        i = gris(128);
+        appliquerEffet(i, nouvelEffet("temperature"), 0, 1);
+        verifier(qRed(i.pixel(5, 5)) > 135 && qBlue(i.pixel(5, 5)) < 120, "température : plus chaud");
+        // aberration : carré blanc, frange rouge dehors à droite (rouge agrandi), bleu en retrait
+        QImage ab(200, 200, QImage::Format_ARGB32_Premultiplied);
+        ab.fill(Qt::black);
+        {
+            QPainter q(&ab);
+            q.fillRect(140, 80, 40, 40, Qt::white);
+        }
+        appliquerEffet(ab, avec("aberration", {{"force", {10}}}), 0, 1);
+        verifier(qRed(ab.pixel(183, 100)) > 200 && qGreen(ab.pixel(183, 100)) < 30 && qBlue(ab.pixel(178, 100)) < 60,
+                 "aberration chromatique : franges colorées");
+        // cellules : des fissures sombres et des cellules claires
+        QImage ce(400, 400, QImage::Format_ARGB32_Premultiplied);
+        ce.fill(Qt::white);
+        appliquerEffet(ce, avec("cellules", {{"taille", {80}}}), 0, 1);
+        int sombres = 0;
+        for (int x = 0; x < 400; ++x)
+            for (int y = 0; y < 400; y += 40)
+                sombres += qRed(ce.pixel(x, y)) < 60;
+        verifier(sombres > 30 && sombres < 2500, "cellules : fissures sombres sur fond clair");
+        QImage ce2(400, 400, QImage::Format_ARGB32_Premultiplied);
+        ce2.fill(Qt::white);
+        appliquerEffet(ce2, avec("cellules", {{"taille", {80}}, {"evolution", {90}}}), 0, 1);
+        verifier(ce2 != ce, "cellules : l'évolution fait bouger le motif");
+        // rayons : un point lumineux, des rayons vers l'extérieur
+        QImage ra(300, 300, QImage::Format_ARGB32_Premultiplied);
+        ra.fill(Qt::black);
+        {
+            QPainter q(&ra);
+            q.setBrush(Qt::white);
+            q.setPen(Qt::NoPen);
+            q.drawEllipse(QPointF(200, 150), 12, 12);
+        }
+        appliquerEffet(ra, avec("rayons", {{"centre_x", {50}}, {"centre_y", {50}}, {"longueur", {50}}}), 0, 1);
+        verifier(qRed(ra.pixel(240, 150)) > 20 && qRed(ra.pixel(150, 240)) < 5, "rayons : la lumière s'étire depuis le centre");
+
+        // planche
+        QImage pl(1200, 800, QImage::Format_ARGB32_Premultiplied);
+        pl.fill(Qt::black);
+        QPainter q(&pl);
+        for (int g = 0; g < 3; ++g) {
+            QImage c3(400, 400, QImage::Format_ARGB32_Premultiplied);
+            c3.fill(QColor(200, 170, 120));
+            appliquerEffet(c3, avec("cellules", {{"genre", {double(g)}}, {"taille", {70}}, {"mode", {2}}}), 0, 1);
+            q.drawImage(g * 400, 0, c3);
+        }
+        Composition cr;
+        cr.id = "rayons";
+        cr.largeur = 1200;
+        cr.hauteur = 400;
+        cr.fond = QColor(10, 12, 20);
+        Calque tx = nouveauCalque(Genre::Texte, cr);
+        tx.texte = QStringLiteral("LUMIÈRE");
+        tx.taille_texte.valeur = {170};
+        tx.couleur = QColor(255, 240, 210);
+        tx.position.valeur = {600, 230};
+        Calque aj = nouveauCalque(Genre::Ajustement, cr);
+        aj.effets = {avec("rayons", {{"centre_x", {50}}, {"centre_y", {20}}, {"longueur", {45}}, {"intensite", {150}}}),
+                     avec("aberration", {{"force", {6}}})};
+        cr.calques = {aj, tx};
+        // calque d'effets avec des effets calculés en parallèle (bruit fractal, cellules…) : pas de plantage
+        {
+            Composition c1 = cr;
+            Calque aj2 = nouveauCalque(Genre::Ajustement, cr);
+            aj2.effets = {nouvelEffet("bruit_fractal"), nouvelEffet("cellules"), nouvelEffet("turbulence")};
+            c1.calques = {aj2, tx};
+            Projet p1;
+            p1.compositions = {c1};
+            p1.active = c1.id;
+            Rendu r1;
+            verifier(!r1.image(p1, p1.compositions[0], 0, 1).isNull(), "calque d'effets : effets calculés en parallèle");
+        }
+        Projet pp;
+        pp.compositions = {cr};
+        pp.active = cr.id;
+        Rendu rr;
+        q.drawImage(0, 400, rr.image(pp, pp.compositions[0], 0, 1));
+        q.end();
+        pl.save(sortie + "/effets67_planche.png");
+        QImage hd(1920, 1080, QImage::Format_ARGB32_Premultiplied);
+        hd.fill(QColor(120, 120, 120));
+        for (const QString &ty : {QStringLiteral("cellules"), QStringLiteral("rayons"), QStringLiteral("aberration"), QStringLiteral("courbes")}) {
+            QImage x = hd;
+            QElapsedTimer ch;
+            ch.start();
+            appliquerEffet(x, nouvelEffet(ty), 0, 1);
+            std::printf("      %s en HD : %lld ms\n", qUtf8Printable(ty), qlonglong(ch.elapsed()));
+        }
     }
 
     // ---- enregistrer / relire

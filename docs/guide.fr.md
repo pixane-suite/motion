@@ -315,7 +315,15 @@ s'affiche à côté du calque dans la ligne de temps (↳).
   - **Flou radial (zoom)** et **Flou tournoyant** autour d'un centre : impression de vitesse, de rotation rapide ;
   - **Bords rongés, brûlure** : animez la **Progression** de 0 à 100 % : le calque se ronge et disparaît, avec un
     bord brûlé de la couleur choisie (largeur 0 : sans brûlure) ;
-  - **Écho (traînées)** : le calque laisse des copies de plus en plus pâles là où il est passé.
+  - **Écho (traînées)** : le calque laisse des copies de plus en plus pâles là où il est passé ;
+  - **Cellules** : fissures, pierres ou bulles ; **Évolution** fait bouger le motif, mode **Mélanger** pour un mur
+    craquelé, mode **Transparence** pour découper le calque en morceaux ;
+  - **Niveaux**, **Courbes** (ombres, tons moyens, hautes lumières), **Seuil** (noir et blanc net, avec une douceur) :
+    pour régler une image, ou fabriquer un cache net à partir d'un bruit (mettre Seuil après Bruit fractal) ;
+  - **Température** : image plus chaude (orangée) ou plus froide (bleutée), et teinte vert / magenta ;
+  - **Rayons de lumière** : les parties claires s'étirent depuis un centre (sur un calque d'effets, au-dessus d'un
+    texte : rayons qui sortent derrière les lettres) ;
+  - **Aberration chromatique** : rouge et bleu décalés vers les bords, comme un objectif bon marché ou un « glitch ».
   Changez la **Variante** pour un autre dessin du bruit.
 - **Flou de mouvement** : un calque qui bouge vite devient flou dans le sens du mouvement, comme filmé.
 - **Début du tracé / Fin du tracé** (formes) : animez-les de 0 à 100 % pour qu'un contour **se dessine**.
