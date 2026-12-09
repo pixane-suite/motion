@@ -54,6 +54,7 @@ protected:
 
 public:
     void vueSchema();
+    void exporterLottie();
 
 private:
     QDialog *m_schema = nullptr;

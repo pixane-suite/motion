@@ -12,6 +12,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   par une file d'exportation en arrière-plan ; exporter l'image affichée.
 - **Formes d'onde** du son dans la ligne de temps ; décodage des vidéos **par la carte graphique** (option).
 - **Journal de bord** (Aide > Ouvrir le dossier des journaux) : actions, erreurs, plantages et fenêtre figée.
+- **Export Lottie** (.json pour les sites et les applications) : formes, textes en tracés, images, compositions imbriquées, images clés et vitesses, parents, caches, masques.
 - **Schéma des liens** (F4) : compositions, calques, parents, caches, compositions imbriquées, valeurs publiées.
 - **Calque de dessin** image par image : pinceau, gomme, pelures d'oignon, un dessin gardé jusqu'au suivant.
 - **Données (CSV)** : champs {colonne} dans les textes, nombres qui comptent d'une ligne à l'autre ; graphique à barres animé.

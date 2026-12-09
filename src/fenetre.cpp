@@ -9,6 +9,7 @@
 #include "dialogue_export.h"
 #include "dialogue_suivi.h"
 #include "vue_schema.h"
+#include "lottie.h"
 #include "rythme.h"
 #include "document.h"
 #include "file_export.h"
@@ -250,6 +251,36 @@ void Fenetre::exporter()
     m_dockFile->raise();
 }
 
+void Fenetre::exporterLottie()
+{
+    const motion::Composition *c = m_doc->comp();
+    if (!c)
+        return;
+    QSettings reg;
+    QString dossier = reg.value("export/dossier").toString();
+    if (dossier.isEmpty())
+        dossier = m_doc->chemin.isEmpty() ? QDir::homePath() : QFileInfo(m_doc->chemin).absolutePath();
+    const QString f = QFileDialog::getSaveFileName(this, tr("Exporter en Lottie"), QDir(dossier).filePath(c->nom + QStringLiteral(".json")),
+                                                   tr("Lottie (*.json)"));
+    if (f.isEmpty())
+        return;
+    QStringList av;
+    const QJsonObject o = motion::versLottie(m_doc->projet, *c, &av);
+    QFile fi(f);
+    if (!fi.open(QIODevice::WriteOnly) || fi.write(QJsonDocument(o).toJson(QJsonDocument::Compact)) < 0) {
+        QMessageBox::warning(this, tr("Exporter en Lottie"), tr("Impossible d'écrire le fichier : %1").arg(fi.errorString()));
+        return;
+    }
+    fi.close();
+    const QString taille = QLocale().formattedDataSize(QFileInfo(f).size());
+    if (av.isEmpty())
+        statusBar()->showMessage(tr("Lottie enregistré (%1) : %2").arg(taille, QDir::toNativeSeparators(f)), 8000);
+    else
+        QMessageBox::information(this, tr("Exporter en Lottie"),
+                                 tr("Lottie enregistré (%1). Ce que Lottie ne sait pas faire :").arg(taille) +
+                                     QStringLiteral("\n\n• ") + av.join(QStringLiteral("\n• ")));
+}
+
 void Fenetre::exporterImage()
 {
     const motion::Composition *c = m_doc->comp();
@@ -313,6 +344,7 @@ void Fenetre::creerMenus()
     fichier->addSeparator();
     action(fichier, tr("Exporter…"), QKeySequence(QStringLiteral("Ctrl+M")), [this] { exporter(); });
     action(fichier, tr("Exporter l'image affichée…"), QKeySequence(QStringLiteral("Ctrl+Alt+S")), [this] { exporterImage(); });
+    action(fichier, tr("Exporter en Lottie (sites, applications)…"), {}, [this] { exporterLottie(); });
     fichier->addSeparator();
     action(fichier, tr("Quitter"), QKeySequence::Quit, [this] { close(); });
 

@@ -143,7 +143,7 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
 ## Étape 6 — son et échanges
 
 - [ ] Son : forme d'onde, volume animé, audio vers images clés (faire bouger au rythme)
-- [ ] Import **Lottie** (Bodymovin) et export Lottie ; import SVG, PSD en calques
+- [ ] Import **Lottie** (Bodymovin) ; import SVG, PSD en calques (export Lottie : fait)
 - [ ] Modèles de titres partagés avec Pixane Video (.pixmot avec champs à remplir : logo, couleurs, textes)
 - [ ] Rendu en arrière-plan de plusieurs compositions ; rendu par la carte graphique
 
@@ -161,7 +161,8 @@ vidéos d'essai, à placer dans les étapes :
 - [x] **Animations pilotées par des données** (fichier CSV / Excel : graphiques, listes, résultats) — étape 6
 - [x] **Vue « schéma »** des liens entre calques, parents, caches et compositions — étape 6
 - [ ] **Animer automatiquement** une affiche ou un PSD par l'IA locale (une entrée pour chaque élément) — étape 5
-- [ ] Export **Lottie** puis animations **interactives** pour le web (états, boutons) — étape 6
+- [x] Export **Lottie** — étape 6
+- [ ] Animations **interactives** pour le web (états, boutons) — étape 6
 - [x] **Calage sur le rythme** de la musique (temps trouvés comme dans Pixane Video) — étape 6
 - [ ] **Scripts et extensions** pour ajouter des fonctions — plus tard
 

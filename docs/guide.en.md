@@ -444,6 +444,15 @@ background becomes black.
 **File > Export the displayed frame…** (Ctrl+Alt+S) saves the frame at the current time, full size, as PNG (with
 transparency), JPEG, TIFF, WebP or BMP.
 
+### Lottie (websites and apps)
+
+**File > Export as Lottie (websites, apps)…**: a light **.json** file, played by websites (lottie-web), Android and
+iOS apps and many programs; the animation stays sharp at every size. Exported: solid colours, images (embedded in the
+file), shapes (with outline, gradients, stroke that draws itself), texts (turned into outlines: the font is not
+needed), drawings, null objects, nested compositions; position, anchor, scale, rotation, opacity with their
+keyframes, speeds and curved paths; parents, mattes, blending modes, masks. Behaviours are computed frame by frame.
+What Lottie cannot do (effects, videos, sounds, 3D, motion blur…) is listed at the end of the export.
+
 ## Shortcuts
 
 | Key | Action |

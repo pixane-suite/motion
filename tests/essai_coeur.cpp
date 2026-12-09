@@ -3,6 +3,7 @@
 // Usage : essai_coeur.exe <dossier de sortie>  (images d'essai écrites dedans)
 #include "effets.h"
 #include "projet.h"
+#include "lottie.h"
 #include "rendu.h"
 #include "suivi.h"
 #include "media.h"
@@ -1462,6 +1463,111 @@ int main(int argc, char **argv)
         verifier(m.ajout(1.5, 0) < 1 && m.ajout(2.0, 0) > 9.9, "au rythme : un temps sur deux");
         verifier(tempsRythmeProche({1.0, 1.5, 2.0}, 1.3) == 1.5 && tempsRythmeProche({1.0, 1.5}, 0.2) == 1.0,
                  "rythme : temps le plus proche");
+    }
+
+    // ---- export Lottie : structure, temps, vitesses (valeurs recalculées depuis le JSON = valeurs de Motion)
+    {
+        Projet pl;
+        Composition sous;
+        sous.id = "sous";
+        sous.nom = "Sous";
+        sous.duree = 4;
+        sous.fond = Qt::transparent;
+        Calque et = nouveauCalque(Genre::Forme, sous);
+        et.forme = GenreForme::Etoile;
+        et.creux.ajouterCle(0, {30});
+        et.creux.ajouterCle(2, {70});
+        sous.calques = {et};
+        Composition cl;
+        cl.id = "principale";
+        cl.nom = "Lottie";
+        cl.ips = 30;
+        cl.duree = 4;
+        Calque nul = nouveauCalque(Genre::Nul, cl);
+        nul.id = "nul";
+        nul.rotation.ajouterCle(0, {0});
+        nul.rotation.ajouterCle(3, {90});
+        appliquerVitesse(nul.rotation, 0, Vitesse::Rebond);
+        Calque fo = nouveauCalque(Genre::Forme, cl);
+        fo.id = "fo";
+        fo.parent = "nul";
+        fo.position.ajouterCle(0.5, {100, 100});
+        fo.position.ajouterCle(2.5, {900, 500});
+        fo.position.cles[1].interp = Interpolation::Maintien;
+        fo.position.ajouterCle(3.5, {300, 700});
+        appliquerVitesse(fo.position, 0, Vitesse::Douce);
+        fo.opacite.modulateurs << Modulateur{};
+        fo.opacite.modulateurs[0].force = {20};
+        fo.contourner = true;
+        fo.fin_trace.ajouterCle(0, {0});
+        fo.fin_trace.ajouterCle(1, {100});
+        Calque tx = nouveauCalque(Genre::Texte, cl);
+        tx.texte = "Ok";
+        tx.cache = Cache::Alpha;
+        Calque li = nouveauCalque(Genre::Composition, cl);
+        li.fichier = "sous";
+        li.debut = 1;
+        li.entree = 1;
+        li.sortie = 4;
+        Calque vi = nouveauCalque(Genre::Video, cl);
+        cl.calques = {nul, fo, tx, li, vi};
+        pl.compositions = {cl, sous};
+        pl.active = cl.id;
+        QStringList av;
+        const QJsonObject lo = versLottie(pl, pl.compositions[0], &av);
+        {
+            QFile f(sortie + "/essai.json");
+            f.open(QIODevice::WriteOnly);
+            f.write(QJsonDocument(lo).toJson(QJsonDocument::Compact));
+        }
+        {
+            Rendu rl;
+            rl.image(pl, pl.compositions[0], 2.0, 1).save(sortie + "/lottie_motion.png");
+        }
+        const QJsonArray ls = lo["layers"].toArray();
+        verifier(lo["fr"].toDouble() == 30 && lo["op"].toDouble() == 120 && ls.size() == 5 && lo["assets"].toArray().size() == 1,
+                 "Lottie : composition, calques (vidéo écartée, fond ajouté), composition imbriquée");
+        verifier(ls[1].toObject()["parent"].toInt() == 1 && ls[2].toObject()["tt"].toInt() == 1 && ls[1].toObject()["td"].toInt() == 1 &&
+                     ls[3].toObject()["st"].toDouble() == 30 && ls[3].toObject()["ty"].toInt() == 0,
+                 "Lottie : parent, cache, décalage de la composition imbriquée");
+        verifier(av.size() == 1 && av[0].contains("Vidéo"), "Lottie : avertissement pour la vidéo seulement");
+        // valeur d'une propriété Lottie à l'image f (clés, vitesses de Bézier, maintien)
+        auto evaluer = [](const QJsonObject &p, double f, int d) {
+            if (p["a"].toInt() == 0) {
+                const QJsonValue k = p["k"];
+                return k.isArray() ? k.toArray()[d].toDouble() : k.toDouble();
+            }
+            const QJsonArray k = p["k"].toArray();
+            if (f <= k[0].toObject()["t"].toDouble())
+                return k[0].toObject()["s"].toArray()[d].toDouble();
+            for (int i = 0; i + 1 < k.size(); ++i) {
+                const QJsonObject a = k[i].toObject(), b = k[i + 1].toObject();
+                const double ta = a["t"].toDouble(), tb = b["t"].toDouble();
+                if (f >= tb)
+                    continue;
+                const double va = a["s"].toArray()[d].toDouble(), vb = b["s"].toArray()[d].toDouble();
+                if (a["h"].toInt() == 1)
+                    return va;
+                const QPointF o(a["o"].toObject()["x"].toArray()[0].toDouble(), a["o"].toObject()["y"].toArray()[0].toDouble());
+                const QPointF e(a["i"].toObject()["x"].toArray()[0].toDouble(), a["i"].toObject()["y"].toArray()[0].toDouble());
+                return va + (vb - va) * courbe((f - ta) / (tb - ta), o, e);
+            }
+            return k.last().toObject()["s"].toArray()[d].toDouble();
+        };
+        double pire = 0;
+        const QJsonObject ksn = ls[0].toObject()["ks"].toObject(), ksf = ls[1].toObject()["ks"].toObject();
+        for (int n = 0; n < 120; n += 7) {
+            const double t = n / 30.0;
+            pire = std::max(pire, std::abs(evaluer(ksn["r"].toObject(), n, 0) - nul.rotation.a1(t)));
+            pire = std::max(pire, std::abs(evaluer(ksf["p"].toObject(), n, 0) - fo.position.a(t)[0]));
+            pire = std::max(pire, std::abs(evaluer(ksf["p"].toObject(), n, 1) - fo.position.a(t)[1]));
+            pire = std::max(pire, std::abs(evaluer(ksf["o"].toObject(), n, 0) - fo.opacite.a1(t)));
+        }
+        std::printf("      (Lottie : écart %.4f ; %d octets)\n", pire, int(QJsonDocument(lo).toJson(QJsonDocument::Compact).size()));
+        verifier(pire < 0.01, "Lottie : rotation (rebond), position (douce, maintien), comportement : mêmes valeurs");
+        const QJsonArray formes = lo["assets"].toArray()[0].toObject()["layers"].toArray()[0].toObject()["shapes"].toArray();
+        verifier(formes.size() == 1 && formes[0].toObject()["it"].toArray()[0].toObject()["ks"].toObject()["a"].toInt() == 1,
+                 "Lottie : étoile au creux animé (tracé animé)");
     }
 
     // ---- projet avec des liens (pour la capture du schéma : PIXANE_SCHEMA=1 avec schema.pixmot)

@@ -467,6 +467,16 @@ fond vide devient noir.
 **Fichier > Exporter l'image affichée…** (Ctrl+Alt+S) enregistre l'image du temps courant, en pleine taille, en PNG
 (avec transparence), JPEG, TIFF, WebP ou BMP.
 
+### Lottie (sites et applications)
+
+**Fichier > Exporter en Lottie (sites, applications)…** : un fichier **.json** léger, lu par les sites (lottie-web),
+les applications Android et iOS et de nombreux logiciels ; l'animation reste nette à toutes les tailles. Exportés :
+couleurs unies, images (incorporées dans le fichier), formes (avec contour, dégradés, trait qui se dessine), textes
+(changés en tracés : la police n'est pas nécessaire), dessins, objets nuls, compositions imbriquées ; position,
+ancrage, échelle, rotation, opacité avec leurs images clés, leurs vitesses et leurs trajectoires courbes ; parents,
+caches, modes de fusion, masques. Les comportements sont calculés image par image. Ce que Lottie ne sait pas faire
+(effets, vidéos, sons, 3D, flou de mouvement…) est listé à la fin de l'export.
+
 ## Raccourcis
 
 | Touche | Action |

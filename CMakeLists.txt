@@ -24,6 +24,7 @@ set(PIXANE_COEUR
     src/media.cpp src/media.h
     src/suivi.cpp src/suivi.h
     src/rythme.cpp src/rythme.h
+    src/lottie.cpp src/lottie.h
     src/journal_bord.cpp src/journal_bord.h
 )
 add_library(pixane_motion_coeur STATIC ${PIXANE_COEUR})
