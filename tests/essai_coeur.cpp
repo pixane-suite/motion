@@ -14,6 +14,7 @@
 #include "etalonnage.h"
 #include "modeles.h"
 #include "cles.h"
+#include "ligne_commande.h"
 #include "rendu.h"
 #include "suivi.h"
 #include "media.h"
@@ -1799,6 +1800,55 @@ int main(int argc, char **argv)
             if (fichier.open(QIODevice::WriteOnly))
                 fichier.write(QJsonDocument(pe.versJson()).toJson());
         }
+    }
+
+    // ---- rendu en ligne de commande
+    {
+        verifier(formatDepuisExtension(QStringLiteral("a.mp4")) == QLatin1String("mp4_h264") &&
+                     formatDepuisExtension(QStringLiteral("a.png")) == QLatin1String("seq_png") &&
+                     formatDepuisExtension(QStringLiteral("a.exr")) == QLatin1String("seq_exr") &&
+                     formatDepuisExtension(QStringLiteral("a.mov")).startsWith(QLatin1String("mov_")) &&
+                     formatDepuisExtension(QStringLiteral("a.xyz")).isEmpty(),
+                 "ligne de commande : format d'après l'extension");
+        OptionsRendu o = lireOptions({QStringLiteral("p.pixmot"), QStringLiteral("-o"), QStringLiteral("x.mov"), QStringLiteral("--format"),
+                                      QStringLiteral("mov_prores_4444"), QStringLiteral("--debut"), QStringLiteral("1,5"),
+                                      QStringLiteral("--valeur"), QStringLiteral("Nom=Zoé = la reine"), QStringLiteral("--sans-son")});
+        verifier(o.erreur.isEmpty() && o.projet == QLatin1String("p.pixmot") && o.sortie == QLatin1String("x.mov") && o.debut == 1.5 &&
+                     !o.son && o.valeurs.size() == 1 && o.valeurs[0].second == QStringLiteral("Zoé = la reine"),
+                 "ligne de commande : lecture des options");
+        verifier(!lireOptions({QStringLiteral("p.pixmot"), QStringLiteral("-o"), QStringLiteral("x.mp4"), QStringLiteral("--truc")}).erreur.isEmpty() &&
+                     !lireOptions({QStringLiteral("p.pixmot")}).erreur.isEmpty() &&
+                     !lireOptions({QStringLiteral("p.pixmot"), QStringLiteral("-o"), QStringLiteral("x.mp4"), QStringLiteral("--fin")}).erreur.isEmpty(),
+                 "ligne de commande : erreurs (option inconnue, sortie manquante, valeur manquante)");
+        Composition parent;
+        parent.largeur = 1280;
+        parent.hauteur = 720;
+        Projet pc;
+        Composition m = creerModele(0, parent);
+        m.nom = QStringLiteral("Bandeau");
+        m.publiees.append({QStringLiteral("Place"), m.calques[0].id, QStringLiteral("position")});
+        pc.compositions = {m};
+        pc.active = m.id;
+        QString e;
+        o = lireOptions({QStringLiteral("p.pixmot"), QStringLiteral("-o"), QStringLiteral("sortie"), QStringLiteral("-f"), QStringLiteral("webm_vp9"),
+                         QStringLiteral("-c"), QStringLiteral("bandeau"), QStringLiteral("--valeur"), QStringLiteral("Nom=Léa"),
+                         QStringLiteral("--valeur"), QStringLiteral("Place=960,540")});
+        auto rs = preparerRendus(o, pc, &e);
+        verifier(rs.size() == 1 && rs[0].fichier.endsWith(QLatin1String("sortie.webm")) && rs[0].reglages[QStringLiteral("Nom")].toString() == QStringLiteral("Léa") &&
+                     rs[0].reglages[QStringLiteral("Place")].toArray().size() == 2 && rs[0].reglages[QStringLiteral("Place")].toArray()[1].toDouble() == 540,
+                 qPrintable(QStringLiteral("ligne de commande : un rendu, valeurs publiées (texte, nombres) %1").arg(e)));
+        o.valeurs = {{QStringLiteral("Inconnu"), QStringLiteral("x")}};
+        verifier(preparerRendus(o, pc, &e).isEmpty() && e.contains(QLatin1String("Nom")), "ligne de commande : valeur publiée inconnue refusée");
+        const QString csv = QDir(sortie).filePath(QStringLiteral("liste.csv"));
+        QFile fc(csv);
+        fc.open(QIODevice::WriteOnly);
+        fc.write("Nom;Fonction;fichier\nAlice;Chef;alice\nBob;Monteur;\n");
+        fc.close();
+        o = lireOptions({QStringLiteral("p.pixmot"), QStringLiteral("-o"), QStringLiteral("d/serie.png"), QStringLiteral("--tableau"), csv});
+        rs = preparerRendus(o, pc, &e);
+        verifier(rs.size() == 2 && rs[0].fichier.endsWith(QLatin1String("d/alice_00000.png")) && rs[1].fichier.endsWith(QLatin1String("d/serie_002_00000.png")) &&
+                     rs[1].reglages[QStringLiteral("Fonction")].toString() == QLatin1String("Monteur"),
+                 qPrintable(QStringLiteral("ligne de commande : tableau (un rendu par ligne, noms des fichiers) %1").arg(e)));
     }
 
     // ---- modèles prêts à l'emploi

@@ -638,6 +638,28 @@ needed), drawings, null objects, nested compositions; position, anchor, scale, r
 keyframes, speeds and curved paths; parents, mattes, blending modes, masks. Behaviours are computed frame by frame.
 What Lottie cannot do (effects, videos, sounds, 3D, motion blur…) is listed at the end of the export.
 
+### Command-line render (no window)
+
+To automate (scripts, batch renders, rendering on another computer), the program **pixane-motion-export.exe**,
+installed next to Pixane Motion, renders a project without opening a window:
+
+```
+pixane-motion-export "My project.pixmot" -o "C:\Renders\film.mp4"
+pixane-motion-export "My project.pixmot" -o render.mov -f mov_prores_4444 -c "Credits" --end 10
+pixane-motion-export "Lower third.pixmot" -o name.mp4 --value "Name=Alice Martin" --value "Colour=#c0392b"
+pixane-motion-export "Lower third.pixmot" -o "C:\Renders\lower.mov" --csv guests.csv
+```
+
+- The **format follows the extension** (.mp4 = H.264, .png / .exr / .tif = image sequence, .gif, .webm, .wav…);
+  `--format` picks an exact one (`--formats` lists them all).
+- `--value "Name=value"` changes a **published value** (text, colour `#rrggbb`, numbers `960,540`);
+  `--compositions` lists the project's compositions and their published values.
+- `--csv file.csv` makes **one render per row**: one column per published value (same name), and a `file` column
+  for the name of each render (otherwise: name_001, name_002…).
+- Other options: `--start`, `--end`, `--duration`, `--scale`, `--quality`, `--no-audio`, `--opaque`, `--quiet`;
+  `--help` explains them all. The same options exist in French (`--sortie`, `--valeur`, `--tableau`…).
+- Exit code: 0 success, 1 render failed, 2 error in the command.
+
 ## Shortcuts
 
 | Key | Action |

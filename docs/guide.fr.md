@@ -664,6 +664,29 @@ ancrage, échelle, rotation, opacité avec leurs images clés, leurs vitesses et
 caches, modes de fusion, masques. Les comportements sont calculés image par image. Ce que Lottie ne sait pas faire
 (effets, vidéos, sons, 3D, flou de mouvement…) est listé à la fin de l'export.
 
+### Rendu en ligne de commande (sans fenêtre)
+
+Pour automatiser (scripts, rendus en série, rendu sur un autre ordinateur), le programme
+**pixane-motion-export.exe**, installé à côté de Pixane Motion, rend un projet sans ouvrir de fenêtre :
+
+```
+pixane-motion-export "Mon projet.pixmot" -o "C:\Rendus\film.mp4"
+pixane-motion-export "Mon projet.pixmot" -o rendu.mov -f mov_prores_4444 -c "Générique" --fin 10
+pixane-motion-export "Bandeau.pixmot" -o nom.mp4 --valeur "Nom=Alice Martin" --valeur "Couleur=#c0392b"
+pixane-motion-export "Bandeau.pixmot" -o "C:\Rendus\bandeau.mov" --tableau invites.csv
+```
+
+- Le **format suit l'extension** (.mp4 = H.264, .png / .exr / .tif = suite d'images, .gif, .webm, .wav…) ;
+  `--format` en choisit un précis (`--formats` les liste tous).
+- `--valeur "Nom=valeur"` change une **valeur publiée** (texte, couleur `#rrggbb`, nombres `960,540`) ;
+  `--compositions` liste les compositions du projet et leurs valeurs publiées.
+- `--tableau fichier.csv` fait **un rendu par ligne** : une colonne par valeur publiée (même nom), et une colonne
+  `fichier` pour le nom de chaque rendu (sinon : nom_001, nom_002…).
+- Autres options : `--debut`, `--fin`, `--duree`, `--echelle`, `--qualite`, `--sans-son`, `--opaque`,
+  `--silencieux` ; `--aide` les explique toutes. Les mêmes options existent en anglais (`--output`, `--value`,
+  `--csv`…).
+- Code de sortie : 0 réussi, 1 échec du rendu, 2 erreur dans la commande.
+
 ## Raccourcis
 
 | Touche | Action |
