@@ -1570,6 +1570,76 @@ int main(int argc, char **argv)
                  "Lottie : étoile au creux animé (tracé animé)");
     }
 
+    // ---- Lottie visuel : comparaison avec un lecteur Lottie (lottie_visuel.json et lottie_visuel_motion.png à 1,5 s)
+    {
+        Projet pv;
+        Composition c;
+        c.id = "v";
+        c.nom = "Visuel";
+        c.largeur = 960;
+        c.hauteur = 540;
+        c.ips = 30;
+        c.duree = 3;
+        c.fond = QColor(20, 24, 40);
+        Calque nul = nouveauCalque(Genre::Nul, c);
+        nul.id = "nul";
+        nul.position.valeur = {480, 270};
+        nul.rotation.ajouterCle(0, {0});
+        nul.rotation.ajouterCle(3, {60});
+        appliquerVitesse(nul.rotation, 0, Vitesse::Douce);
+        Calque rect = nouveauCalque(Genre::Forme, c);
+        rect.parent = "nul";
+        rect.position.valeur = {200, 0};
+        rect.taille_forme.valeur = {160, 90};
+        rect.arrondi.valeur = {18};
+        rect.couleur = QColor(79, 124, 255);
+        Calque et = nouveauCalque(Genre::Forme, c);
+        et.forme = GenreForme::Etoile;
+        et.position.ajouterCle(0, {200, 360});
+        et.position.ajouterCle(3, {320, 200});
+        et.position.cles[0].tan_sortie = {0, -200};
+        et.taille_forme.valeur = {180, 180};
+        et.creux.ajouterCle(0, {30});
+        et.creux.ajouterCle(3, {70});
+        et.contourner = true;
+        et.epaisseur.valeur = {8};
+        et.couleur_contour = Qt::white;
+        et.couleur = QColor(255, 201, 74);
+        Calque cercle = nouveauCalque(Genre::Forme, c);
+        cercle.forme = GenreForme::Ellipse;
+        cercle.position.valeur = {760, 380};
+        cercle.taille_forme.valeur = {200, 200};
+        cercle.remplir = false;
+        cercle.contourner = true;
+        cercle.epaisseur.valeur = {14};
+        cercle.couleur_contour = QColor(232, 54, 111);
+        cercle.fin_trace.ajouterCle(0, {0});
+        cercle.fin_trace.ajouterCle(3, {100});
+        Calque tx = nouveauCalque(Genre::Texte, c);
+        tx.texte = "Pixane Motion";
+        tx.taille_texte.valeur = {64};
+        tx.position.valeur = {480, 90};
+        tx.opacite.ajouterCle(0, {0});
+        tx.opacite.ajouterCle(1, {100});
+        Calque deg = nouveauCalque(Genre::Forme, c);
+        deg.position.valeur = {760, 120};
+        deg.taille_forme.valeur = {240, 80};
+        deg.degrade_remplir = 1;
+        deg.couleur = QColor(167, 139, 250);
+        deg.couleur2 = QColor(79, 124, 255);
+        c.calques = {tx, nul, rect, et, cercle, deg};
+        pv.compositions = {c};
+        pv.active = c.id;
+        QStringList av;
+        QFile f(sortie + "/lottie_visuel.json");
+        f.open(QIODevice::WriteOnly);
+        f.write(QJsonDocument(versLottie(pv, pv.compositions[0], &av)).toJson(QJsonDocument::Compact));
+        f.close();
+        Rendu rv;
+        rv.image(pv, pv.compositions[0], 1.5, 1).save(sortie + "/lottie_visuel_motion.png");
+        verifier(av.isEmpty(), "Lottie visuel : rien à signaler");
+    }
+
     // ---- projet avec des liens (pour la capture du schéma : PIXANE_SCHEMA=1 avec schema.pixmot)
     {
         Projet ps;

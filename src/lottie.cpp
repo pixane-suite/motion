@@ -326,7 +326,9 @@ private:
             tm = {{"ty", "tm"}, {"s", prop(k.debut_trace, st, t0, t1, 1, 0, false, true)},
                   {"e", prop(k.fin_trace, st, t0, t1, 1, 0, false, true)},
                   {"o", prop(k.decalage_trace, st, t0, t1, 3.6, 0, false, true)}, {"m", 1}};
-        if (k.forme == GenreForme::Rectangle || k.forme == GenreForme::Ellipse) {
+        // rectangle et ellipse tout faits de Lottie, sauf si le trait se dessine (point de départ différent : on garde
+        // le tracé de Motion)
+        if ((k.forme == GenreForme::Rectangle || k.forme == GenreForme::Ellipse) && !coupe) {
             QJsonObject f{{"ty", k.forme == GenreForme::Rectangle ? "rc" : "el"}, {"d", 1},
                           {"s", prop(k.taille_forme, st, t0, t1)}, {"p", statique(QJsonArray{0, 0})}};
             if (k.forme == GenreForme::Rectangle)
