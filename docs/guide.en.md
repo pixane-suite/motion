@@ -55,6 +55,21 @@ In the **timeline**:
 **Composition > Precompose the chosen layers** (Ctrl+Shift+C) puts them into a new composition, which replaces
 them with a single layer.
 
+## Ready-made templates
+
+**Layer > New > Template** puts a ready-made animation at the playhead:
+
+- **Lower thirds** (name and role, bottom left): sliding bar, or drawn line;
+- **Titles**: centred title with subtitle, chapter title (number and title);
+- **Logo**: bouncing reveal with a ring and rays;
+- **Transitions**: colour wipes, opening circle — put them above the cut between two shots; they cover the whole
+  screen in their middle;
+- **Social media**: a "Subscribe" button clicked by a pointer.
+
+**Texts** and **colours** are changed in PROPERTIES (published values), without opening the template; double-click
+its composition in PROJECT to change everything (speed, places, font…). The template takes the size of the open
+composition.
+
 ## Colour grading
 
 In **Add an effect > Colours**:

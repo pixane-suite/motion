@@ -12,6 +12,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   par une file d'exportation en arrière-plan ; exporter l'image affichée.
 - **Formes d'onde** du son dans la ligne de temps ; décodage des vidéos **par la carte graphique** (option).
 - **Journal de bord** (Aide > Ouvrir le dossier des journaux) : actions, erreurs, plantages et fenêtre figée.
+- **Modèles prêts à l'emploi** : bandeaux nom / fonction, titres, logo animé, transitions, bouton « S'abonner » ; textes et couleurs réglables sans ouvrir le modèle.
 - **Étalonnage** : roues de couleur, teinte / saturation par gamme de couleurs, balance des blancs, LUT .cube, Colorama, niveaux et courbes par canal.
 - **Fond vert** (incrustation) : fond enlevé même mal éclairé, cheveux à moitié transparents, débordement vert enlevé, bords réglables, vue du cache.
 - **Particules** réalistes : feu, fumée, étincelles, explosion, neige, pluie, poussière magique, confettis, désintégration d'un texte ou d'un logo (Calque > Nouveau > Particules).

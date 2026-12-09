@@ -15,6 +15,7 @@
 #include "scripts.h"
 #include "page_web.h"
 #include "particules.h"
+#include "modeles.h"
 #include "langue.h"
 #include "dossiers.h"
 #include "rythme.h"
@@ -631,6 +632,18 @@ void Fenetre::creerMenus()
                                     "dessinez la suivante. Ctrl + clic : choisir un autre calque."), 10000);
     });
     action(nouveau, tr("Graphique à barres (données CSV)…"), {}, [this] { graphiqueDonnees(); });
+    QMenu *mods = nouveau->addMenu(tr("Modèle (bandeau, titre, logo, transition)"));
+    {
+        QString famille;
+        for (int i = 0; i < modeles().size(); ++i) {
+            const InfoModele &m = modeles()[i];
+            if (famille != QLatin1String(m.famille)) {
+                famille = QLatin1String(m.famille);
+                mods->addSection(QCoreApplication::translate("motion", m.famille));
+            }
+            mods->addAction(QCoreApplication::translate("motion", m.nom), this, [this, i] { nouveauModele(i); });
+        }
+    }
     QMenu *part = nouveau->addMenu(tr("Particules"));
     for (const DescriptionEffet &de : effetsParticules()) {
         const QString type = de.type;
@@ -951,6 +964,30 @@ void Fenetre::nouveauCalque(int genre)
         cc->calques.prepend(k);
     });
     m_doc->choisir(id);
+}
+
+// un modèle prêt à l'emploi : sa composition, posée à la tête de lecture
+void Fenetre::nouveauModele(int n)
+{
+    const Composition *c = m_doc->comp();
+    if (!c)
+        return;
+    const Composition m = creerModele(n, *c);
+    Calque lien = motion::nouveauCalque(Genre::Composition, *c);
+    lien.fichier = m.id;
+    lien.nom = m.nom;
+    lien.ancrage.valeur = {c->largeur / 2.0, c->hauteur / 2.0};
+    const double t = std::clamp(m_doc->temps(), 0.0, std::max(0.0, c->duree - 0.1));
+    lien.debut = t;
+    lien.entree = t;
+    lien.sortie = std::min(c->duree, t + m.duree);
+    const QString id = lien.id;
+    m_doc->modifier(tr("Modèle : %1").arg(m.nom), [&](Projet &p) {
+        p.compositions.append(m);
+        p.composition(p.active)->calques.prepend(lien);
+    });
+    m_doc->choisir(id);
+    statusBar()->showMessage(tr("Textes et couleurs dans PROPRIÉTÉS (valeurs publiées) ; double-clic dans PROJET pour tout modifier."), 10000);
 }
 
 // un calque transparent avec un modèle de particules (la désintégration va sur le calque choisi)

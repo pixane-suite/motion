@@ -12,6 +12,7 @@
 #include "particules.h"
 #include "incrustation.h"
 #include "etalonnage.h"
+#include "modeles.h"
 #include "rendu.h"
 #include "suivi.h"
 #include "media.h"
@@ -1728,6 +1729,41 @@ int main(int argc, char **argv)
                 fond.save(QDir(dos).filePath(QStringLiteral("%1_%2.png").arg(de.type).arg(t)));
             }
         }
+    }
+
+    // ---- modèles prêts à l'emploi
+    {
+        Composition parent;
+        parent.largeur = 1280;
+        parent.hauteur = 720;
+        const QString dos = qEnvironmentVariable("PIXANE_ESSAI_MODELES");
+        Rendu rm;
+        bool tous = true;
+        for (int n = 0; n < modeles().size(); ++n) {
+            Projet pm;
+            Composition c = creerModele(n, parent);
+            c.fond = QColor(40, 44, 56);
+            pm.compositions = {c};
+            pm.active = c.id;
+            auto couvert = [&](double t) {           // part de l'image recouverte (autre que le fond)
+                const QImage im = rm.image(pm, c, t, 0.25);
+                int n = 0;
+                for (int y = 0; y < im.height(); ++y)
+                    for (int x = 0; x < im.width(); ++x)
+                        n += im.pixel(x, y) != QColor(40, 44, 56).rgb();
+                return double(n) / (im.width() * im.height());
+            };
+            const double debut = couvert(0);
+            const double milieu = couvert(c.duree / 2), fin = couvert(c.duree - 0.02);
+            const bool transition = QString::fromLatin1(modeles()[n].famille) == QLatin1String("Transitions");
+            const bool ok = !c.publiees.isEmpty() && milieu > (transition ? 0.95 : 0.004) && debut < 0.05 && fin < 0.05;
+            std::printf("      (modèle %d : début %.3f, milieu %.3f, fin %.3f)\n", n, debut, milieu, fin);
+            tous = tous && ok;
+            if (!dos.isEmpty())
+                for (double t : {0.4, 1.0, c.duree / 2, c.duree - 0.5})
+                    rm.image(pm, c, t, 0.5).save(QDir(dos).filePath(QStringLiteral("modele%1_%2.png").arg(n).arg(t, 0, 'f', 2)));
+        }
+        verifier(tous, "modèles : chacun apparaît, se voit au milieu (transitions : tout l'écran), disparaît à la fin");
     }
 
     // ---- étalonnage

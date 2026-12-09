@@ -60,6 +60,21 @@ Dans la **ligne de temps** :
 (Suppr). **Composition > Précomposer les calques choisis** (Ctrl+Maj+C) les met dans une nouvelle composition,
 qui les remplace par un seul calque.
 
+## Modèles prêts à l'emploi
+
+**Calque > Nouveau > Modèle** pose à la tête de lecture une animation toute faite :
+
+- **Bandeaux** (nom et fonction, en bas à gauche) : barre qui glisse, ou ligne qui se dessine ;
+- **Titres** : titre centré avec sous-titre, titre de chapitre (numéro et titre) ;
+- **Logo** : apparition en rebond avec un anneau et des rayons ;
+- **Transitions** : volets de couleur, cercle qui s'ouvre — à poser au-dessus de la coupe entre deux plans ; elles
+  couvrent tout l'écran en leur milieu ;
+- **Réseaux sociaux** : bouton « S'abonner » cliqué par un pointeur.
+
+Les **textes** et les **couleurs** se changent dans PROPRIÉTÉS (valeurs publiées), sans ouvrir le modèle ; un
+double-clic sur sa composition dans PROJET permet de tout modifier (vitesse, places, police…). Le modèle prend la
+taille de la composition ouverte.
+
 ## Étalonnage : les couleurs
 
 Dans **Ajouter un effet > Couleurs** :

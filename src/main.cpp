@@ -200,6 +200,11 @@ int main(int argc, char *argv[])
                     v->setEnregistrement(false);
                     QCoreApplication::processEvents();
                 }
+                if (const QString mo = qEnvironmentVariable("PIXANE_MODELE"); !mo.isEmpty()) {   // un modèle prêt à l'emploi
+                    f->nouveauModele(mo.toInt());
+                    f->document()->allerA(qEnvironmentVariable("PIXANE_TEMPS", QStringLiteral("2")).toDouble());
+                    QCoreApplication::processEvents();
+                }
                 if (const QString pt = qEnvironmentVariable("PIXANE_PARTICULES"); !pt.isEmpty()) {   // un modèle de particules
                     f->nouvellesParticules(pt);
                     f->document()->allerA(qEnvironmentVariable("PIXANE_TEMPS", QStringLiteral("2")).toDouble());
