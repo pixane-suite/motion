@@ -40,6 +40,25 @@ On avance par étapes ; chaque étape donne un logiciel qui marche. [x] = fait, 
 - [ ] Pixane Video ouvre les .pixmot sur sa ligne de temps
 - [ ] Préférences, aide intégrée (guide), installateur, mise à jour signée
 
+## Épreuves : exemples à refaire dans Pixane Motion (demande de Christophe, 09/12/2026)
+
+Quand la base sera solide, refaire ces exemples (tutoriels vidéo choisis par Christophe) et comparer. Titres lus sur
+les pages ; le contenu exact reste à voir (captures de Christophe, ou téléchargement avec son accord).
+
+1. youtube.com/watch?v=xQStKjKnT7A, les 6 premières secondes : « Generic Movie Title Trailer Text » (titre de bande
+   annonce de film). Il faut : texte en matière (dégradé métal / or, biseau), lueurs et reflets de lumière qui
+   balayent, halo d'objectif, espacement des lettres animé, caméra 3D qui avance, profondeur de champ, poussières,
+   brume, couleurs de cinéma.
+2. youtube.com/watch?v=YTntizUeOwA : « Creative Text Animation », sans module externe. Il faut : animation du texte
+   lettre par lettre / mot par mot (sélecteurs, décalage), caches par calque, formes qui dévoilent, courbes de vitesse,
+   flou de mouvement.
+3. youtube.com/watch?v=gmC5251SLxg : « Advanced Damage & Decay FX » (dégâts, décomposition). Il faut : bruit
+   fractal animé, déformation par une image (carte de déplacement), turbulence, bords rongés, resserrer / élargir une
+   transparence, désintégration en particules, brûlure, fissures.
+4. youtube.com/watch?v=-ykJ8NxDMCE à partir de 0:58 (fin à préciser) : « Advanced Spin FX ». Il faut : rotation avec
+   flou de mouvement fort, flou radial / tournoyant, écho (traînées), rampes de vitesse (remappage, fait), déformations
+   en tourbillon.
+
 ## Étape 2 — animation avancée
 
 - [ ] Éditeur de **courbes** (vitesse et valeur), poignées de Bézier, clés « itinérantes »
