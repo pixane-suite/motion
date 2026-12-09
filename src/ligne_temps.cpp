@@ -520,9 +520,15 @@ void LigneTemps::mouseMoveEvent(QMouseEvent *e)
                 k.entree += d;
                 k.sortie += d;
                 k.debut += d;
-                for (Propriete *pr : k.toutesProprietes())
+                for (Propriete *pr : k.toutesProprietes()) {
                     for (ImageCle &cle : pr->cles)
                         cle.temps += d;
+                    for (Modulateur &m : pr->modulateurs) {
+                        m.debut += d;
+                        if (m.fin >= 0)
+                            m.fin += d;
+                    }
+                }
             } else if (g == Geste::BordDebut) {
                 k.entree = std::min(k.entree + d, k.sortie - 1 / cc->ips);
             } else {
@@ -631,7 +637,7 @@ void LigneTemps::mouseDoubleClickEvent(QMouseEvent *e)
         Composition *cc = p.composition(p.active);
         Calque &q = cc->calques[cc->indice(l.calque)];
         if (Propriete *pr = trouverPropriete(q, l.prop))
-            pr->ajouterCle(t, pr->a(t));
+            pr->ajouterCle(t, pr->brut(t));
     });
 }
 

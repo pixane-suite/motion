@@ -93,6 +93,10 @@ QString PanneauProprietes::signature() const
                         s += QString::number(pr->valeur.value(0)) + QLatin1Char(';');
     }
     s += QString::number(k->masques.size());
+    for (const ValeurNommee &v : valeursNommees(const_cast<Calque &>(*k)))   // comportements (annuler les remet)
+        for (const Modulateur &m : v.propriete->modulateurs)
+            s += QStringLiteral("|m") + v.chemin + QString::number(int(m.genre)) + QString::number(int(m.forme)) +
+                 QString::number(m.actif) + QString::number(m.force.size());
     for (const AnimTexte &a : k->animations_texte)   // réglages de chaque animation du texte (annuler les remet)
         s += QStringLiteral("|a%1%2%3%4%5%6%7").arg(a.actif).arg(int(a.unite)).arg(int(a.forme)).arg(int(a.ordre))
                  .arg(a.graine).arg(a.doux).arg(a.entier) + a.nom;
@@ -186,7 +190,7 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
                     q->valeur = q->cles[0].valeur;
                 q->cles.removeAt(i);
             } else {
-                q->ajouterCle(t, q->a(t));
+                q->ajouterCle(t, q->brut(t));
             }
         });
     });
@@ -209,7 +213,7 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
         const Propriete *p = lire();
         if (!p)
             return;
-        const auto v = p->a(doc->temps());
+        const auto v = p->brut(doc->temps());
         for (int d = 0; d < champs.size(); ++d) {
             if (champs[d]->hasFocus())
                 continue;
@@ -224,6 +228,123 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
         suiv->setEnabled(p->animee());
     });
     return w;
+}
+
+void PanneauProprietes::groupeModulateur(const QString &id, const QString &chemin, const QString &nomValeur, int i,
+                                         const Modulateur &m0)
+{
+    Document *d = m_doc;
+    QFormLayout *f = nullptr;
+    groupe((m0.nom.isEmpty() ? nomGenreModulateur(m0.genre)
+                             : QStringLiteral("%1 (%2)").arg(m0.nom, nomGenreModulateur(m0.genre).toLower())) +
+               QStringLiteral(" · ") + nomValeur, &f);
+    // modifie le modulateur i de la valeur « chemin » (gestes du même champ fusionnés dans Annuler)
+    auto modifier = [d, id, chemin, i](const QString &champ, const std::function<void(Modulateur &)> &fn) {
+        surCalque(d, tr("Régler un comportement"), id, [&](Calque &k) {
+            if (Propriete *p = trouverPropriete(k, chemin); p && i < p->modulateurs.size())
+                fn(p->modulateurs[i]);
+        }, QStringLiteral("mod-%1-%2-%3").arg(chemin).arg(i).arg(champ));
+    };
+    auto lire = [d, id, chemin, i]() -> const Modulateur * {
+        Calque *k = d->calqueChoisi();
+        const Propriete *p = k && k->id == id ? trouverPropriete(*k, chemin) : nullptr;
+        return p && i < p->modulateurs.size() ? &p->modulateurs[i] : nullptr;
+    };
+    auto nombre = [this, lire](double min, double max, int decimales, const QString &suffixe,
+                               const std::function<double(const Modulateur &)> &valeur) {
+        auto *s = new QDoubleSpinBox;
+        s->setRange(min, max);
+        s->setDecimals(decimales);
+        s->setSuffix(suffixe);
+        s->setKeyboardTracking(false);
+        s->setAccelerated(true);
+        s->setButtonSymbols(QAbstractSpinBox::NoButtons);
+        s->setMinimumWidth(s->fontMetrics().horizontalAdvance(QStringLiteral("-00000,0") + suffixe) + 12);
+        m_maj.append([s, lire, valeur] {
+            if (const Modulateur *m = lire(); m && !s->hasFocus()) {
+                QSignalBlocker b(s);
+                s->setValue(valeur(*m));
+            }
+        });
+        return s;
+    };
+
+    auto *haut = new QWidget;
+    auto *hh = new QHBoxLayout(haut);
+    hh->setContentsMargins(0, 0, 0, 0);
+    auto *actif = new QCheckBox(tr("Actif"));
+    actif->setChecked(m0.actif);
+    connect(actif, &QCheckBox::toggled, this, [modifier](bool v) { modifier("actif", [v](Modulateur &m) { m.actif = v; }); });
+    auto *retirer = new QPushButton(tr("Retirer"));
+    connect(retirer, &QPushButton::clicked, this, [d, id, chemin, i] {
+        surCalque(d, tr("Retirer un comportement"), id, [&](Calque &k) {
+            if (Propriete *p = trouverPropriete(k, chemin); p && i < p->modulateurs.size())
+                p->modulateurs.removeAt(i);
+        });
+    });
+    hh->addWidget(actif);
+    hh->addSpacing(12);
+    hh->addWidget(retirer);
+    hh->addStretch();
+    f->addRow(haut);
+
+    const bool mouvement = m0.genre == GenreModulateur::Vitesse || m0.genre == GenreModulateur::Acceleration;
+    {
+        auto *w = new QWidget;
+        auto *h = new QHBoxLayout(w);
+        h->setContentsMargins(0, 0, 0, 0);
+        for (int c = 0; c < std::max(1, int(m0.force.size())); ++c) {
+            auto *s = nombre(-100000, 100000, 1, {}, [c](const Modulateur &m) { return m.force.value(c); });
+            connect(s, &QDoubleSpinBox::valueChanged, this, [modifier, c](double v) {
+                modifier(QStringLiteral("force%1").arg(c), [c, v](Modulateur &m) {
+                    if (m.force.size() <= c)
+                        m.force.resize(c + 1);
+                    m.force[c] = v;
+                });
+            });
+            h->addWidget(s, 1);
+        }
+        f->addRow(m0.genre == GenreModulateur::Vitesse ? tr("Par seconde")
+                  : m0.genre == GenreModulateur::Acceleration ? tr("Accélération") : tr("Amplitude"), w);
+    }
+    if (!mouvement) {
+        auto *fr = nombre(0, 100, 2, tr(" /s"), [](const Modulateur &m) { return m.frequence; });
+        fr->setToolTip(tr("Nombre d'allers-retours par seconde"));
+        connect(fr, &QDoubleSpinBox::valueChanged, this, [modifier](double v) { modifier("freq", [v](Modulateur &m) { m.frequence = v; }); });
+        f->addRow(tr("Fréquence"), fr);
+    }
+    if (m0.genre == GenreModulateur::Osciller) {
+        auto *forme = new QComboBox;
+        forme->addItems({tr("Sinus (doux)"), tr("Triangle"), tr("Carré (saut)"), tr("Dent de scie")});
+        forme->setCurrentIndex(int(m0.forme));
+        connect(forme, &QComboBox::currentIndexChanged, this, [modifier](int v) {
+            modifier("forme", [v](Modulateur &m) { m.forme = FormeOnde(v); });
+        });
+        f->addRow(tr("Forme"), forme);
+        auto *ph = nombre(-360, 360, 0, QStringLiteral(" °"), [](const Modulateur &m) { return m.phase; });
+        ph->setToolTip(tr("Décale le départ dans le cycle (180 ° : commence dans l'autre sens)"));
+        connect(ph, &QDoubleSpinBox::valueChanged, this, [modifier](double v) { modifier("phase", [v](Modulateur &m) { m.phase = v; }); });
+        f->addRow(tr("Phase"), ph);
+    }
+    if (m0.genre == GenreModulateur::Trembler) {
+        auto *g = nombre(1, 9999, 0, {}, [](const Modulateur &m) { return m.graine; });
+        g->setToolTip(tr("Un autre nombre donne un autre tremblement"));
+        connect(g, &QDoubleSpinBox::valueChanged, this, [modifier](double v) { modifier("graine", [v](Modulateur &m) { m.graine = int(v); }); });
+        f->addRow(tr("Tirage"), g);
+    }
+    auto *de = nombre(-3600, 36000, 2, QStringLiteral(" s"), [](const Modulateur &m) { return m.debut; });
+    connect(de, &QDoubleSpinBox::valueChanged, this, [modifier](double v) { modifier("debut", [v](Modulateur &m) { m.debut = v; }); });
+    f->addRow(tr("Début"), de);
+    auto *fi = nombre(-1, 36000, 2, QStringLiteral(" s"), [](const Modulateur &m) { return m.fin < 0 ? -1 : m.fin; });
+    fi->setSpecialValueText(tr("jusqu'au bout"));
+    connect(fi, &QDoubleSpinBox::valueChanged, this, [modifier](double v) { modifier("fin", [v](Modulateur &m) { m.fin = v < 0 ? -1 : v; }); });
+    f->addRow(tr("Fin"), fi);
+    if (!mouvement) {
+        auto *mo = nombre(0, 60, 2, QStringLiteral(" s"), [](const Modulateur &m) { return m.montee; });
+        mo->setToolTip(tr("Le mouvement arrive (et repart avant la fin) en douceur"));
+        connect(mo, &QDoubleSpinBox::valueChanged, this, [modifier](double v) { modifier("montee", [v](Modulateur &m) { m.montee = v; }); });
+        f->addRow(tr("Arrivée douce"), mo);
+    }
 }
 
 void PanneauProprietes::reconstruire()
@@ -690,6 +811,14 @@ void PanneauProprietes::reconstruire()
             }
     }
 
+    // ---- comportements : un groupe par modulateur
+    {
+        Calque copie = k;
+        for (const ValeurNommee &v : valeursNommees(copie))
+            for (int i = 0; i < v.propriete->modulateurs.size(); ++i)
+                groupeModulateur(id, v.chemin, v.nom, i, v.propriete->modulateurs[i]);
+    }
+
     // ---- ajouter
     auto *ajouts = new QWidget;
     auto *h = new QHBoxLayout(ajouts);
@@ -739,6 +868,54 @@ void PanneauProprietes::reconstruire()
     h->addWidget(bEffet);
     h->addWidget(bMasque);
     m_pile->addWidget(ajouts);
+    {
+        // comportements : mouvements sans images clés (tout prêts), ou un modulateur sur n'importe quelle valeur
+        auto *bComp = new QPushButton(tr("Comportements"));
+        auto *mc = new QMenu(bComp);
+        mc->setToolTipsVisible(true);
+        for (int n = 0; n < nombreComportements(); ++n) {
+            QAction *a = mc->addAction(nomComportement(n), this, [d, id, n] {
+                const Calque *kk = d->calqueChoisi();
+                if (!kk)
+                    return;
+                const double tl = d->temps();
+                const double t0 = tl >= kk->entree && tl < kk->sortie ? tl : kk->entree;
+                surCalque(d, tr("Ajouter un comportement"), id, [&](Calque &k) {
+                    for (const auto &[chemin, m] : comportement(n, t0))
+                        if (Propriete *p = trouverPropriete(k, chemin))
+                            p->modulateurs.append(m);
+                });
+            });
+            a->setToolTip(aideComportement(n));
+        }
+        mc->addSeparator();
+        QMenu *sur = mc->addMenu(tr("Modulateur sur une valeur"));
+        Calque copie = k;
+        for (const ValeurNommee &v : valeursNommees(copie)) {
+            QMenu *mv = sur->addMenu(v.nom);
+            const QString chemin = v.chemin;
+            const int dims = std::max(1, int(v.propriete->valeur.size()));
+            for (GenreModulateur g : {GenreModulateur::Osciller, GenreModulateur::Trembler, GenreModulateur::Vitesse,
+                                      GenreModulateur::Acceleration})
+                mv->addAction(nomGenreModulateur(g), this, [d, id, chemin, dims, g] {
+                    const Calque *kk = d->calqueChoisi();
+                    if (!kk)
+                        return;
+                    const double tl = d->temps();
+                    surCalque(d, tr("Ajouter un modulateur"), id, [&](Calque &k) {
+                        Modulateur m;
+                        m.genre = g;
+                        m.force = QVector<double>(dims, 10);
+                        m.debut = tl >= k.entree && tl < k.sortie ? tl : k.entree;
+                        if (Propriete *p = trouverPropriete(k, chemin))
+                            p->modulateurs.append(m);
+                    });
+                });
+        }
+        bComp->setMenu(mc);
+        bComp->setToolTip(tr("Fait bouger le calque sans images clés : osciller, flotter, trembler, tourner, tomber…"));
+        m_pile->addWidget(bComp);
+    }
     if (k.genre == Genre::Texte) {
         // animations du texte : préréglages d'entrée et de sortie, ou une animation vide à régler
         auto *bTexte = new QPushButton(tr("Animer le texte"));

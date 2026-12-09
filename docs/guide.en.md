@@ -170,6 +170,33 @@ or down (units go one after another, overlapping), triangle, rounded. **Order**:
 from the middle outwards, random (with a **draw** to change). **Smooth movement** eases the start and end of each
 letter; **Whole units** takes a letter entirely or not at all. Several animations add up.
 
+## Behaviours: moving without keyframes
+
+**Behaviours** button (at the bottom of PROPERTIES): the layer moves on its own, from the playhead.
+
+| Behaviour | What it does |
+|---|---|
+| Oscillate | goes back and forth from left to right |
+| Float | gently rises and falls, with a slight wiggle |
+| Swing | swings like a pendulum |
+| Beat | grows and shrinks like a heart |
+| Blink | half fades out twice a second |
+| Wiggle | moves a little at random |
+| Shake | strong shaking (impact, earthquake) |
+| Spin | spins without stopping |
+| Drift | slowly slides |
+| Grow | slowly grows |
+| Fall | falls faster and faster |
+| Throw | flies up then falls back |
+
+Each behaviour has its own box in PROPERTIES: **amplitude** (or speed, acceleration), **frequency** (back-and-forths
+per second), **shape** (smooth sine, triangle, jumping square, sawtooth), **phase**, **draw** (another wiggle),
+**start**, **end** ("to the end"), **smooth arrival**, **Active**, **Remove**. It adds to the keyframes: a position
+can be animated and wiggle as well.
+
+**Modulator on a value** (same menu): oscillate, wiggle, constant speed or acceleration on **any value** of the layer,
+effects and text animations included (for example make a glow's strength flicker).
+
 ## Parent
 
 In PROPERTIES, **Parent**: the layer follows the movement, scale and rotation of another one. Example: a moon

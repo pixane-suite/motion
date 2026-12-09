@@ -181,6 +181,34 @@ chevauchant), triangle, arrondie. **Ordre** : du début, de la fin, du milieu ve
 **tirage** à changer). **Mouvement doux** adoucit le départ et l'arrivée de chaque lettre ; **Unités entières**
 prend une lettre entièrement ou pas du tout. Plusieurs animations s'additionnent.
 
+## Comportements : bouger sans images clés
+
+Bouton **Comportements** (en bas de PROPRIÉTÉS) : le calque bouge tout seul, à partir de la tête de lecture.
+
+| Comportement | Ce qu'il fait |
+|---|---|
+| Osciller | va et vient de gauche à droite |
+| Flotter | monte et descend doucement, avec un léger tremblement |
+| Balancer | se balance comme un pendule |
+| Battre | grossit et rapetisse comme un cœur |
+| Clignoter | s'efface à moitié deux fois par seconde |
+| Trembler | bouge un peu au hasard |
+| Secousse | tremblement fort (choc, séisme) |
+| Tourner | tourne sans s'arrêter |
+| Dériver | glisse lentement |
+| Grandir | grossit lentement |
+| Tomber | tombe de plus en plus vite |
+| Lancer | part vers le haut puis retombe |
+
+Chaque comportement a son cadre dans PROPRIÉTÉS : **amplitude** (ou vitesse, accélération), **fréquence** (allers-retours
+par seconde), **forme** (sinus doux, triangle, carré qui saute, dent de scie), **phase**, **tirage** (un autre
+tremblement), **début**, **fin** (« jusqu'au bout »), **arrivée douce**, **Actif**, **Retirer**. Il s'ajoute aux images
+clés : on peut animer une position et la faire trembler en plus.
+
+**Modulateur sur une valeur** (dans le même menu) : osciller, trembler, vitesse constante ou accélération sur
+**n'importe quelle valeur** du calque, effets et animations du texte compris (par exemple faire trembler la force d'une
+lueur, ou faire tourner le décalage d'une animation du texte).
+
 ## Parent
 
 Dans PROPRIÉTÉS, **Parent** : le calque suit les déplacements, l'échelle et la rotation d'un autre. Exemple : une

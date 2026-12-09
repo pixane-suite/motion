@@ -68,3 +68,9 @@ private:
 };
 
 motion::Propriete *trouverPropriete(motion::Calque &k, const QString &id);
+// Toutes les valeurs animables d'un calque, avec leur chemin (« position », « effet0/force »…) et leur nom affiché
+struct ValeurNommee {
+    QString chemin, nom;
+    motion::Propriete *propriete = nullptr;
+};
+QVector<ValeurNommee> valeursNommees(motion::Calque &k);

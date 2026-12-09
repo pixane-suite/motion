@@ -5,6 +5,7 @@
 #include <cmath>
 #include <QColor>
 #include <QJsonObject>
+#include <QPair>
 #include <QPointF>
 #include <QString>
 #include <QStringList>
@@ -32,14 +33,36 @@ struct ImageCle {
 // Préréglages de vitesse (menu « Vitesse » d'une image clé)
 enum class Vitesse { Lineaire, Douce, Entree, Sortie, Rebond, Elastique, Maintien };
 
+// Modulateur : un mouvement ajouté à une valeur sans images clés (comportements, modulateurs). Il s'ajoute à la valeur
+// donnée par les clés : osciller (aller-retour régulier), trembler (bruit doux, au hasard), vitesse constante
+// (avance de « force » par seconde), accélération (gravité : « force » par seconde au carré).
+enum class GenreModulateur { Osciller, Trembler, Vitesse, Acceleration };
+enum class FormeOnde { Sinus, Triangle, Carre, DentDeScie };
+
+struct Modulateur {
+    QString nom;                        // nom du comportement (« Flotter »…), vide : nom du genre
+    GenreModulateur genre = GenreModulateur::Osciller;
+    QVector<double> force;              // par composante : amplitude, ou unités par seconde (par seconde²)
+    double frequence = 1;               // allers-retours par seconde (osciller, trembler)
+    double phase = 0;                   // degrés (osciller)
+    FormeOnde forme = FormeOnde::Sinus;
+    int graine = 1;                     // trembler : un autre tirage
+    double debut = 0, fin = -1;         // secondes de la composition (fin < 0 : jusqu'au bout)
+    double montee = 0;                  // secondes : la force arrive (et repart) en douceur (osciller, trembler)
+    bool actif = true;
+    double ajout(double t, int composante) const;   // ce qui s'ajoute à la valeur au temps t
+};
+
 struct Propriete {
     QString id;                         // « position », « echelle »…
     QVector<double> valeur;             // valeur sans animation
     QVector<ImageCle> cles;             // triées par temps
     QString expression;                 // plus tard : expressions (vide = aucune)
+    QVector<Modulateur> modulateurs;    // comportements ajoutés à la valeur
 
     bool animee() const { return !cles.isEmpty(); }
-    QVector<double> a(double t) const;  // valeur au temps t
+    QVector<double> a(double t) const;  // valeur au temps t (images clés et modulateurs)
+    QVector<double> brut(double t) const; // valeur des images clés seules (pour la modifier)
     double a1(double t) const { const auto v = a(t); return v.isEmpty() ? 0 : v[0]; }
     // Pose une valeur au temps t : nouvelle clé (ou clé remplacée) si la propriété est animée, sinon valeur.
     void poser(double t, const QVector<double> &v);
@@ -226,6 +249,13 @@ int dimensions(const QString &idPropriete);
 QString nomParamTexte(const QString &id);
 // Préréglages d'animation du texte : n de 0 à nombrePreregTexte() - 1 ; entrée (apparition) ou sortie.
 int nombrePreregTexte();
+// Comportements (menu « Comportements ») : n de 0 à nombreComportements() - 1, appliqués à partir du temps t0.
+// Chacun donne un ou plusieurs modulateurs, chacun pour une propriété du calque (« position », « rotation »…).
+int nombreComportements();
+QString nomComportement(int n);
+QString aideComportement(int n);
+QVector<QPair<QString, Modulateur>> comportement(int n, double t0);
+QString nomGenreModulateur(GenreModulateur g);
 QString nomPreregTexte(int n);
 // t0 : début de l'animation ; duree en secondes ; taille : taille du texte (pour les distances)
 AnimTexte preregTexte(int n, bool entree, double t0, double duree, double taille);

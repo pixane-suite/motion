@@ -2,6 +2,8 @@
 // (animer / arrêter), un bouton ◆ (image clé ici) et ◀ ▶ (aller à la clé précédente / suivante).
 #pragma once
 
+#include "projet.h"
+
 #include <QScrollArea>
 #include <QVector>
 
@@ -20,6 +22,8 @@ public:
 
 private:
     void reconstruire();
+    void groupeModulateur(const QString &id, const QString &chemin, const QString &nomValeur, int i,
+                          const motion::Modulateur &m);
     void actualiser();
     QString signature() const;
     QWidget *ligneValeur(const QString &idCalque, const QString &idProp, const QString &nom, int dims,

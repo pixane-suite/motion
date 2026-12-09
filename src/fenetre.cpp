@@ -814,7 +814,7 @@ void Fenetre::ajouterCleIci()
         bool une = false;
         for (Propriete *pr : k.proprietes())
             if (pr->animee()) {
-                pr->ajouterCle(t, pr->a(t));
+                pr->ajouterCle(t, pr->brut(t));
                 une = true;
             }
         if (!une)                            // rien d'animé : on commence par la position

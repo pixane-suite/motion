@@ -292,11 +292,11 @@ void Visionneuse::mousePressEvent(QMouseEvent *e)
     }
     const double t = m_doc->temps();
     if (m_prise == Prise::Deplacer)
-        m_valeurDepart = k->position.a(t);
+        m_valeurDepart = k->position.brut(t);
     else if (m_prise == Prise::Coin)
-        m_valeurDepart = k->echelle.a(t);
+        m_valeurDepart = k->echelle.brut(t);
     else if (m_prise == Prise::Rotation) {
-        m_valeurDepart = k->rotation.a(t);
+        m_valeurDepart = k->rotation.brut(t);
         const QTransform m = Rendu::matrice(*m_doc->comp(), *k, t) * vue();
         const QPointF a = m.map(QPointF(k->ancrage.a(t).value(0), k->ancrage.a(t).value(1)));
         m_angleDepart = std::atan2(e->position().y() - a.y(), e->position().x() - a.x());

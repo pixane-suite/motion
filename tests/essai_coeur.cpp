@@ -460,6 +460,121 @@ int main(int argc, char **argv)
         verifier(plus > 200, "écho : des traînées là où le calque est passé");
     }
 
+    // ---- comportements et modulateurs
+    {
+        auto proche = [](double a, double b, double e = 1e-6) { return std::abs(a - b) <= e; };
+        Propriete pos{QStringLiteral("position"), {100, 200}};
+        Modulateur o;
+        o.genre = GenreModulateur::Osciller;
+        o.force = {50, 0};
+        o.frequence = 1;
+        o.debut = 1;
+        pos.modulateurs.append(o);
+        verifier(proche(pos.a(0.5)[0], 100), "osciller : rien avant le début");
+        verifier(proche(pos.a(1.25)[0], 150) && proche(pos.a(1.75)[0], 50) && proche(pos.a(1.25)[1], 200),
+                 "osciller : sinus juste (quart et trois quarts de cycle)");
+        verifier(proche(pos.brut(1.25)[0], 100), "valeur brute sans les modulateurs");
+        pos.modulateurs[0].forme = FormeOnde::Carre;
+        verifier(proche(pos.a(1.1)[0], 150) && proche(pos.a(1.6)[0], 50), "osciller : carré");
+        pos.modulateurs[0].forme = FormeOnde::Triangle;
+        verifier(proche(pos.a(1.25)[0], 150) && proche(pos.a(1.125)[0], 125), "osciller : triangle");
+        pos.modulateurs[0].forme = FormeOnde::Sinus;
+        pos.modulateurs[0].montee = 1;
+        verifier(std::abs(pos.a(1.25)[0] - 100) < 50 * 0.2, "osciller : arrivée douce");
+        pos.modulateurs.clear();
+
+        Modulateur v;
+        v.genre = GenreModulateur::Vitesse;
+        v.force = {10, -20};
+        v.debut = 2;
+        v.fin = 4;
+        pos.modulateurs.append(v);
+        verifier(proche(pos.a(3)[0], 110) && proche(pos.a(3)[1], 180), "vitesse constante");
+        verifier(proche(pos.a(10)[0], 120), "vitesse : arrêtée à la fin, valeur gardée");
+        pos.modulateurs.clear();
+        Modulateur g;
+        g.genre = GenreModulateur::Acceleration;
+        g.force = {0, 100};
+        pos.modulateurs.append(g);
+        verifier(proche(pos.a(2)[1], 400), "accélération (gravité)");
+        pos.modulateurs.clear();
+
+        Modulateur w;
+        w.genre = GenreModulateur::Trembler;
+        w.force = {30, 30};
+        w.frequence = 3;
+        pos.modulateurs.append(w);
+        double mini = 1e9, maxi = -1e9, saut = 0;
+        QVector<double> avant = pos.a(0);
+        for (int i = 1; i < 3000; ++i) {
+            const auto x = pos.a(i / 300.0);
+            mini = std::min(mini, x[0]);
+            maxi = std::max(maxi, x[0]);
+            saut = std::max(saut, std::abs(x[0] - avant[0]));
+            avant = x;
+        }
+        std::printf("      trembler : de %.1f à %.1f, plus grand saut %.2f\n", mini, maxi, saut);
+        verifier(mini >= 70 && maxi <= 130 && maxi - mini > 20, "trembler : dans l'amplitude, et bouge");
+        verifier(saut < 2, "trembler : doux (pas de saut)");
+        verifier(pos.a(1.234) == pos.a(1.234), "trembler : toujours le même au même temps");
+        Propriete autre = pos;
+        autre.modulateurs[0].graine = 7;
+        verifier(autre.a(1.5) != pos.a(1.5), "trembler : un autre tirage change le mouvement");
+
+        // chaque comportement tout prêt fait bouger le calque, et le projet le garde
+        Composition cc;
+        cc.id = "comport";
+        cc.nom = "Comportements";
+        cc.largeur = 320;
+        cc.hauteur = 240;
+        cc.duree = 4;
+        cc.fond = Qt::transparent;
+        Calque base = nouveauCalque(Genre::Forme, cc);
+        base.taille_forme.valeur = {60, 60};
+        base.position.valeur = {160, 120};
+        int bougent = 0;
+        for (int n = 0; n < nombreComportements(); ++n) {
+            Calque kk = base;
+            for (const auto &[chemin, m] : comportement(n, 0.5))
+                if (Propriete *q = kk.propriete(chemin))
+                    q->modulateurs.append(m);
+            Projet pc;
+            cc.calques = {kk};
+            pc.compositions = {cc};
+            pc.active = cc.id;
+            Rendu rc;
+            const QImage i0 = rc.image(pc, pc.compositions[0], 0.2);
+            bool bouge = false;
+            for (double t : {0.8, 1.0, 1.3, 1.6, 2.1})
+                bouge = bouge || rc.image(pc, pc.compositions[0], t) != i0;
+            if (bouge)
+                ++bougent;
+            else
+                std::printf("      comportement immobile : %s\n", qUtf8Printable(nomComportement(n)));
+            if (n == nombreComportements() - 1) {
+                const Projet relu = Projet::depuisJson(pc.versJson());
+                verifier(QJsonDocument(relu.versJson()).toJson() == QJsonDocument(pc.versJson()).toJson() &&
+                             relu.compositions[0].calques[0].position.modulateurs.size() == 2,
+                         "comportements gardés dans le projet");
+            }
+        }
+        verifier(bougent == nombreComportements(), "chaque comportement fait bouger le calque");
+        {   // projet pour les captures : un calque « carre » qui flotte
+            Calque kk = base;
+            kk.id = QStringLiteral("carre");
+            for (const auto &[chemin, m] : comportement(1, 0))
+                if (Propriete *q = kk.propriete(chemin))
+                    q->modulateurs.append(m);
+            Projet pc;
+            cc.calques = {kk};
+            pc.compositions = {cc};
+            pc.active = cc.id;
+            QFile fo(sortie + "/comportements.pixmot");
+            if (fo.open(QIODevice::WriteOnly))
+                fo.write(QJsonDocument(pc.versJson()).toJson());
+        }
+    }
+
     // ---- enregistrer / relire
     const QByteArray j = QJsonDocument(pr.versJson()).toJson();
     const Projet relu = Projet::depuisJson(QJsonDocument::fromJson(j).object());

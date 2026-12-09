@@ -53,7 +53,87 @@ double courbe(double x, QPointF p1, QPointF p2)
     return 3 * v * v * u * p1.y() + 3 * v * u * u * p2.y() + u * u * u;
 }
 
+namespace {
+
+// nombre au hasard dans [-1, 1], toujours le même pour (graine, composante, i)
+double hasard(int graine, int composante, qint64 i)
+{
+    quint64 x = quint64(i) * 0x9E3779B97F4A7C15ULL ^ (quint64(graine) << 32) ^ quint64(composante * 7919 + 17);
+    x ^= x >> 30;
+    x *= 0xBF58476D1CE4E5B9ULL;
+    x ^= x >> 27;
+    x *= 0x94D049BB133111EBULL;
+    x ^= x >> 31;
+    return double(x >> 11) / double(1ULL << 53) * 2.0 - 1.0;
+}
+
+// bruit doux : valeurs au hasard à chaque entier, reliées par une courbe douce
+double bruitDoux(int graine, int composante, double x)
+{
+    const double i = std::floor(x), f = x - i;
+    const double u = f * f * (3 - 2 * f);
+    const double a = hasard(graine, composante, qint64(i)), b = hasard(graine, composante, qint64(i) + 1);
+    return a + (b - a) * u;
+}
+
+} // namespace
+
+double Modulateur::ajout(double t, int composante) const
+{
+    if (!actif || t < debut)
+        return 0;
+    const double f = force.value(composante, force.isEmpty() ? 0 : force.last());
+    if (f == 0)
+        return 0;
+    if (genre == GenreModulateur::Vitesse || genre == GenreModulateur::Acceleration) {
+        // le mouvement s'arrête à la fin (la valeur atteinte reste)
+        const double dt = (fin >= 0 ? std::min(t, fin) : t) - debut;
+        return genre == GenreModulateur::Vitesse ? f * dt : 0.5 * f * dt * dt;
+    }
+    if (fin >= 0 && t > fin)
+        return 0;
+    double m = 1;                                   // montée et descente en douceur
+    if (montee > 0) {
+        double x = std::clamp((t - debut) / montee, 0.0, 1.0);
+        if (fin >= 0)
+            x = std::min(x, std::clamp((fin - t) / montee, 0.0, 1.0));
+        m = x * x * (3 - 2 * x);
+    }
+    const double x = (t - debut) * std::max(0.0, frequence);
+    double v = 0;
+    if (genre == GenreModulateur::Trembler) {
+        v = bruitDoux(graine, composante, x) * 0.75 + bruitDoux(graine + 101, composante, x * 2.3) * 0.25;
+    } else {
+        const double ph = x + phase / 360.0;
+        const double fr = ph - std::floor(ph);
+        switch (forme) {
+        case FormeOnde::Sinus: v = std::sin(2 * M_PI * ph); break;
+        case FormeOnde::Triangle: {
+            const double q = ph - 0.25 - std::floor(ph - 0.25);
+            v = 2 * std::abs(2 * q - 1) - 1;
+            break;
+        }
+        case FormeOnde::Carre: v = fr < 0.5 ? 1 : -1; break;
+        case FormeOnde::DentDeScie: {
+            const double q = ph + 0.5 - std::floor(ph + 0.5);
+            v = 2 * q - 1;
+            break;
+        }
+        }
+    }
+    return f * v * m;
+}
+
 QVector<double> Propriete::a(double t) const
+{
+    QVector<double> v = brut(t);
+    for (const Modulateur &m : modulateurs)
+        for (int d = 0; d < v.size(); ++d)
+            v[d] += m.ajout(t, d);
+    return v;
+}
+
+QVector<double> Propriete::brut(double t) const
 {
     if (cles.isEmpty())
         return valeur;
@@ -348,6 +428,100 @@ const Prereg PREREGS[] = {
 };
 } // namespace
 
+namespace {
+
+struct ModPrereg {
+    const char *propriete;
+    GenreModulateur genre;
+    double f0, f1;                      // force (1re et 2e composante)
+    double frequence;
+    FormeOnde forme;
+    double phase;
+};
+
+struct Comportement {
+    const char *nom;
+    const char *aide;
+    QVector<ModPrereg> mods;
+};
+
+const Comportement COMPORTEMENTS[] = {
+    {N_("Osciller"), N_("Va et vient de gauche à droite"),
+     {{"position", GenreModulateur::Osciller, 80, 0, 0.5, FormeOnde::Sinus, 0}}},
+    {N_("Flotter"), N_("Monte et descend doucement, avec un léger tremblement"),
+     {{"position", GenreModulateur::Osciller, 0, 20, 0.4, FormeOnde::Sinus, 0},
+      {"position", GenreModulateur::Trembler, 6, 6, 0.5, FormeOnde::Sinus, 0}}},
+    {N_("Balancer"), N_("Se balance comme un pendule"),
+     {{"rotation", GenreModulateur::Osciller, 12, 0, 0.6, FormeOnde::Sinus, 0}}},
+    {N_("Battre"), N_("Grossit et rapetisse comme un cœur qui bat"),
+     {{"echelle", GenreModulateur::Osciller, 8, 8, 1.2, FormeOnde::Sinus, 0}}},
+    {N_("Clignoter"), N_("Apparaît et disparaît à moitié, deux fois par seconde"),
+     {{"opacite", GenreModulateur::Osciller, 50, 0, 2, FormeOnde::Carre, 0}}},
+    {N_("Trembler"), N_("Bouge un peu au hasard"),
+     {{"position", GenreModulateur::Trembler, 15, 15, 3, FormeOnde::Sinus, 0}}},
+    {N_("Secousse"), N_("Tremblement fort, comme un choc ou un séisme"),
+     {{"position", GenreModulateur::Trembler, 40, 40, 12, FormeOnde::Sinus, 0},
+      {"rotation", GenreModulateur::Trembler, 3, 0, 10, FormeOnde::Sinus, 0}}},
+    {N_("Tourner"), N_("Tourne sans s'arrêter (un quart de tour par seconde)"),
+     {{"rotation", GenreModulateur::Vitesse, 90, 0, 1, FormeOnde::Sinus, 0}}},
+    {N_("Dériver"), N_("Glisse lentement vers la droite"),
+     {{"position", GenreModulateur::Vitesse, 120, 0, 1, FormeOnde::Sinus, 0}}},
+    {N_("Grandir"), N_("Grossit lentement"),
+     {{"echelle", GenreModulateur::Vitesse, 15, 15, 1, FormeOnde::Sinus, 0}}},
+    {N_("Tomber"), N_("Tombe de plus en plus vite (gravité)"),
+     {{"position", GenreModulateur::Acceleration, 0, 1500, 1, FormeOnde::Sinus, 0}}},
+    {N_("Lancer"), N_("Part vers le haut et la droite, puis retombe"),
+     {{"position", GenreModulateur::Vitesse, 400, -900, 1, FormeOnde::Sinus, 0},
+      {"position", GenreModulateur::Acceleration, 0, 1800, 1, FormeOnde::Sinus, 0}}},
+};
+
+} // namespace
+
+int nombreComportements()
+{
+    return int(std::size(COMPORTEMENTS));
+}
+
+QString nomComportement(int n)
+{
+    return tr(COMPORTEMENTS[std::clamp(n, 0, nombreComportements() - 1)].nom);
+}
+
+QString aideComportement(int n)
+{
+    return tr(COMPORTEMENTS[std::clamp(n, 0, nombreComportements() - 1)].aide);
+}
+
+QVector<QPair<QString, Modulateur>> comportement(int n, double t0)
+{
+    const Comportement &c = COMPORTEMENTS[std::clamp(n, 0, nombreComportements() - 1)];
+    QVector<QPair<QString, Modulateur>> l;
+    for (const ModPrereg &p : c.mods) {
+        Modulateur m;
+        m.nom = tr(c.nom);
+        m.genre = p.genre;
+        const QString id = QString::fromLatin1(p.propriete);
+        m.force = dimensions(id) >= 2 ? QVector<double>{p.f0, p.f1} : QVector<double>{p.f0};
+        m.frequence = p.frequence;
+        m.forme = p.forme;
+        m.phase = p.phase;
+        m.debut = t0;
+        l.append({id, m});
+    }
+    return l;
+}
+
+QString nomGenreModulateur(GenreModulateur g)
+{
+    switch (g) {
+    case GenreModulateur::Osciller: return tr(N_("Osciller"));
+    case GenreModulateur::Trembler: return tr(N_("Trembler"));
+    case GenreModulateur::Vitesse: return tr(N_("Vitesse constante"));
+    case GenreModulateur::Acceleration: return tr(N_("Accélération"));
+    }
+    return {};
+}
+
 int nombrePreregTexte()
 {
     return int(std::size(PREREGS));
@@ -465,11 +639,35 @@ QVector<QPointF> points(const QJsonValue &j)
     return l;
 }
 
+const QStringList GENRES_MOD = {"osciller", "trembler", "vitesse", "acceleration"};
+const QStringList FORMES_ONDE = {"sinus", "triangle", "carre", "dent_de_scie"};
+
 QJsonValue prop(const Propriete &p)
 {
-    if (!p.animee() && p.expression.isEmpty())
+    if (!p.animee() && p.expression.isEmpty() && p.modulateurs.isEmpty())
         return nombres(p.valeur);
     QJsonObject o{{"valeur", nombres(p.valeur)}};
+    if (!p.modulateurs.isEmpty()) {
+        QJsonArray ms;
+        for (const Modulateur &m : p.modulateurs) {
+            QJsonObject j{{"genre", GENRES_MOD.value(int(m.genre))}, {"force", nombres(m.force)},
+                          {"frequence", m.frequence}, {"debut", m.debut}, {"fin", m.fin}};
+            if (!m.nom.isEmpty())
+                j["nom"] = m.nom;
+            if (m.phase != 0)
+                j["phase"] = m.phase;
+            if (m.forme != FormeOnde::Sinus)
+                j["forme"] = FORMES_ONDE.value(int(m.forme));
+            if (m.graine != 1)
+                j["graine"] = m.graine;
+            if (m.montee > 0)
+                j["montee"] = m.montee;
+            if (!m.actif)
+                j["actif"] = false;
+            ms.append(j);
+        }
+        o["modulateurs"] = ms;
+    }
     QJsonArray cles;
     for (const ImageCle &k : p.cles) {
         QJsonObject c{{"t", k.temps}, {"v", nombres(k.valeur)}};
@@ -501,6 +699,23 @@ void prop(Propriete &p, const QJsonValue &j)
     if (o.contains("valeur"))
         p.valeur = nombres(o["valeur"]);
     p.expression = o["expression"].toString();
+    p.modulateurs.clear();
+    for (const QJsonValue &mv : o["modulateurs"].toArray()) {
+        const QJsonObject j = mv.toObject();
+        Modulateur m;
+        m.nom = j["nom"].toString();
+        m.genre = GenreModulateur(std::max(0, int(GENRES_MOD.indexOf(j["genre"].toString()))));
+        m.force = nombres(j["force"]);
+        m.frequence = j["frequence"].toDouble(1);
+        m.phase = j["phase"].toDouble();
+        m.forme = FormeOnde(std::max(0, int(FORMES_ONDE.indexOf(j["forme"].toString("sinus")))));
+        m.graine = j["graine"].toInt(1);
+        m.debut = j["debut"].toDouble();
+        m.fin = j["fin"].toDouble(-1);
+        m.montee = j["montee"].toDouble();
+        m.actif = j["actif"].toBool(true);
+        p.modulateurs.append(m);
+    }
     p.cles.clear();
     for (const QJsonValue &cv : o["cles"].toArray()) {
         const QJsonObject c = cv.toObject();

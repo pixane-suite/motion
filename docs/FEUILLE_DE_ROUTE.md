@@ -83,6 +83,13 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
 
 ## Étape 2 — animation avancée
 
+- [x] **Comportements** (12 tout prêts : osciller, flotter, balancer, battre, clignoter, trembler, secousse, tourner,
+      dériver, grandir, tomber, lancer) et **modulateurs** sur n'importe quelle valeur (osciller, trembler, vitesse,
+      accélération), sans images clés (09/12/2026)
+- [ ] **Duplicateur** (copies en grille, en cercle, le long d'un tracé) avec décalage d'une copie à l'autre
+- [ ] **Styles de calque** en un clic : contour, lueur intérieure et extérieure, biseau, dégradé, ombre intérieure
+- [ ] **Propriétés publiées** : choisir les valeurs d'une composition (texte, couleur, logo) réglables depuis
+      Pixane Video ou depuis la composition parente, sans l'ouvrir ; début et fin protégés quand on l'allonge
 - [ ] Éditeur de **courbes** (vitesse et valeur), poignées de Bézier, clés « itinérantes »
 - [ ] Trajectoire modifiable à la souris (poignées), orientation automatique le long du chemin
 - [ ] **Plume** : tracés libres pour les formes et les masques, points modifiables, masques animés
@@ -135,6 +142,24 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
 - [ ] Modèles de titres partagés avec Pixane Video (.pixmot avec champs à remplir : logo, couleurs, textes)
 - [ ] Rendu en arrière-plan de plusieurs compositions ; rendu par la carte graphique
 
+## Idées des autres logiciels, à notre sauce (Christophe : « oui fais tout », 09/12/2026)
+
+Après les 4 de l'étape 2 (comportements, duplicateur, styles de calque, propriétés publiées), puis les 8 idées des
+vidéos d'essai, à placer dans les étapes :
+
+- [ ] **Suivi planaire** (coller une image sur un mur ou un écran qui bouge en perspective) — étape 5
+- [ ] **Pinceau, clone, gomme** image par image (retouche d'une vidéo) — étape 4
+- [ ] **Calque de dessin** image par image avec pelures d'oignon (comme Grease Pencil) — étape 4
+- [ ] **Enregistrer un mouvement à la souris** (le calque suit la main) et **lisser** des images clés — étape 2
+- [ ] **Polices variables** (animer la graisse, la largeur) — étape 2
+- [ ] **Squelette** (os, cinématique inverse) sur la marionnette — étape 4
+- [ ] **Animations pilotées par des données** (fichier CSV / Excel : graphiques, listes, résultats) — étape 6
+- [ ] **Vue « schéma »** des liens entre calques, parents, caches et compositions — étape 6
+- [ ] **Animer automatiquement** une affiche ou un PSD par l'IA locale (une entrée pour chaque élément) — étape 5
+- [ ] Export **Lottie** puis animations **interactives** pour le web (états, boutons) — étape 6
+- [ ] **Calage sur le rythme** de la musique (temps trouvés comme dans Pixane Video) — étape 6
+- [ ] **Scripts et extensions** pour ajouter des fonctions — plus tard
+
 ## Idées notées en passant
 
-- (vide)
+- Panneau PROPRIÉTÉS plus étroit que son contenu à la largeur de départ (boutons coupés à droite) : à revoir

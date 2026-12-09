@@ -1,4 +1,7 @@
 #include "document.h"
+#include "effets.h"
+
+#include <QCoreApplication>
 
 #include <QFile>
 #include <QJsonDocument>
@@ -70,6 +73,37 @@ Propriete *trouverPropriete(Calque &k, const QString &id)
         }
     }
     return nullptr;
+}
+
+QVector<ValeurNommee> valeursNommees(Calque &k)
+{
+    auto tr = [](const char *s) { return QCoreApplication::translate("motion", s); };
+    QVector<ValeurNommee> l;
+    for (Propriete *p : k.proprietes())
+        l.append({p->id, nomPropriete(p->id), p});
+    for (int i = 0; i < k.masques.size(); ++i) {
+        Masque &m = k.masques[i];
+        l.append({QStringLiteral("masque%1/contour").arg(i), m.nom + QStringLiteral(" · ") + tr("Adoucir"), &m.contour});
+        l.append({QStringLiteral("masque%1/opacite").arg(i), m.nom + QStringLiteral(" · ") + tr("Opacité"), &m.opacite});
+        l.append({QStringLiteral("masque%1/expansion").arg(i), m.nom + QStringLiteral(" · ") + tr("Agrandir"), &m.expansion});
+    }
+    for (int i = 0; i < k.animations_texte.size(); ++i)
+        for (Propriete *p : k.animations_texte[i].proprietes())
+            l.append({QStringLiteral("anim%1/%2").arg(i).arg(p->id),
+                      k.animations_texte[i].nom + QStringLiteral(" · ") + nomParamTexte(p->id), p});
+    for (int i = 0; i < k.effets.size(); ++i) {
+        const DescriptionEffet *de = descriptionEffet(k.effets[i].type);
+        for (Propriete &p : k.effets[i].params) {
+            QString nom = p.id;
+            if (de)
+                for (const DescriptionParam &dp : de->params)
+                    if (dp.id == p.id)
+                        nom = tr(dp.nom);
+            l.append({QStringLiteral("effet%1/%2").arg(i).arg(p.id),
+                      (de ? tr(de->nom) : k.effets[i].type) + QStringLiteral(" · ") + nom, &p});
+        }
+    }
+    return l;
 }
 
 Document::Document(QObject *parent) : QObject(parent)
@@ -189,7 +223,7 @@ void Document::basculerAnimation(const QString &idCalque, const QString &idProp)
         if (!pr)
             return;
         if (pr->animee()) {                 // garder la valeur vue à ce moment
-            pr->valeur = pr->a(t);
+            pr->valeur = pr->brut(t);
             pr->cles.clear();
         } else {
             pr->ajouterCle(t, pr->valeur);
