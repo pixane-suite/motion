@@ -1,0 +1,517 @@
+#include "media.h"
+
+#include <QDir>
+#include <QTransform>
+
+extern "C" {
+#include <libavcodec/avcodec.h>
+#include <libavformat/avformat.h>
+#include <libavutil/display.h>
+#include <libavutil/opt.h>
+#include <libavutil/pixdesc.h>
+#include <libswresample/swresample.h>
+#include <libswscale/swscale.h>
+}
+
+#include <algorithm>
+#include <cmath>
+#include <atomic>
+#include <mutex>
+#include <thread>
+
+namespace motion {
+
+namespace {
+
+QByteArray cheminFf(const QString &f)
+{
+    return QDir::toNativeSeparators(f).toUtf8();
+}
+
+// rotation (degrés, sens des aiguilles) demandée par la vidéo (téléphones)
+double rotationDe(const AVStream *s)
+{
+    const AVPacketSideData *d = av_packet_side_data_get(s->codecpar->coded_side_data, s->codecpar->nb_coded_side_data,
+                                                        AV_PKT_DATA_DISPLAYMATRIX);
+    if (!d || d->size < 9 * 4)
+        return 0;
+    const double r = -av_display_rotation_get(reinterpret_cast<const int32_t *>(d->data));
+    if (std::isnan(r))
+        return 0;
+    double a = std::fmod(std::round(r / 90.0) * 90.0, 360.0);
+    return a < 0 ? a + 360 : a;
+}
+
+// VP8 / VP9 avec transparence : seul le décodeur libvpx lit la couche de transparence
+const AVCodec *decodeurVideo(const AVStream *s, bool *alpha)
+{
+    const AVDictionaryEntry *e = av_dict_get(s->metadata, "alpha_mode", nullptr, 0);
+    const bool a = e && QByteArray(e->value) == "1";
+    const AVCodec *c = nullptr;
+    if (a && s->codecpar->codec_id == AV_CODEC_ID_VP9)
+        c = avcodec_find_decoder_by_name("libvpx-vp9");
+    else if (a && s->codecpar->codec_id == AV_CODEC_ID_VP8)
+        c = avcodec_find_decoder_by_name("libvpx");
+    if (!c)
+        c = avcodec_find_decoder(s->codecpar->codec_id);
+    if (alpha) {
+        const AVPixFmtDescriptor *d = av_pix_fmt_desc_get(AVPixelFormat(s->codecpar->format));
+        *alpha = a || (d && (d->flags & AV_PIX_FMT_FLAG_ALPHA));
+    }
+    return c;
+}
+
+} // namespace
+
+InfoMedia lireInfos(const QString &fichier)
+{
+    InfoMedia i;
+    AVFormatContext *fc = nullptr;
+    if (avformat_open_input(&fc, cheminFf(fichier).constData(), nullptr, nullptr) < 0)
+        return i;
+    if (avformat_find_stream_info(fc, nullptr) < 0) {
+        avformat_close_input(&fc);
+        return i;
+    }
+    const int sv = av_find_best_stream(fc, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
+    const int sa = av_find_best_stream(fc, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
+    if (fc->duration > 0)
+        i.duree = fc->duration / double(AV_TIME_BASE);
+    if (sv >= 0 && !(fc->streams[sv]->disposition & AV_DISPOSITION_ATTACHED_PIC)) {
+        const AVStream *s = fc->streams[sv];
+        i.video = true;
+        i.largeur = s->codecpar->width;
+        i.hauteur = s->codecpar->height;
+        const double r = rotationDe(s);
+        if (r == 90 || r == 270)
+            std::swap(i.largeur, i.hauteur);
+        const AVRational f = s->avg_frame_rate.num ? s->avg_frame_rate : s->r_frame_rate;
+        i.ips = f.num && f.den ? av_q2d(f) : 0;
+        if (s->duration > 0 && s->time_base.den)
+            i.duree = std::max(i.duree, s->duration * av_q2d(s->time_base));
+        decodeurVideo(s, &i.alpha);
+        const QByteArray nom = fc->iformat->name;
+        i.fixe = i.duree <= 0 || nom.contains("_pipe") || nom == "image2" || s->nb_frames == 1;
+    }
+    i.audio = sa >= 0;
+    i.ok = i.video || i.audio;
+    avformat_close_input(&fc);
+    return i;
+}
+
+// ================================================================== vidéo
+class LecteurVideo
+{
+public:
+    explicit LecteurVideo(const QString &fichier)
+    {
+        if (avformat_open_input(&m_fc, cheminFf(fichier).constData(), nullptr, nullptr) < 0)
+            return;
+        avformat_find_stream_info(m_fc, nullptr);
+        m_flux = av_find_best_stream(m_fc, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
+        if (m_flux < 0)
+            return;
+        AVStream *s = m_fc->streams[m_flux];
+        for (unsigned i = 0; i < m_fc->nb_streams; ++i)
+            if (int(i) != m_flux)
+                m_fc->streams[i]->discard = AVDISCARD_ALL;
+        const AVCodec *codec = decodeurVideo(s, nullptr);
+        if (!codec)
+            return;
+        m_cc = avcodec_alloc_context3(codec);
+        avcodec_parameters_to_context(m_cc, s->codecpar);
+        m_cc->thread_count = 0;
+        if (avcodec_open2(m_cc, codec, nullptr) < 0) {
+            avcodec_free_context(&m_cc);
+            return;
+        }
+        m_tb = av_q2d(s->time_base);
+        m_debut = s->start_time != AV_NOPTS_VALUE ? s->start_time * m_tb : 0;
+        const AVRational f = s->avg_frame_rate.num ? s->avg_frame_rate : s->r_frame_rate;
+        m_pas = f.num && f.den ? 1.0 / av_q2d(f) : 1.0 / 25;
+        m_duree = m_fc->duration > 0 ? m_fc->duration / double(AV_TIME_BASE) : 0;
+        if (s->duration > 0)
+            m_duree = std::max(m_duree, s->duration * m_tb);
+        m_rotation = rotationDe(s);
+        m_pkt = av_packet_alloc();
+        m_frame = av_frame_alloc();
+    }
+
+    ~LecteurVideo()
+    {
+        if (m_sws)
+            sws_freeContext(m_sws);
+        av_frame_free(&m_frame);
+        av_packet_free(&m_pkt);
+        avcodec_free_context(&m_cc);
+        avformat_close_input(&m_fc);
+    }
+
+    QImage image(double t)
+    {
+        if (!m_cc)
+            return {};
+        if (t < 0 || (m_duree > 0 && t >= m_duree + m_pas * 0.5))
+            return {};
+        // image déjà là ?
+        if (!m_image.isNull() && t >= m_tImage - 1e-6 && t < m_tImage + m_pas - 1e-6)
+            return m_image;
+        // en avant, pas trop loin : on continue à décoder ; sinon on saute
+        if (m_image.isNull() || t < m_tImage || t > m_tImage + 3.0)
+            chercher(t);
+        QImage avant;
+        double tAvant = -1;
+        if (!m_image.isNull() && m_tImage <= t) {
+            avant = m_image;
+            tAvant = m_tImage;
+        }
+        for (int garde = 0; garde < 2000; ++garde) {
+            double tf;
+            if (!lireImage(&tf)) {                  // fin du fichier : dernière image
+                if (!avant.isNull()) {
+                    m_image = avant;
+                    m_tImage = tAvant;
+                }
+                return avant;
+            }
+            if (tf > t + 1e-4) {                   // dépassé : l'image d'avant est la bonne
+                QImage img = convertir();
+                if (avant.isNull()) {              // rien avant (début du fichier) : celle-ci
+                    m_image = img;
+                    m_tImage = std::min(tf, t);
+                    return img;
+                }
+                m_image = avant;
+                m_tImage = tAvant;
+                m_suivante = img;
+                m_tSuivante = tf;
+                return avant;
+            }
+            avant = convertir();
+            tAvant = tf;
+            if (t < tf + m_pas - 1e-6) {           // celle-ci couvre t
+                m_image = avant;
+                m_tImage = tAvant;
+                return avant;
+            }
+        }
+        return avant;
+    }
+
+private:
+    void chercher(double t)
+    {
+        const int64_t cible = int64_t((t + m_debut) / m_tb);
+        av_seek_frame(m_fc, m_flux, cible, AVSEEK_FLAG_BACKWARD);
+        avcodec_flush_buffers(m_cc);
+        m_image = QImage();
+        m_suivante = QImage();
+        m_fini = false;
+    }
+
+    // décode l'image suivante ; *t = son temps dans la source
+    bool lireImage(double *t)
+    {
+        if (!m_suivante.isNull()) {                // gardée au tour d'avant
+            // (rendue par convertir() : on la remet dans m_frame n'est pas possible ; on renvoie l'image gardée)
+            m_attente = m_suivante;
+            m_suivante = QImage();
+            *t = m_tSuivante;
+            return true;
+        }
+        m_attente = QImage();
+        for (;;) {
+            const int r = avcodec_receive_frame(m_cc, m_frame);
+            if (r >= 0) {
+                const int64_t pts = m_frame->best_effort_timestamp != AV_NOPTS_VALUE ? m_frame->best_effort_timestamp : m_frame->pts;
+                *t = pts != AV_NOPTS_VALUE ? pts * m_tb - m_debut : 0;
+                return true;
+            }
+            if (r == AVERROR_EOF || m_fini)
+                return false;
+            const int l = av_read_frame(m_fc, m_pkt);
+            if (l < 0) {
+                avcodec_send_packet(m_cc, nullptr);
+                m_fini = true;
+                continue;
+            }
+            if (m_pkt->stream_index == m_flux)
+                avcodec_send_packet(m_cc, m_pkt);
+            av_packet_unref(m_pkt);
+        }
+    }
+
+    QImage convertir()
+    {
+        if (!m_attente.isNull())
+            return m_attente;
+        const AVPixFmtDescriptor *d = av_pix_fmt_desc_get(AVPixelFormat(m_frame->format));
+        const bool alpha = d && (d->flags & AV_PIX_FMT_FLAG_ALPHA);
+        m_sws = sws_getCachedContext(m_sws, m_frame->width, m_frame->height, AVPixelFormat(m_frame->format),
+                                     m_frame->width, m_frame->height, AV_PIX_FMT_BGRA,
+                                     SWS_BICUBIC | SWS_ACCURATE_RND | SWS_FULL_CHR_H_INT, nullptr, nullptr, nullptr);
+        if (!m_sws)
+            return {};
+        // couleurs : BT.709 pour la HD, BT.601 pour les petites vidéos ; plage d'après la vidéo
+        int espace = m_frame->colorspace == AVCOL_SPC_BT470BG || m_frame->colorspace == AVCOL_SPC_SMPTE170M ? SWS_CS_ITU601
+                     : m_frame->colorspace == AVCOL_SPC_BT709 ? SWS_CS_ITU709
+                     : m_frame->height >= 720 ? SWS_CS_ITU709 : SWS_CS_ITU601;
+        const int plein = m_frame->color_range == AVCOL_RANGE_JPEG || (d && (d->flags & AV_PIX_FMT_FLAG_RGB)) ||
+                          QByteArray(d ? d->name : "").startsWith("yuvj");
+        sws_setColorspaceDetails(m_sws, sws_getCoefficients(espace), plein, sws_getCoefficients(SWS_CS_ITU709), 1, 0,
+                                 1 << 16, 1 << 16);
+        QImage img(m_frame->width, m_frame->height, alpha ? QImage::Format_ARGB32 : QImage::Format_RGB32);
+        uint8_t *dst[4] = {img.bits(), nullptr, nullptr, nullptr};
+        int pas[4] = {int(img.bytesPerLine()), 0, 0, 0};
+        sws_scale(m_sws, m_frame->data, m_frame->linesize, 0, m_frame->height, dst, pas);
+        if (alpha)
+            img = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        if (m_rotation != 0)
+            img = img.transformed(QTransform().rotate(m_rotation));
+        return img;
+    }
+
+    AVFormatContext *m_fc = nullptr;
+    AVCodecContext *m_cc = nullptr;
+    AVPacket *m_pkt = nullptr;
+    AVFrame *m_frame = nullptr;
+    SwsContext *m_sws = nullptr;
+    int m_flux = -1;
+    double m_tb = 0, m_debut = 0, m_pas = 1.0 / 25, m_duree = 0, m_rotation = 0;
+    bool m_fini = false;
+    QImage m_image, m_suivante, m_attente;
+    double m_tImage = 0, m_tSuivante = 0;
+};
+
+Videos::Videos() = default;
+Videos::~Videos() = default;
+
+QImage Videos::image(const QString &fichier, double temps)
+{
+    std::shared_ptr<LecteurVideo> l;
+    {
+        QMutexLocker v(&m_verrou);
+        auto &x = m_lecteurs[fichier];
+        if (!x)
+            x = std::make_shared<LecteurVideo>(fichier);
+        l = x;
+    }
+    static QMutex verrouDecodage;   // un décodage à la fois par lecteur
+    QMutexLocker v(&verrouDecodage);
+    return l->image(temps);
+}
+
+void Videos::oublier()
+{
+    QMutexLocker v(&m_verrou);
+    m_lecteurs.clear();
+}
+
+// ================================================================== son
+namespace {
+
+struct SonDecode {
+    std::once_flag fait;
+    std::atomic<bool> pret{false}, lance{false};
+    std::shared_ptr<const QVector<float>> donnees;
+};
+
+QMutex verrouSons;
+QHash<QString, std::shared_ptr<SonDecode>> sons;
+
+std::shared_ptr<const QVector<float>> decoderSon(const QString &fichier)
+{
+    auto vide = std::make_shared<const QVector<float>>();
+    AVFormatContext *fc = nullptr;
+    if (avformat_open_input(&fc, cheminFf(fichier).constData(), nullptr, nullptr) < 0)
+        return vide;
+    avformat_find_stream_info(fc, nullptr);
+    const int sa = av_find_best_stream(fc, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
+    if (sa < 0) {
+        avformat_close_input(&fc);
+        return vide;
+    }
+    for (unsigned i = 0; i < fc->nb_streams; ++i)
+        if (int(i) != sa)
+            fc->streams[i]->discard = AVDISCARD_ALL;
+    AVStream *s = fc->streams[sa];
+    const AVCodec *codec = avcodec_find_decoder(s->codecpar->codec_id);
+    AVCodecContext *cc = codec ? avcodec_alloc_context3(codec) : nullptr;
+    if (!cc || avcodec_parameters_to_context(cc, s->codecpar) < 0 || avcodec_open2(cc, codec, nullptr) < 0) {
+        avcodec_free_context(&cc);
+        avformat_close_input(&fc);
+        return vide;
+    }
+    const double tb = av_q2d(s->time_base);
+    const double debutFlux = s->start_time != AV_NOPTS_VALUE ? s->start_time * tb : 0;
+    auto out = std::make_shared<QVector<float>>();
+    if (fc->duration > 0)
+        out->reserve(int(std::min<double>(fc->duration / double(AV_TIME_BASE) * FREQUENCE_SON * 2 + 4096, 1.5e9)));
+    SwrContext *swr = nullptr;
+    AVChannelLayout stereo = AV_CHANNEL_LAYOUT_STEREO;
+    AVPacket *pkt = av_packet_alloc();
+    AVFrame *fr = av_frame_alloc();
+    bool premier = true;
+    auto recevoir = [&] {
+        while (avcodec_receive_frame(cc, fr) >= 0) {
+            if (!swr) {
+                AVChannelLayout entree;
+                if (fr->ch_layout.order == AV_CHANNEL_ORDER_UNSPEC || fr->ch_layout.nb_channels <= 0)
+                    av_channel_layout_default(&entree, std::max(1, fr->ch_layout.nb_channels));
+                else
+                    av_channel_layout_copy(&entree, &fr->ch_layout);
+                swr_alloc_set_opts2(&swr, &stereo, AV_SAMPLE_FMT_FLT, FREQUENCE_SON, &entree, AVSampleFormat(fr->format),
+                                    fr->sample_rate, 0, nullptr);
+                av_channel_layout_uninit(&entree);
+                if (!swr || swr_init(swr) < 0) {
+                    swr_free(&swr);
+                    av_frame_unref(fr);
+                    return;
+                }
+            }
+            if (premier) {                         // son qui commence après le début du fichier : silence avant
+                premier = false;
+                const int64_t pts = fr->best_effort_timestamp;
+                if (pts != AV_NOPTS_VALUE) {
+                    const double d = pts * tb - debutFlux;
+                    if (d > 0.001 && d < 60)
+                        out->resize(int(d * FREQUENCE_SON) * 2, 0.f);
+                }
+            }
+            const int max = swr_get_out_samples(swr, fr->nb_samples);
+            const qsizetype base = out->size();
+            out->resize(base + qsizetype(max) * 2);
+            uint8_t *dst = reinterpret_cast<uint8_t *>(out->data() + base);
+            const int n = swr_convert(swr, &dst, max, const_cast<const uint8_t **>(fr->extended_data), fr->nb_samples);
+            out->resize(base + qsizetype(std::max(0, n)) * 2);
+            av_frame_unref(fr);
+        }
+    };
+    while (av_read_frame(fc, pkt) >= 0) {
+        if (pkt->stream_index == sa && avcodec_send_packet(cc, pkt) >= 0)
+            recevoir();
+        av_packet_unref(pkt);
+    }
+    avcodec_send_packet(cc, nullptr);
+    recevoir();
+    if (swr) {
+        const qsizetype base = out->size();
+        out->resize(base + 4096 * 2);
+        uint8_t *dst = reinterpret_cast<uint8_t *>(out->data() + base);
+        const int n = swr_convert(swr, &dst, 4096, nullptr, 0);
+        out->resize(base + qsizetype(std::max(0, n)) * 2);
+    }
+    swr_free(&swr);
+    av_frame_free(&fr);
+    av_packet_free(&pkt);
+    avcodec_free_context(&cc);
+    avformat_close_input(&fc);
+    out->squeeze();
+    return out;
+}
+
+} // namespace
+
+std::shared_ptr<const QVector<float>> sonDe(const QString &fichier, bool attendre)
+{
+    std::shared_ptr<SonDecode> s;
+    {
+        QMutexLocker v(&verrouSons);
+        auto &x = sons[fichier];
+        if (!x)
+            x = std::make_shared<SonDecode>();
+        s = x;
+    }
+    if (!attendre && !s->pret) {
+        static const auto vide = std::make_shared<const QVector<float>>();
+        if (!s->lance.exchange(true))
+            prechaufferSon(fichier);
+        return vide;
+    }
+    s->lance = true;
+    std::call_once(s->fait, [&] {
+        s->donnees = decoderSon(fichier);
+        s->pret = true;
+    });
+    return s->donnees;
+}
+
+void prechaufferSon(const QString &fichier)
+{
+    std::thread([fichier] { sonDe(fichier); }).detach();
+}
+
+bool aDuSon(const Projet &p, const Composition &c, int profondeur)
+{
+    for (const Calque &k : c.calques) {
+        if (!k.son)
+            continue;
+        if ((k.genre == Genre::Son || k.genre == Genre::Video)) {
+            const Media *m = p.media(k.fichier);
+            if (m ? m->audio : !sonDe(k.fichier)->isEmpty())
+                return true;
+        }
+        if (k.genre == Genre::Composition && profondeur < 16)
+            if (const Composition *s = p.composition(k.fichier); s && aDuSon(p, *s, profondeur + 1))
+                return true;
+    }
+    return false;
+}
+
+void mixerSon(const Projet &p, const Composition &c, double t0, int n, float *sortie, int profondeur, bool attendre)
+{
+    if (profondeur == 0)
+        std::fill(sortie, sortie + 2 * qsizetype(n), 0.f);
+    const double t1 = t0 + double(n) / FREQUENCE_SON;
+    bool solo = false;
+    for (const Calque &k : c.calques)
+        solo |= k.solo;
+    for (const Calque &k : c.calques) {
+        if (!k.son || (solo && !k.solo) || k.sortie <= t0 || k.entree >= t1)
+            continue;
+        // partie du morceau où le calque est actif
+        const int a = std::clamp(int(std::ceil((k.entree - t0) * FREQUENCE_SON)), 0, n);
+        const int b = std::clamp(int(std::ceil((k.sortie - t0) * FREQUENCE_SON)), 0, n);
+        if (b <= a)
+            continue;
+        if (k.genre == Genre::Composition && profondeur < 16) {
+            const Composition *s = p.composition(k.fichier);
+            if (!s)
+                continue;
+            QVector<float> tampon(2 * qsizetype(b - a), 0.f);
+            mixerSon(p, *s, t0 + double(a) / FREQUENCE_SON - k.debut, b - a, tampon.data(), profondeur + 1, attendre);
+            const double g = std::pow(10.0, k.volume.a1(t0) / 20.0);
+            for (qsizetype i = 0; i < tampon.size(); ++i)
+                sortie[2 * qsizetype(a) + i] += float(tampon[i] * g);
+            continue;
+        }
+        if (k.genre != Genre::Son && k.genre != Genre::Video)
+            continue;
+        const auto son = sonDe(k.fichier, attendre);
+        const qsizetype total = son->size() / 2;
+        if (total == 0)
+            continue;
+        // volume animé : calculé toutes les 256 échantillons, en douceur entre les deux
+        const float *src = son->constData();
+        for (int i = a; i < b; i += 256) {
+            const int j = std::min(b, i + 256);
+            const double ta = t0 + double(i) / FREQUENCE_SON, tb = t0 + double(j) / FREQUENCE_SON;
+            const double ga = k.volume.a1(ta) <= -60 ? 0 : std::pow(10.0, k.volume.a1(ta) / 20.0);
+            const double gb = k.volume.a1(tb) <= -60 ? 0 : std::pow(10.0, k.volume.a1(tb) / 20.0);
+            const qsizetype s0 = qsizetype(std::llround((ta - k.debut) * FREQUENCE_SON));
+            for (int x = i; x < j; ++x) {
+                const qsizetype s = s0 + (x - i);
+                if (s < 0 || s >= total)
+                    continue;
+                const float g = float(ga + (gb - ga) * (x - i) / double(j - i));
+                sortie[2 * qsizetype(x)] += src[2 * s] * g;
+                sortie[2 * qsizetype(x) + 1] += src[2 * s + 1] * g;
+            }
+        }
+    }
+    if (profondeur == 0)                            // jamais au-delà de 0 dB (pas de craquement)
+        for (qsizetype i = 0; i < 2 * qsizetype(n); ++i)
+            sortie[i] = std::clamp(sortie[i], -1.f, 1.f);
+}
+
+} // namespace motion

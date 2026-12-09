@@ -5,6 +5,8 @@
 #include "file_export.h"
 #include "icones.h"
 #include "langue.h"
+#include "lecture_son.h"
+#include "media.h"
 #include "ligne_temps.h"
 #include "panneau_proprietes.h"
 #include "theme.h"
@@ -70,6 +72,11 @@ QStringList extensionsImages()
     return l;
 }
 
+const QStringList EXT_VIDEOS = {"*.mp4", "*.mov", "*.mkv", "*.webm", "*.avi", "*.m4v", "*.mxf", "*.mts", "*.m2ts", "*.ts",
+                                "*.mpg", "*.mpeg", "*.vob", "*.wmv", "*.flv", "*.3gp", "*.ogv", "*.gif", "*.apng"};
+const QStringList EXT_SONS = {"*.wav", "*.mp3", "*.m4a", "*.aac", "*.flac", "*.ogg", "*.opus", "*.wma", "*.aif",
+                              "*.aiff", "*.ac3", "*.eac3", "*.mka", "*.caf", "*.w64"};
+
 } // namespace
 
 Fenetre::Fenetre()
@@ -124,6 +131,7 @@ Fenetre::Fenetre()
     v->addWidget(barre);
     setCentralWidget(centre);
 
+    m_son = new LectureSon(this);
     m_minuterie = new QTimer(this);
     m_minuterie->setTimerType(Qt::PreciseTimer);
     connect(m_minuterie, &QTimer::timeout, this, [this] {
@@ -135,6 +143,7 @@ Fenetre::Fenetre()
             m_tempsDepart = 0;
             m_horloge.restart();
             t = 0;
+            m_son->demarrer(m_doc->projet, m_doc->projet.active, 0);
         }
         m_doc->allerA(t);
     });
@@ -203,7 +212,7 @@ void Fenetre::exporter()
     const motion::Composition *c = m_doc->comp();
     if (!c)
         return;
-    DialogueExport d(*c, m_doc->chemin, this);
+    DialogueExport d(m_doc->projet, *c, m_doc->chemin, this);
     if (d.exec() != QDialog::Accepted)
         return;
     m_file->ajouter(m_doc->projet, d.reglages());
@@ -420,6 +429,7 @@ void Fenetre::lireOuPause()
 {
     if (m_minuterie->isActive()) {
         m_minuterie->stop();
+        m_son->arreter();
         m_lecture->setIcon(icones::icone("lecture"));
         return;
     }
@@ -427,6 +437,7 @@ void Fenetre::lireOuPause()
     if (!c)
         return;
     m_tempsDepart = m_doc->temps() >= c->duree - 1.5 / c->ips ? 0 : m_doc->temps();
+    m_son->demarrer(m_doc->projet, m_doc->projet.active, m_tempsDepart);
     m_horloge.restart();
     m_minuterie->start(int(std::max(5.0, 1000.0 / c->ips / 2)));
     m_lecture->setIcon(icones::icone("pause"));
@@ -458,7 +469,11 @@ void Fenetre::nouveauCalque(int genre)
 
 void Fenetre::importer()
 {
-    const QString filtre = tr("Images (%1)").arg(extensionsImages().join(' '));
+    const QStringList tout = extensionsImages() + EXT_VIDEOS + EXT_SONS;
+    const QString filtre = tr("Tous les médias (%1)").arg(tout.join(' ')) + QStringLiteral(";;") +
+                           tr("Images (%1)").arg(extensionsImages().join(' ')) + QStringLiteral(";;") +
+                           tr("Vidéos (%1)").arg(EXT_VIDEOS.join(' ')) + QStringLiteral(";;") +
+                           tr("Sons (%1)").arg(EXT_SONS.join(' ')) + QStringLiteral(";;") + tr("Tous les fichiers (*)");
     const QStringList f = QFileDialog::getOpenFileNames(this, tr("Importer"), QSettings().value("dossier_import").toString(),
                                                         filtre);
     if (f.isEmpty())
@@ -474,26 +489,48 @@ void Fenetre::importerFichiers(const QStringList &fichiers)
         return;
     QString dernier;
     for (const QString &f : fichiers) {
+        // image fixe (lue par Qt), sinon vidéo ou son (lus par FFmpeg)
         QImageReader r(f);
         r.setAutoTransform(true);
-        const QSize s = r.size().isValid() ? r.size() : r.read().size();
+        QSize s;
+        if (r.canRead() && r.imageCount() <= 1)
+            s = r.size().isValid() ? r.size() : r.read().size();
+        motion::InfoMedia info;
         if (!s.isValid()) {
+            info = motion::lireInfos(f);
+            if (!info.ok || (info.video && (info.largeur <= 0 || info.hauteur <= 0))) {
+                QMessageBox::warning(this, tr("Importer"), tr("Impossible de lire « %1 ».").arg(QFileInfo(f).fileName()));
+                continue;
+            }
+        }
+        const Genre g = s.isValid() ? Genre::Image : info.video ? (info.fixe ? Genre::Image : Genre::Video) : Genre::Son;
+        if (!s.isValid() && info.video)
+            s = QSize(info.largeur, info.hauteur);
+        if (g == Genre::Image && !QImageReader(f).canRead()) {
             QMessageBox::warning(this, tr("Importer"), tr("Impossible de lire « %1 ».").arg(QFileInfo(f).fileName()));
             continue;
         }
-        Calque k = motion::nouveauCalque(Genre::Image, *c);
+        Calque k = motion::nouveauCalque(g, *c);
         k.fichier = f;
         k.nom = QFileInfo(f).fileName();
-        k.largeur = s.width();
-        k.hauteur = s.height();
-        k.ancrage.valeur = {s.width() / 2.0, s.height() / 2.0};
-        // trop grande : ramenée à la taille de la composition
-        const double f0 = std::min(1.0, std::min(double(c->largeur) / s.width(), double(c->hauteur) / s.height()));
-        k.echelle.valeur = {f0 * 100, f0 * 100};
+        k.debut = 0;
+        if (g == Genre::Video || g == Genre::Son)    // pas plus long que la source
+            k.sortie = std::min(c->duree, info.duree > 0 ? info.duree : c->duree);
+        if (s.isValid()) {
+            k.largeur = s.width();
+            k.hauteur = s.height();
+            k.ancrage.valeur = {s.width() / 2.0, s.height() / 2.0};
+            // trop grande : ramenée à la taille de la composition
+            const double f0 = std::min(1.0, std::min(double(c->largeur) / s.width(), double(c->hauteur) / s.height()));
+            k.echelle.valeur = {f0 * 100, f0 * 100};
+        }
+        if (info.audio)
+            motion::prechaufferSon(f);
         dernier = k.id;
         m_doc->modifier(tr("Importer « %1 »").arg(k.nom), [&](Projet &p) {
             if (!p.media(f))
-                p.medias.append({nouvelId("m"), f, QFileInfo(f).fileName(), s.width(), s.height(), 0, 0, false});
+                p.medias.append({nouvelId("m"), f, QFileInfo(f).fileName(), s.width(), s.height(), info.duree, info.ips,
+                                 info.audio});
             p.composition(p.active)->calques.prepend(k);
         });
     }
@@ -781,6 +818,9 @@ bool Fenetre::ouvrirFichier(const QString &chemin)
     }
     if (!erreur.isEmpty())
         QMessageBox::information(this, QStringLiteral("Pixane Motion"), erreur);
+    for (const motion::Media &m : m_doc->projet.medias)    // son prêt avant la première lecture
+        if (m.audio)
+            motion::prechaufferSon(m.fichier);
     m_vue->ajuster();
     m_ligne->toutVoir();
     majTitre();
@@ -855,6 +895,7 @@ void Fenetre::closeEvent(QCloseEvent *e)
     }
     m_file->toutArreter();
     m_minuterie->stop();
+    m_son->arreter();
     QSettings().setValue("fenetre/geometrie", saveGeometry());
     QSettings().setValue("fenetre/panneaux", saveState());
     e->accept();

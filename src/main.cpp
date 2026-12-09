@@ -81,9 +81,16 @@ int main(int argc, char *argv[])
     fenetre->demarrerAvec(demandes);
     // essais : PIXANE_CAPTURE=<png> : image de la fenêtre (calque « carre » choisi, temps 1 s), puis fermeture
     if (const QString capture = qEnvironmentVariable("PIXANE_CAPTURE"); !capture.isEmpty()) {
+        // PIXANE_IMPORTER=<fichier> : importé (calque choisi) ; PIXANE_LIRE=1 : lecture (avec le son) pendant 1 s
         QTimer::singleShot(600, fenetre.get(), [f = fenetre.get()] {
             f->document()->choisir(QStringLiteral("carre"));
             f->document()->allerA(1.0);
+            if (const QString imp = qEnvironmentVariable("PIXANE_IMPORTER"); !imp.isEmpty())
+                f->importerFichiers({imp});
+            if (qEnvironmentVariable("PIXANE_LIRE") == QLatin1String("1")) {
+                f->lireOuPause();
+                QTimer::singleShot(1000, f, [f] { f->lireOuPause(); });
+            }
         });
         // PIXANE_EXPORT=<fichier> [PIXANE_EXPORT_FORMAT=<id>] : image de la fenêtre « Exporter » (<capture>_export.png),
         // exportation par la file, puis image de la fenêtre quand elle est finie
@@ -91,7 +98,7 @@ int main(int argc, char *argv[])
         if (!exp.isEmpty()) {
             QTimer::singleShot(1200, fenetre.get(), [f = fenetre.get(), capture, exp] {
                 const motion::Composition *c = f->document()->comp();
-                DialogueExport d(*c, QString(), f);
+                DialogueExport d(f->document()->projet, *c, QString(), f);
                 d.show();
                 QCoreApplication::processEvents();
                 d.grab().save(QString(capture).replace(QStringLiteral(".png"), QStringLiteral("_export.png")));

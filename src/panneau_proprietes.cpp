@@ -408,9 +408,23 @@ void PanneauProprietes::reconstruire()
         f->addRow(nomPropriete("echelle"), ligneValeur(id, "echelle", {}, 2, -100000, 100000, 1, QStringLiteral(" %")));
         f->addRow(nomPropriete("rotation"), ligneValeur(id, "rotation", {}, 1, -100000, 100000, 1, QStringLiteral("°")));
     }
-    if (!f || k.genre == Genre::Ajustement)
-        groupe(tr("Calque"), &f);
-    f->addRow(nomPropriete("opacite"), ligneValeur(id, "opacite", {}, 1, 0, 100, 1, QStringLiteral(" %")));
+    if (k.genre != Genre::Son) {
+        if (!f || k.genre == Genre::Ajustement)
+            groupe(tr("Calque"), &f);
+        f->addRow(nomPropriete("opacite"), ligneValeur(id, "opacite", {}, 1, 0, 100, 1, QStringLiteral(" %")));
+    }
+
+    // ---- son
+    if (k.genre == Genre::Video || k.genre == Genre::Son || k.genre == Genre::Composition) {
+        groupe(tr("Son"), &f);
+        auto *actif = new QCheckBox(tr("Son actif"));
+        actif->setChecked(k.son);
+        connect(actif, &QCheckBox::toggled, this, [d, id](bool v) {
+            surCalque(d, v ? tr("Rendre le son") : tr("Couper le son"), id, [&](Calque &k) { k.son = v; });
+        });
+        f->addRow(actif);
+        f->addRow(nomPropriete("volume"), ligneValeur(id, "volume", {}, 1, -60, 24, 0.5, QStringLiteral(" dB")));
+    }
 
     // ---- masques
     if (!k.masques.isEmpty()) {

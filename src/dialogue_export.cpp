@@ -1,5 +1,7 @@
 #include "dialogue_export.h"
 
+#include "media.h"
+
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
@@ -30,9 +32,10 @@ static QString trm(const char *s)
     return QCoreApplication::translate("motion", s);
 }
 
-DialogueExport::DialogueExport(const Composition &c, const QString &cheminProjet, QWidget *parent)
+DialogueExport::DialogueExport(const Projet &p, const Composition &c, const QString &cheminProjet, QWidget *parent)
     : QDialog(parent), m_comp(c)
 {
+    m_aDuSon = aDuSon(p, c);
     setWindowTitle(tr("Exporter « %1 »").arg(c.nom));
     QSettings reg;
 
@@ -122,6 +125,8 @@ DialogueExport::DialogueExport(const Composition &c, const QString &cheminProjet
 
     m_alpha = new QCheckBox(tr("Garder la transparence (fond vide)"));
     m_alpha->setChecked(reg.value("export/alpha", true).toBool());
+    m_son = new QCheckBox(tr("Exporter le son"));
+    m_son->setChecked(reg.value("export/son", true).toBool());
 
     auto *form = new QFormLayout;
     form->setRowWrapPolicy(QFormLayout::WrapLongRows);
@@ -132,6 +137,7 @@ DialogueExport::DialogueExport(const Composition &c, const QString &cheminProjet
     form->addRow(tr("Taille"), ligneTaille);
     form->addRow(tr("Qualité"), ligneQualite);
     form->addRow(QString(), m_alpha);
+    form->addRow(QString(), m_son);
 
     auto *boutons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
     boutons->button(QDialogButtonBox::Ok)->setText(tr("Ajouter à la file d'exportation"));
@@ -143,6 +149,7 @@ DialogueExport::DialogueExport(const Composition &c, const QString &cheminProjet
         r.setValue("export/dossier", QFileInfo(m_fichier->text()).absolutePath());
         r.setValue("export/qualite", m_qualite->value());
         r.setValue("export/alpha", m_alpha->isChecked());
+        r.setValue("export/son", m_son->isChecked());
         accept();
     });
     connect(boutons, &QDialogButtonBox::rejected, this, &QDialog::reject);
@@ -164,6 +171,11 @@ void DialogueExport::formatChange()
     m_qualite->setEnabled(f->qualite);
     m_alpha->setEnabled(!f->formatsAlpha.isEmpty());
     m_alpha->setToolTip(f->formatsAlpha.isEmpty() ? tr("Ce format ne garde pas la transparence.") : QString());
+    m_alpha->setVisible(f->genre != GenreExport::Son);
+    m_son->setVisible(f->genre != GenreExport::Son);
+    m_son->setEnabled(m_aDuSon && !f->encodeurSon.isEmpty());
+    m_son->setToolTip(!m_aDuSon ? tr("La composition n'a pas de son.")
+                      : f->encodeurSon.isEmpty() ? tr("Ce format n'a pas de son.") : QString());
     // même nom, nouvelle extension (suite d'images : nom_00000.ext)
     QFileInfo fi(m_fichier->text());
     QString base = fi.completeBaseName();
@@ -213,5 +225,6 @@ ReglagesExport DialogueExport::reglages() const
     r.echelle = m_taille->value() / 100.0;
     r.qualite = m_qualite->value();
     r.alpha = m_alpha->isChecked();
+    r.son = m_son->isChecked();
     return r;
 }

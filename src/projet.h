@@ -121,6 +121,9 @@ struct Calque {
     Propriete debut_trace{QStringLiteral("debut_trace"), {0}};   // trait qui se dessine (0..100)
     Propriete fin_trace{QStringLiteral("fin_trace"), {100}};
 
+    // son (vidéo, son, composition imbriquée)
+    Propriete volume{QStringLiteral("volume"), {0}};            // dB (0 = tel quel, -60 = muet)
+
     QVector<Masque> masques;
     QVector<Effet> effets;
 

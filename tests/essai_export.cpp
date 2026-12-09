@@ -1,7 +1,11 @@
 // Essai de l'exportation : une petite animation (carré orange sur fond transparent) exportée dans CHAQUE format du
 // catalogue, puis relue avec FFmpeg : taille, nombre d'images, transparence, couleur du centre.
-// Usage : essai_export.exe <dossier de sortie> [id du format]
+// Puis une vidéo avec son (calque vidéo) exportée dans chaque format qui a du son : son présent, durée, niveau,
+// image non vide.
+// Usage : essai_export.exe <dossier de sortie> [id du format] [vidéo avec son]
 #include "exportation.h"
+#include "media.h"
+#include "rendu.h"
 #include "projet.h"
 
 #include <QDir>
@@ -13,7 +17,9 @@
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
+#include <libavutil/channel_layout.h>
 #include <libavutil/pixdesc.h>
+#include <libswresample/swresample.h>
 #include <libswscale/swscale.h>
 }
 
@@ -27,8 +33,79 @@ struct Lu {
     int w = 0, h = 0, images = 0;
     bool alpha = false;
     QRgb centre = 0;
+    double ecart = 0;                   // écart de luminosité dans la 1re image (0 : image unie)
     QString codec, pixels, erreur;
 };
+
+struct LuSon {
+    bool ok = false;
+    double duree = 0;
+    float crete = 0;
+    QString codec;
+};
+
+static LuSon relireSon(const QString &fichier)
+{
+    LuSon l;
+    AVFormatContext *fc = nullptr;
+    if (avformat_open_input(&fc, QDir::toNativeSeparators(fichier).toUtf8().constData(), nullptr, nullptr) < 0)
+        return l;
+    avformat_find_stream_info(fc, nullptr);
+    const int si = av_find_best_stream(fc, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
+    if (si < 0) {
+        avformat_close_input(&fc);
+        return l;
+    }
+    const AVCodec *dec = avcodec_find_decoder(fc->streams[si]->codecpar->codec_id);
+    AVCodecContext *cc = avcodec_alloc_context3(dec);
+    avcodec_parameters_to_context(cc, fc->streams[si]->codecpar);
+    if (!dec || avcodec_open2(cc, dec, nullptr) < 0) {
+        avcodec_free_context(&cc);
+        avformat_close_input(&fc);
+        return l;
+    }
+    l.codec = dec->name;
+    AVPacket *pkt = av_packet_alloc();
+    AVFrame *f = av_frame_alloc();
+    SwrContext *swr = nullptr;
+    qint64 n = 0;
+    int frequence = 0;
+    auto recevoir = [&] {
+        while (avcodec_receive_frame(cc, f) >= 0) {
+            frequence = f->sample_rate;
+            n += f->nb_samples;
+            if (!swr) {
+                AVChannelLayout mono = AV_CHANNEL_LAYOUT_MONO;
+                swr_alloc_set_opts2(&swr, &mono, AV_SAMPLE_FMT_FLT, f->sample_rate, &f->ch_layout,
+                                    AVSampleFormat(f->format), f->sample_rate, 0, nullptr);
+                swr_init(swr);
+            }
+            QVector<float> t(f->nb_samples + 256);
+            uint8_t *d = reinterpret_cast<uint8_t *>(t.data());
+            const int m = swr_convert(swr, &d, t.size(), const_cast<const uint8_t **>(f->extended_data), f->nb_samples);
+            for (int i = 0; i < m; ++i)
+                l.crete = std::max(l.crete, std::abs(t[i]));
+            av_frame_unref(f);
+        }
+    };
+    while (av_read_frame(fc, pkt) >= 0) {
+        if (pkt->stream_index == si) {
+            avcodec_send_packet(cc, pkt);
+            recevoir();
+        }
+        av_packet_unref(pkt);
+    }
+    avcodec_send_packet(cc, nullptr);
+    recevoir();
+    l.duree = frequence ? double(n) / frequence : 0;
+    l.ok = n > 0;
+    swr_free(&swr);
+    av_frame_free(&f);
+    av_packet_free(&pkt);
+    avcodec_free_context(&cc);
+    avformat_close_input(&fc);
+    return l;
+}
 
 static Lu relire(const QString &fichier, bool suite)
 {
@@ -90,6 +167,16 @@ static Lu relire(const QString &fichier, bool suite)
                     sws_scale(s, f->data, f->linesize, 0, f->height, dst, pas);
                     sws_freeContext(s);
                     l.centre = img.pixel(f->width / 2, f->height / 2);
+                    double s1 = 0, s2 = 0;
+                    int nb = 0;
+                    for (int y = 0; y < img.height(); y += 4)
+                        for (int x = 0; x < img.width(); x += 4) {
+                            const double v = qGray(img.pixel(x, y));
+                            s1 += v;
+                            s2 += v * v;
+                            ++nb;
+                        }
+                    l.ecart = nb ? std::sqrt(std::max(0.0, s2 / nb - (s1 / nb) * (s1 / nb))) : 0;
                 }
             }
             av_frame_unref(f);
@@ -139,7 +226,7 @@ int main(int argc, char **argv)
 
     int erreurs = 0, essais = 0;
     for (const FormatExport &f : formatsExport()) {
-        if (!seul.isEmpty() && f.id != seul)
+        if ((!seul.isEmpty() && f.id != seul) || f.genre == GenreExport::Son)
             continue;
         ++essais;
         ReglagesExport r;
@@ -179,6 +266,88 @@ int main(int argc, char **argv)
         if (!ok)
             ++erreurs;
     }
+    // ---- 2e partie : une vidéo avec son, en calque vidéo
+    const QString video = argc > 3 ? QString::fromLocal8Bit(argv[3]) : QStringLiteral("D:/dev-pixane/essais/essai_son.mp4");
+    const InfoMedia info = lireInfos(video);
+    if (!info.ok || !info.video || !info.audio) {
+        std::printf("ÉCHEC vidéo d'essai illisible ou sans son : %s\n", qPrintable(video));
+        ++erreurs;
+    } else {
+        std::printf("vidéo d'essai : %dx%d, %.2f s, %.2f i/s, son : %s\n", info.largeur, info.hauteur, info.duree,
+                    info.ips, info.audio ? "oui" : "non");
+        Projet pv;
+        Composition cv;
+        cv.id = "video";
+        cv.nom = "Essai son";
+        cv.largeur = 320;
+        cv.hauteur = 180;
+        cv.ips = 25;
+        cv.duree = std::min(2.0, info.duree);
+        Calque k = nouveauCalque(Genre::Video, cv);
+        k.fichier = video;
+        k.largeur = info.largeur;
+        k.hauteur = info.hauteur;
+        k.ancrage.valeur = {info.largeur / 2.0, info.hauteur / 2.0};
+        const double e = std::min(320.0 / info.largeur, 180.0 / info.hauteur) * 100;
+        k.echelle.valeur = {e, e};
+        k.debut = 0;
+        k.entree = 0;
+        k.sortie = cv.duree;
+        cv.calques = {k};
+        pv.compositions = {cv};
+        pv.active = cv.id;
+        pv.medias.append({"m1", video, "video", info.largeur, info.hauteur, info.duree, info.ips, true});
+        Videos sourceVideo;
+        const QImage s0 = sourceVideo.image(video, 0.0);
+        const QRgb attendu = s0.isNull() ? 0 : s0.pixel(s0.width() / 2, s0.height() / 2);
+        for (const FormatExport &f : formatsExport()) {
+            if ((!seul.isEmpty() && f.id != seul) || f.encodeurSon.isEmpty())
+                continue;
+            ++essais;
+            ReglagesExport r;
+            r.format = f.id;
+            r.fichier = nomPropose(sortie + "/son_" + f.id, cv.nom, f);
+            QDir(sortie + "/son_" + f.id).removeRecursively();
+            const ResultatExport res = exporter(pv, r, nullptr);
+            if (!res.ok) {
+                std::printf("ÉCHEC son %-14s export : %s\n", qPrintable(f.id), qPrintable(QString(res.erreur).replace('\n', " | ")));
+                ++erreurs;
+                continue;
+            }
+            const LuSon ls = relireSon(r.fichier);
+            bool ok = ls.ok && std::abs(ls.duree - cv.duree) < 0.08 && ls.crete > 0.01;
+            QString img;
+            if (f.genre != GenreExport::Son) {
+                const Lu l = relire(r.fichier, false);
+                // centre de l'image exportée = centre de la vidéo source
+                const bool couleur = std::abs(qRed(l.centre) - qRed(attendu)) < 14 &&
+                                     std::abs(qGreen(l.centre) - qGreen(attendu)) < 14 &&
+                                     std::abs(qBlue(l.centre) - qBlue(attendu)) < 14;
+                ok = ok && l.ok && l.images >= 49 && l.images <= 51 && couleur;
+                img = QStringLiteral("%1 img, centre %2,%3,%4").arg(l.images).arg(qRed(l.centre)).arg(qGreen(l.centre))
+                          .arg(qBlue(l.centre));
+            }
+            std::printf("%s son %-14s %-26s -> %-10s %.3f s  crête %.2f  %s  %lld Ko\n", ok ? "ok   " : "ÉCHEC",
+                        qPrintable(f.id), qPrintable(res.encodeur), qPrintable(ls.codec), ls.duree, ls.crete,
+                        qPrintable(img), QFileInfo(r.fichier).size() / 1024);
+            if (!ok)
+                ++erreurs;
+        }
+        // image du calque vidéo au milieu : même chose que la vidéo elle-même (décodage juste à chaque temps)
+        Videos v;
+        const QImage a = v.image(video, 1.0), b = v.image(video, 0.2), c2 = v.image(video, 1.0);
+        const bool memes = !a.isNull() && a == c2 && a != b;
+        std::printf("%s images de la vidéo par temps (avant / arrière)\n", memes ? "ok   " : "ÉCHEC");
+        if (!memes)
+            ++erreurs;
+        // images à regarder : la source et la composition rendue
+        v.image(video, 0.0).save(sortie + "/video_0s.png");
+        a.save(sortie + "/video_1s.png");
+        Rendu rendu;
+        rendu.image(pv, cv, 0.0).save(sortie + "/comp_0s.png");
+        rendu.image(pv, cv, 1.0).save(sortie + "/comp_1s.png");
+    }
+
     std::printf("%d formats essayés ; ERREURS : %s\n", essais, erreurs ? QByteArray::number(erreurs).constData() : "aucune");
     return erreurs ? 1 : 0;
 }

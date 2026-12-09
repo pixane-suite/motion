@@ -172,6 +172,8 @@ QVector<Propriete *> Calque::proprietes()
             l << &creux;
         l << &debut_trace << &fin_trace;
     }
+    if (genre == Genre::Video || genre == Genre::Son || genre == Genre::Composition)
+        l << &volume;
     return l;
 }
 
@@ -259,7 +261,7 @@ QString nomPropriete(const QString &id)
         {"rotation", N_("Rotation")}, {"opacite", N_("Opacité")}, {"taille_texte", N_("Taille du texte")},
         {"interlettre", N_("Espace entre les lettres")}, {"taille_forme", N_("Taille")}, {"arrondi", N_("Coins arrondis")},
         {"creux", N_("Creux de l'étoile")}, {"epaisseur", N_("Épaisseur du contour")}, {"debut_trace", N_("Début du tracé")},
-        {"fin_trace", N_("Fin du tracé")},
+        {"fin_trace", N_("Fin du tracé")}, {"volume", N_("Volume")},
     };
     const auto i = noms.constFind(id);
     return i == noms.constEnd() ? id : tr(i.value());
@@ -424,6 +426,12 @@ QJsonObject calqueJson(const Calque &k)
         t[p->id] = prop(*p);
     o["transformation"] = t;
     if (!k.fichier.isEmpty()) o["fichier"] = k.fichier;
+    if (k.genre == Genre::Video || k.genre == Genre::Son || k.genre == Genre::Composition)
+        o["volume"] = prop(k.volume);
+    if (k.genre == Genre::Video || k.genre == Genre::Image) {
+        o["largeur"] = k.largeur;
+        o["hauteur"] = k.hauteur;
+    }
     switch (k.genre) {
     case Genre::Couleur:
         o["couleur"] = couleur(k.couleur);
@@ -494,6 +502,8 @@ Calque calqueDepuis(const QJsonObject &o)
     if (o.contains("couleur")) k.couleur = QColor(o["couleur"].toString());
     k.largeur = o["largeur"].toInt(k.largeur);
     k.hauteur = o["hauteur"].toInt(k.hauteur);
+    if (o.contains("volume"))
+        prop(k.volume, o["volume"]);
     if (o.contains("texte")) {
         const QJsonObject x = o["texte"].toObject();
         k.texte = x["texte"].toString();

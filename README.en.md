@@ -5,7 +5,7 @@
 Part of the **[Pixane Suite](https://github.com/pixane-suite)**: free programs that look alike and share the same AI engine. Pixane Motion is the third one, after [Pixane Photo](https://github.com/pixane-suite/photo) and [Pixane Video](https://github.com/pixane-suite/video).
 
 > [!WARNING]
-> **Very early development (0.1).** Pixane Motion opens, animates, saves its projects and exports, but it cannot read video or audio yet and many features are missing. The first finished version will be numbered **1.0.0**.
+> **Very early development (0.1).** Pixane Motion opens, animates, plays video and sound, saves its projects and exports, but many features are missing. The first finished version will be numbered **1.0.0**.
 
 Free **animation and effects** software for Windows: animated titles, lower thirds, music covers and music videos, social media videos, video branding, visual effects. Interface in French and English. Animations made in Pixane Motion will be usable in [Pixane Video](https://github.com/pixane-suite/video).
 
@@ -17,6 +17,7 @@ Free **animation and effects** software for Windows: animated titles, lower thir
 
 **Layers**
 - Text (font, bold, italic, alignment, stroke), shapes (rectangle with rounded corners, ellipse, polygon, star), solid colour, images
+- **Videos** (MP4, MOV, MKV, WebM, AVI, MXF…, transparency kept) and **sounds** (WAV, MP3, FLAC, M4A…), animatable volume, sound during playback
 - **Null object** and **parent / child**: a layer follows the movement of another
 - **Effects layer** (acts on everything below), **nested compositions** (precompose)
 
@@ -33,7 +34,7 @@ Free **animation and effects** software for Windows: animated titles, lower thir
 - **12 effects**: Gaussian and directional blur, drop shadow, glow, brightness and contrast, tint, fill, invert, black and white, mosaic, vignette, grain
 
 **Export**
-- **52 formats**: MP4 (H.264, H.265, AV1) computed by the graphics card, **ProRes 4444 and WebM with transparency**, ProRes, DNxHR, CineForm, lossless formats, animated GIF, PNG and WebP, image sequences (PNG, TIFF, OpenEXR, DPX…), older formats (DVD, WMV)
+- **63 formats**, with sound: MP4 (H.264, H.265, AV1) computed by the graphics card, **ProRes 4444 and WebM with transparency**, ProRes, DNxHR, CineForm, lossless formats, animated GIF, PNG and WebP, image sequences (PNG, TIFF, OpenEXR, DPX…), older formats (DVD, WMV), sound only (WAV, MP3, AAC, FLAC, Opus…)
 - Background **export queue**: keep working while it computes
 - Export the displayed frame
 
@@ -41,7 +42,7 @@ Free **animation and effects** software for Windows: animated titles, lower thir
 - Interface in **French** and **English**, light or dark theme, same look as the whole Pixane Suite
 - Timeline with bars, trimming, draggable diamonds, time zoom; preview at full, half or quarter quality
 
-What comes next (video and audio, graph editor, pen tool, per-letter text animation, expressions, 3D and camera, motion tracking, AI rotoscoping, particles…) is in the [roadmap](docs/FEUILLE_DE_ROUTE.md) (in French).
+What comes next ( graph editor, pen tool, per-letter text animation, expressions, 3D and camera, motion tracking, AI rotoscoping, particles…) is in the [roadmap](docs/FEUILLE_DE_ROUTE.md) (in French).
 
 ![Pixane Motion: an animated square with its motion path, PROPERTIES panel on the right](docs/images/capture-en.png)
 

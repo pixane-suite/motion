@@ -2,6 +2,7 @@
 // caches (le calque du dessus sert de cache), compositions imbriquées, flou de mouvement.
 #pragma once
 
+#include "media.h"
 #include "projet.h"
 
 #include <QHash>
@@ -38,6 +39,7 @@ private:
 
     QMutex m_verrou;
     QHash<QString, QImage> m_images;
+    Videos m_videos;                    // si « video » n'est pas donné
 };
 
 QPainterPath cheminForme(const Calque &k, double t);

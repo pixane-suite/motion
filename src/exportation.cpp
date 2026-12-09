@@ -1,5 +1,6 @@
 #include "exportation.h"
 
+#include "media.h"
 #include "rendu.h"
 
 #include <QCoreApplication>
@@ -15,9 +16,12 @@ extern "C" {
 #include <libavfilter/buffersink.h>
 #include <libavfilter/buffersrc.h>
 #include <libavformat/avformat.h>
+#include <libavutil/audio_fifo.h>
+#include <libavutil/channel_layout.h>
 #include <libavutil/imgutils.h>
 #include <libavutil/opt.h>
 #include <libavutil/pixdesc.h>
+#include <libswresample/swresample.h>
 #include <libswscale/swscale.h>
 }
 
@@ -209,6 +213,40 @@ const QVector<FormatExport> &formatsExport()
         {"seq_qoi", N_("Suite QOI"), N_("Suite d'images (une image par fichier)"),
          N_("Sans perte et très rapide, avec transparence."),
          GenreExport::Images, "qoi", "image2", {"qoi"}, {"rgb24"}, {"rgba"}, false, {}, {}, false},
+        // ---- son seul
+        {"wav", N_("WAV 16 bits"), N_("Son seul"),
+         N_("Son sans perte, lu partout."),
+         GenreExport::Son, "wav", "wav", {}, {}, {}, false, "pcm_s16le", {}},
+        {"wav24", N_("WAV 24 bits"), N_("Son seul"),
+         N_("Son sans perte en 24 bits, pour le mixage et le montage."),
+         GenreExport::Son, "wav", "wav", {}, {}, {}, false, "pcm_s24le", {}},
+        {"wav32f", N_("WAV 32 bits à virgule"), N_("Son seul"),
+         N_("Son sans perte en nombres à virgule : jamais saturé."),
+         GenreExport::Son, "wav", "wav", {}, {}, {}, false, "pcm_f32le", {}},
+        {"aiff", N_("AIFF"), N_("Son seul"),
+         N_("Son sans perte, format des Mac."),
+         GenreExport::Son, "aif", "aiff", {}, {}, {}, false, "pcm_s16be", {}},
+        {"flac", N_("FLAC"), N_("Son seul"),
+         N_("Son sans perte, environ deux fois plus léger que le WAV."),
+         GenreExport::Son, "flac", "flac", {}, {}, {}, false, "flac", {}},
+        {"m4a_alac", N_("Apple Lossless (ALAC)"), N_("Son seul"),
+         N_("Son sans perte pour les appareils Apple."),
+         GenreExport::Son, "m4a", "ipod", {}, {}, {}, false, "alac", {}},
+        {"mp3", N_("MP3"), N_("Son seul"),
+         N_("Le son compressé lu partout."),
+         GenreExport::Son, "mp3", "mp3", {}, {}, {}, true, "libmp3lame", {}},
+        {"m4a_aac", N_("AAC (M4A)"), N_("Son seul"),
+         N_("Son compressé de bonne qualité, pour les téléphones et les appareils Apple."),
+         GenreExport::Son, "m4a", "ipod", {}, {}, {}, true, "aac", {}},
+        {"opus", N_("Opus"), N_("Son seul"),
+         N_("Le meilleur son compressé à petite taille (web, messageries)."),
+         GenreExport::Son, "opus", "opus", {}, {}, {}, true, "libopus", {}},
+        {"ac3", N_("AC-3 (Dolby Digital)"), N_("Son seul"),
+         N_("Son des DVD et des télévisions."),
+         GenreExport::Son, "ac3", "ac3", {}, {}, {}, true, "ac3", {}},
+        {"wma", N_("WMA (Windows Media)"), N_("Son seul"),
+         N_("Pour les anciens PC Windows."),
+         GenreExport::Son, "wma", "asf", {}, {}, {}, true, "wmav2", {}},
         {"seq_jp2", N_("Suite JPEG 2000"), N_("Suite d'images (une image par fichier)"),
          N_("Format du cinéma numérique, avec transparence."),
          GenreExport::Images, "jp2", "image2", {"jpeg2000"}, {"rgb24"}, {"rgba"}, false, {}, {}, false},
@@ -368,9 +406,24 @@ struct Sortie {
     AVFilterGraph *graphe = nullptr;
     AVFilterContext *source = nullptr, *sourcePalette = nullptr, *puits = nullptr;
     bool entete = false;
+    // son
+    AVCodecContext *ca = nullptr;
+    AVStream *sa = nullptr;
+    SwrContext *swr = nullptr;
+    AVAudioFifo *fifo = nullptr;
+    AVFrame *fa = nullptr;
+    AVPacket *pa = nullptr;
+    qint64 mixe = 0;                               // échantillons (48 kHz) déjà mélangés
+    int64_t ptsSon = 0;
 
     ~Sortie()
     {
+        swr_free(&swr);
+        if (fifo)
+            av_audio_fifo_free(fifo);
+        av_frame_free(&fa);
+        av_packet_free(&pa);
+        avcodec_free_context(&ca);
         if (graphe)
             avfilter_graph_free(&graphe);
         if (sws)
@@ -386,20 +439,38 @@ struct Sortie {
     }
 };
 
-int ecrirePaquets(Sortie &s)
+int ecrirePaquets(AVFormatContext *fc, AVCodecContext *cc, AVStream *st, AVPacket *pkt)
 {
     for (;;) {
-        int e = avcodec_receive_packet(s.cc, s.pkt);
+        int e = avcodec_receive_packet(cc, pkt);
         if (e == AVERROR(EAGAIN) || e == AVERROR_EOF)
             return 0;
         if (e < 0)
             return e;
-        av_packet_rescale_ts(s.pkt, s.cc->time_base, s.st->time_base);
-        s.pkt->stream_index = s.st->index;
-        e = av_interleaved_write_frame(s.fc, s.pkt);
+        av_packet_rescale_ts(pkt, cc->time_base, st->time_base);
+        pkt->stream_index = st->index;
+        e = av_interleaved_write_frame(fc, pkt);
         if (e < 0)
             return e;
     }
+}
+
+int ecrirePaquets(Sortie &s)
+{
+    return ecrirePaquets(s.fc, s.cc, s.st, s.pkt);
+}
+
+// son : débit d'après la qualité (formats son seul) ou fixe (son d'une vidéo)
+int64_t debitSon(const QString &enc, int qualite, bool reglable)
+{
+    const double k = std::clamp(qualite, 0, 100) / 100.0;
+    if (enc == "libopus")
+        return reglable ? int64_t(64000 + k * 192000) : 192000;
+    if (enc == "ac3")
+        return reglable ? (k < 0.5 ? 384000 : 640000) : 448000;
+    if (enc == "aac" || enc == "libmp3lame" || enc == "mp2" || enc == "wmav2")
+        return reglable ? int64_t(96000 + k * 224000) : (enc == "wmav2" ? 192000 : 256000);
+    return 0;
 }
 
 // GIF : palette calculée sur toutes les images (1er passage), puis appliquée avec un tramage doux
@@ -517,6 +588,7 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
 
     // encodeur : le premier qui s'ouvre (carte graphique absente ou occupée : le suivant)
     QStringList essais;
+    const bool videoVoulue = f->genre != GenreExport::Son;
     for (const QString &nomEnc : f->encodeurs) {
         const AVCodec *codec = avcodec_find_encoder_by_name(nomEnc.toLatin1().constData());
         if (!codec)
@@ -565,15 +637,79 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
         essais << QStringLiteral("%1 : %2").arg(nomEnc, erreurAv(e));
         avcodec_free_context(&cc);
     }
-    if (!s->cc) {
+    if (videoVoulue && !s->cc) {
         res.erreur = tr("Aucun encodeur n'a pu démarrer pour ce format.") +
                      (essais.isEmpty() ? QString() : QStringLiteral("\n") + essais.join('\n'));
         return res;
     }
-    s->st = avformat_new_stream(s->fc, nullptr);
-    s->st->time_base = s->cc->time_base;
-    s->st->avg_frame_rate = fr;
-    avcodec_parameters_from_context(s->st->codecpar, s->cc);
+    if (s->cc) {
+        s->st = avformat_new_stream(s->fc, nullptr);
+        s->st->time_base = s->cc->time_base;
+        s->st->avg_frame_rate = fr;
+        avcodec_parameters_from_context(s->st->codecpar, s->cc);
+    }
+
+    // ---- son
+    const bool sonVoulu = !f->encodeurSon.isEmpty() && (f->genre == GenreExport::Son || r.son) && aDuSon(p, comp);
+    if (f->genre == GenreExport::Son && !sonVoulu) {
+        res.erreur = tr("La composition n'a pas de son.");
+        return res;
+    }
+    if (sonVoulu) {
+        const AVCodec *codec = avcodec_find_encoder_by_name(f->encodeurSon.toLatin1().constData());
+        if (!codec) {
+            res.erreur = tr("Encodeur de son non disponible : %1").arg(f->encodeurSon);
+            return res;
+        }
+        AVCodecContext *ca = avcodec_alloc_context3(codec);
+        s->ca = ca;
+        const AVSampleFormat *formats = nullptr;
+        const int *frequences = nullptr;
+        int nf = 0, nr = 0;
+        avcodec_get_supported_config(ca, codec, AV_CODEC_CONFIG_SAMPLE_FORMAT, 0, reinterpret_cast<const void **>(&formats), &nf);
+        avcodec_get_supported_config(ca, codec, AV_CODEC_CONFIG_SAMPLE_RATE, 0, reinterpret_cast<const void **>(&frequences), &nr);
+        ca->sample_fmt = formats && nf > 0 ? formats[0] : AV_SAMPLE_FMT_FLTP;
+        for (int i = 0; formats && i < nf; ++i)       // à virgule de préférence
+            if (formats[i] == AV_SAMPLE_FMT_FLTP || formats[i] == AV_SAMPLE_FMT_FLT) {
+                ca->sample_fmt = formats[i];
+                break;
+            }
+        ca->sample_rate = FREQUENCE_SON;
+        if (frequences && nr > 0) {
+            int meilleure = frequences[0];
+            for (int i = 0; i < nr; ++i)
+                if (std::abs(frequences[i] - FREQUENCE_SON) < std::abs(meilleure - FREQUENCE_SON))
+                    meilleure = frequences[i];
+            ca->sample_rate = meilleure;
+        }
+        av_channel_layout_default(&ca->ch_layout, 2);
+        ca->time_base = {1, ca->sample_rate};
+        ca->bit_rate = debitSon(f->encodeurSon, r.qualite, f->genre == GenreExport::Son && f->qualite);
+        if (s->fc->oformat->flags & AVFMT_GLOBALHEADER)
+            ca->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
+        e = avcodec_open2(ca, codec, nullptr);
+        if (e < 0) {
+            res.erreur = tr("Encodeur de son impossible à démarrer : %1").arg(erreurAv(e));
+            return res;
+        }
+        s->sa = avformat_new_stream(s->fc, nullptr);
+        s->sa->time_base = ca->time_base;
+        avcodec_parameters_from_context(s->sa->codecpar, ca);
+        AVChannelLayout stereo = AV_CHANNEL_LAYOUT_STEREO;
+        swr_alloc_set_opts2(&s->swr, &ca->ch_layout, ca->sample_fmt, ca->sample_rate, &stereo, AV_SAMPLE_FMT_FLT,
+                            FREQUENCE_SON, 0, nullptr);
+        if (!s->swr || swr_init(s->swr) < 0) {
+            res.erreur = tr("Conversion du son impossible.");
+            return res;
+        }
+        s->fifo = av_audio_fifo_alloc(ca->sample_fmt, 2, 4096);
+        s->fa = av_frame_alloc();
+        s->pa = av_packet_alloc();
+        if (res.encodeur.isEmpty())
+            res.encodeur = f->encodeurSon;
+        else
+            res.encodeur += QStringLiteral(" + ") + f->encodeurSon;
+    }
     if (!(s->fc->oformat->flags & AVFMT_NOFILE)) {
         e = avio_open(&s->fc->pb, chemin.constData(), AVIO_FLAG_WRITE);
         if (e < 0) {
@@ -596,16 +732,97 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
     }
     s->entete = true;
     s->pkt = av_packet_alloc();
-    s->frame = av_frame_alloc();
-    s->frame->format = s->cc->pix_fmt;
-    s->frame->width = w;
-    s->frame->height = h;
-    s->frame->color_range = s->cc->color_range;
-    av_frame_get_buffer(s->frame, 0);
+    if (s->cc) {
+        s->frame = av_frame_alloc();
+        s->frame->format = s->cc->pix_fmt;
+        s->frame->width = w;
+        s->frame->height = h;
+        s->frame->color_range = s->cc->color_range;
+        av_frame_get_buffer(s->frame, 0);
+    }
 
-    const bool gif = s->cc->pix_fmt == AV_PIX_FMT_PAL8;
-    const bool flottant = s->cc->pix_fmt == AV_PIX_FMT_GBRPF32LE || s->cc->pix_fmt == AV_PIX_FMT_GBRAPF32LE;
+    const bool gif = s->cc && s->cc->pix_fmt == AV_PIX_FMT_PAL8;
+    const bool flottant = s->cc && (s->cc->pix_fmt == AV_PIX_FMT_GBRPF32LE || s->cc->pix_fmt == AV_PIX_FMT_GBRAPF32LE);
     bool annule = false;
+    const double tDebut = premiere / comp.ips;     // temps de la composition au début de l'exportation
+
+    // son mélangé et encodé jusqu'au temps « jusqua » (secondes depuis le début de l'exportation)
+    QVector<float> tamponSon;
+    auto ecrireSon = [&](double jusqua, bool fin) -> bool {
+        if (!s->ca)
+            return true;
+        AVCodecContext *ca = s->ca;
+        const int taille = (ca->codec->capabilities & AV_CODEC_CAP_VARIABLE_FRAME_SIZE) || ca->frame_size <= 0
+                               ? 1024 : ca->frame_size;
+        auto envoyer = [&](AVFrame *x) -> bool {
+            int y = avcodec_send_frame(ca, x);
+            if (y < 0 && y != AVERROR_EOF) {
+                res.erreur = tr("Erreur d'encodage du son : %1").arg(erreurAv(y));
+                return false;
+            }
+            y = ecrirePaquets(s->fc, ca, s->sa, s->pa);
+            if (y < 0) {
+                res.erreur = tr("Erreur d'écriture : %1").arg(erreurAv(y));
+                return false;
+            }
+            return true;
+        };
+        auto vider = [&](bool tout) -> bool {
+            while (av_audio_fifo_size(s->fifo) >= taille || (tout && av_audio_fifo_size(s->fifo) > 0)) {
+                int n = std::min(taille, av_audio_fifo_size(s->fifo));
+                av_frame_unref(s->fa);
+                s->fa->format = ca->sample_fmt;
+                s->fa->sample_rate = ca->sample_rate;
+                av_channel_layout_copy(&s->fa->ch_layout, &ca->ch_layout);
+                // dernier morceau trop court : complété de silence si l'encodeur l'exige
+                const bool court = n < taille && !(ca->codec->capabilities & (AV_CODEC_CAP_SMALL_LAST_FRAME |
+                                                                             AV_CODEC_CAP_VARIABLE_FRAME_SIZE));
+                s->fa->nb_samples = court ? taille : n;
+                av_frame_get_buffer(s->fa, 0);
+                if (court)
+                    av_samples_set_silence(s->fa->data, 0, taille, 2, ca->sample_fmt);
+                av_audio_fifo_read(s->fifo, reinterpret_cast<void **>(s->fa->data), n);
+                s->fa->pts = s->ptsSon;
+                s->ptsSon += s->fa->nb_samples;
+                if (!envoyer(s->fa))
+                    return false;
+            }
+            return true;
+        };
+        const qint64 cible = qint64(std::llround(jusqua * FREQUENCE_SON));
+        while (s->mixe < cible) {
+            const int n = int(std::min<qint64>(cible - s->mixe, FREQUENCE_SON / 10));
+            tamponSon.resize(2 * qsizetype(n));
+            mixerSon(p, comp, tDebut + double(s->mixe) / FREQUENCE_SON, n, tamponSon.data());
+            s->mixe += n;
+            const uint8_t *src = reinterpret_cast<const uint8_t *>(tamponSon.constData());
+            const int max = swr_get_out_samples(s->swr, n);
+            uint8_t **dst = nullptr;
+            av_samples_alloc_array_and_samples(&dst, nullptr, 2, max, ca->sample_fmt, 0);
+            const int m = swr_convert(s->swr, dst, max, &src, n);
+            if (m > 0)
+                av_audio_fifo_write(s->fifo, reinterpret_cast<void **>(dst), m);
+            av_freep(&dst[0]);
+            av_freep(&dst);
+            if (!vider(false))
+                return false;
+        }
+        if (fin) {
+            const int max = swr_get_out_samples(s->swr, 0);
+            if (max > 0) {
+                uint8_t **dst = nullptr;
+                av_samples_alloc_array_and_samples(&dst, nullptr, 2, max, ca->sample_fmt, 0);
+                const int m = swr_convert(s->swr, dst, max, nullptr, 0);
+                if (m > 0)
+                    av_audio_fifo_write(s->fifo, reinterpret_cast<void **>(dst), m);
+                av_freep(&dst[0]);
+                av_freep(&dst);
+            }
+            if (!vider(true) || !envoyer(nullptr))
+                return false;
+        }
+        return true;
+    };
 
     auto encoder = [&](AVFrame *fr2) -> bool {
         int x = avcodec_send_frame(s->cc, fr2);
@@ -621,7 +838,19 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
         return true;
     };
 
-    if (gif) {
+    if (!s->cc) {
+        // son seul : par morceaux de 0,1 s
+        const int morceaux = std::max(1, int(std::ceil(total / comp.ips * 10)));
+        for (int i = 1; i <= morceaux; ++i) {
+            if (!ecrireSon(std::min(i / 10.0, total / comp.ips), false))
+                break;
+            if (suivi && !suivi(int(qint64(i) * total / morceaux), total)) {
+                annule = true;
+                break;
+            }
+        }
+        res.images = total;
+    } else if (gif) {
         // 1er passage : toutes les images (pour la palette) ; GIF : animations courtes, gardées en mémoire
         QVector<QImage> images;
         images.reserve(total);
@@ -738,7 +967,7 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
                 sws_scale(s->sws, src, pas, 0, h, s->frame->data, s->frame->linesize);
             }
             s->frame->pts = n;
-            if (!encoder(s->frame))
+            if (!encoder(s->frame) || !ecrireSon((n + 1) / comp.ips, false))
                 break;
             ++res.images;
             if (suivi && !suivi(n + 1, total)) {
@@ -748,7 +977,8 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
         }
     }
     if (res.erreur.isEmpty() && !annule) {
-        if (encoder(nullptr))                       // vider l'encodeur
+        // vider les encodeurs (son jusqu'au bout de la dernière image)
+        if (ecrireSon(total / comp.ips, true) && (!s->cc || encoder(nullptr)))
             av_write_trailer(s->fc);
     }
     const bool echec = annule || !res.erreur.isEmpty();

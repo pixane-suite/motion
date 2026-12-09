@@ -50,6 +50,21 @@ Dans la **ligne de temps** :
 (Suppr). **Composition > Précomposer les calques choisis** (Ctrl+Maj+C) les met dans une nouvelle composition,
 qui les remplace par un seul calque.
 
+## Vidéos et sons
+
+**Fichier > Importer…** (Ctrl+I) accepte les images, les **vidéos** (MP4, MOV, MKV, WebM, AVI, MXF, MTS, WMV, GIF
+animé…) et les **sons** (WAV, MP3, M4A, FLAC, Ogg, Opus, AIFF…). Chaque fichier devient un calque, posé au début de la
+composition :
+
+- une **vidéo** s'affiche image par image, au bon temps, même en reculant ; les vidéos filmées au téléphone sont
+  remises droites, et la **transparence** des vidéos ProRes 4444, WebM VP9 / VP8, QuickTime Animation est gardée ;
+- un **son** n'a pas d'image : il apparaît dans la ligne de temps, sans transformation.
+
+Le groupe **Son** des PROPRIÉTÉS règle le **Volume** en dB (0 = tel quel, −60 = muet, jusqu'à +24) ; il s'anime avec
+le chronomètre, pour faire monter ou descendre le son. Le volume d'une composition imbriquée règle tout son son.
+**Son actif** coupe ou rend le son d'un calque. Le son est entendu **pendant la lecture** et
+mis dans les **exportations**.
+
 ## Placer à la souris
 
 Dans la visionneuse, un clic choisit le calque sous la souris (Ctrl+clic : plusieurs).
@@ -120,7 +135,7 @@ s'affiche à côté du calque dans la ligne de temps (↳).
 ## Exporter
 
 **Fichier > Exporter…** (Ctrl+M) : choisissez le **format**, le **fichier**, la **durée** (toute la composition ou une
-partie), la **taille** (de 5 à 400 %), la **qualité** et s'il faut **garder la transparence**. Le bouton **Ajouter à
+partie), la **taille** (de 5 à 400 %), la **qualité**, s'il faut **garder la transparence** et **exporter le son**. Le bouton **Ajouter à
 la file d'exportation** lance le calcul en arrière-plan : vous pouvez continuer à travailler, et même demander
 d'autres exportations, qui se feront l'une après l'autre.
 
@@ -140,6 +155,9 @@ Les formats, rangés par famille :
 | Anciens formats | MPEG-2 (DVD), AVI MPEG-4 (Xvid), AVI Motion JPEG, WMV |
 | Animation pour le web | GIF, PNG animé (APNG), WebP animé (avec transparence), AVIF animé |
 | Suite d'images | PNG (8 ou 16 bits), JPEG, TIFF (8 ou 16 bits), OpenEXR, DPX, TGA, BMP, WebP, QOI, JPEG 2000 |
+| Son seul | WAV (16, 24 ou 32 bits à virgule), AIFF, FLAC, Apple Lossless, MP3, AAC (M4A), Opus, AC-3, WMA |
+
+Les vidéos emportent le son de la composition (AAC pour le MP4, Opus pour le WebM, son sans perte pour le ProRes, le DNxHR et les formats sans perte…). Les animations web et les suites d'images n'ont pas de son.
 
 Pour poser une animation sur une vidéo dans Pixane Video ou un autre logiciel de montage, choisissez un format **avec
 transparence** : ProRes 4444 (le plus courant), QuickTime Animation, WebM VP9 ou une suite PNG. Sans transparence, le

@@ -212,8 +212,8 @@ void Rendu::dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, doub
         pt.drawImage(0, 0, source(k.fichier));
         break;
     case Genre::Video:
-        if (video) {
-            const QImage f = video(k.fichier, t - k.debut);
+        {
+            const QImage f = video ? video(k.fichier, t - k.debut) : m_videos.image(k.fichier, t - k.debut);
             if (!f.isNull())
                 pt.drawImage(QRectF(0, 0, k.largeur, k.hauteur), f);
         }

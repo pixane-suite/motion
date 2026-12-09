@@ -5,7 +5,7 @@
 Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logiciels gratuits qui se ressemblent et partagent le même moteur IA. Pixane Motion est le troisième, après [Pixane Photo](https://github.com/pixane-suite/photo) et [Pixane Video](https://github.com/pixane-suite/video).
 
 > [!WARNING]
-> **Tout début du développement (0.1).** Pixane Motion s'ouvre, anime, enregistre ses projets et exporte, mais il ne lit pas encore la vidéo ni le son et beaucoup de fonctions manquent. La première version finie portera le numéro **1.0.0**.
+> **Tout début du développement (0.1).** Pixane Motion s'ouvre, anime, lit vidéos et sons, enregistre ses projets et exporte, mais beaucoup de fonctions manquent. La première version finie portera le numéro **1.0.0**.
 
 Logiciel **d'animation et d'effets** gratuit pour Windows : titres animés, bandeaux, pochettes et clips musicaux, vidéos pour les réseaux sociaux, habillage de vidéos, effets visuels. Interface en français et en anglais. Les animations faites dans Pixane Motion pourront être posées dans [Pixane Video](https://github.com/pixane-suite/video).
 
@@ -17,6 +17,7 @@ Logiciel **d'animation et d'effets** gratuit pour Windows : titres animés, band
 
 **Calques**
 - Texte (police, gras, italique, alignement, contour), formes (rectangle à coins arrondis, ellipse, polygone, étoile), couleur unie, images
+- **Vidéos** (MP4, MOV, MKV, WebM, AVI, MXF…, transparence gardée) et **sons** (WAV, MP3, FLAC, M4A…), volume animable, son pendant la lecture
 - **Objet nul** et **parent / enfant** : un calque suit les mouvements d'un autre
 - **Calque d'effets** (agit sur tout ce qui est dessous), **compositions imbriquées** (précomposer)
 
@@ -33,7 +34,7 @@ Logiciel **d'animation et d'effets** gratuit pour Windows : titres animés, band
 - **12 effets** : flou gaussien et directionnel, ombre portée, lueur, luminosité et contraste, teinte, remplir, inverser, noir et blanc, mosaïque, vignette, grain
 
 **Exportation**
-- **52 formats** : MP4 (H.264, H.265, AV1) calculé par la carte graphique, **ProRes 4444 et WebM avec transparence**, ProRes, DNxHR, CineForm, formats sans perte, GIF, PNG et WebP animés, suites d'images (PNG, TIFF, OpenEXR, DPX…), anciens formats (DVD, WMV)
+- **63 formats**, avec le son : MP4 (H.264, H.265, AV1) calculé par la carte graphique, **ProRes 4444 et WebM avec transparence**, ProRes, DNxHR, CineForm, formats sans perte, GIF, PNG et WebP animés, suites d'images (PNG, TIFF, OpenEXR, DPX…), anciens formats (DVD, WMV), son seul (WAV, MP3, AAC, FLAC, Opus…)
 - **File d'exportation** en arrière-plan : on continue à travailler pendant le calcul
 - Exporter l'image affichée
 
@@ -41,7 +42,7 @@ Logiciel **d'animation et d'effets** gratuit pour Windows : titres animés, band
 - Interface en **français** et en **anglais**, thème clair ou sombre, même apparence que toute la Suite Pixane
 - Ligne de temps avec barres, rognage, losanges à glisser, zoom du temps ; aperçu en pleine qualité, moitié ou quart
 
-Ce qui vient ensuite (vidéo et son, éditeur de courbes, plume, animation du texte lettre par lettre, expressions, 3D et caméra, suivi de mouvement, détourage par l'IA, particules…) est dans la [feuille de route](docs/FEUILLE_DE_ROUTE.md).
+Ce qui vient ensuite ( éditeur de courbes, plume, animation du texte lettre par lettre, expressions, 3D et caméra, suivi de mouvement, détourage par l'IA, particules…) est dans la [feuille de route](docs/FEUILLE_DE_ROUTE.md).
 
 ![Pixane Motion : un carré animé avec sa trajectoire, panneau PROPRIÉTÉS à droite](docs/images/capture-fr.png)
 

@@ -7,6 +7,7 @@
 
 class Document;
 class FileExport;
+class LectureSon;
 class LigneTemps;
 class PanneauProprietes;
 class Visionneuse;
@@ -72,6 +73,7 @@ private:
     QToolButton *m_lecture;
     QComboBox *m_qualite;
     QTimer *m_minuterie;
+    LectureSon *m_son;
     QElapsedTimer m_horloge;
     double m_tempsDepart = 0;
 };

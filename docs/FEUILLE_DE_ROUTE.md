@@ -9,7 +9,8 @@ On avance par étapes ; chaque étape donne un logiciel qui marche. [x] = fait, 
 - [x] Compositions : taille (HD, 4K, vertical, carré, 4:5, personnalisée), images par seconde, durée, fond
 - [x] Calques : couleur unie, image, texte, forme (rectangle, ellipse, polygone, étoile), objet nul, calque
       d'effets, composition imbriquée (précomposer)
-- [ ] Calques vidéo et son (décodage FFmpeg, image juste à chaque temps)
+- [x] Calques vidéo et son (décodage FFmpeg, image juste à chaque temps, rotation des téléphones, transparence),
+      volume animable, son pendant la lecture
 - [x] Transformation : point d'ancrage, position, échelle, rotation, opacité ; **parent / enfant**
 - [x] **Images clés** sur toutes les valeurs, chronomètre, ◆ ici, aller à la précédente / suivante
 - [x] **Vitesse** des images clés : linéaire, douce, démarrage doux, arrivée douce, rebond, élastique, maintien
@@ -23,10 +24,12 @@ On avance par étapes ; chaque étape donne un logiciel qui marche. [x] = fait, 
       teinte, remplir, inverser, noir et blanc, mosaïque, vignette, grain
 - [x] Tracé qui se dessine (début / fin du tracé), contour des textes et des formes
 - [x] Flou de mouvement (par calque)
-- [x] **Exportation** : 52 formats (MP4 H.264 / H.265 / AV1 par la carte graphique, ProRes dont 4444 avec
+- [x] **Exportation** : 63 formats avec le son (dont 11 formats son seul) (MP4 H.264 / H.265 / AV1 par la carte graphique, ProRes dont 4444 avec
       transparence, DNxHR, CineForm, WebM VP9 / VP8 avec transparence, sans perte, GIF / APNG / WebP / AVIF animés,
       suites d'images dont OpenEXR et DPX, MPEG-2, WMV…) ; file d'exportation en arrière-plan ; image affichée
-- [ ] Son dans les exportations (quand les calques son existeront) ; Lottie (étape 6)
+- [x] Son dans les exportations ; Lottie : étape 6
+- [ ] Formes d'onde du son dans la ligne de temps ; décodage vidéo par la carte graphique ; vitesse d'un calque vidéo
+      (étape 2 : remappage du temps)
 - [ ] Lecture fluide : rendu dans un fil à part, images gardées en mémoire, son pendant la lecture
 - [ ] Pixane Video ouvre les .pixmot sur sa ligne de temps
 - [ ] Préférences, aide intégrée (guide), installateur, mise à jour signée

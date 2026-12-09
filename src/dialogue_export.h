@@ -18,7 +18,8 @@ class DialogueExport : public QDialog
 {
     Q_OBJECT
 public:
-    DialogueExport(const motion::Composition &c, const QString &cheminProjet, QWidget *parent = nullptr);
+    DialogueExport(const motion::Projet &p, const motion::Composition &c, const QString &cheminProjet,
+                   QWidget *parent = nullptr);
     motion::ReglagesExport reglages() const;
 
 private:
@@ -37,4 +38,6 @@ private:
     QSlider *m_qualite;
     QLabel *m_qualiteTexte;
     QCheckBox *m_alpha;
+    QCheckBox *m_son;
+    bool m_aDuSon = false;
 };

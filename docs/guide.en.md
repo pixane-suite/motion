@@ -45,6 +45,19 @@ In the **timeline**:
 **Composition > Precompose the chosen layers** (Ctrl+Shift+C) puts them into a new composition, which replaces
 them with a single layer.
 
+## Videos and sounds
+
+**File > Import…** (Ctrl+I) accepts images, **videos** (MP4, MOV, MKV, WebM, AVI, MXF, MTS, WMV, animated GIF…) and
+**sounds** (WAV, MP3, M4A, FLAC, Ogg, Opus, AIFF…). Each file becomes a layer, placed at the start of the composition:
+
+- a **video** shows frame by frame, at the right time, even when going backwards; videos filmed on a phone are turned
+  upright, and the **transparency** of ProRes 4444, WebM VP9 / VP8 and QuickTime Animation videos is kept;
+- a **sound** has no image: it appears in the timeline, without transformation.
+
+The **Audio** group in PROPERTIES sets the **Volume** in dB (0 = unchanged, −60 = muted, up to +24); it can be
+animated with the stopwatch, to fade the sound in or out. The volume of a nested composition sets all its sound.
+**Sound on** mutes or unmutes a layer. Sound is heard **during playback** and goes into **exports**.
+
 ## Placing with the mouse
 
 In the viewer, a click chooses the layer under the mouse (Ctrl+click: several).
@@ -115,7 +128,7 @@ the layer in the timeline (↳).
 ## Exporting
 
 **File > Export…** (Ctrl+M): choose the **format**, the **file**, the **duration** (the whole composition or a part),
-the **size** (5 to 400 %), the **quality** and whether to **keep transparency**. The **Add to the export queue** button
+the **size** (5 to 400 %), the **quality**, and whether to **keep transparency** and **export sound**. The **Add to the export queue** button
 starts the work in the background: you can keep working, and even ask for other exports, which run one after another.
 
 The **EXPORT QUEUE** panel shows each export: waiting, in progress (blue, with the percentage), finished (green),
@@ -133,6 +146,9 @@ The formats, grouped by family:
 | Older formats | MPEG-2 (DVD), AVI MPEG-4 (Xvid), AVI Motion JPEG, WMV |
 | Web animation | GIF, animated PNG (APNG), animated WebP (with transparency), animated AVIF |
 | Image sequence | PNG (8 or 16-bit), JPEG, TIFF (8 or 16-bit), OpenEXR, DPX, TGA, BMP, WebP, QOI, JPEG 2000 |
+| Sound only | WAV (16, 24 or 32-bit float), AIFF, FLAC, Apple Lossless, MP3, AAC (M4A), Opus, AC-3, WMA |
+
+Videos carry the composition's sound (AAC for MP4, Opus for WebM, lossless sound for ProRes, DNxHR and lossless formats…). Web animations and image sequences have no sound.
 
 To place an animation over a video in Pixane Video or another editing program, choose a format **with transparency**:
 ProRes 4444 (the most common), QuickTime Animation, WebM VP9 or a PNG sequence. Without transparency, the empty

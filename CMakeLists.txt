@@ -14,13 +14,14 @@ set(PIXANE_QT "${PIXANE_DEV}/Qt/6.10.3/msvc2022_64")
 set(PIXANE_VCPKG "${PIXANE_DEV}/deps/vcpkg_installed/x64-windows")
 list(APPEND CMAKE_PREFIX_PATH "${PIXANE_QT}")
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets Svg Network)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Svg Network Multimedia)
 
 set(PIXANE_COEUR
     src/projet.cpp src/projet.h
     src/effets.cpp src/effets.h
     src/rendu.cpp src/rendu.h
     src/exportation.cpp src/exportation.h
+    src/media.cpp src/media.h
 )
 add_library(pixane_motion_coeur STATIC ${PIXANE_COEUR})
 target_include_directories(pixane_motion_coeur PUBLIC src "${PIXANE_VCPKG}/include")
@@ -46,12 +47,13 @@ add_executable(PixaneMotion WIN32
     src/instance_unique.cpp src/instance_unique.h
     src/dialogue_export.cpp src/dialogue_export.h
     src/file_export.cpp src/file_export.h
+    src/lecture_son.cpp src/lecture_son.h
     ressources/ressources.qrc
     ressources/pixane-motion.rc
 )
 set_target_properties(PixaneMotion PROPERTIES OUTPUT_NAME "Pixane Motion")
 target_compile_definitions(PixaneMotion PRIVATE PIXANE_VERSION="${PROJECT_VERSION}")
-target_link_libraries(PixaneMotion PRIVATE pixane_motion_coeur Qt6::Widgets Qt6::Svg Qt6::Network dwmapi advapi32)
+target_link_libraries(PixaneMotion PRIVATE pixane_motion_coeur Qt6::Widgets Qt6::Svg Qt6::Network Qt6::Multimedia dwmapi advapi32)
 if(MSVC)
     add_compile_options(/utf-8)
     target_compile_options(PixaneMotion PRIVATE /utf-8 /W3)
