@@ -94,6 +94,7 @@ def main():
     copier(RACINE / "ressources" / "pixane-motion.ico", SORTIE / "pixane-motion.ico")
     lic = SORTIE / "licences"
     copier(RACINE / "installateur" / "licences-tierces.txt", lic / "LISEZMOI - READ ME.txt")
+    copier(RACINE / "tiers" / "openfx" / "LICENSE.txt", lic / "openfx-LICENSE.txt")   # en-têtes OpenFX (BSD-3)
     ff = sorted(FFMPEG_SRC.glob("*.clean"))
     for nom in ("COPYING.LGPLv2.1", "COPYING.LGPLv3", "COPYING.GPLv3"):
         copier(ff[-1] / nom, lic / (nom + ".txt"))

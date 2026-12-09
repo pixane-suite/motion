@@ -1,4 +1,5 @@
 #include "fenetre.h"
+#include "ofx_hote.h"
 #include "aide.h"
 #include "dossiers.h"
 #include "editeur_courbes.h"
@@ -899,6 +900,19 @@ void Fenetre::creerMenus()
     QMenu *aide = menuBar()->addMenu(tr("A&ide"));
     action(aide, tr("Guide de Pixane Motion"), {}, [this] { guide(); });
     action(aide, tr("Raccourcis"), QKeySequence(Qt::Key_F1), [this] { guide(tr("Raccourcis")); });
+    action(aide, tr("Modules OpenFX…"), {}, [this] {
+        // effets d'autres éditeurs (norme OpenFX) : où ils sont cherchés, ceux qui ont été pris
+        QStringList d = ofx::dossiers();
+        for (QString &x : d)
+            x = QDir::toNativeSeparators(x);
+        QStringList r = ofx::rapport();
+        QString texte = tr("Les modules OpenFX (fichiers *.ofx.bundle) sont cherchés dans : %1. Ajoutez d'autres dossiers "
+                           "dans la variable d'environnement OFX_PLUGIN_PATH. Leurs effets sont dans « Ajouter un effet », "
+                           "familles « OpenFX ».")
+                            .arg(d.isEmpty() ? tr("(aucun dossier)") : d.join(QStringLiteral(" ; ")));
+        texte += QStringLiteral("\n\n") + (r.isEmpty() ? tr("Aucun module trouvé.") : r.join(QLatin1Char('\n')));
+        QMessageBox::information(this, tr("Modules OpenFX"), texte);
+    });
     aide->addSeparator();
     m_misesAJour = new aide::MisesAJour(this);
     action(aide, tr("Rechercher une mise à jour…"), {}, [this] { m_misesAJour->chercher(false); });

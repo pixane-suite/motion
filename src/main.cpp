@@ -7,6 +7,7 @@
 #include "dialogue_export.h"
 #include "fenetre.h"
 #include "ligne_temps.h"
+#include "effets.h"
 #include "dialogue_detourage.h"
 #include "visionneuse.h"
 #include "dialogue_suivi.h"
@@ -134,6 +135,12 @@ int main(int argc, char *argv[])
                     lt->setSeulementAnimees(true);
             if (const QString imp = qEnvironmentVariable("PIXANE_IMPORTER"); !imp.isEmpty())
                 f->importerFichiers({imp});
+            if (const QString ef = qEnvironmentVariable("PIXANE_EFFET"); !ef.isEmpty())   // effet ajouté au calque choisi (images)
+                f->document()->modifier(QStringLiteral("essai"), [d = f->document(), ef](motion::Projet &pj) {
+                    motion::Composition *cc = pj.composition(pj.active);
+                    if (const int i = cc ? cc->indice(d->choisi()) : -1; i >= 0)
+                        cc->calques[i].effets << motion::nouvelEffet(ef);
+                });
             if (qEnvironmentVariableIsSet("PIXANE_PEINDRE"))   // peinture au tampon sur le calque choisi (images)
                 f->document()->modifier(QStringLiteral("essai"), [d = f->document()](motion::Projet &pj) {
                     motion::Composition *cc = pj.composition(pj.active);

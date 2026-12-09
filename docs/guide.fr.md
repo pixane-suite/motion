@@ -462,6 +462,19 @@ image (Ctrl + clic : choisir ou déplacer le calque).
   ici** pour repartir de l'image d'origine, ou **Copier le dessin ici** pour garder les traits et les ajuster.
 - Le tampon recopie toujours l'image d'origine (pas ce qui est déjà peint).
 
+## Modules d'effets OpenFX
+
+Pixane Motion charge les **modules OpenFX** (norme ouverte d'effets d'image, fichiers `*.ofx.bundle`) installés sur
+l'ordinateur, dans `C:\Program Files\Common Files\OFX\Plugins` et dans les dossiers de la variable d'environnement
+`OFX_PLUGIN_PATH`. Chaque effet trouvé apparaît dans **Ajouter un effet**, famille **OpenFX** ; ses réglages
+(nombres, cases, listes, couleurs) s'animent comme les autres.
+
+- **Aide > Modules OpenFX…** montre les dossiers lus et les modules pris (ou la raison s'ils ne le sont pas).
+- Sont pris les effets qui transforment une image (« filtres »), en 8 bits ou en couleurs flottantes. Les
+  générateurs, transitions, effets à plusieurs entrées ou à dessin dans l'aperçu ne le sont pas encore.
+- Un module qui plante est mis de côté : l'image reste telle quelle. Vérifiez la licence de chaque module :
+  certains sont payants ou réservés à un logiciel.
+
 ## Données : textes et graphiques depuis un tableau
 
 Enregistrez un tableau en **CSV** (Excel ou LibreOffice : Enregistrer sous > CSV ; point-virgule, virgule ou

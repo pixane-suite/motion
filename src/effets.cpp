@@ -1,4 +1,5 @@
 #include "effets.h"
+#include "ofx_hote.h"
 #include "particules.h"
 #include "incrustation.h"
 #include "etalonnage.h"
@@ -140,6 +141,7 @@ const QVector<DescriptionEffet> &catalogueEffets()
     v += effetsParticules();
     v += effetsIncrustation();
     v += effetsEtalonnage();
+    v += ofx::descriptions();   // modules OpenFX trouvés sur l'ordinateur
     return v;
     }();
     return c;
@@ -622,6 +624,10 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
         img = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     (void)img.bits();
     const QString &ty = e.type;
+    if (ty.startsWith(QLatin1String("ofx:"))) {   // module OpenFX (absent ou en panne : image inchangée)
+        ofx::appliquer(img, e, t, echelle);
+        return;
+    }
     if (ty == "flou") {
         const double r = val(e, "rayon", t) * echelle;
         flouter(img, r, r);

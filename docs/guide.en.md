@@ -443,6 +443,19 @@ click: choose or move the layer).
   start again from the original picture, or **Copy the drawing here** to keep the strokes and adjust them.
 - The clone stamp always copies the original picture (not what is already painted).
 
+## OpenFX effect plug-ins
+
+Pixane Motion loads the **OpenFX plug-ins** (open standard for image effects, `*.ofx.bundle` files) installed on the
+computer, in `C:\Program Files\Common Files\OFX\Plugins` and in the folders of the `OFX_PLUGIN_PATH` environment
+variable. Each effect found appears in **Add an effect**, **OpenFX** family; its settings (numbers, boxes, lists,
+colours) animate like the others.
+
+- **Help > OpenFX plug-ins…** shows the folders read and the plug-ins taken (or the reason when they are not).
+- Effects that change a picture ("filters") are taken, in 8 bits or floating-point colours. Generators, transitions,
+  effects with several inputs or drawing in the preview are not yet.
+- A plug-in that crashes is set aside: the picture stays as it is. Check the licence of each plug-in: some are paid
+  or tied to one program.
+
 ## Data: text and charts from a table
 
 Save a table as **CSV** (Excel or LibreOffice: Save as > CSV; semicolon, comma or tab, Excel accents included). The

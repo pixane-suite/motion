@@ -1268,5 +1268,10 @@
  "Source : décalage y": "Source: y offset",
  "Source : temps": "Source: time",
  "Tampon de clonage": "Clone stamp",
- "Tampon de clonage : non exporté": "Clone stamp: not exported"
+ "Tampon de clonage : non exporté": "Clone stamp: not exported",
+ "(aucun dossier)": "(no folder)",
+ "Aucun module trouvé.": "No plug-in found.",
+ "Les modules OpenFX (fichiers *.ofx.bundle) sont cherchés dans : %1. Ajoutez d'autres dossiers dans la variable d'environnement OFX_PLUGIN_PATH. Leurs effets sont dans « Ajouter un effet », familles « OpenFX ».": "OpenFX plug-ins (*.ofx.bundle files) are searched for in: %1. Add other folders in the OFX_PLUGIN_PATH environment variable. Their effects are in “Add an effect”, “OpenFX” families.",
+ "Modules OpenFX": "OpenFX plug-ins",
+ "Modules OpenFX…": "OpenFX plug-ins…"
 }

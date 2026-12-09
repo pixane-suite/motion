@@ -22,6 +22,10 @@ replaced by another compatible version.
 - lottie-web 5.12.2 (Airbnb, Bodymovin) — MIT — https://github.com/airbnb/lottie-web — lecteur recopié dans les
   pages web interactives exportées, avec son avis de licence / player copied into the exported interactive web pages,
   with its licence notice. « Copyright (c) 2015 Bodymovin » ; texte complet / full text : MIT License.
+- En-têtes OpenFX (OpenFX and contributors to the OpenFX project) — BSD-3-Clause —
+  https://github.com/AcademySoftwareFoundation/openfx — pour charger les modules d'effets OpenFX / to load OpenFX
+  effect plug-ins. « Copyright (c) 2025, OpenFX and contributors to the OpenFX project » ; texte complet de la
+  licence BSD-3 / full BSD-3 licence text: openfx-LICENSE.txt.
 - Bibliothèque d'exécution C++ de Microsoft (msvcp140.dll, vcruntime140*.dll…) : redistribuée comme le permet la
   licence de Visual Studio / redistributed as allowed by the Visual Studio licence.
 

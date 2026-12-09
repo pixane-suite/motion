@@ -180,6 +180,7 @@ Ce qui manquait encore (le reste est déjà dans les étapes 3 à 5) :
 - [x] **Rotoscopie / détourage par l'IA** (SAM 2.1 par le moteur IA de la Suite, installé avec Pixane Video) (10/12/2026)
 - [x] **Enlever un objet (remplissage par l'IA)** : décor des autres images, sinon LaMa (moteur IA de la Suite) (10/12/2026)
 - [x] **Pinceau / tampon de clonage / gomme image par image** sur les calques vidéo et image (bord doux, source dans une autre image) (10/12/2026)
+- [x] **Modules OpenFX** (hôte OFX : filtres 8 bits / flottants, réglages animables, module d'essai) (10/12/2026)
 - [ ] Couleurs en **32 bits flottant** (dégradés sans marches, lueurs fortes, EXR)
 
 ## Idées notées en passant

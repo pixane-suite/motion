@@ -38,10 +38,11 @@ set(PIXANE_COEUR
     src/ligne_commande.cpp src/ligne_commande.h
     src/lumieres.cpp src/lumieres.h
     src/detourage_ia.cpp src/detourage_ia.h
+    src/ofx_hote.cpp src/ofx_hote.h
     src/journal_bord.cpp src/journal_bord.h
 )
 add_library(pixane_motion_coeur STATIC ${PIXANE_COEUR})
-target_include_directories(pixane_motion_coeur PUBLIC src "${PIXANE_VCPKG}/include")
+target_include_directories(pixane_motion_coeur PUBLIC src "${PIXANE_VCPKG}/include" tiers/openfx)
 target_link_libraries(pixane_motion_coeur PUBLIC Qt6::Widgets Qt6::Qml
     "${PIXANE_VCPKG}/lib/avformat.lib" "${PIXANE_VCPKG}/lib/avcodec.lib" "${PIXANE_VCPKG}/lib/avfilter.lib"
     "${PIXANE_VCPKG}/lib/avutil.lib" "${PIXANE_VCPKG}/lib/swscale.lib" "${PIXANE_VCPKG}/lib/swresample.lib")
@@ -123,6 +124,17 @@ if(MSVC)
     target_compile_options(essai_coeur PRIVATE /utf-8)
     target_link_options(essai_coeur PRIVATE /STACK:16777216)   # main() très long : beaucoup de calques en même temps
 endif()
+
+# module OpenFX d'essai (pas livré) : build/ofx-essai/PixaneEssai.ofx.bundle/Contents/Win64/PixaneEssai.ofx
+add_library(ofx_essai MODULE tests/ofx_essai.cpp)
+target_include_directories(ofx_essai PRIVATE tiers/openfx)
+set_target_properties(ofx_essai PROPERTIES OUTPUT_NAME PixaneEssai PREFIX "" SUFFIX ".ofx"
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/ofx-essai/PixaneEssai.ofx.bundle/Contents/Win64"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/ofx-essai/PixaneEssai.ofx.bundle/Contents/Win64")
+if(MSVC)
+    target_compile_options(ofx_essai PRIVATE /utf-8)
+endif()
+add_dependencies(essai_coeur ofx_essai)
 
 add_executable(essai_export tests/essai_export.cpp)
 target_link_libraries(essai_export PRIVATE pixane_motion_coeur Qt6::Gui)

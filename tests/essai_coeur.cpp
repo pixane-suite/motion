@@ -2,6 +2,7 @@
 // tracé qui se dessine), masques, effets, cache, modes de fusion, compositions imbriquées, .pixmot relu à l'identique.
 // Usage : essai_coeur.exe <dossier de sortie>  (images d'essai écrites dedans)
 #include "effets.h"
+#include "ofx_hote.h"
 #include "projet.h"
 #include "lottie.h"
 #include "marionnette.h"
@@ -57,6 +58,9 @@ int main(int argc, char **argv)
     std::setvbuf(stdout, nullptr, _IONBF, 0);     // sortie immédiate (un plantage ne la coupe pas)
     QGuiApplication app(argc, argv);
     const QString sortie = argc > 1 ? QString::fromLocal8Bit(argv[1]) : QStringLiteral(".");
+    // modules OpenFX : celui d'essai seulement (construit à côté), pas ceux installés sur l'ordinateur
+    qputenv("OFX_PLUGIN_PATH", QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("ofx-essai")).toLocal8Bit());
+    qputenv("PIXANE_OFX_COMMUNS", "0");
     QDir().mkpath(sortie);
 
     // ---- images clés
@@ -2053,6 +2057,64 @@ int main(int argc, char **argv)
                  "peinture : enregistrée et relue (même image)");
         if (const QString dos = qEnvironmentVariable("PIXANE_ESSAI_PEINTURE"); !dos.isEmpty())
             ip.scaled(800, 400).save(QDir(dos).filePath(QStringLiteral("peinture.png")));
+    }
+
+    // ---- modules OpenFX (module d'essai construit à côté : flottant et 8 bits)
+    {
+        const DescriptionEffet *dg = descriptionEffet(QStringLiteral("ofx:fr.pixane.essai.Gain"));
+        const DescriptionEffet *dc = descriptionEffet(QStringLiteral("ofx:fr.pixane.essai.Canaux"));
+        for (const QString &l : ofx::rapport())
+            std::printf("      (OFX : %s)\n", l.toUtf8().constData());
+        verifier(dg && dc && dg->params.size() == 3 && dg->params[0].id == QLatin1String("gain") && dg->params[0].max == 4 &&
+                     dg->params[1].choix.size() == 2 && dg->params[2].couleur && dg->params[2].defaut == QVector<double>({255, 255, 255}) &&
+                     QString::fromUtf8(dg->famille) == QStringLiteral("OpenFX : Pixane essais") &&
+                     QString::fromUtf8(dc->nom) == QStringLiteral("Rouge et bleu échangés (essai)"),
+                 "OpenFX : modules trouvés, réglages lus (nombre, case, couleur)");
+        QImage im(64, 32, QImage::Format_ARGB32_Premultiplied);
+        im.fill(QColor(200, 100, 50));
+        for (int y = 0; y < 32; ++y)
+            for (int x = 32; x < 64; ++x)
+                im.setPixel(x, y, qRgba(50, 25, 12, 128));   // demi-transparent (prémultiplié)
+        auto essai = [&](const Effet &e, double t) {
+            QImage x = im;
+            appliquerEffet(x, e, t, 1);
+            return x;
+        };
+        if (dg && dc) {
+            Effet g = nouvelEffet(QStringLiteral("ofx:fr.pixane.essai.Gain"));
+            g.param(QStringLiteral("gain"))->valeur = {0.5};
+            const QImage a = essai(g, 0);
+            const QRgb a0 = a.pixel(5, 5), a1 = a.pixel(40, 5);
+            std::printf("      (gain 0,5 : %d,%d,%d ; demi-transparent %d,%d,%d,%d)\n", qRed(a0), qGreen(a0), qBlue(a0), qRed(a1), qGreen(a1),
+                        qBlue(a1), qAlpha(a1));
+            verifier(std::abs(qRed(a0) - 100) <= 1 && std::abs(qGreen(a0) - 50) <= 1 && std::abs(qBlue(a0) - 25) <= 1 &&
+                         std::abs(qRed(a1) - 25) <= 1 && qAlpha(a1) == 128 && a.pixel(5, 30) == a0,
+                     "OpenFX : rendu en flottant (gain), alpha et sens des lignes gardés");
+            g.param(QStringLiteral("gain"))->valeur = {1};
+            g.param(QStringLiteral("inverser"))->valeur = {1};
+            const QRgb b0 = essai(g, 0).pixel(5, 5);
+            g.param(QStringLiteral("inverser"))->valeur = {0};
+            g.param(QStringLiteral("teinte"))->valeur = {255, 0, 255};
+            const QRgb c0 = essai(g, 0).pixel(5, 5);
+            verifier(std::abs(qRed(b0) - 55) <= 1 && std::abs(qBlue(b0) - 205) <= 1 && std::abs(qRed(c0) - 200) <= 1 && qGreen(c0) == 0,
+                     "OpenFX : case (inverser) et couleur (teinte) passées au module");
+            g.param(QStringLiteral("teinte"))->valeur = {255, 255, 255};
+            g.param(QStringLiteral("gain"))->ajouterCle(0, {0});
+            g.param(QStringLiteral("gain"))->ajouterCle(1, {2});
+            const QRgb d0 = essai(g, 0.5).pixel(5, 5), d1 = essai(g, 0).pixel(5, 5);
+            verifier(std::abs(qRed(d0) - 200) <= 2 && qRed(d1) == 0, "OpenFX : réglage animé (images clés)");
+            const QRgb e0 = essai(nouvelEffet(QStringLiteral("ofx:fr.pixane.essai.Canaux")), 0).pixel(5, 5);
+            verifier(qRed(e0) == 50 && qGreen(e0) == 100 && qBlue(e0) == 200, "OpenFX : rendu en 8 bits (rouge et bleu échangés)");
+            // aperçu réduit : même calcul, à l'échelle
+            QImage petit = im.scaled(32, 16);
+            Effet g2 = nouvelEffet(QStringLiteral("ofx:fr.pixane.essai.Gain"));
+            g2.param(QStringLiteral("gain"))->valeur = {0.5};
+            appliquerEffet(petit, g2, 0, 0.5);
+            verifier(std::abs(qRed(petit.pixel(2, 2)) - 100) <= 1, "OpenFX : aperçu à demi-taille");
+        }
+        Effet inconnu;
+        inconnu.type = QStringLiteral("ofx:fr.pixane.absent");
+        verifier(essai(inconnu, 0) == im, "OpenFX : module absent, image inchangée");
     }
 
     // ---- lumières 3D et ombres
