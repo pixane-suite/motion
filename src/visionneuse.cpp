@@ -1,0 +1,329 @@
+#include "visionneuse.h"
+
+#include "document.h"
+#include "theme.h"
+
+#include <QMouseEvent>
+#include <QPainter>
+#include <QWheelEvent>
+
+#include <algorithm>
+#include <cmath>
+
+using namespace motion;
+
+Visionneuse::Visionneuse(Document *doc, QWidget *parent) : QWidget(parent), m_doc(doc)
+{
+    setMouseTracking(true);
+    setMinimumSize(200, 120);
+    setFocusPolicy(Qt::ClickFocus);
+    connect(doc, &Document::change, this, [this] { oublier(); update(); });
+    connect(doc, &Document::tempsChange, this, qOverload<>(&QWidget::update));
+    connect(doc, &Document::selectionChange, this, qOverload<>(&QWidget::update));
+    connect(doc, &Document::compositionChange, this, [this] { m_zoom = 0; m_decalage = {}; oublier(); update(); });
+}
+
+void Visionneuse::setQualite(double q)
+{
+    m_qualite = q;
+    oublier();
+    update();
+}
+
+void Visionneuse::ajuster()
+{
+    m_zoom = 0;
+    m_decalage = {};
+    emit zoomChange(0);
+    update();
+}
+
+void Visionneuse::setZoom(double z)
+{
+    m_zoom = z;
+    emit zoomChange(z);
+    update();
+}
+
+void Visionneuse::oublier()
+{
+    m_cache.clear();
+}
+
+QTransform Visionneuse::vue() const
+{
+    const Composition *c = m_doc->comp();
+    if (!c)
+        return {};
+    double z = m_zoom;
+    if (z <= 0)
+        z = std::min((width() - 24.0) / c->largeur, (height() - 24.0) / c->hauteur);
+    z = std::max(z, 0.01);
+    QTransform t;
+    t.translate(width() / 2.0 + m_decalage.x(), height() / 2.0 + m_decalage.y());
+    t.scale(z, z);
+    t.translate(-c->largeur / 2.0, -c->hauteur / 2.0);
+    return t;
+}
+
+QImage Visionneuse::imageCourante()
+{
+    const Composition *c = m_doc->comp();
+    if (!c)
+        return {};
+    const qint64 n = qint64(c->image(m_doc->temps()));
+    auto i = m_cache.constFind(n);
+    if (i != m_cache.constEnd())
+        return i.value();
+    if (m_cache.size() > 400)          // environ 400 images d'aperçu gardées
+        m_cache.clear();
+    const QImage img = m_doc->rendu.image(m_doc->projet, *c, m_doc->temps(), m_qualite);
+    m_cache.insert(n, img);
+    return img;
+}
+
+void Visionneuse::paintEvent(QPaintEvent *)
+{
+    const auto &coul = theme::courantes();
+    QPainter p(this);
+    p.fillRect(rect(), QColor(coul.canevas));
+    const Composition *c = m_doc->comp();
+    if (!c)
+        return;
+    const QTransform v = vue();
+    const QRectF cadre = v.mapRect(QRectF(0, 0, c->largeur, c->hauteur));
+    // damier sous la composition (transparence visible si le fond l'est)
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
+    p.drawImage(cadre, imageCourante());
+    p.setPen(QPen(QColor(coul.bordure), 1));
+    p.setBrush(Qt::NoBrush);
+    p.drawRect(cadre.adjusted(-0.5, -0.5, 0.5, 0.5));
+
+    // calques choisis : cadre, point d'ancrage, poignées ; trajectoire de la position
+    p.setRenderHint(QPainter::Antialiasing);
+    const QColor accent(coul.accent);
+    const double t = m_doc->temps();
+    for (const QString &id : m_doc->choisis()) {
+        const Calque *k = c->calque(id);
+        if (!k)
+            continue;
+        const QTransform m = Rendu::matrice(*c, *k, t) * v;
+        const QRectF r = m_doc->rendu.contenu(m_doc->projet, *k, t);
+        if (!r.isEmpty()) {
+            p.setPen(QPen(accent, 1.5));
+            p.drawPolygon(m.map(QPolygonF(r)));
+            if (id == m_doc->choisi()) {
+                p.setBrush(QColor(coul.panneau));
+                const QPolygonF coins = m.map(QPolygonF(r));
+                for (int i = 0; i < 4; ++i)
+                    p.drawRect(QRectF(coins[i] - QPointF(4, 4), QSizeF(8, 8)));
+                // poignée de rotation au-dessus du milieu du bord haut
+                const QPointF haut = (coins[0] + coins[1]) / 2;
+                const QPointF centre = m.map(r.center());
+                QPointF dir = haut - centre;
+                const double l = std::hypot(dir.x(), dir.y());
+                if (l > 1) {
+                    const QPointF rot = haut + dir / l * 24;
+                    p.drawLine(haut, rot);
+                    p.drawEllipse(rot, 5, 5);
+                }
+                p.setBrush(Qt::NoBrush);
+            }
+        }
+        // point d'ancrage
+        const QPointF a = m.map(QPointF(k->ancrage.a(t).value(0), k->ancrage.a(t).value(1)));
+        p.setPen(QPen(accent, 1.5));
+        p.drawEllipse(a, 5, 5);
+        p.drawLine(a - QPointF(9, 0), a + QPointF(9, 0));
+        p.drawLine(a - QPointF(0, 9), a + QPointF(0, 9));
+        // trajectoire
+        if (k->position.animee()) {
+            const double t0 = k->position.cles.first().temps, t1 = k->position.cles.last().temps;
+            QTransform parent;
+            if (const Calque *pa = c->calque(k->parent))
+                parent = Rendu::matrice(*c, *pa, t);
+            QPainterPath chemin;
+            const int n = std::max(2, int((t1 - t0) * c->ips));
+            for (int i = 0; i <= n; ++i) {
+                const auto pos = k->position.a(t0 + (t1 - t0) * i / n);
+                const QPointF e = (parent * v).map(QPointF(pos.value(0), pos.value(1)));
+                i ? chemin.lineTo(e) : chemin.moveTo(e);
+                if (n < 400)
+                    p.fillRect(QRectF(e - QPointF(1, 1), QSizeF(2, 2)), accent);
+            }
+            QColor trait = accent;
+            trait.setAlpha(140);
+            p.setPen(QPen(trait, 1, Qt::DashLine));
+            p.drawPath(chemin);
+            p.setPen(QPen(accent, 1.5));
+            p.setBrush(QColor(coul.panneau));
+            for (const ImageCle &cle : k->position.cles) {
+                const QPointF e = (parent * v).map(QPointF(cle.valeur.value(0), cle.valeur.value(1)));
+                p.drawRect(QRectF(e - QPointF(3.5, 3.5), QSizeF(7, 7)));
+            }
+            p.setBrush(Qt::NoBrush);
+        }
+    }
+}
+
+QString Visionneuse::calqueSous(QPointF ecran)
+{
+    const Composition *c = m_doc->comp();
+    if (!c)
+        return {};
+    const double t = m_doc->temps();
+    const QPointF pc = vue().inverted().map(ecran);
+    for (const Calque &k : c->calques) {         // du haut vers le bas
+        if (!k.visible || k.verrou || !k.actifA(t) || k.genre == Genre::Son)
+            continue;
+        const QRectF r = m_doc->rendu.contenu(m_doc->projet, k, t);
+        if (r.isEmpty())
+            continue;
+        bool ok = false;
+        const QPointF local = Rendu::matrice(*c, k, t).inverted(&ok).map(pc);
+        if (ok && r.contains(local))
+            return k.id;
+    }
+    return {};
+}
+
+Visionneuse::Prise Visionneuse::priseSous(QPointF ecran, int *coin)
+{
+    const Composition *c = m_doc->comp();
+    const Calque *k = c ? c->calque(m_doc->choisi()) : nullptr;
+    if (!k || k->verrou)
+        return Prise::Aucune;
+    const double t = m_doc->temps();
+    const QTransform m = Rendu::matrice(*c, *k, t) * vue();
+    const QRectF r = m_doc->rendu.contenu(m_doc->projet, *k, t);
+    if (r.isEmpty())
+        return Prise::Aucune;
+    const QPolygonF coins = m.map(QPolygonF(r));
+    const QPointF haut = (coins[0] + coins[1]) / 2, centre = m.map(r.center());
+    const QPointF dir = haut - centre;
+    const double l = std::hypot(dir.x(), dir.y());
+    if (l > 1 && QLineF(haut + dir / l * 24, ecran).length() < 9)
+        return Prise::Rotation;
+    for (int i = 0; i < 4; ++i)
+        if (QLineF(coins[i], ecran).length() < 8) {
+            *coin = i;
+            return Prise::Coin;
+        }
+    if (coins.containsPoint(ecran, Qt::OddEvenFill))
+        return Prise::Deplacer;
+    return Prise::Aucune;
+}
+
+void Visionneuse::mousePressEvent(QMouseEvent *e)
+{
+    m_depart = e->position();
+    if (e->button() == Qt::MiddleButton || (e->button() == Qt::LeftButton && e->modifiers() & Qt::AltModifier)) {
+        m_prise = Prise::Vue;
+        m_decalageDepart = m_decalage;
+        setCursor(Qt::ClosedHandCursor);
+        return;
+    }
+    if (e->button() != Qt::LeftButton)
+        return;
+    m_prise = priseSous(e->position(), &m_coin);
+    if (m_prise == Prise::Aucune) {
+        const QString id = calqueSous(e->position());
+        m_doc->choisir(id, e->modifiers() & Qt::ControlModifier);
+        m_prise = id.isEmpty() ? Prise::Aucune : Prise::Deplacer;
+    }
+    Calque *k = m_doc->calqueChoisi();
+    if (!k) {
+        m_prise = Prise::Aucune;
+        return;
+    }
+    const double t = m_doc->temps();
+    if (m_prise == Prise::Deplacer)
+        m_valeurDepart = k->position.a(t);
+    else if (m_prise == Prise::Coin)
+        m_valeurDepart = k->echelle.a(t);
+    else if (m_prise == Prise::Rotation) {
+        m_valeurDepart = k->rotation.a(t);
+        const QTransform m = Rendu::matrice(*m_doc->comp(), *k, t) * vue();
+        const QPointF a = m.map(QPointF(k->ancrage.a(t).value(0), k->ancrage.a(t).value(1)));
+        m_angleDepart = std::atan2(e->position().y() - a.y(), e->position().x() - a.x());
+    }
+}
+
+void Visionneuse::mouseMoveEvent(QMouseEvent *e)
+{
+    if (m_prise == Prise::Aucune) {
+        int coin = 0;
+        const Prise p = priseSous(e->position(), &coin);
+        setCursor(p == Prise::Coin ? (coin % 2 ? Qt::SizeBDiagCursor : Qt::SizeFDiagCursor)
+                  : p == Prise::Rotation ? Qt::CrossCursor
+                  : p == Prise::Deplacer ? Qt::SizeAllCursor : Qt::ArrowCursor);
+        return;
+    }
+    if (m_prise == Prise::Vue) {
+        m_decalage = m_decalageDepart + (e->position() - m_depart);
+        update();
+        return;
+    }
+    Calque *k = m_doc->calqueChoisi();
+    const Composition *c = m_doc->comp();
+    if (!k || !c)
+        return;
+    const double t = m_doc->temps();
+    const QString id = k->id;
+    if (m_prise == Prise::Deplacer) {
+        // déplacement de la souris, ramené dans le repère du parent
+        QTransform parent;
+        if (const Calque *pa = c->calque(k->parent))
+            parent = Rendu::matrice(*c, *pa, t);
+        const QTransform inv = (parent * vue()).inverted();
+        QPointF d = inv.map(e->position()) - inv.map(m_depart);
+        if (e->modifiers() & Qt::ShiftModifier)          // Maj : seulement horizontal ou vertical
+            (std::abs(d.x()) > std::abs(d.y())) ? d.setY(0) : d.setX(0);
+        m_doc->poserPropriete(id, "position", {m_valeurDepart.value(0) + d.x(), m_valeurDepart.value(1) + d.y()},
+                              "glisser-position");
+    } else if (m_prise == Prise::Coin) {
+        const QTransform m = Rendu::matrice(*c, *k, t) * vue();
+        const QPointF a = m.map(QPointF(k->ancrage.a(t).value(0), k->ancrage.a(t).value(1)));
+        const double d0 = std::max(1.0, QLineF(a, m_depart).length());
+        const double f = QLineF(a, e->position()).length() / d0;
+        m_doc->poserPropriete(id, "echelle", {m_valeurDepart.value(0) * f, m_valeurDepart.value(1) * f},
+                              "glisser-echelle");
+    } else if (m_prise == Prise::Rotation) {
+        const QTransform m = Rendu::matrice(*c, *k, t) * vue();
+        const QPointF a = m.map(QPointF(k->ancrage.a(t).value(0), k->ancrage.a(t).value(1)));
+        double angle = (std::atan2(e->position().y() - a.y(), e->position().x() - a.x()) - m_angleDepart) * 180 / M_PI;
+        double r = m_valeurDepart.value(0) + angle;
+        if (e->modifiers() & Qt::ShiftModifier)          // Maj : par pas de 15°
+            r = std::round(r / 15) * 15;
+        m_doc->poserPropriete(id, "rotation", {r}, "glisser-rotation");
+    }
+}
+
+void Visionneuse::mouseReleaseEvent(QMouseEvent *)
+{
+    if (m_prise == Prise::Vue)
+        unsetCursor();
+    m_prise = Prise::Aucune;
+    m_doc->finGeste();
+}
+
+void Visionneuse::wheelEvent(QWheelEvent *e)
+{
+    const Composition *c = m_doc->comp();
+    if (!c)
+        return;
+    double z = m_zoom > 0 ? m_zoom : vue().m11();
+    const double f = e->angleDelta().y() > 0 ? 1.15 : 1 / 1.15;
+    // garder sous la souris le même point de la composition
+    const QPointF avant = vue().inverted().map(e->position());
+    m_zoom = std::clamp(z * f, 0.02, 32.0);
+    const QPointF apres = vue().map(avant);
+    m_decalage += e->position() - apres;
+    emit zoomChange(m_zoom);
+    update();
+}
+
+void Visionneuse::resizeEvent(QResizeEvent *)
+{
+    update();
+}

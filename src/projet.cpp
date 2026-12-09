@@ -1,0 +1,610 @@
+#include "projet.h"
+
+#include <QCoreApplication>
+#include <QJsonArray>
+#include <QUuid>
+
+#include <algorithm>
+#include <cmath>
+
+namespace motion {
+
+static QString tr(const char *s)
+{
+    return QCoreApplication::translate("motion", s);
+}
+
+// ================================================================== images clés
+double courbe(double x, QPointF p1, QPointF p2)
+{
+    // Bézier cubique (0,0) p1 p2 (1,1) : on cherche u tel que X(u) = x (Newton puis dichotomie), puis Y(u).
+    if (x <= 0)
+        return 0;
+    if (x >= 1)
+        return 1;
+    auto X = [&](double u) {
+        const double v = 1 - u;
+        return 3 * v * v * u * p1.x() + 3 * v * u * u * p2.x() + u * u * u;
+    };
+    auto dX = [&](double u) {
+        const double v = 1 - u;
+        return 3 * v * v * p1.x() + 6 * v * u * (p2.x() - p1.x()) + 3 * u * u * (1 - p2.x());
+    };
+    double u = x;
+    for (int k = 0; k < 8; ++k) {
+        const double d = dX(u);
+        if (std::abs(d) < 1e-7)
+            break;
+        u -= (X(u) - x) / d;
+        u = std::clamp(u, 0.0, 1.0);
+    }
+    if (std::abs(X(u) - x) > 1e-5) {          // dichotomie si Newton n'a pas suffi
+        double a = 0, b = 1;
+        u = x;
+        for (int k = 0; k < 40; ++k) {
+            if (X(u) < x)
+                a = u;
+            else
+                b = u;
+            u = (a + b) / 2;
+        }
+    }
+    const double v = 1 - u;
+    return 3 * v * v * u * p1.y() + 3 * v * u * u * p2.y() + u * u * u;
+}
+
+QVector<double> Propriete::a(double t) const
+{
+    if (cles.isEmpty())
+        return valeur;
+    if (t <= cles.first().temps)
+        return cles.first().valeur;
+    if (t >= cles.last().temps)
+        return cles.last().valeur;
+    int i = 0;
+    while (i + 1 < cles.size() && cles[i + 1].temps <= t)
+        ++i;
+    const ImageCle &k0 = cles[i];
+    const ImageCle &k1 = cles[i + 1];
+    if (k0.interp == Interpolation::Maintien)
+        return k0.valeur;
+    const double x = (t - k0.temps) / std::max(1e-9, k1.temps - k0.temps);
+    const double y = k0.interp == Interpolation::Lineaire ? x : courbe(x, k0.sortie, k1.entree);
+    QVector<double> r(std::max(k0.valeur.size(), k1.valeur.size()));
+    for (int d = 0; d < r.size(); ++d) {
+        const double a = d < k0.valeur.size() ? k0.valeur[d] : 0;
+        const double b = d < k1.valeur.size() ? k1.valeur[d] : a;
+        r[d] = a + (b - a) * y;
+    }
+    return r;
+}
+
+int Propriete::cleA(double t, double tolerance) const
+{
+    for (int i = 0; i < cles.size(); ++i)
+        if (std::abs(cles[i].temps - t) <= tolerance)
+            return i;
+    return -1;
+}
+
+void Propriete::trier()
+{
+    std::stable_sort(cles.begin(), cles.end(), [](const ImageCle &a, const ImageCle &b) { return a.temps < b.temps; });
+}
+
+void Propriete::ajouterCle(double t, const QVector<double> &v)
+{
+    const int i = cleA(t);
+    if (i >= 0) {
+        cles[i].valeur = v;
+        return;
+    }
+    ImageCle k;
+    k.temps = t;
+    k.valeur = v;
+    // la nouvelle clé reprend la façon d'aller de sa voisine
+    for (const ImageCle &c : cles)
+        if (c.temps < t)
+            k.interp = c.interp;
+    cles.append(k);
+    trier();
+}
+
+void Propriete::poser(double t, const QVector<double> &v)
+{
+    if (animee())
+        ajouterCle(t, v);
+    else
+        valeur = v;
+}
+
+void appliquerVitesse(Propriete &p, int i, Vitesse v)
+{
+    if (i < 0 || i >= p.cles.size())
+        return;
+    ImageCle &a = p.cles[i];
+    ImageCle *b = i + 1 < p.cles.size() ? &p.cles[i + 1] : nullptr;
+    a.interp = Interpolation::Courbe;
+    QPointF s, e;
+    switch (v) {
+    case Vitesse::Lineaire: a.interp = Interpolation::Lineaire; s = {1.0 / 3, 1.0 / 3}; e = {2.0 / 3, 2.0 / 3}; break;
+    case Vitesse::Douce: s = {0.42, 0}; e = {0.58, 1}; break;
+    case Vitesse::Entree: s = {0.42, 0}; e = {1, 1}; break;       // part doucement
+    case Vitesse::Sortie: s = {0, 0}; e = {0.58, 1}; break;       // arrive doucement
+    case Vitesse::Rebond: s = {0.34, 1.56}; e = {0.64, 1}; break; // dépasse puis revient
+    case Vitesse::Elastique: s = {0.68, -0.6}; e = {0.32, 1.6}; break;
+    case Vitesse::Maintien: a.interp = Interpolation::Maintien; return;
+    }
+    a.sortie = s;
+    if (b)
+        b->entree = e;
+    else
+        a.entree = e;
+}
+
+// ================================================================== effets et calques
+Propriete *Effet::param(const QString &id)
+{
+    for (Propriete &p : params)
+        if (p.id == id)
+            return &p;
+    return nullptr;
+}
+
+const Propriete *Effet::param(const QString &id) const
+{
+    for (const Propriete &p : params)
+        if (p.id == id)
+            return &p;
+    return nullptr;
+}
+
+QVector<Propriete *> Calque::proprietes()
+{
+    QVector<Propriete *> l = {&ancrage, &position, &echelle, &rotation, &opacite};
+    if (genre == Genre::Texte)
+        l << &taille_texte << &interlettre;
+    if (genre == Genre::Forme) {
+        l << &taille_forme << &epaisseur;
+        if (forme == GenreForme::Rectangle)
+            l << &arrondi;
+        if (forme == GenreForme::Etoile)
+            l << &creux;
+        l << &debut_trace << &fin_trace;
+    }
+    return l;
+}
+
+QVector<const Propriete *> Calque::proprietes() const
+{
+    QVector<const Propriete *> r;
+    for (Propriete *p : const_cast<Calque *>(this)->proprietes())
+        r << p;
+    return r;
+}
+
+Propriete *Calque::propriete(const QString &id)
+{
+    for (Propriete *p : proprietes())
+        if (p->id == id)
+            return p;
+    return nullptr;
+}
+
+int Composition::indice(const QString &idCalque) const
+{
+    for (int i = 0; i < calques.size(); ++i)
+        if (calques[i].id == idCalque)
+            return i;
+    return -1;
+}
+
+const Calque *Composition::calque(const QString &idCalque) const
+{
+    const int i = indice(idCalque);
+    return i < 0 ? nullptr : &calques[i];
+}
+
+double Composition::image(double t) const
+{
+    return std::floor(t * ips + 0.5);
+}
+
+Composition *Projet::composition(const QString &id)
+{
+    for (Composition &c : compositions)
+        if (c.id == id)
+            return &c;
+    return nullptr;
+}
+
+const Composition *Projet::composition(const QString &id) const
+{
+    return const_cast<Projet *>(this)->composition(id);
+}
+
+const Media *Projet::media(const QString &fichier) const
+{
+    for (const Media &m : medias)
+        if (m.fichier == fichier)
+            return &m;
+    return nullptr;
+}
+
+QString nouvelId(const QString &prefixe)
+{
+    return prefixe + QUuid::createUuid().toString(QUuid::Id128).left(10);
+}
+
+QString nomGenre(Genre g)
+{
+    switch (g) {
+    case Genre::Couleur: return tr("Couleur unie");
+    case Genre::Image: return tr("Image");
+    case Genre::Video: return tr("Vidéo");
+    case Genre::Son: return tr("Son");
+    case Genre::Texte: return tr("Texte");
+    case Genre::Forme: return tr("Forme");
+    case Genre::Nul: return tr("Objet nul");
+    case Genre::Ajustement: return tr("Calque d'effets");
+    case Genre::Composition: return tr("Composition");
+    }
+    return {};
+}
+
+QString nomPropriete(const QString &id)
+{
+    static const QHash<QString, const char *> noms = {
+        {"ancrage", N_("Point d'ancrage")}, {"position", N_("Position")}, {"echelle", N_("Échelle")},
+        {"rotation", N_("Rotation")}, {"opacite", N_("Opacité")}, {"taille_texte", N_("Taille du texte")},
+        {"interlettre", N_("Espace entre les lettres")}, {"taille_forme", N_("Taille")}, {"arrondi", N_("Coins arrondis")},
+        {"creux", N_("Creux de l'étoile")}, {"epaisseur", N_("Épaisseur du contour")}, {"debut_trace", N_("Début du tracé")},
+        {"fin_trace", N_("Fin du tracé")},
+    };
+    const auto i = noms.constFind(id);
+    return i == noms.constEnd() ? id : tr(i.value());
+}
+
+int dimensions(const QString &id)
+{
+    static const QStringList deux = {"ancrage", "position", "echelle", "taille_forme"};
+    return deux.contains(id) ? 2 : 1;
+}
+
+Calque nouveauCalque(Genre g, const Composition &c)
+{
+    Calque k;
+    k.id = nouvelId(QStringLiteral("c"));
+    k.genre = g;
+    k.nom = nomGenre(g);
+    k.entree = 0;
+    k.sortie = c.duree;
+    k.position.valeur = {c.largeur / 2.0, c.hauteur / 2.0};
+    k.largeur = c.largeur;
+    k.hauteur = c.hauteur;
+    static const QColor etiquettes[] = {{240, 106, 42}, {79, 124, 255}, {167, 139, 250}, {31, 181, 122},
+                                        {255, 201, 74}, {232, 54, 111}, {62, 224, 232}};
+    static int n = 0;
+    k.etiquette = etiquettes[n++ % 7];
+    switch (g) {
+    case Genre::Couleur:
+        k.ancrage.valeur = {c.largeur / 2.0, c.hauteur / 2.0};
+        break;
+    case Genre::Texte:
+        k.texte = tr("Votre texte");
+        k.nom = k.texte;
+        k.couleur = Qt::white;
+        break;
+    case Genre::Forme:
+        k.couleur = QColor(255, 201, 74);
+        break;
+    default:
+        break;
+    }
+    return k;
+}
+
+// ================================================================== JSON
+namespace {
+
+QJsonArray nombres(const QVector<double> &v)
+{
+    QJsonArray a;
+    for (double x : v)
+        a.append(x);
+    return a;
+}
+
+QVector<double> nombres(const QJsonValue &j)
+{
+    QVector<double> v;
+    if (j.isArray())
+        for (const QJsonValue &x : j.toArray())
+            v.append(x.toDouble());
+    else if (j.isDouble())
+        v.append(j.toDouble());
+    return v;
+}
+
+QJsonArray points(const QVector<QPointF> &l)
+{
+    QJsonArray a;
+    for (const QPointF &p : l)
+        a.append(QJsonArray{p.x(), p.y()});
+    return a;
+}
+
+QVector<QPointF> points(const QJsonValue &j)
+{
+    QVector<QPointF> l;
+    for (const QJsonValue &p : j.toArray())
+        l.append({p.toArray().at(0).toDouble(), p.toArray().at(1).toDouble()});
+    return l;
+}
+
+QJsonValue prop(const Propriete &p)
+{
+    if (!p.animee() && p.expression.isEmpty())
+        return nombres(p.valeur);
+    QJsonObject o{{"valeur", nombres(p.valeur)}};
+    QJsonArray cles;
+    for (const ImageCle &k : p.cles) {
+        QJsonObject c{{"t", k.temps}, {"v", nombres(k.valeur)}};
+        if (k.interp != Interpolation::Lineaire)
+            c["interp"] = k.interp == Interpolation::Courbe ? "courbe" : "maintien";
+        if (k.interp == Interpolation::Courbe) {
+            c["sortie"] = QJsonArray{k.sortie.x(), k.sortie.y()};
+            c["entree"] = QJsonArray{k.entree.x(), k.entree.y()};
+        }
+        cles.append(c);
+    }
+    o["cles"] = cles;
+    if (!p.expression.isEmpty())
+        o["expression"] = p.expression;
+    return o;
+}
+
+void prop(Propriete &p, const QJsonValue &j)
+{
+    if (j.isUndefined() || j.isNull())
+        return;
+    if (!j.isObject()) {
+        const auto v = nombres(j);
+        if (!v.isEmpty())
+            p.valeur = v;
+        return;
+    }
+    const QJsonObject o = j.toObject();
+    if (o.contains("valeur"))
+        p.valeur = nombres(o["valeur"]);
+    p.expression = o["expression"].toString();
+    p.cles.clear();
+    for (const QJsonValue &cv : o["cles"].toArray()) {
+        const QJsonObject c = cv.toObject();
+        ImageCle k;
+        k.temps = c["t"].toDouble();
+        k.valeur = nombres(c["v"]);
+        const QString i = c["interp"].toString();
+        k.interp = i == "courbe" ? Interpolation::Courbe : i == "maintien" ? Interpolation::Maintien
+                                                                          : Interpolation::Lineaire;
+        if (c.contains("sortie"))
+            k.sortie = {c["sortie"].toArray().at(0).toDouble(), c["sortie"].toArray().at(1).toDouble()};
+        if (c.contains("entree"))
+            k.entree = {c["entree"].toArray().at(0).toDouble(), c["entree"].toArray().at(1).toDouble()};
+        p.cles.append(k);
+    }
+    p.trier();
+}
+
+const QStringList GENRES = {"couleur", "image", "video", "son", "texte", "forme", "nul", "ajustement", "composition"};
+const QStringList FUSIONS = {"normal", "produit", "ecran", "incrustation", "addition", "difference", "eclaircir",
+                             "assombrir", "lumiere"};
+const QStringList CACHES = {"aucun", "alpha", "alpha_inverse", "luminance", "luminance_inverse"};
+const QStringList FORMES = {"rectangle", "ellipse", "polygone", "etoile", "trace"};
+
+QString couleur(const QColor &c)
+{
+    return c.name(c.alpha() < 255 ? QColor::HexArgb : QColor::HexRgb);
+}
+
+QJsonObject calqueJson(const Calque &k)
+{
+    QJsonObject o{{"id", k.id}, {"nom", k.nom}, {"genre", GENRES[int(k.genre)]}, {"debut", k.debut},
+                  {"entree", k.entree}, {"sortie", k.sortie}, {"etiquette", couleur(k.etiquette)}};
+    if (!k.parent.isEmpty()) o["parent"] = k.parent;
+    if (!k.visible) o["visible"] = false;
+    if (!k.son) o["son"] = false;
+    if (k.solo) o["solo"] = true;
+    if (k.verrou) o["verrou"] = true;
+    if (k.flou_mouvement) o["flou_mouvement"] = true;
+    if (k.fusion != Fusion::Normal) o["fusion"] = FUSIONS[int(k.fusion)];
+    if (k.cache != Cache::Aucun) o["cache"] = CACHES[int(k.cache)];
+    QJsonObject t;
+    for (const Propriete *p : {&k.ancrage, &k.position, &k.echelle, &k.rotation, &k.opacite})
+        t[p->id] = prop(*p);
+    o["transformation"] = t;
+    if (!k.fichier.isEmpty()) o["fichier"] = k.fichier;
+    switch (k.genre) {
+    case Genre::Couleur:
+        o["couleur"] = couleur(k.couleur);
+        o["largeur"] = k.largeur;
+        o["hauteur"] = k.hauteur;
+        break;
+    case Genre::Texte:
+        o["texte"] = QJsonObject{{"texte", k.texte}, {"police", k.police}, {"taille", prop(k.taille_texte)},
+                                 {"gras", k.gras}, {"italique", k.italique}, {"alignement", k.alignement},
+                                 {"interlettre", prop(k.interlettre)}, {"couleur", couleur(k.couleur)},
+                                 {"contour", k.contourner}, {"couleur_contour", couleur(k.couleur_contour)},
+                                 {"epaisseur", prop(k.epaisseur)}};
+        break;
+    case Genre::Forme:
+        o["forme"] = QJsonObject{{"genre", FORMES[int(k.forme)]}, {"taille", prop(k.taille_forme)},
+                                 {"arrondi", prop(k.arrondi)}, {"cotes", k.cotes}, {"creux", prop(k.creux)},
+                                 {"trace", points(k.trace)}, {"remplir", k.remplir}, {"couleur", couleur(k.couleur)},
+                                 {"contour", k.contourner}, {"couleur_contour", couleur(k.couleur_contour)},
+                                 {"epaisseur", prop(k.epaisseur)}, {"debut_trace", prop(k.debut_trace)},
+                                 {"fin_trace", prop(k.fin_trace)}};
+        break;
+    default:
+        break;
+    }
+    if (!k.masques.isEmpty()) {
+        QJsonArray a;
+        for (const Masque &m : k.masques)
+            a.append(QJsonObject{{"nom", m.nom}, {"points", points(m.points)}, {"inverse", m.inverse},
+                                 {"mode", int(m.mode)}, {"contour", prop(m.contour)}, {"opacite", prop(m.opacite)},
+                                 {"expansion", prop(m.expansion)}});
+        o["masques"] = a;
+    }
+    if (!k.effets.isEmpty()) {
+        QJsonArray a;
+        for (const Effet &e : k.effets) {
+            QJsonObject p;
+            for (const Propriete &x : e.params)
+                p[x.id] = prop(x);
+            a.append(QJsonObject{{"type", e.type}, {"actif", e.actif}, {"params", p}});
+        }
+        o["effets"] = a;
+    }
+    return o;
+}
+
+Calque calqueDepuis(const QJsonObject &o)
+{
+    Calque k;
+    k.id = o["id"].toString();
+    k.nom = o["nom"].toString();
+    k.genre = Genre(std::max(0, int(GENRES.indexOf(o["genre"].toString()))));
+    k.parent = o["parent"].toString();
+    k.debut = o["debut"].toDouble();
+    k.entree = o["entree"].toDouble();
+    k.sortie = o["sortie"].toDouble(10);
+    k.visible = o["visible"].toBool(true);
+    k.son = o["son"].toBool(true);
+    k.solo = o["solo"].toBool();
+    k.verrou = o["verrou"].toBool();
+    k.flou_mouvement = o["flou_mouvement"].toBool();
+    k.fusion = Fusion(std::max(0, int(FUSIONS.indexOf(o["fusion"].toString("normal")))));
+    k.cache = Cache(std::max(0, int(CACHES.indexOf(o["cache"].toString("aucun")))));
+    k.etiquette = QColor(o["etiquette"].toString("#f06a2a"));
+    const QJsonObject t = o["transformation"].toObject();
+    for (Propriete *p : {&k.ancrage, &k.position, &k.echelle, &k.rotation, &k.opacite})
+        prop(*p, t[p->id]);
+    k.fichier = o["fichier"].toString();
+    if (o.contains("couleur")) k.couleur = QColor(o["couleur"].toString());
+    k.largeur = o["largeur"].toInt(k.largeur);
+    k.hauteur = o["hauteur"].toInt(k.hauteur);
+    if (o.contains("texte")) {
+        const QJsonObject x = o["texte"].toObject();
+        k.texte = x["texte"].toString();
+        k.police = x["police"].toString(k.police);
+        prop(k.taille_texte, x["taille"]);
+        k.gras = x["gras"].toBool(true);
+        k.italique = x["italique"].toBool();
+        k.alignement = x["alignement"].toInt(1);
+        prop(k.interlettre, x["interlettre"]);
+        k.couleur = QColor(x["couleur"].toString("#ffffff"));
+        k.contourner = x["contour"].toBool();
+        k.couleur_contour = QColor(x["couleur_contour"].toString("#ffffff"));
+        prop(k.epaisseur, x["epaisseur"]);
+    }
+    if (o.contains("forme")) {
+        const QJsonObject x = o["forme"].toObject();
+        k.forme = GenreForme(std::max(0, int(FORMES.indexOf(x["genre"].toString()))));
+        prop(k.taille_forme, x["taille"]);
+        prop(k.arrondi, x["arrondi"]);
+        k.cotes = x["cotes"].toInt(5);
+        prop(k.creux, x["creux"]);
+        k.trace = points(x["trace"]);
+        k.remplir = x["remplir"].toBool(true);
+        k.couleur = QColor(x["couleur"].toString("#ffc94a"));
+        k.contourner = x["contour"].toBool();
+        k.couleur_contour = QColor(x["couleur_contour"].toString("#ffffff"));
+        prop(k.epaisseur, x["epaisseur"]);
+        prop(k.debut_trace, x["debut_trace"]);
+        prop(k.fin_trace, x["fin_trace"]);
+    }
+    for (const QJsonValue &mv : o["masques"].toArray()) {
+        const QJsonObject m = mv.toObject();
+        Masque x;
+        x.nom = m["nom"].toString();
+        x.points = points(m["points"]);
+        x.inverse = m["inverse"].toBool();
+        x.mode = Masque::Mode(m["mode"].toInt());
+        x.contour = {QStringLiteral("contour"), {0}};
+        x.opacite = {QStringLiteral("opacite"), {100}};
+        x.expansion = {QStringLiteral("expansion"), {0}};
+        prop(x.contour, m["contour"]);
+        prop(x.opacite, m["opacite"]);
+        prop(x.expansion, m["expansion"]);
+        k.masques.append(x);
+    }
+    for (const QJsonValue &ev : o["effets"].toArray()) {
+        const QJsonObject e = ev.toObject();
+        Effet x;
+        x.type = e["type"].toString();
+        x.actif = e["actif"].toBool(true);
+        const QJsonObject p = e["params"].toObject();
+        for (auto i = p.begin(); i != p.end(); ++i) {
+            Propriete pr;
+            pr.id = i.key();
+            prop(pr, i.value());
+            x.params.append(pr);
+        }
+        k.effets.append(x);
+    }
+    return k;
+}
+
+} // namespace
+
+QJsonObject Projet::versJson() const
+{
+    QJsonArray comps;
+    for (const Composition &c : compositions) {
+        QJsonArray calques;
+        for (const Calque &k : c.calques)
+            calques.append(calqueJson(k));
+        comps.append(QJsonObject{{"id", c.id}, {"nom", c.nom}, {"largeur", c.largeur}, {"hauteur", c.hauteur},
+                                 {"ips", c.ips}, {"duree", c.duree}, {"fond", couleur(c.fond)}, {"calques", calques}});
+    }
+    QJsonArray meds;
+    for (const Media &m : medias)
+        meds.append(QJsonObject{{"id", m.id}, {"fichier", m.fichier}, {"nom", m.nom}, {"largeur", m.largeur},
+                                {"hauteur", m.hauteur}, {"duree", m.duree}, {"ips", m.ips}, {"audio", m.audio}});
+    return QJsonObject{{"logiciel", "Pixane Motion"}, {"format", VERSION_FORMAT}, {"active", active},
+                       {"compositions", comps}, {"medias", meds}};
+}
+
+Projet Projet::depuisJson(const QJsonObject &o, QString *erreur)
+{
+    Projet p;
+    if (o["format"].toInt() > VERSION_FORMAT && erreur)
+        *erreur = tr("Ce projet vient d'une version plus récente de Pixane Motion : certaines parties peuvent "
+                     "manquer.");
+    for (const QJsonValue &cv : o["compositions"].toArray()) {
+        const QJsonObject x = cv.toObject();
+        Composition c;
+        c.id = x["id"].toString();
+        c.nom = x["nom"].toString();
+        c.largeur = x["largeur"].toInt(1920);
+        c.hauteur = x["hauteur"].toInt(1080);
+        c.ips = x["ips"].toDouble(30);
+        c.duree = x["duree"].toDouble(10);
+        c.fond = QColor(x["fond"].toString("#000000"));
+        for (const QJsonValue &kv : x["calques"].toArray())
+            c.calques.append(calqueDepuis(kv.toObject()));
+        p.compositions.append(c);
+    }
+    for (const QJsonValue &mv : o["medias"].toArray()) {
+        const QJsonObject x = mv.toObject();
+        p.medias.append({x["id"].toString(), x["fichier"].toString(), x["nom"].toString(), x["largeur"].toInt(),
+                         x["hauteur"].toInt(), x["duree"].toDouble(), x["ips"].toDouble(), x["audio"].toBool()});
+    }
+    p.active = o["active"].toString();
+    if (!p.composition(p.active) && !p.compositions.isEmpty())
+        p.active = p.compositions.first().id;
+    return p;
+}
+
+} // namespace motion

@@ -1,0 +1,183 @@
+// Modèle d'un projet Pixane Motion (.pixmot) : compositions, calques, propriétés animées par des images clés.
+// Tout est en valeurs (copiables) : l'historique Annuler garde des copies du projet entier.
+#pragma once
+
+#include <QColor>
+#include <QJsonObject>
+#include <QPointF>
+#include <QString>
+#include <QStringList>
+#include <QVector>
+
+// N_("…") : texte à traduire plus tard (tr() au moment de l'afficher) ; trouvé par outils/essai_langues.py
+#define N_(x) x
+
+namespace motion {
+
+// ------------------------------------------------------------------ images clés
+enum class Interpolation { Lineaire, Courbe, Maintien };
+
+// Une image clé : un temps (secondes, dans la composition), une valeur (1 à 4 nombres) et la façon d'aller à la
+// suivante. La vitesse est une courbe de Bézier du temps (comme les « easing » du CSS) : sortie (x1, y1) de cette
+// clé, entrée (x2, y2) de la suivante, entre 0 et 1. Linéaire = (1/3, 1/3) et (2/3, 2/3).
+struct ImageCle {
+    double temps = 0;
+    QVector<double> valeur;
+    Interpolation interp = Interpolation::Lineaire;
+    QPointF sortie{1.0 / 3, 1.0 / 3};   // poignée de départ vers la clé suivante
+    QPointF entree{2.0 / 3, 2.0 / 3};   // poignée d'arrivée depuis la clé précédente
+};
+
+// Préréglages de vitesse (menu « Vitesse » d'une image clé)
+enum class Vitesse { Lineaire, Douce, Entree, Sortie, Rebond, Elastique, Maintien };
+
+struct Propriete {
+    QString id;                         // « position », « echelle »…
+    QVector<double> valeur;             // valeur sans animation
+    QVector<ImageCle> cles;             // triées par temps
+    QString expression;                 // plus tard : expressions (vide = aucune)
+
+    bool animee() const { return !cles.isEmpty(); }
+    QVector<double> a(double t) const;  // valeur au temps t
+    double a1(double t) const { const auto v = a(t); return v.isEmpty() ? 0 : v[0]; }
+    // Pose une valeur au temps t : nouvelle clé (ou clé remplacée) si la propriété est animée, sinon valeur.
+    void poser(double t, const QVector<double> &v);
+    void ajouterCle(double t, const QVector<double> &v);
+    int cleA(double t, double tolerance = 1e-6) const;  // indice de la clé à ce temps, ou -1
+    void trier();
+};
+
+// Applique un préréglage de vitesse entre la clé i et la suivante.
+void appliquerVitesse(Propriete &p, int i, Vitesse v);
+// Courbe de Bézier du temps : x de 0 à 1 -> progression (peut dépasser 0..1 pour un rebond).
+double courbe(double x, QPointF p1, QPointF p2);
+
+// ------------------------------------------------------------------ calques
+enum class Genre { Couleur, Image, Video, Son, Texte, Forme, Nul, Ajustement, Composition };
+enum class Fusion { Normal, Produit, Ecran, Incrustation, Addition, Difference, Eclaircir, Assombrir, Lumiere };
+enum class Cache { Aucun, Alpha, AlphaInverse, Luminance, LuminanceInverse };  // cache par le calque du dessus
+
+enum class GenreForme { Rectangle, Ellipse, Polygone, Etoile, Trace };
+
+struct Masque {
+    QString nom;
+    QVector<QPointF> points;            // tracé fermé (coordonnées du calque)
+    bool inverse = false;
+    Propriete contour;                  // adoucissement en pixels
+    Propriete opacite;                  // 0..100
+    Propriete expansion;                // pixels (+ agrandit)
+    enum class Mode { Ajouter, Soustraire, Intersection } mode = Mode::Ajouter;
+};
+
+struct Effet {
+    QString type;                       // « flou », « ombre », « lueur », « couleurs », « teinte »…
+    bool actif = true;
+    QVector<Propriete> params;          // animables
+    Propriete *param(const QString &id);
+    const Propriete *param(const QString &id) const;
+};
+
+struct Calque {
+    QString id;
+    QString nom;
+    Genre genre = Genre::Couleur;
+    QString parent;                     // id du calque parent (vide : aucun)
+    double debut = 0;                   // où commence la source dans la composition (secondes)
+    double entree = 0, sortie = 10;     // partie visible (temps de la composition)
+    bool visible = true, son = true, solo = false, verrou = false, ouvert = false;
+    bool flou_mouvement = false;
+    Fusion fusion = Fusion::Normal;
+    Cache cache = Cache::Aucun;
+    QColor etiquette;                   // couleur dans la ligne de temps
+
+    // transformation (2D ; 3D plus tard)
+    Propriete ancrage{QStringLiteral("ancrage"), {0, 0}};
+    Propriete position{QStringLiteral("position"), {0, 0}};
+    Propriete echelle{QStringLiteral("echelle"), {100, 100}};
+    Propriete rotation{QStringLiteral("rotation"), {0}};
+    Propriete opacite{QStringLiteral("opacite"), {100}};
+
+    // contenu
+    QString fichier;                    // image, vidéo, son, composition (id)
+    QColor couleur{240, 106, 42};       // couleur unie, remplissage d'une forme, couleur du texte
+    int largeur = 1920, hauteur = 1080; // couleur unie, taille de la source
+    // texte
+    QString texte;
+    QString police = QStringLiteral("Segoe UI");
+    Propriete taille_texte{QStringLiteral("taille_texte"), {120}};
+    bool gras = true, italique = false;
+    int alignement = 1;                 // 0 gauche, 1 centre, 2 droite
+    Propriete interlettre{QStringLiteral("interlettre"), {0}};
+    // forme
+    GenreForme forme = GenreForme::Rectangle;
+    Propriete taille_forme{QStringLiteral("taille_forme"), {400, 400}};
+    Propriete arrondi{QStringLiteral("arrondi"), {0}};
+    int cotes = 5;
+    Propriete creux{QStringLiteral("creux"), {50}};
+    QVector<QPointF> trace;             // forme « Trace » (plume)
+    bool remplir = true, contourner = false;
+    QColor couleur_contour{255, 255, 255};
+    Propriete epaisseur{QStringLiteral("epaisseur"), {6}};
+    Propriete debut_trace{QStringLiteral("debut_trace"), {0}};   // trait qui se dessine (0..100)
+    Propriete fin_trace{QStringLiteral("fin_trace"), {100}};
+
+    QVector<Masque> masques;
+    QVector<Effet> effets;
+
+    // toutes les propriétés animables du calque (transformation, puis contenu)
+    QVector<Propriete *> proprietes();
+    QVector<const Propriete *> proprietes() const;
+    Propriete *propriete(const QString &id);
+    bool actifA(double t) const { return t >= entree && t < sortie; }
+};
+
+// ------------------------------------------------------------------ compositions et projet
+struct Composition {
+    QString id;
+    QString nom;
+    int largeur = 1920, hauteur = 1080;
+    double ips = 30;                    // images par seconde
+    double duree = 10;                  // secondes
+    QColor fond{0, 0, 0};
+    QVector<Calque> calques;            // le premier est en haut (dessiné en dernier)
+
+    int indice(const QString &idCalque) const;
+    const Calque *calque(const QString &idCalque) const;
+    double image(double t) const;       // temps -> numéro d'image (arrondi au plus proche)
+    double temps(qint64 image) const { return image / ips; }
+};
+
+struct Media {
+    QString id;
+    QString fichier;
+    QString nom;
+    int largeur = 0, hauteur = 0;
+    double duree = 0;                   // 0 : image fixe
+    double ips = 0;
+    bool audio = false;
+};
+
+struct Projet {
+    QVector<Composition> compositions;
+    QVector<Media> medias;
+    QString active;                     // id de la composition ouverte
+
+    Composition *composition(const QString &id);
+    const Composition *composition(const QString &id) const;
+    const Media *media(const QString &fichier) const;
+
+    QJsonObject versJson() const;
+    static Projet depuisJson(const QJsonObject &o, QString *erreur = nullptr);
+};
+
+QString nouvelId(const QString &prefixe);
+QString nomGenre(Genre g);
+QString nomPropriete(const QString &id);
+int dimensions(const QString &idPropriete);
+
+// Nouveau calque prêt à l'emploi, centré dans la composition.
+Calque nouveauCalque(Genre g, const Composition &c);
+
+inline constexpr int VERSION_FORMAT = 1;
+
+} // namespace motion

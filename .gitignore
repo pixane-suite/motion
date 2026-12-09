@@ -1,0 +1,5 @@
+build/
+JOURNAL.md
+CLAUDE.md
+*.user
+build.log

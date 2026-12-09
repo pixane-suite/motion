@@ -1,0 +1,563 @@
+#include "panneau_proprietes.h"
+
+#include "document.h"
+#include "effets.h"
+#include "icones.h"
+#include "theme.h"
+
+#include <QCheckBox>
+#include <QColorDialog>
+#include <QComboBox>
+#include <QCoreApplication>
+#include <QDoubleSpinBox>
+#include <QFontComboBox>
+#include <QFormLayout>
+#include <QGroupBox>
+#include <QHash>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QMenu>
+#include <QPlainTextEdit>
+#include <QPushButton>
+#include <QSignalBlocker>
+#include <QSpinBox>
+#include <QToolButton>
+#include <QVBoxLayout>
+
+#include <algorithm>
+#include <cmath>
+
+using namespace motion;
+
+namespace {
+
+QString trm(const char *s)
+{
+    return QCoreApplication::translate("motion", s);
+}
+
+// modifie le calque « id » de la composition active
+void surCalque(Document *d, const QString &titre, const QString &id, const std::function<void(Calque &)> &f,
+               const QString &fusion = {})
+{
+    d->modifier(titre, [&](Projet &p) {
+        Composition *c = p.composition(p.active);
+        const int i = c ? c->indice(id) : -1;
+        if (i >= 0)
+            f(c->calques[i]);
+    }, fusion);
+}
+
+QPushButton *boutonCouleur(const QColor &c)
+{
+    auto *b = new QPushButton;
+    b->setFixedWidth(b->fontMetrics().horizontalAdvance(QLatin1Char('M')) * 6);
+    b->setStyleSheet(QStringLiteral("QPushButton { background: %1; border: 1px solid #888; border-radius: 4px; "
+                                    "min-height: 1.4em; }").arg(c.name()));
+    return b;
+}
+
+} // namespace
+
+PanneauProprietes::PanneauProprietes(Document *doc, QWidget *parent) : QScrollArea(parent), m_doc(doc)
+{
+    setWidgetResizable(true);
+    setFrameShape(QFrame::NoFrame);
+    setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    connect(doc, &Document::selectionChange, this, &PanneauProprietes::reconstruire);
+    connect(doc, &Document::compositionChange, this, &PanneauProprietes::reconstruire);
+    connect(doc, &Document::change, this, [this] {
+        if (signature() != m_signature)
+            reconstruire();
+        else
+            actualiser();
+    });
+    connect(doc, &Document::tempsChange, this, &PanneauProprietes::actualiser);
+    reconstruire();
+}
+
+QString PanneauProprietes::signature() const
+{
+    Document *d = m_doc;
+    const Calque *k = d->calqueChoisi();
+    if (!k)
+        return {};
+    QString s = k->id + QString::number(int(k->genre)) + QString::number(int(k->forme)) + QLatin1Char('|');
+    for (const Effet &e : k->effets)
+        s += e.type + QString::number(e.actif) + QLatin1Char(',');
+    s += QString::number(k->masques.size());
+    if (const Composition *c = d->comp())
+        for (const Calque &x : c->calques)
+            if (x.id != k->id)              // liste des parents possibles (pas son propre nom : on le tape)
+                s += x.id + x.nom;
+    return s;
+}
+
+QWidget *PanneauProprietes::groupe(const QString &titre, QFormLayout **form)
+{
+    auto *g = new QGroupBox(titre);
+    *form = new QFormLayout(g);
+    (*form)->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    (*form)->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    m_pile->addWidget(g);
+    return g;
+}
+
+QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &idProp, const QString &nom, int dims,
+                                        double min, double max, double pas, const QString &unite)
+{
+    Q_UNUSED(nom);
+    auto *w = new QWidget;
+    auto *h = new QHBoxLayout(w);
+    h->setContentsMargins(0, 0, 0, 0);
+    h->setSpacing(4);
+    auto *chrono = new QToolButton;
+    chrono->setIcon(icones::icone("chrono", 18));
+    chrono->setAutoRaise(true);
+    chrono->setCheckable(true);
+    chrono->setToolTip(tr("Animer cette valeur (images clés) ; cliquer à nouveau arrête l'animation"));
+    h->addWidget(chrono);
+    QVector<QDoubleSpinBox *> champs;
+    for (int d = 0; d < dims; ++d) {
+        auto *s = new QDoubleSpinBox;
+        s->setRange(min, max);
+        s->setSingleStep(pas);
+        s->setDecimals(pas < 1 ? 2 : 1);
+        s->setSuffix(unite);
+        s->setKeyboardTracking(false);
+        s->setButtonSymbols(QAbstractSpinBox::NoButtons);
+        s->setMinimumWidth(s->fontMetrics().horizontalAdvance(QStringLiteral("-0000,0 px")));
+        s->setAccelerated(true);
+        h->addWidget(s, 1);
+        champs.append(s);
+    }
+    auto *prec = new QToolButton, *cle = new QToolButton, *suiv = new QToolButton;
+    prec->setIcon(icones::icone("cle_prec", 16));
+    cle->setIcon(icones::icone("cle", 16));
+    cle->setCheckable(true);
+    suiv->setIcon(icones::icone("cle_suiv", 16));
+    prec->setToolTip(tr("Image clé précédente"));
+    cle->setToolTip(tr("Image clé ici (ou l'enlever si elle existe)"));
+    suiv->setToolTip(tr("Image clé suivante"));
+    for (auto *b : {prec, cle, suiv}) {
+        b->setAutoRaise(true);
+        h->addWidget(b);
+    }
+    Document *doc = m_doc;
+    auto lire = [doc, idCalque, idProp]() -> const Propriete * {
+        Calque *k = doc->calqueChoisi();
+        return k && k->id == idCalque ? trouverPropriete(*k, idProp) : nullptr;
+    };
+    for (auto *s : champs)
+        connect(s, &QDoubleSpinBox::valueChanged, this, [doc, idCalque, idProp, champs] {
+            QVector<double> v;
+            for (auto *x : champs)
+                v.append(x->value());
+            doc->poserPropriete(idCalque, idProp, v, QStringLiteral("champ-") + idProp);
+        });
+    for (auto *s : champs)
+        connect(s, &QDoubleSpinBox::editingFinished, doc, &Document::finGeste);
+    connect(chrono, &QToolButton::clicked, this, [doc, idCalque, idProp] { doc->basculerAnimation(idCalque, idProp); });
+    connect(cle, &QToolButton::clicked, this, [doc, idCalque, idProp, lire] {
+        const Propriete *p = lire();
+        if (!p)
+            return;
+        const double t = doc->temps();
+        const int i = p->cleA(t, 0.5 / std::max(1.0, doc->comp()->ips));
+        surCalque(doc, i >= 0 ? tr("Supprimer une image clé") : tr("Ajouter une image clé"), idCalque, [&](Calque &k) {
+            Propriete *q = trouverPropriete(k, idProp);
+            if (!q)
+                return;
+            if (i >= 0) {
+                if (q->cles.size() == 1)
+                    q->valeur = q->cles[0].valeur;
+                q->cles.removeAt(i);
+            } else {
+                q->ajouterCle(t, q->a(t));
+            }
+        });
+    });
+    auto aller = [doc, lire](int sens) {
+        const Propriete *p = lire();
+        if (!p)
+            return;
+        const double t = doc->temps(), e = 0.5 / doc->comp()->ips;
+        double cible = -1;
+        for (const ImageCle &k : p->cles)
+            if (sens < 0 ? k.temps < t - e : k.temps > t + e)
+                if (cible < 0 || (sens < 0 ? k.temps > cible : k.temps < cible))
+                    cible = k.temps;
+        if (cible >= 0)
+            doc->allerA(cible);
+    };
+    connect(prec, &QToolButton::clicked, this, [aller] { aller(-1); });
+    connect(suiv, &QToolButton::clicked, this, [aller] { aller(1); });
+    m_maj.append([doc, lire, champs, chrono, cle, prec, suiv] {
+        const Propriete *p = lire();
+        if (!p)
+            return;
+        const auto v = p->a(doc->temps());
+        for (int d = 0; d < champs.size(); ++d) {
+            if (champs[d]->hasFocus())
+                continue;
+            QSignalBlocker b(champs[d]);
+            champs[d]->setValue(v.value(d));
+        }
+        chrono->setChecked(p->animee());
+        const bool ici = p->cleA(doc->temps(), 0.5 / std::max(1.0, doc->comp()->ips)) >= 0;
+        cle->setChecked(ici);
+        cle->setEnabled(p->animee());
+        prec->setEnabled(p->animee());
+        suiv->setEnabled(p->animee());
+    });
+    return w;
+}
+
+void PanneauProprietes::reconstruire()
+{
+    m_signature = signature();
+    m_maj.clear();
+    m_contenu = new QWidget;
+    m_pile = new QVBoxLayout(m_contenu);
+    m_pile->setContentsMargins(6, 6, 6, 6);
+    m_pile->setSpacing(8);
+    setWidget(m_contenu);
+    Document *d = m_doc;
+    Calque *kc = d->calqueChoisi();
+    const Composition *comp = d->comp();
+    if (!kc || !comp) {
+        auto *l = new QLabel(tr("Choisissez un calque (dans la ligne de temps ou dans l'image) pour régler ses "
+                                "propriétés. Calque > Nouveau pour en créer un."));
+        l->setWordWrap(true);
+        l->setObjectName("discret");
+        m_pile->addWidget(l);
+        m_pile->addStretch();
+        return;
+    }
+    const Calque k = *kc;
+    const QString id = k.id;
+    QFormLayout *f = nullptr;
+
+    // ---- calque
+    groupe(nomGenre(k.genre), &f);
+    {
+        auto *parent = new QComboBox;
+        parent->addItem(tr("(aucun)"), QString());
+        for (const Calque &x : comp->calques)
+            if (x.id != id)
+                parent->addItem(x.nom, x.id);
+        parent->setCurrentIndex(std::max(0, parent->findData(k.parent)));
+        parent->setToolTip(tr("Le calque suit les mouvements, l'échelle et la rotation de son parent"));
+        connect(parent, &QComboBox::currentIndexChanged, this, [d, id, parent] {
+            const QString p = parent->currentData().toString();
+            surCalque(d, tr("Choisir le parent"), id, [&](Calque &k) {
+                // garder la place à l'écran : la position est recalculée dans le repère du nouveau parent
+                k.parent = p;
+            });
+        });
+        f->addRow(tr("Parent"), parent);
+        auto *fusion = new QComboBox;
+        const QStringList modes = {tr("Normal"), tr("Produit"), tr("Écran"), tr("Incrustation"), tr("Addition"),
+                                   tr("Différence"), tr("Éclaircir"), tr("Assombrir"), tr("Lumière douce")};
+        fusion->addItems(modes);
+        fusion->setCurrentIndex(int(k.fusion));
+        connect(fusion, &QComboBox::currentIndexChanged, this, [d, id](int i) {
+            surCalque(d, tr("Mode de fusion"), id, [&](Calque &k) { k.fusion = Fusion(i); });
+        });
+        f->addRow(tr("Fusion"), fusion);
+        auto *cache = new QComboBox;
+        cache->addItems({tr("Aucun"), tr("Transparence du calque du dessus"), tr("Transparence inversée"),
+                         tr("Luminosité du calque du dessus"), tr("Luminosité inversée")});
+        cache->setCurrentIndex(int(k.cache));
+        cache->setToolTip(tr("Le calque n'est visible qu'à travers le calque juste au-dessus (qui, lui, est caché)"));
+        connect(cache, &QComboBox::currentIndexChanged, this, [d, id](int i) {
+            surCalque(d, tr("Cache"), id, [&](Calque &k) { k.cache = Cache(i); });
+        });
+        f->addRow(tr("Cache"), cache);
+        auto *flou = new QCheckBox(tr("Flou de mouvement"));
+        flou->setChecked(k.flou_mouvement);
+        connect(flou, &QCheckBox::toggled, this, [d, id](bool v) {
+            surCalque(d, tr("Flou de mouvement"), id, [&](Calque &k) { k.flou_mouvement = v; });
+        });
+        f->addRow(QString(), flou);
+    }
+
+    // ---- contenu
+    if (k.genre == Genre::Couleur || k.genre == Genre::Texte || k.genre == Genre::Forme) {
+        groupe(k.genre == Genre::Texte ? tr("Texte") : k.genre == Genre::Forme ? tr("Forme") : tr("Couleur"), &f);
+        if (k.genre == Genre::Texte) {
+            auto *texte = new QPlainTextEdit(k.texte);
+            texte->setFixedHeight(texte->fontMetrics().lineSpacing() * 4 + 12);
+            connect(texte, &QPlainTextEdit::textChanged, this, [d, id, texte] {
+                const QString t = texte->toPlainText();
+                surCalque(d, tr("Modifier le texte"), id, [&](Calque &k) {
+                    if (k.nom == k.texte || k.nom.isEmpty())
+                        k.nom = t.section('\n', 0, 0).left(40);
+                    k.texte = t;
+                }, QStringLiteral("texte"));
+            });
+            f->addRow(texte);
+            auto *police = new QFontComboBox;
+            police->setCurrentFont(QFont(k.police));
+            connect(police, &QFontComboBox::currentFontChanged, this, [d, id](const QFont &p) {
+                surCalque(d, tr("Police"), id, [&](Calque &k) { k.police = p.family(); });
+            });
+            f->addRow(tr("Police"), police);
+            auto *ligne = new QWidget;
+            auto *h = new QHBoxLayout(ligne);
+            h->setContentsMargins(0, 0, 0, 0);
+            auto *gras = new QCheckBox(tr("Gras"));
+            gras->setChecked(k.gras);
+            auto *ital = new QCheckBox(tr("Italique"));
+            ital->setChecked(k.italique);
+            auto *align = new QComboBox;
+            align->addItems({tr("À gauche"), tr("Centré"), tr("À droite")});
+            align->setCurrentIndex(k.alignement);
+            h->addWidget(gras);
+            h->addWidget(ital);
+            h->addWidget(align, 1);
+            connect(gras, &QCheckBox::toggled, this, [d, id](bool v) { surCalque(d, tr("Gras"), id, [&](Calque &k) { k.gras = v; }); });
+            connect(ital, &QCheckBox::toggled, this, [d, id](bool v) { surCalque(d, tr("Italique"), id, [&](Calque &k) { k.italique = v; }); });
+            connect(align, &QComboBox::currentIndexChanged, this, [d, id](int v) {
+                surCalque(d, tr("Alignement"), id, [&](Calque &k) { k.alignement = v; });
+            });
+            f->addRow(ligne);
+            f->addRow(nomPropriete("taille_texte"), ligneValeur(id, "taille_texte", {}, 1, 1, 2000, 1, QStringLiteral(" px")));
+            f->addRow(nomPropriete("interlettre"), ligneValeur(id, "interlettre", {}, 1, -200, 500, 0.5, QStringLiteral(" px")));
+        }
+        if (k.genre == Genre::Forme) {
+            auto *genre = new QComboBox;
+            genre->addItems({tr("Rectangle"), tr("Ellipse"), tr("Polygone"), tr("Étoile")});
+            genre->setCurrentIndex(std::min(3, int(k.forme)));
+            connect(genre, &QComboBox::currentIndexChanged, this, [d, id](int i) {
+                surCalque(d, tr("Genre de forme"), id, [&](Calque &k) { k.forme = GenreForme(i); });
+            });
+            f->addRow(tr("Genre"), genre);
+            f->addRow(nomPropriete("taille_forme"), ligneValeur(id, "taille_forme", {}, 2, 0, 20000, 1, QStringLiteral(" px")));
+            if (k.forme == GenreForme::Rectangle)
+                f->addRow(nomPropriete("arrondi"), ligneValeur(id, "arrondi", {}, 1, 0, 5000, 1, QStringLiteral(" px")));
+            if (k.forme == GenreForme::Polygone || k.forme == GenreForme::Etoile) {
+                auto *cotes = new QSpinBox;
+                cotes->setRange(3, 64);
+                cotes->setValue(k.cotes);
+                connect(cotes, &QSpinBox::valueChanged, this, [d, id](int v) {
+                    surCalque(d, tr("Nombre de côtés"), id, [&](Calque &k) { k.cotes = v; }, QStringLiteral("cotes"));
+                });
+                f->addRow(k.forme == GenreForme::Etoile ? tr("Branches") : tr("Côtés"), cotes);
+            }
+            if (k.forme == GenreForme::Etoile)
+                f->addRow(nomPropriete("creux"), ligneValeur(id, "creux", {}, 1, 0, 95, 1, QStringLiteral(" %")));
+            auto *remplir = new QCheckBox(tr("Remplir"));
+            remplir->setChecked(k.remplir);
+            connect(remplir, &QCheckBox::toggled, this, [d, id](bool v) { surCalque(d, tr("Remplir"), id, [&](Calque &k) { k.remplir = v; }); });
+            f->addRow(remplir);
+        }
+        auto *coul = boutonCouleur(k.couleur);
+        connect(coul, &QPushButton::clicked, this, [this, d, id, k] {
+            const QColor c = QColorDialog::getColor(k.couleur, this, tr("Couleur"), QColorDialog::ShowAlphaChannel);
+            if (c.isValid())
+                surCalque(d, tr("Couleur"), id, [&](Calque &x) { x.couleur = c; });
+        });
+        f->addRow(tr("Couleur"), coul);
+        if (k.genre == Genre::Texte || k.genre == Genre::Forme) {
+            auto *contour = new QCheckBox(tr("Contour"));
+            contour->setChecked(k.contourner);
+            connect(contour, &QCheckBox::toggled, this, [d, id](bool v) { surCalque(d, tr("Contour"), id, [&](Calque &k) { k.contourner = v; }); });
+            auto *cc = boutonCouleur(k.couleur_contour);
+            connect(cc, &QPushButton::clicked, this, [this, d, id, k] {
+                const QColor c = QColorDialog::getColor(k.couleur_contour, this, tr("Couleur du contour"), QColorDialog::ShowAlphaChannel);
+                if (c.isValid())
+                    surCalque(d, tr("Couleur du contour"), id, [&](Calque &x) { x.couleur_contour = c; });
+            });
+            auto *ligne = new QWidget;
+            auto *h = new QHBoxLayout(ligne);
+            h->setContentsMargins(0, 0, 0, 0);
+            h->addWidget(contour);
+            h->addWidget(cc);
+            h->addStretch();
+            f->addRow(ligne);
+            f->addRow(nomPropriete("epaisseur"), ligneValeur(id, "epaisseur", {}, 1, 0, 500, 0.5, QStringLiteral(" px")));
+            if (k.genre == Genre::Forme) {
+                f->addRow(nomPropriete("debut_trace"), ligneValeur(id, "debut_trace", {}, 1, 0, 100, 1, QStringLiteral(" %")));
+                f->addRow(nomPropriete("fin_trace"), ligneValeur(id, "fin_trace", {}, 1, 0, 100, 1, QStringLiteral(" %")));
+            }
+        }
+        if (k.genre == Genre::Couleur) {
+            auto *taille = new QWidget;
+            auto *h = new QHBoxLayout(taille);
+            h->setContentsMargins(0, 0, 0, 0);
+            auto *lw = new QSpinBox, *lh = new QSpinBox;
+            for (auto *s : {lw, lh}) {
+                s->setRange(1, 16384);
+                s->setSuffix(QStringLiteral(" px"));
+                h->addWidget(s);
+            }
+            lw->setValue(k.largeur);
+            lh->setValue(k.hauteur);
+            connect(lw, &QSpinBox::valueChanged, this, [d, id](int v) { surCalque(d, tr("Taille"), id, [&](Calque &k) { k.largeur = v; }, QStringLiteral("l")); });
+            connect(lh, &QSpinBox::valueChanged, this, [d, id](int v) { surCalque(d, tr("Taille"), id, [&](Calque &k) { k.hauteur = v; }, QStringLiteral("h")); });
+            f->addRow(tr("Taille"), taille);
+        }
+    }
+
+    // ---- transformation
+    if (k.genre != Genre::Son && k.genre != Genre::Ajustement) {
+        groupe(tr("Transformation"), &f);
+        f->addRow(nomPropriete("ancrage"), ligneValeur(id, "ancrage", {}, 2, -100000, 100000, 1, {}));
+        f->addRow(nomPropriete("position"), ligneValeur(id, "position", {}, 2, -100000, 100000, 1, {}));
+        f->addRow(nomPropriete("echelle"), ligneValeur(id, "echelle", {}, 2, -100000, 100000, 1, QStringLiteral(" %")));
+        f->addRow(nomPropriete("rotation"), ligneValeur(id, "rotation", {}, 1, -100000, 100000, 1, QStringLiteral("°")));
+    }
+    if (!f || k.genre == Genre::Ajustement)
+        groupe(tr("Calque"), &f);
+    f->addRow(nomPropriete("opacite"), ligneValeur(id, "opacite", {}, 1, 0, 100, 1, QStringLiteral(" %")));
+
+    // ---- masques
+    if (!k.masques.isEmpty()) {
+        for (int i = 0; i < k.masques.size(); ++i) {
+            groupe(k.masques[i].nom, &f);
+            const QString pre = QStringLiteral("masque%1/").arg(i);
+            auto *inv = new QCheckBox(tr("Inverser"));
+            inv->setChecked(k.masques[i].inverse);
+            connect(inv, &QCheckBox::toggled, this, [d, id, i](bool v) {
+                surCalque(d, tr("Inverser le masque"), id, [&](Calque &k) { if (i < k.masques.size()) k.masques[i].inverse = v; });
+            });
+            auto *mode = new QComboBox;
+            mode->addItems({tr("Ajouter"), tr("Soustraire"), tr("Intersection")});
+            mode->setCurrentIndex(int(k.masques[i].mode));
+            connect(mode, &QComboBox::currentIndexChanged, this, [d, id, i](int v) {
+                surCalque(d, tr("Mode du masque"), id, [&](Calque &k) { if (i < k.masques.size()) k.masques[i].mode = Masque::Mode(v); });
+            });
+            auto *suppr = new QToolButton;
+            suppr->setText(QStringLiteral("✕"));
+            suppr->setToolTip(tr("Supprimer le masque"));
+            connect(suppr, &QToolButton::clicked, this, [d, id, i] {
+                surCalque(d, tr("Supprimer le masque"), id, [&](Calque &k) { if (i < k.masques.size()) k.masques.removeAt(i); });
+            });
+            auto *ligne = new QWidget;
+            auto *h = new QHBoxLayout(ligne);
+            h->setContentsMargins(0, 0, 0, 0);
+            h->addWidget(inv);
+            h->addWidget(mode, 1);
+            h->addWidget(suppr);
+            f->addRow(ligne);
+            f->addRow(tr("Adoucir"), ligneValeur(id, pre + "contour", {}, 1, 0, 1000, 1, QStringLiteral(" px")));
+            f->addRow(tr("Opacité"), ligneValeur(id, pre + "opacite", {}, 1, 0, 100, 1, QStringLiteral(" %")));
+            f->addRow(tr("Agrandir"), ligneValeur(id, pre + "expansion", {}, 1, -1000, 1000, 1, QStringLiteral(" px")));
+        }
+    }
+
+    // ---- effets
+    for (int i = 0; i < k.effets.size(); ++i) {
+        const Effet &e = k.effets[i];
+        const DescriptionEffet *de = descriptionEffet(e.type);
+        groupe(de ? trm(de->nom) : e.type, &f);
+        auto *actif = new QCheckBox(tr("Actif"));
+        actif->setChecked(e.actif);
+        connect(actif, &QCheckBox::toggled, this, [d, id, i](bool v) {
+            surCalque(d, tr("Activer l'effet"), id, [&](Calque &k) { if (i < k.effets.size()) k.effets[i].actif = v; });
+        });
+        auto *haut = new QToolButton, *bas = new QToolButton, *suppr = new QToolButton;
+        haut->setText(QStringLiteral("▲"));
+        bas->setText(QStringLiteral("▼"));
+        suppr->setText(QStringLiteral("✕"));
+        haut->setToolTip(tr("Monter (s'applique plus tôt)"));
+        bas->setToolTip(tr("Descendre (s'applique plus tard)"));
+        suppr->setToolTip(tr("Supprimer l'effet"));
+        haut->setEnabled(i > 0);
+        bas->setEnabled(i + 1 < k.effets.size());
+        connect(haut, &QToolButton::clicked, this, [d, id, i] {
+            surCalque(d, tr("Ordre des effets"), id, [&](Calque &k) { k.effets.swapItemsAt(i, i - 1); });
+        });
+        connect(bas, &QToolButton::clicked, this, [d, id, i] {
+            surCalque(d, tr("Ordre des effets"), id, [&](Calque &k) { k.effets.swapItemsAt(i, i + 1); });
+        });
+        connect(suppr, &QToolButton::clicked, this, [d, id, i] {
+            surCalque(d, tr("Supprimer l'effet"), id, [&](Calque &k) { if (i < k.effets.size()) k.effets.removeAt(i); });
+        });
+        auto *ligne = new QWidget;
+        auto *h = new QHBoxLayout(ligne);
+        h->setContentsMargins(0, 0, 0, 0);
+        h->addWidget(actif, 1);
+        for (auto *b : {haut, bas, suppr}) {
+            b->setAutoRaise(true);
+            h->addWidget(b);
+        }
+        f->addRow(ligne);
+        if (de)
+            for (const DescriptionParam &p : de->params) {
+                const QString pid = QStringLiteral("effet%1/%2").arg(i).arg(p.id);
+                if (p.couleur) {
+                    const auto v = e.param(p.id) ? e.param(p.id)->valeur : p.defaut;
+                    const QColor c(int(v.value(0)), int(v.value(1)), int(v.value(2)));
+                    auto *b = boutonCouleur(c);
+                    connect(b, &QPushButton::clicked, this, [this, d, id, pid, c] {
+                        const QColor n = QColorDialog::getColor(c, this, tr("Couleur"));
+                        if (n.isValid())
+                            d->poserPropriete(id, pid, {double(n.red()), double(n.green()), double(n.blue())});
+                    });
+                    f->addRow(trm(p.nom), b);
+                } else {
+                    f->addRow(trm(p.nom), ligneValeur(id, pid, {}, 1, p.min, p.max, p.max - p.min > 50 ? 1 : 0.1, {}));
+                }
+            }
+    }
+
+    // ---- ajouter
+    auto *ajouts = new QWidget;
+    auto *h = new QHBoxLayout(ajouts);
+    h->setContentsMargins(0, 0, 0, 0);
+    auto *bEffet = new QPushButton(tr("Ajouter un effet"));
+    auto *menu = new QMenu(bEffet);
+    QHash<QString, QMenu *> familles;
+    for (const DescriptionEffet &de : catalogueEffets()) {
+        const QString fam = trm(de.famille);
+        if (!familles.contains(fam))
+            familles.insert(fam, menu->addMenu(fam));
+        const QString type = de.type;
+        familles[fam]->addAction(trm(de.nom), this, [d, id, type] {
+            surCalque(d, tr("Ajouter un effet"), id, [&](Calque &k) { k.effets.append(nouvelEffet(type)); });
+        });
+    }
+    bEffet->setMenu(menu);
+    auto *bMasque = new QPushButton(tr("Ajouter un masque"));
+    auto *mm = new QMenu(bMasque);
+    auto ajouterMasque = [this, d, id](bool ellipse) {
+        Calque *kk = d->calqueChoisi();
+        if (!kk)
+            return;
+        QRectF r = d->rendu.contenu(d->projet, *kk, d->temps());
+        if (r.isEmpty())
+            r = QRectF(0, 0, kk->largeur, kk->hauteur);
+        r = QRectF(r.center() - QPointF(r.width() / 4, r.height() / 4), r.size() / 2);
+        QVector<QPointF> pts;
+        if (ellipse)
+            for (int a = 0; a < 48; ++a)
+                pts.append(r.center() + QPointF(std::cos(a * M_PI / 24) * r.width() / 2, std::sin(a * M_PI / 24) * r.height() / 2));
+        else
+            pts = {r.topLeft(), r.topRight(), r.bottomRight(), r.bottomLeft()};
+        surCalque(d, tr("Ajouter un masque"), id, [&](Calque &k) {
+            Masque m;
+            m.nom = tr("Masque %1").arg(k.masques.size() + 1);
+            m.points = pts;
+            m.contour = {QStringLiteral("contour"), {0}};
+            m.opacite = {QStringLiteral("opacite"), {100}};
+            m.expansion = {QStringLiteral("expansion"), {0}};
+            k.masques.append(m);
+        });
+    };
+    mm->addAction(tr("Rectangle"), this, [ajouterMasque] { ajouterMasque(false); });
+    mm->addAction(tr("Ellipse"), this, [ajouterMasque] { ajouterMasque(true); });
+    bMasque->setMenu(mm);
+    h->addWidget(bEffet);
+    h->addWidget(bMasque);
+    m_pile->addWidget(ajouts);
+    m_pile->addStretch();
+    actualiser();
+}
+
+void PanneauProprietes::actualiser()
+{
+    for (const auto &f : m_maj)
+        f();
+}

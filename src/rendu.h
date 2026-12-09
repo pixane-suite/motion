@@ -1,0 +1,48 @@
+// Rendu d'une composition à un temps donné (aperçu et exportation) : parents, masques, effets, modes de fusion,
+// caches (le calque du dessus sert de cache), compositions imbriquées, flou de mouvement.
+#pragma once
+
+#include "projet.h"
+
+#include <QHash>
+#include <QImage>
+#include <QMutex>
+#include <QPainterPath>
+#include <QTransform>
+
+#include <functional>
+
+namespace motion {
+
+// Fournit l'image d'une vidéo au temps donné (secondes dans la source) ; image nulle si inconnue.
+using SourceVideo = std::function<QImage(const QString &fichier, double temps)>;
+
+class Rendu
+{
+public:
+    // « echelle » : 1 = pleine taille, 0.5 = moitié (aperçu plus rapide).
+    QImage image(const Projet &p, const Composition &c, double t, double echelle = 1.0);
+
+    // Matrice du calque (coordonnées du calque -> composition), parents compris.
+    static QTransform matrice(const Composition &c, const Calque &k, double t);
+    // Rectangle du contenu en coordonnées du calque (pour le cadre de sélection) ; vide pour un objet nul.
+    QRectF contenu(const Projet &p, const Calque &k, double t);
+
+    void oublierImages() { QMutexLocker v(&m_verrou); m_images.clear(); }
+    SourceVideo video;
+
+private:
+    QImage calque(const Projet &p, const Composition &c, const Calque &k, double t, double echelle, int profondeur);
+    void dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, double t, double echelle, int profondeur);
+    QImage source(const QString &fichier);
+
+    QMutex m_verrou;
+    QHash<QString, QImage> m_images;
+};
+
+QPainterPath cheminForme(const Calque &k, double t);
+QPainterPath cheminTexte(const Calque &k, double t);
+// Partie d'un tracé entre deux pourcentages (trait qui se dessine).
+QPainterPath partieChemin(const QPainterPath &c, double debut, double fin);
+
+} // namespace motion

@@ -1,0 +1,130 @@
+*Version 0.1.0 — **development version, not finished yet**: many features are still missing.*
+
+## The window
+
+- **Viewer** (centre): the composition's image at the playhead time. Below the image: start, previous frame,
+  **play / pause** (Space), next frame, end, the time (hours:minutes:seconds.frame), the **preview quality** (full,
+  half, quarter: faster) and the button that fits the whole composition in the window.
+- **PROJECT** (left): the project's compositions (double-click to open one) and the imported media (double-click to
+  make a layer from it again).
+- **PROPERTIES** (right): everything you can set on the chosen layer.
+- **TIMELINE** (bottom): one row per layer, with its duration bar.
+
+Each panel can be moved, detached or closed; **View > Panels** brings them back. Pixane Motion remembers where they
+are.
+
+## Projects and compositions
+
+- A project is a **.pixmot** file. **File > Save** (Ctrl+S), **Save as…** (Ctrl+Shift+S), **Open…** (Ctrl+O),
+  **New project**. Imported images are not copied into it: the project remembers where they are.
+- A **composition** is an animation: its size, frames per second, duration and background colour.
+  **Composition > New composition…** (Ctrl+N) or **Composition settings…** (Ctrl+K): ready-made formats (HD 1080p,
+  4K, 720p, vertical for social media, square, portrait 4:5) or any size.
+- A project can have several compositions; a composition can contain another one as a layer (see *Precompose*).
+
+## Layers
+
+**Layer > New**:
+- **Text** (Ctrl+T): type the text in PROPERTIES (several lines allowed), with the font, bold, italic, alignment,
+  size, letter spacing, colour and a stroke.
+- **Shape** (Ctrl+Shift+F): rectangle (rounded corners), ellipse, polygon, star (number of points, inner depth);
+  fill and stroke.
+- **Solid colour**: a flat colour of the chosen size.
+- **Null object**: invisible, it is used as a **parent** to guide other layers.
+- **Effects layer**: its effects apply to everything below it.
+
+**File > Import…** (Ctrl+I) adds an **image** as a layer (scaled down to the composition size if it is larger).
+
+In the **timeline**:
+- the **top** layer is in front of the others; **drag its name** up or down to change the order;
+- **◉** hides or shows the layer, **S** (solo) shows only it, the **padlock** prevents changes;
+- **▸** unfolds the layer to see its properties and their keyframes;
+- **drag the bar** to move the layer in time (with its keyframes); **drag an end** to shorten or lengthen it.
+
+**Edit**: **Duplicate** (Ctrl+D), **Split layer here** (Ctrl+Shift+D, at the playhead), **Delete** (Del).
+**Composition > Precompose the chosen layers** (Ctrl+Shift+C) puts them into a new composition, which replaces
+them with a single layer.
+
+## Placing with the mouse
+
+In the viewer, a click chooses the layer under the mouse (Ctrl+click: several).
+- **drag** the layer to move it (**Shift**: horizontally or vertically only);
+- **drag a corner** to make it bigger or smaller;
+- **drag the circle above** to rotate it (**Shift**: by 15°);
+- the **wheel** zooms where the mouse is; the **middle button** (or **Alt** + drag) moves the view.
+
+The small crossed circle is the **anchor point**: the layer rotates and scales around it.
+
+## Animating: keyframes
+
+A **keyframe** remembers a value at a moment; between two keyframes, Pixane Motion computes the movement.
+
+1. Put the playhead at the start (click on the time ruler).
+2. In PROPERTIES, click the **stopwatch** of a value (position, scale, rotation, opacity, size…): a first keyframe
+   is set.
+3. Move the playhead forward, then change the value (in PROPERTIES or with the mouse in the viewer): a second
+   keyframe is set automatically.
+4. **Space** plays the animation.
+
+- The **◆** button sets a keyframe at the current time (or removes it if there is one); **‹ ›** go to the previous
+  or next one. **Animation > Keyframe here** (K) sets one on all animated values of the layer.
+- Clicking the stopwatch again **stops the animation** (the value seen at that moment is kept).
+- In the timeline (layer unfolded), each keyframe is a **diamond**: click to choose it (Ctrl: add more), **drag**
+  to change its time, drag a rectangle to choose several, **double-click** in a row to add one, **Del** to delete
+  the chosen diamonds.
+- The **motion path** of the position is drawn in the viewer (dotted line, one dot per frame, one square per
+  keyframe).
+
+### Speed
+
+Right-click a diamond (or **Animation > Speed of the chosen keyframes**):
+- **Linear**: constant speed;
+- **Easy ease** (F9): starts and arrives smoothly (the most natural);
+- **Ease out (soft start)** / **Ease in (soft arrival)**: smooth on one side only;
+- **Overshoot**: goes past the arrival then comes back;
+- **Elastic**: moves back a little before starting, then bounces;
+- **Hold**: the value stays fixed, then jumps at once to the next keyframe.
+
+Round diamonds are "eased", square ones are "hold".
+
+## Parent
+
+In PROPERTIES, **Parent**: the layer follows the movement, scale and rotation of another one. Example: a moon
+turning around a planet, or a **null object** that moves several layers at once. The parent's name is shown next to
+the layer in the timeline (↳).
+
+## Masks and mattes
+
+- **Add a mask** (rectangle or ellipse) in PROPERTIES: only the part inside the mask stays visible. Settings:
+  **Invert**, **Feather** (soft edge), **Opacity**, **Expand** (or shrink), and for several masks **Add / Subtract /
+  Intersect**. These values can be animated too.
+- **Matte**: the layer is only visible through the layer **just above** it, which is then hidden. *Alpha*: through
+  its opaque parts (a video visible only inside the letters of a text); *Luma*: through its bright parts; the
+  *inverted* versions do the opposite.
+
+## Blend, effects, motion blur
+
+- **Blend**: how the layer mixes with what is below: Multiply (darkens), Screen (lightens), Overlay, Add (lights),
+  Difference, Lighten, Darken, Soft light.
+- **Add an effect** (PROPERTIES): Gaussian blur, directional blur, drop shadow, glow, brightness and contrast, tint,
+  fill with a colour, invert colours, black and white, mosaic, vignette, grain. Every setting can be animated.
+  Effects apply in order (▲ ▼ to change it); **On** turns one off without losing it.
+- **Motion blur**: a fast-moving layer becomes blurred in the direction of movement, as if filmed.
+- **Trim start / Trim end** (shapes): animate them from 0 to 100 % so that a stroke **draws itself**.
+
+## Shortcuts
+
+| Key | Action |
+|---|---|
+| Space | Play / pause |
+| Page Up / Page Down | Previous / next frame (Shift: 10 frames) |
+| Home / End | Start / end of the composition |
+| K | Keyframe here |
+| F9 | Easy ease on the chosen keyframes |
+| Ctrl+T, Ctrl+Shift+F | New text, new shape |
+| Ctrl+D, Ctrl+Shift+D, Del | Duplicate, split layer, delete |
+| Ctrl+Shift+C | Precompose |
+| Ctrl+N, Ctrl+K | New composition, composition settings |
+| Ctrl+Z, Ctrl+Y | Undo, redo |
+| Ctrl+0, Ctrl+1 | Whole composition, actual size |
+| Ctrl+wheel (timeline), Shift+Z | Time zoom, see everything |

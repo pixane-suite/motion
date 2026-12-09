@@ -1,0 +1,10 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <qresource prefix="/">
+        <file>pixane-motion.svg</file>
+        <file>pixane-motion-256.png</file>
+        <file>langues/en.json</file>
+        <file>licence-pixane.png</file>
+        <file>licence-pixane-en.png</file>
+    </qresource>
+</RCC>

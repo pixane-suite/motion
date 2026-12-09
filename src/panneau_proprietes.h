@@ -1,0 +1,34 @@
+// Panneau PROPRIÉTÉS : tout ce qui se règle sur le calque choisi. Chaque valeur animable a son chronomètre
+// (animer / arrêter), un bouton ◆ (image clé ici) et ◀ ▶ (aller à la clé précédente / suivante).
+#pragma once
+
+#include <QScrollArea>
+#include <QVector>
+
+#include <functional>
+
+class Document;
+class QVBoxLayout;
+class QFormLayout;
+class QWidget;
+
+class PanneauProprietes : public QScrollArea
+{
+    Q_OBJECT
+public:
+    explicit PanneauProprietes(Document *doc, QWidget *parent = nullptr);
+
+private:
+    void reconstruire();
+    void actualiser();
+    QString signature() const;
+    QWidget *ligneValeur(const QString &idCalque, const QString &idProp, const QString &nom, int dims,
+                         double min, double max, double pas, const QString &unite);
+    QWidget *groupe(const QString &titre, QFormLayout **form);
+
+    Document *m_doc;
+    QWidget *m_contenu = nullptr;
+    QVBoxLayout *m_pile = nullptr;
+    QString m_signature;
+    QVector<std::function<void()>> m_maj;
+};

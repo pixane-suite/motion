@@ -1,0 +1,64 @@
+cmake_minimum_required(VERSION 3.21)
+project(PixaneMotion VERSION 0.1.0 LANGUAGES CXX)
+
+# Pixane Motion — animation et effets, logiciel de la Suite Pixane (Licence Pixane 1.3)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+
+# Outils de développement communs à la Suite (voir CLAUDE.md) : Qt 6 et bibliothèques vcpkg (FFmpeg LGPL)
+set(PIXANE_DEV "D:/dev-pixane" CACHE PATH "Dossier des outils de développement")
+set(PIXANE_QT "${PIXANE_DEV}/Qt/6.10.3/msvc2022_64")
+set(PIXANE_VCPKG "${PIXANE_DEV}/deps/vcpkg_installed/x64-windows")
+list(APPEND CMAKE_PREFIX_PATH "${PIXANE_QT}")
+
+find_package(Qt6 REQUIRED COMPONENTS Widgets Svg Network)
+
+set(PIXANE_COEUR
+    src/projet.cpp src/projet.h
+    src/effets.cpp src/effets.h
+    src/rendu.cpp src/rendu.h
+)
+add_library(pixane_motion_coeur STATIC ${PIXANE_COEUR})
+target_link_libraries(pixane_motion_coeur PUBLIC Qt6::Widgets)
+
+add_executable(PixaneMotion WIN32
+    src/main.cpp
+    src/fenetre.cpp src/fenetre.h
+    src/document.cpp src/document.h
+    src/visionneuse.cpp src/visionneuse.h
+    src/ligne_temps.cpp src/ligne_temps.h
+    src/panneau_proprietes.cpp src/panneau_proprietes.h
+    src/theme.cpp src/theme.h
+    src/langue.cpp src/langue.h
+    src/icones.cpp src/icones.h
+    src/instance_unique.cpp src/instance_unique.h
+    ressources/ressources.qrc
+    ressources/pixane-motion.rc
+)
+set_target_properties(PixaneMotion PROPERTIES OUTPUT_NAME "Pixane Motion")
+target_compile_definitions(PixaneMotion PRIVATE PIXANE_VERSION="${PROJECT_VERSION}")
+target_link_libraries(PixaneMotion PRIVATE pixane_motion_coeur Qt6::Widgets Qt6::Svg Qt6::Network dwmapi advapi32)
+if(MSVC)
+    add_compile_options(/utf-8)
+    target_compile_options(PixaneMotion PRIVATE /utf-8 /W3)
+    target_compile_options(pixane_motion_coeur PRIVATE /utf-8 /W3)
+    target_compile_definitions(pixane_motion_coeur PRIVATE _USE_MATH_DEFINES NOMINMAX)
+    target_compile_definitions(PixaneMotion PRIVATE _USE_MATH_DEFINES NOMINMAX)
+endif()
+
+# Qt à côté du programme (windeployqt)
+add_custom_command(TARGET PixaneMotion POST_BUILD
+    COMMAND "${PIXANE_QT}/bin/windeployqt.exe" --no-translations --no-compiler-runtime --no-opengl-sw
+            "$<TARGET_FILE:PixaneMotion>" > NUL
+    VERBATIM)
+
+# essais automatiques
+add_executable(essai_coeur tests/essai_coeur.cpp)
+target_link_libraries(essai_coeur PRIVATE pixane_motion_coeur Qt6::Gui)
+target_include_directories(essai_coeur PRIVATE src)
+if(MSVC)
+    target_compile_options(essai_coeur PRIVATE /utf-8)
+endif()

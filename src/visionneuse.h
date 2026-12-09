@@ -1,0 +1,55 @@
+// Visionneuse de la composition : image au temps courant, cadre du calque choisi (déplacer, agrandir, tourner à la
+// souris), trajectoire de la position animée, zoom à la roulette, déplacement de la vue avec le bouton du milieu.
+#pragma once
+
+#include <QHash>
+#include <QImage>
+#include <QPointF>
+#include <QWidget>
+
+class Document;
+
+class Visionneuse : public QWidget
+{
+    Q_OBJECT
+public:
+    explicit Visionneuse(Document *doc, QWidget *parent = nullptr);
+
+    // qualité de l'aperçu : 1 = pleine, 0.5 = moitié, 0.25 = quart
+    void setQualite(double q);
+    double qualite() const { return m_qualite; }
+    void ajuster();                      // la composition entière dans la fenêtre
+    void setZoom(double z);
+    double zoom() const { return m_zoom; }
+    void oublier();                      // vider le cache des images (projet changé)
+    QImage imageCourante();
+
+signals:
+    void zoomChange(double z);
+
+protected:
+    void paintEvent(QPaintEvent *) override;
+    void mousePressEvent(QMouseEvent *e) override;
+    void mouseMoveEvent(QMouseEvent *e) override;
+    void mouseReleaseEvent(QMouseEvent *e) override;
+    void wheelEvent(QWheelEvent *e) override;
+    void resizeEvent(QResizeEvent *) override;
+
+private:
+    QTransform vue() const;              // composition -> écran
+    QString calqueSous(QPointF ecran);
+    enum class Prise { Aucune, Deplacer, Coin, Rotation, Vue };
+    Prise priseSous(QPointF ecran, int *coin);
+
+    Document *m_doc;
+    double m_qualite = 0.5;
+    double m_zoom = 0;                   // 0 : ajusté à la fenêtre
+    QPointF m_decalage;                  // décalage de la vue (pixels écran)
+    QHash<qint64, QImage> m_cache;       // image n° -> rendu
+    Prise m_prise = Prise::Aucune;
+    int m_coin = 0;
+    QPointF m_depart;                    // souris au départ (écran)
+    QVector<double> m_valeurDepart;      // position / échelle / rotation au départ
+    double m_angleDepart = 0;
+    QPointF m_decalageDepart;
+};

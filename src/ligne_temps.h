@@ -1,0 +1,62 @@
+// Ligne de temps de Pixane Motion : une ligne par calque (œil, solo, cadenas, nom ; barre de durée), dépliable
+// pour voir ses propriétés et leurs images clés (losanges). Règle du temps et tête de lecture en haut.
+// Souris : clic sur la règle = aller au temps ; glisser une barre = déplacer le calque dans le temps ; glisser un
+// bout = rogner ; clic sur un losange = le choisir (Ctrl : plusieurs), le glisser = changer son temps ;
+// clic droit sur un losange = vitesse ; glisser un nom = changer l'ordre ; Ctrl+roulette = zoom du temps.
+#pragma once
+
+#include <QAbstractScrollArea>
+#include <QVector>
+
+class Document;
+
+class LigneTemps : public QAbstractScrollArea
+{
+    Q_OBJECT
+public:
+    explicit LigneTemps(Document *doc, QWidget *parent = nullptr);
+
+    void zoomer(double facteur);
+    void toutVoir();
+
+signals:
+    void proprieteChoisie(const QString &idCalque, const QString &idProp);
+
+protected:
+    void paintEvent(QPaintEvent *) override;
+    void mousePressEvent(QMouseEvent *e) override;
+    void mouseMoveEvent(QMouseEvent *e) override;
+    void mouseReleaseEvent(QMouseEvent *e) override;
+    void mouseDoubleClickEvent(QMouseEvent *e) override;
+    void wheelEvent(QWheelEvent *e) override;
+    void resizeEvent(QResizeEvent *) override;
+    void contextMenuEvent(QContextMenuEvent *e) override;
+
+private:
+    struct Ligne {
+        QString calque;
+        QString prop;              // vide : la ligne du calque
+        QString nom;
+        int niveau = 0;
+    };
+    void construire();
+    int hauteurLigne() const;
+    int largeurNoms() const;
+    int hauteurRegle() const;
+    double xDe(double t) const;
+    double tDe(double x) const;
+    int ligneA(int y) const;       // indice de ligne sous y (viewport), -1 sinon
+    QVector<QPair<int, int>> clesA(QPointF p) const;   // (ligne, indice de clé) sous p
+
+    Document *m_doc;
+    QVector<Ligne> m_lignes;
+    double m_pxSeconde = 80;      // zoom du temps
+    double m_debutVue = 0;        // temps au bord gauche
+
+    enum class Geste { Aucun, Temps, Barre, BordDebut, BordFin, Cles, Ordre, Rectangle } m_geste = Geste::Aucun;
+    QPointF m_depart;
+    QString m_calqueGeste;
+    double m_ecart = 0;
+    int m_ordreCible = -1;
+    QRectF m_rectangle;
+};

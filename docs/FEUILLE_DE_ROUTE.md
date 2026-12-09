@@ -1,0 +1,82 @@
+# Pixane Motion — feuille de route
+
+But (Christophe, 09/12/2026) : savoir faire **tout ce que fait un logiciel d'animation et d'effets professionnel**.
+On avance par étapes ; chaque étape donne un logiciel qui marche. [x] = fait, [~] = commencé, [ ] = à faire.
+
+## Étape 1 — ouvrir, animer, exporter
+
+- [x] Projet **.pixmot** (JSON), plusieurs compositions, Annuler / Rétablir, un seul Pixane Motion ouvert
+- [x] Compositions : taille (HD, 4K, vertical, carré, 4:5, personnalisée), images par seconde, durée, fond
+- [x] Calques : couleur unie, image, texte, forme (rectangle, ellipse, polygone, étoile), objet nul, calque
+      d'effets, composition imbriquée (précomposer)
+- [ ] Calques vidéo et son (décodage FFmpeg, image juste à chaque temps)
+- [x] Transformation : point d'ancrage, position, échelle, rotation, opacité ; **parent / enfant**
+- [x] **Images clés** sur toutes les valeurs, chronomètre, ◆ ici, aller à la précédente / suivante
+- [x] **Vitesse** des images clés : linéaire, douce, démarrage doux, arrivée douce, rebond, élastique, maintien
+- [x] Ligne de temps : barres, rogner, déplacer dans le temps, couper, ordre des calques, losanges à glisser,
+      choix au rectangle, zoom du temps, œil / solo / cadenas
+- [x] Visionneuse : déplacer, agrandir, tourner à la souris ; trajectoire visible ; zoom, qualité d'aperçu
+- [x] **Masques** (rectangle, ellipse) : inverser, adoucir, opacité, agrandir, ajouter / soustraire / intersection
+- [x] **Cache** par le calque du dessus (transparence, luminosité, inversés)
+- [x] **Modes de fusion** (produit, écran, incrustation, addition, différence, éclaircir, assombrir, lumière douce)
+- [x] Effets de base : flou gaussien, flou directionnel, ombre portée, lueur, luminosité / contraste / saturation,
+      teinte, remplir, inverser, noir et blanc, mosaïque, vignette, grain
+- [x] Tracé qui se dessine (début / fin du tracé), contour des textes et des formes
+- [x] Flou de mouvement (par calque)
+- [ ] **Exportation** : MP4 (H.264 / H.265 NVENC), **vidéo avec transparence** (ProRes 4444, WebM VP9), suite PNG,
+      GIF ; file d'exportation en arrière-plan
+- [ ] Lecture fluide : rendu dans un fil à part, images gardées en mémoire, son pendant la lecture
+- [ ] Pixane Video ouvre les .pixmot sur sa ligne de temps
+- [ ] Préférences, aide intégrée (guide), installateur, mise à jour signée
+
+## Étape 2 — animation avancée
+
+- [ ] Éditeur de **courbes** (vitesse et valeur), poignées de Bézier, clés « itinérantes »
+- [ ] Trajectoire modifiable à la souris (poignées), orientation automatique le long du chemin
+- [ ] **Plume** : tracés libres pour les formes et les masques, points modifiables, masques animés
+- [ ] Calques de forme complets : plusieurs tracés, groupes, répéteur, décaler le tracé, arrondir, zigzag,
+      tourbillon, fusion des tracés, dégradés
+- [ ] **Animation du texte** lettre par lettre / mot par mot / ligne par ligne (sélecteurs, décalage), texte sur un
+      tracé, préréglages d'animation de texte
+- [ ] **Expressions** (langage simple : wiggle, loopOut, time, lien entre valeurs), lier une valeur à une autre
+- [ ] Marqueurs de composition et de calque ; travail par zone (début / fin de la zone de travail)
+- [ ] Remappage du temps, vitesse d'un calque, image figée, lecture inversée
+- [ ] Préréglages d'animation (entrées / sorties de texte et de formes) à appliquer d'un clic
+
+## Étape 3 — 3D, caméra, lumière
+
+- [ ] Calques **3D** (position Z, rotations X / Y / Z, orientation), profondeur
+- [ ] **Caméra** (zoom, profondeur de champ, caméra à deux points), vues de dessus / de côté
+- [ ] **Lumières** (ponctuelle, spot, parallèle, ambiante), ombres portées
+- [ ] Texte et formes en relief (extrusion), modèles 3D simples (glTF)
+
+## Étape 4 — effets
+
+- [ ] Couleurs : courbes, niveaux, roues, LUT .cube, balance des blancs, teinte / saturation, colorama
+- [ ] Incrustation : **fond vert**, pinceau de détourage, nettoyage des bords, suppression du débordement
+- [ ] Distorsion : déformation par maillage, marionnette (épingles), vagues, turbulence, sphère, miroir, kaléidoscope
+- [ ] Générer : dégradés, damier, bruit fractal, rayons, éclair, lens flare, grille, cercle, trait
+- [ ] Styles : glitch, chromatique, néon, demi-teinte, peinture, contour lumineux, échos, stroboscope
+- [ ] Temps : écho, flou de mouvement par pixels, interpolation d'images
+- [ ] **Particules** (émetteurs, gravité, vent, collisions, textures)
+- [ ] Plugins **OpenFX** (comme Pixane Video)
+
+## Étape 5 — suivi et IA (moteur IA de la Suite, sur le PC)
+
+- [ ] **Suivi de points** (stabiliser, suivre un mouvement, coins pour remplacer un écran)
+- [ ] Suivi de caméra 3D
+- [ ] **Détourage par l'IA** (personne, objet, avec SAM 2 comme Pixane Video), masques qui suivent
+- [ ] Remplissage d'après le contenu (enlever un objet sur toute la durée, LaMa comme Video)
+- [ ] Rotoscopie assistée
+- [ ] Génération d'images et de fonds par l'IA (moteur ComfyUI de la Suite)
+
+## Étape 6 — son et échanges
+
+- [ ] Son : forme d'onde, volume animé, audio vers images clés (faire bouger au rythme)
+- [ ] Import **Lottie** (Bodymovin) et export Lottie ; import SVG, PSD en calques
+- [ ] Modèles de titres partagés avec Pixane Video (.pixmot avec champs à remplir : logo, couleurs, textes)
+- [ ] Rendu en arrière-plan de plusieurs compositions ; rendu par la carte graphique
+
+## Idées notées en passant
+
+- (vide)
