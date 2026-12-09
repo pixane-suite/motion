@@ -1464,6 +1464,46 @@ int main(int argc, char **argv)
                  "rythme : temps le plus proche");
     }
 
+    // ---- données (CSV) : lecture, champs, nombres qui comptent ; graphique à barres
+    {
+        const QString csv = sortie + "/donnees.csv";
+        {
+            QFile f(csv);
+            f.open(QIODevice::WriteOnly);
+            f.write(QStringLiteral("Pays;Score;Note\n\"Belgique; Wallonie\";1 250;3,5\nFrance;980;4,25\nItalie;\"1 500\";2\n").toLatin1());
+        }
+        QStringList cols;
+        QVector<QStringList> lignes;
+        verifier(lireCsv(csv, cols, lignes) && cols == QStringList{"Pays", "Score", "Note"} && lignes.size() == 3 &&
+                     lignes[0][0] == QStringLiteral("Belgique; Wallonie"),
+                 "données : CSV lu (point-virgule, guillemets, Windows-1252)");
+        Composition cd;
+        Calque td = nouveauCalque(Genre::Texte, cd);
+        td.texte = QStringLiteral("{pays} : {Score} pts ({note}) {inconnu}");
+        td.colonnes = cols;
+        td.donnees = lignes;
+        verifier(td.texteA(0) == QStringLiteral("Belgique; Wallonie : 1 250 pts (3,5) {inconnu}"), "données : champs remplacés");
+        td.ligne_donnees.ajouterCle(0, {1});
+        td.ligne_donnees.ajouterCle(1, {2});
+        const QString milieu = td.texteA(0.5);
+        std::printf("      (données à mi-chemin : %s)\n", qUtf8Printable(milieu));
+        verifier(milieu.contains(QStringLiteral(" 1115 pts (3,88)")) || milieu.contains(QStringLiteral(" 1115 pts (3,87)")),
+                 "données : les nombres comptent d'une ligne à l'autre");
+        const Composition g = graphiqueBarres(cd, {"A", "B", "C"}, {10, 20, 5}, 0);
+        verifier(g.calques.size() == 10, "graphique à barres : barres, valeurs, noms et axe");
+        const Calque &bv = g.calques[3];   // valeur de la 2e barre
+        verifier(bv.texteA(5) == QStringLiteral("20") && bv.texteA(0) == QStringLiteral("0"), "graphique à barres : la valeur compte de 0 à 20");
+        Projet pg;
+        Composition gg = g;
+        pg.compositions = {gg};
+        pg.active = gg.id;
+        Rendu rg;
+        rg.image(pg, pg.compositions[0], 1.5, 0.5).save(sortie + "/graphique.png");
+        const Projet rgj = Projet::depuisJson(pg.versJson());
+        verifier(rgj.compositions[0].calques[0].donnees.size() == 2 && rgj.compositions[0].calques[0].texteA(5) == QStringLiteral("10"),
+                 "données : enregistrées et relues");
+    }
+
     // ---- police variable : graisse et largeur
     {
         Composition cv;

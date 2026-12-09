@@ -138,7 +138,7 @@ QPainterPath cheminTexte(const Calque &k, double t)
     }
     const QFont f = policeTexte(k, t);
     const QFontMetricsF fm(f);
-    const QStringList lignes = k.texte.split('\n');
+    const QStringList lignes = k.texteA(t).split('\n');
     QPainterPath c;
     const double haut = fm.lineSpacing() * lignes.size();
     double y = -haut / 2 + fm.ascent();
@@ -230,7 +230,7 @@ QVector<MorceauTexte> morceauxTexte(const Calque &k, double t)
 {
     const QFont f = policeTexte(k, t);
     const QFontMetricsF fm(f);
-    const QStringList lignes = k.texte.split('\n');
+    const QStringList lignes = k.texteA(t).split('\n');
     // lettres placées une à une, avec leur mot et leur ligne
     struct Lettre { QPainterPath chemin; QRectF case_; int mot, ligne; QString car; double x, y; };
     QVector<Lettre> lettres;

@@ -89,6 +89,9 @@ void simplifierCles(Propriete &p, double t0, double t1, double tolerance);
 void lisserCles(Propriete &p, const QVector<int> &indices, int passes = 2);
 // Temps de la musique le plus proche de t (t lui-même s'il n'y en a pas)
 double tempsRythmeProche(const QVector<double> &temps, double t);
+// Fichier CSV (séparateur ; , ou tabulation trouvé tout seul, guillemets, UTF-8 ou Windows-1252) : la première ligne
+// donne les noms des colonnes. Rend faux si le fichier est illisible ou vide.
+bool lireCsv(const QString &chemin, QStringList &colonnes, QVector<QStringList> &lignes, QString *erreur = nullptr);
 struct Composition;
 // Les comportements « au rythme » de la composition reprennent ses temps (après une nouvelle analyse)
 void majRythme(Composition &c);
@@ -224,6 +227,12 @@ struct Calque {
     bool gras = true, italique = false;
     int alignement = 1;                 // 0 gauche, 1 centre, 2 droite
     Propriete interlettre{QStringLiteral("interlettre"), {0}};
+    // données (fichier CSV) : {colonne} dans le texte est remplacé par la valeur de la ligne choisie ; entre deux
+    // lignes (ligne animée), les nombres comptent de l'une à l'autre
+    QStringList colonnes;
+    QVector<QStringList> donnees;
+    Propriete ligne_donnees{QStringLiteral("ligne_donnees"), {1}};
+    QString texteA(double t) const;     // texte affiché (champs remplacés)
     // police variable : graisse (100 fin … 900 très gras) et largeur (%), animables
     bool police_variable = false;
     Propriete graisse{QStringLiteral("graisse"), {400}};
@@ -332,6 +341,9 @@ struct Projet {
 };
 
 QString nouvelId(const QString &prefixe);
+// Graphique à barres : une composition (taille, durée, images par seconde du modèle) avec une barre, sa valeur qui
+// compte et son nom par ligne ; les barres montent l'une après l'autre à partir de t0.
+Composition graphiqueBarres(const Composition &modele, const QStringList &noms, const QVector<double> &valeurs, double t0);
 // Valeur animable d'un calque par son chemin (« position », « effet0/force », « masque1/opacite », « anim0/debut »)
 Propriete *proprieteParChemin(Calque &k, const QString &chemin);
 // Valeur actuelle d'une valeur publiée : texte, couleur « #rrggbb » ou tableau de nombres (1re image clé si animée)

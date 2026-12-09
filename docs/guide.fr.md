@@ -265,6 +265,20 @@ lueur, ou faire tourner le décalage d'une animation du texte).
 
 Tout est calculé sur l'ordinateur. Si la musique change, refaites « Trouver le rythme » : les comportements suivent.
 
+## Données : textes et graphiques depuis un tableau
+
+Enregistrez un tableau en **CSV** (Excel ou LibreOffice : Enregistrer sous > CSV ; point-virgule, virgule ou
+tabulation, accents d'Excel compris). La première ligne donne les noms des colonnes.
+
+- **Dans un texte** : PROPRIÉTÉS > Texte > **Données (CSV)…**, puis écrivez `{nom de colonne}` dans le texte (ou
+  **Insérer un champ**). **Ligne des données** choisit la ligne affichée ; animez-la (1 à 0 s, 10 à 5 s) : le texte
+  passe d'une ligne à l'autre et **les nombres comptent** (1 250 → 980, décimales et virgule gardées). Un champ
+  inconnu reste écrit tel quel.
+- **Graphique à barres** : Calque > Nouveau > **Graphique à barres (données CSV)…**, choisissez la colonne des noms
+  puis celle des valeurs (60 lignes au plus). Une composition est créée : une barre par ligne qui monte l'une après
+  l'autre à partir du temps de la tête de lecture, sa valeur qui compte au-dessus et son nom dessous. Double-cliquez
+  dessus pour changer les couleurs, les tailles ou les temps.
+
 ## Copies : le duplicateur
 
 Dans PROPRIÉTÉS, cadre **Copies (duplicateur)**, case **Dupliquer le calque** : le calque est dessiné plusieurs fois.

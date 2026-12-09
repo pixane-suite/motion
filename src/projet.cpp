@@ -5,6 +5,9 @@
 #include <QUuid>
 
 #include <algorithm>
+#include <QFile>
+#include <QStringDecoder>
+#include <QRegularExpression>
 #include <functional>
 #include <cmath>
 
@@ -304,6 +307,226 @@ void simplifierCles(Propriete &p, double t0, double t1, double tolerance)
     }
 }
 
+namespace {
+// nombre écrit dans une case (espaces, virgule décimale, signe % ou € acceptés) ; décimales et virgule retenues
+bool nombreCase(QString s, double &v, int &decimales, bool &virgule, QString &avant, QString &apres)
+{
+    s = s.trimmed();
+    static const QRegularExpression re(QStringLiteral(R"(^([^\d\-+]*)([\-+]?[\d\s\x{00A0}\x{202F}.']*\d(?:[.,]\d+)?)(.*)$)"));
+    const auto m = re.match(s);
+    if (!m.hasMatch())
+        return false;
+    avant = m.captured(1);
+    apres = m.captured(3);
+    QString n = m.captured(2);
+    n.remove(QRegularExpression(QStringLiteral(R"([\s\x{00A0}\x{202F}'])")));
+    virgule = false;
+    const int pc = n.lastIndexOf(','), pp = n.lastIndexOf('.');
+    if (pc > pp) {                       // 1.234,5 ou 3,14
+        n.remove('.');
+        n.replace(',', '.');
+        virgule = true;
+    } else if (pc >= 0) {                // 1,234.5
+        n.remove(',');
+    } else if (pp >= 0 && n.count('.') > 1) {
+        n.remove('.');
+    }
+    bool ok = false;
+    v = n.toDouble(&ok);
+    const int d = n.indexOf('.');
+    decimales = d < 0 ? 0 : int(n.size()) - d - 1;
+    return ok;
+}
+} // namespace
+
+QString Calque::texteA(double t) const
+{
+    if (colonnes.isEmpty() || donnees.isEmpty() || !texte.contains('{'))
+        return texte;
+    const double l = std::clamp(ligne_donnees.a1(t), 1.0, double(donnees.size()));
+    const int i0 = std::clamp(int(std::floor(l)) - 1, 0, int(donnees.size()) - 1);
+    const int i1 = std::min(i0 + 1, int(donnees.size()) - 1);
+    const double f = l - std::floor(l);
+    QString r;
+    for (int i = 0; i < texte.size(); ++i) {
+        if (texte[i] != '{') {
+            r += texte[i];
+            continue;
+        }
+        const int fin = texte.indexOf('}', i);
+        if (fin < 0) {
+            r += texte.mid(i);
+            break;
+        }
+        const QString nom = texte.mid(i + 1, fin - i - 1).trimmed();
+        int c = -1;
+        for (int j = 0; j < colonnes.size(); ++j)
+            if (colonnes[j].trimmed().compare(nom, Qt::CaseInsensitive) == 0)
+                c = j;
+        if (c < 0) {                     // champ inconnu : laissé tel quel
+            r += texte.mid(i, fin - i + 1);
+            i = fin;
+            continue;
+        }
+        const QString a = donnees[i0].value(c), b = donnees[i1].value(c);
+        double va, vb;
+        int da, db;
+        bool ca, cb;
+        QString av, ap, av2, ap2;
+        if (f > 1e-9 && nombreCase(a, va, da, ca, av, ap) && nombreCase(b, vb, db, cb, av2, ap2)) {
+            // les nombres comptent d'une ligne à l'autre
+            const int dec = std::max(da, db);
+            QString n = QString::number(va + (vb - va) * f, 'f', dec);
+            if (ca || cb)
+                n.replace('.', ',');
+            r += av + n + ap;
+        } else {
+            r += f < 0.5 || f <= 1e-9 ? a : b;
+        }
+        i = fin;
+    }
+    return r;
+}
+
+bool lireCsv(const QString &chemin, QStringList &colonnes, QVector<QStringList> &lignes, QString *erreur)
+{
+    QFile fi(chemin);
+    if (!fi.open(QIODevice::ReadOnly)) {
+        if (erreur)
+            *erreur = fi.errorString();
+        return false;
+    }
+    const QByteArray brut = fi.readAll();
+    QStringDecoder utf8(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);
+    QString texte = utf8(brut);
+    if (utf8.hasError())                 // pas de l'UTF-8 : Windows-1252 (Excel en français)
+        texte = QString::fromLatin1(brut);
+    if (texte.startsWith(QChar(0xFEFF)))
+        texte.remove(0, 1);
+    const QString premiere = texte.section('\n', 0, 0);
+    QChar sep = ';';
+    int meilleur = -1;
+    for (QChar c : {QChar(';'), QChar(','), QChar('\t')})
+        if (int(premiere.count(c)) > meilleur) {
+            meilleur = int(premiere.count(c));
+            sep = c;
+        }
+    QVector<QStringList> tout;
+    QStringList ligne;
+    QString cas;
+    bool guillemets = false;
+    for (int i = 0; i <= texte.size(); ++i) {
+        const QChar c = i < texte.size() ? texte[i] : QChar('\n');
+        if (guillemets) {
+            if (c == '"' && i + 1 < texte.size() && texte[i + 1] == '"') {
+                cas += '"';
+                ++i;
+            } else if (c == '"') {
+                guillemets = false;
+            } else {
+                cas += c;
+            }
+        } else if (c == '"') {
+            guillemets = true;
+        } else if (c == sep) {
+            ligne << cas;
+            cas.clear();
+        } else if (c == '\n') {
+            ligne << cas;
+            cas.clear();
+            if (!(ligne.size() == 1 && ligne[0].trimmed().isEmpty()))
+                tout << ligne;
+            ligne.clear();
+        } else if (c != '\r') {
+            cas += c;
+        }
+    }
+    if (tout.isEmpty()) {
+        if (erreur)
+            *erreur = QStringLiteral("vide");
+        return false;
+    }
+    colonnes = tout.takeFirst();
+    for (QString &c : colonnes)
+        c = c.trimmed();
+    lignes = tout;
+    return true;
+}
+
+Composition graphiqueBarres(const Composition &modele, const QStringList &noms, const QVector<double> &valeurs, double t0)
+{
+    Composition g;
+    g.id = nouvelId(QStringLiteral("comp"));
+    g.largeur = modele.largeur;
+    g.hauteur = modele.hauteur;
+    g.ips = modele.ips;
+    g.duree = modele.duree;
+    g.fond = Qt::transparent;
+    const int n = int(std::min(noms.size(), valeurs.size()));
+    if (n == 0)
+        return g;
+    double vmax = 0;
+    for (int i = 0; i < n; ++i)
+        vmax = std::max(vmax, valeurs[i]);
+    if (vmax <= 0)
+        vmax = 1;
+    const QColor teintes[] = {{167, 139, 250}, {79, 124, 255}, {31, 181, 122}, {255, 201, 74}, {232, 54, 111}, {62, 224, 232}};
+    const double W = g.largeur, H = g.hauteur;
+    const double marge = W * 0.08, place = (W - 2 * marge) / n, base = H * 0.82, hmax = H * 0.58;
+    const double taille = std::clamp(place * 0.22, H * 0.018, H * 0.05);
+    for (int i = 0; i < n; ++i) {
+        const double x = marge + place * (i + 0.5);
+        const double h = std::max(1.0, valeurs[i] / vmax * hmax);
+        const double debut = t0 + i * 0.12, fin = debut + 0.8;
+        Calque barre = nouveauCalque(Genre::Forme, g);
+        barre.nom = noms[i];
+        barre.forme = GenreForme::Rectangle;
+        barre.taille_forme.valeur = {place * 0.62, h};
+        barre.arrondi.valeur = {std::min(place * 0.62, h) * 0.08};
+        barre.couleur = teintes[i % 6];
+        barre.ancrage.valeur = {0, h / 2};           // pied de la barre : elle monte depuis le bas
+        barre.position.valeur = {x, base};
+        barre.echelle.ajouterCle(debut, {100, 0});
+        barre.echelle.ajouterCle(fin, {100, 100});
+        appliquerVitesse(barre.echelle, 0, Vitesse::Douce);
+        // valeur qui compte de 0 à la valeur, au-dessus de la barre (champ de données sur deux lignes : 0, valeur)
+        Calque val = nouveauCalque(Genre::Texte, g);
+        val.nom = noms[i] + QStringLiteral(" (valeur)");
+        val.texte = QStringLiteral("{valeur}");
+        val.colonnes = {QStringLiteral("valeur")};
+        const QString v = QString::number(valeurs[i], 'g', 12);
+        val.donnees = {{v.contains('.') ? QStringLiteral("0.") + QString(v.size() - v.indexOf('.') - 1, '0') : QStringLiteral("0")}, {v}};
+        val.ligne_donnees.ajouterCle(debut, {1});
+        val.ligne_donnees.ajouterCle(fin, {2});
+        appliquerVitesse(val.ligne_donnees, 0, Vitesse::Douce);
+        val.taille_texte.valeur = {taille};
+        val.couleur = Qt::white;
+        val.position.ajouterCle(debut, {x, base - taille * 0.6});
+        val.position.ajouterCle(fin, {x, base - h - taille * 0.6});
+        appliquerVitesse(val.position, 0, Vitesse::Douce);
+        val.opacite.ajouterCle(debut, {0});
+        val.opacite.ajouterCle(debut + 0.25, {100});
+        Calque nom = nouveauCalque(Genre::Texte, g);
+        nom.nom = noms[i];
+        nom.texte = noms[i];
+        nom.gras = false;
+        nom.taille_texte.valeur = {taille * 0.8};
+        nom.couleur = QColor(220, 222, 235);
+        nom.position.valeur = {x, base + taille * 1.1};
+        nom.opacite.ajouterCle(debut, {0});
+        nom.opacite.ajouterCle(debut + 0.4, {100});
+        g.calques << val << nom << barre;
+    }
+    Calque axe = nouveauCalque(Genre::Forme, g);
+    axe.nom = QStringLiteral("—");
+    axe.forme = GenreForme::Rectangle;
+    axe.taille_forme.valeur = {W - 2 * marge * 0.8, std::max(2.0, H * 0.003)};
+    axe.couleur = QColor(220, 222, 235, 160);
+    axe.position.valeur = {W / 2, base};
+    g.calques << axe;
+    return g;
+}
+
 double tempsRythmeProche(const QVector<double> &temps, double t)
 {
     if (temps.isEmpty())
@@ -400,6 +623,8 @@ QVector<Propriete *> Calque::proprietes()
         l << &taille_texte << &interlettre;
     if (genre == Genre::Texte && police_variable)
         l << &graisse << &largeur_police;
+    if (genre == Genre::Texte && !colonnes.isEmpty())
+        l << &ligne_donnees;
     if (genre == Genre::Forme) {
         l << &taille_forme << &epaisseur;
         if (forme == GenreForme::Rectangle)
@@ -660,7 +885,7 @@ QString nomPropriete(const QString &id)
     static const QHash<QString, const char *> noms = {
         {"ancrage", N_("Point d'ancrage")}, {"position", N_("Position")}, {"echelle", N_("Échelle")},
         {"rotation", N_("Rotation")}, {"opacite", N_("Opacité")}, {"taille_texte", N_("Taille du texte")},
-        {"interlettre", N_("Espace entre les lettres")}, {"graisse", N_("Graisse")}, {"largeur_police", N_("Largeur des lettres")}, {"taille_forme", N_("Taille")}, {"arrondi", N_("Coins arrondis")},
+        {"interlettre", N_("Espace entre les lettres")}, {"graisse", N_("Graisse")}, {"ligne_donnees", N_("Ligne des données")}, {"largeur_police", N_("Largeur des lettres")}, {"taille_forme", N_("Taille")}, {"arrondi", N_("Coins arrondis")},
         {"creux", N_("Creux de l'étoile")}, {"epaisseur", N_("Épaisseur du contour")}, {"debut_trace", N_("Début du tracé")},
         {"decalage_trace", N_("Décalage du tracé")},
         {"position_z", N_("Profondeur (Z)")}, {"rotation_x", N_("Rotation X")}, {"rotation_y", N_("Rotation Y")},
@@ -1123,6 +1348,15 @@ QJsonObject calqueJson(const Calque &k)
                                  {"interlettre", prop(k.interlettre)}, {"couleur", couleur(k.couleur)},
                                  {"contour", k.contourner}, {"couleur_contour", couleur(k.couleur_contour)},
                                  {"epaisseur", prop(k.epaisseur)}};
+        if (!k.colonnes.isEmpty()) {
+            QJsonObject x = o["texte"].toObject();
+            QJsonArray lignes;
+            for (const QStringList &l : k.donnees)
+                lignes.append(QJsonArray::fromStringList(l));
+            x["donnees"] = QJsonObject{{"colonnes", QJsonArray::fromStringList(k.colonnes)}, {"lignes", lignes}};
+            x["ligne"] = prop(k.ligne_donnees);
+            o["texte"] = x;
+        }
         if (k.police_variable) {
             QJsonObject x = o["texte"].toObject();
             x["variable"] = true;
@@ -1243,6 +1477,18 @@ Calque calqueDepuis(const QJsonObject &o)
         k.alignement = x["alignement"].toInt(1);
         prop(k.interlettre, x["interlettre"]);
         k.police_variable = x["variable"].toBool();
+        if (x.contains("donnees")) {
+            const QJsonObject dn = x["donnees"].toObject();
+            for (const QJsonValue &c : dn["colonnes"].toArray())
+                k.colonnes << c.toString();
+            for (const QJsonValue &l : dn["lignes"].toArray()) {
+                QStringList ligne;
+                for (const QJsonValue &c : l.toArray())
+                    ligne << c.toString();
+                k.donnees << ligne;
+            }
+            prop(k.ligne_donnees, x["ligne"]);
+        }
         if (x.contains("graisse"))
             prop(k.graisse, x["graisse"]);
         if (x.contains("largeur"))

@@ -20,6 +20,7 @@
 #include <QJsonDocument>
 #include <QLineEdit>
 #include <QLabel>
+#include <QFileDialog>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPlainTextEdit>
@@ -101,6 +102,7 @@ QString PanneauProprietes::signature() const
     s += QStringLiteral("|d%1%2").arg(k->copies.actif).arg(int(k->copies.disposition));
     s += QStringLiteral("|f%1%2%3").arg(k->degrade_remplir).arg(k->degrade_contour).arg(k->contour_ext);
     s += QStringLiteral("|3%1%2%3").arg(k->trois_d).arg(k->profondeur_champ).arg(k->police_variable);
+    s += QStringLiteral("|d%1|%2").arg(k->colonnes.join('|')).arg(k->donnees.size());
     if (k->genre == Genre::Composition) {     // valeurs publiées de la composition et réglages choisis
         if (const Composition *ci = d->projet.composition(k->fichier))
             for (const Publiee &p : ci->publiees)
@@ -471,6 +473,60 @@ void PanneauProprietes::reconstruire()
                 }, QStringLiteral("texte"));
             });
             f->addRow(texte);
+            {   // données (CSV) : champs {colonne} dans le texte
+                auto *ld = new QWidget;
+                auto *hd = new QHBoxLayout(ld);
+                hd->setContentsMargins(0, 0, 0, 0);
+                auto *charger = new QPushButton(k.colonnes.isEmpty() ? tr("Données (CSV)…") : tr("Autres données…"));
+                charger->setToolTip(tr("Un tableau enregistré en CSV (Excel : Enregistrer sous > CSV) : écrivez {nom de "
+                                       "colonne} dans le texte ; la ligne choisie s'affiche, les nombres comptent d'une "
+                                       "ligne à l'autre"));
+                connect(charger, &QPushButton::clicked, this, [this, d, id] {
+                    const QString fic = QFileDialog::getOpenFileName(this, tr("Données (CSV)"), {},
+                                                                     tr("Tableaux CSV (*.csv *.txt *.tsv)"));
+                    if (fic.isEmpty())
+                        return;
+                    QStringList cols;
+                    QVector<QStringList> lignes;
+                    if (!lireCsv(fic, cols, lignes)) {
+                        QMessageBox::warning(this, tr("Données (CSV)"), tr("Ce fichier ne peut pas être lu comme un tableau."));
+                        return;
+                    }
+                    surCalque(d, tr("Données du texte"), id, [&](Calque &k) {
+                        k.colonnes = cols;
+                        k.donnees = lignes;
+                        if (!k.texte.contains('{') && !cols.isEmpty())
+                            k.texte = QLatin1Char('{') + cols.first() + QLatin1Char('}');
+                    });
+                });
+                hd->addWidget(charger, 1);
+                if (!k.colonnes.isEmpty()) {
+                    auto *champ = new QPushButton(tr("Insérer un champ"));
+                    auto *mch = new QMenu(champ);
+                    for (const QString &c : k.colonnes)
+                        mch->addAction(c, this, [d, id, c] {
+                            surCalque(d, tr("Insérer un champ"), id, [&](Calque &k) { k.texte += QLatin1Char('{') + c + QLatin1Char('}'); });
+                        });
+                    champ->setMenu(mch);
+                    hd->addWidget(champ, 1);
+                    auto *retirer = new QPushButton(tr("Retirer"));
+                    connect(retirer, &QPushButton::clicked, this, [d, id] {
+                        surCalque(d, tr("Retirer les données"), id, [&](Calque &k) {
+                            k.colonnes.clear();
+                            k.donnees.clear();
+                        });
+                    });
+                    hd->addWidget(retirer);
+                }
+                f->addRow(ld);
+                if (!k.colonnes.isEmpty()) {
+                    auto *info = new QLabel(tr("%n ligne(s) : %1", nullptr, int(k.donnees.size())).arg(k.colonnes.join(QStringLiteral(", "))));
+                    info->setWordWrap(true);
+                    info->setObjectName("discret");
+                    f->addRow(info);
+                    f->addRow(nomPropriete("ligne_donnees"), ligneValeur(id, "ligne_donnees", {}, 1, 1, std::max<double>(1, k.donnees.size()), 1, {}));
+                }
+            }
             auto *police = new QFontComboBox;
             police->setCurrentFont(QFont(k.police));
             connect(police, &QFontComboBox::currentFontChanged, this, [d, id](const QFont &p) {

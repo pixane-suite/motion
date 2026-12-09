@@ -250,6 +250,18 @@ effects and text animations included (for example make a glow's strength flicker
 
 Everything is computed on the computer. If the music changes, run "Find the beat" again: the behaviours follow.
 
+## Data: text and charts from a table
+
+Save a table as **CSV** (Excel or LibreOffice: Save as > CSV; semicolon, comma or tab, Excel accents included). The
+first row gives the column names.
+
+- **In a text**: PROPERTIES > Text > **Data (CSV)…**, then write `{column name}` in the text (or **Insert a field**).
+  **Data row** chooses the row shown; animate it (1 at 0 s, 10 at 5 s): the text goes from one row to the next and
+  **numbers count** (1 250 → 980, decimals and comma kept). An unknown field stays written as it is.
+- **Bar chart**: Layer > New > **Bar chart (CSV data)…**, choose the column of names then the column of values (60 rows
+  at most). A composition is created: one bar per row rising one after the other from the playhead time, its value
+  counting above and its name below. Double-click it to change colours, sizes or timings.
+
 ## Copies: the duplicator
 
 In PROPERTIES, **Copies (duplicator)** box, **Duplicate the layer** checkbox: the layer is drawn several times.

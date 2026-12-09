@@ -42,6 +42,8 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenuBar>
+#include <QRegularExpression>
+#include <QInputDialog>
 #include <QProgressDialog>
 #include <QMessageBox>
 #include <QPainter>
@@ -341,6 +343,7 @@ void Fenetre::creerMenus()
     action(nouveau, tr("Objet nul (pour guider d'autres calques)"), {}, [this] { nouveauCalque(int(Genre::Nul)); });
     action(nouveau, tr("Calque d'effets (agit sur tout ce qui est dessous)"), {}, [this] { nouveauCalque(int(Genre::Ajustement)); });
     action(nouveau, tr("Caméra (pour les calques 3D)"), {}, [this] { nouveauCalque(int(Genre::Camera)); });
+    action(nouveau, tr("Graphique à barres (données CSV)…"), {}, [this] { graphiqueDonnees(); });
 
     QMenu *anim = menuBar()->addMenu(tr("A&nimation"));
     action(anim, tr("Image clé ici (propriétés animées du calque)"), QKeySequence(QStringLiteral("K")), [this] { ajouterCleIci(); });
@@ -938,6 +941,65 @@ void Fenetre::precomposer()
             }
         cc->calques.insert(std::max(0, place), lien);
         p.compositions.append(nouvelle);
+    });
+    m_doc->choisir(lien.id);
+}
+
+void Fenetre::graphiqueDonnees()
+{
+    const Composition *c = m_doc->comp();
+    if (!c)
+        return;
+    const QString fic = QFileDialog::getOpenFileName(this, tr("Graphique à barres"), {}, tr("Tableaux CSV (*.csv *.txt *.tsv)"));
+    if (fic.isEmpty())
+        return;
+    QStringList cols;
+    QVector<QStringList> lignes;
+    if (!lireCsv(fic, cols, lignes) || cols.size() < 2 || lignes.isEmpty()) {
+        QMessageBox::warning(this, tr("Graphique à barres"),
+                             tr("Il faut un tableau CSV avec au moins deux colonnes : les noms, puis les valeurs."));
+        return;
+    }
+    bool ok = false;
+    const QString cNom = QInputDialog::getItem(this, tr("Graphique à barres"), tr("Colonne des noms"), cols, 0, false, &ok);
+    if (!ok)
+        return;
+    const QString cVal = QInputDialog::getItem(this, tr("Graphique à barres"), tr("Colonne des valeurs"), cols,
+                                               std::min(1, int(cols.size()) - 1), false, &ok);
+    if (!ok)
+        return;
+    const int in = int(cols.indexOf(cNom)), iv = int(cols.indexOf(cVal));
+    QStringList noms;
+    QVector<double> valeurs;
+    for (const QStringList &l : lignes.mid(0, 60)) {
+        QString v = l.value(iv).trimmed();
+        v.remove(QRegularExpression(QStringLiteral(R"([^\d,.\-])")));
+        if (v.count(',') == 1 && !v.contains('.'))
+            v.replace(',', '.');
+        else
+            v.remove(',');
+        bool nb = false;
+        const double x = v.toDouble(&nb);
+        if (!nb)
+            continue;
+        noms << l.value(in).trimmed();
+        valeurs << x;
+    }
+    if (noms.isEmpty()) {
+        QMessageBox::warning(this, tr("Graphique à barres"), tr("Pas de nombres dans la colonne « %1 ».").arg(cVal));
+        return;
+    }
+    const double tl = m_doc->temps();
+    Composition g = graphiqueBarres(*c, noms, valeurs, tl < c->duree ? tl : 0);
+    g.nom = tr("Graphique : %1").arg(QFileInfo(fic).completeBaseName());
+    Calque lien = motion::nouveauCalque(Genre::Composition, *c);
+    lien.fichier = g.id;
+    lien.nom = g.nom;
+    lien.ancrage.valeur = {c->largeur / 2.0, c->hauteur / 2.0};
+    m_doc->modifier(tr("Graphique à barres"), [&](Projet &p) {
+        p.compositions.append(g);
+        if (Composition *cc = p.composition(p.active))
+            cc->calques.prepend(lien);
     });
     m_doc->choisir(lien.id);
 }
