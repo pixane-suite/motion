@@ -5,6 +5,7 @@
 #include <QUuid>
 
 #include <algorithm>
+#include <functional>
 #include <cmath>
 
 namespace motion {
@@ -229,6 +230,84 @@ void Propriete::poser(double t, const QVector<double> &v)
         ajouterCle(t, v);
     else
         valeur = v;
+}
+
+void simplifierCles(Propriete &p, double t0, double t1, double tolerance)
+{
+    QVector<int> dedans;
+    for (int i = 0; i < p.cles.size(); ++i)
+        if (p.cles[i].temps >= t0 - 1e-9 && p.cles[i].temps <= t1 + 1e-9)
+            dedans << i;
+    if (dedans.size() < 3)
+        return;
+    // Douglas-Peucker sur le temps : une clé est gardée si la valeur, tirée en ligne droite entre les clés gardées
+    // autour d'elle, s'en écarte de plus que la tolérance
+    QVector<bool> garde(dedans.size(), false);
+    garde.first() = garde.last() = true;
+    std::function<void(int, int)> couper = [&](int a, int b) {
+        if (b - a < 2)
+            return;
+        const ImageCle &ka = p.cles[dedans[a]], &kb = p.cles[dedans[b]];
+        double pire = -1;
+        int ou = -1;
+        for (int i = a + 1; i < b; ++i) {
+            const ImageCle &k = p.cles[dedans[i]];
+            const double u = (k.temps - ka.temps) / std::max(1e-9, kb.temps - ka.temps);
+            double d2 = 0;
+            for (int c = 0; c < k.valeur.size(); ++c) {
+                const double v = ka.valeur.value(c) + (kb.valeur.value(c) - ka.valeur.value(c)) * u - k.valeur[c];
+                d2 += v * v;
+            }
+            if (d2 > pire) {
+                pire = d2;
+                ou = i;
+            }
+        }
+        if (pire > tolerance * tolerance) {
+            garde[ou] = true;
+            couper(a, ou);
+            couper(ou, b);
+        }
+    };
+    couper(0, dedans.size() - 1);
+    for (int i = dedans.size() - 1; i >= 0; --i)
+        if (!garde[i])
+            p.cles.removeAt(dedans[i]);
+    // trajectoire douce (Catmull-Rom) pour une position : poignées d'un sixième de la corde des voisines
+    QVector<int> restes;
+    for (int i = 0; i < p.cles.size(); ++i)
+        if (p.cles[i].temps >= t0 - 1e-9 && p.cles[i].temps <= t1 + 1e-9)
+            restes << i;
+    for (int j = 0; j < restes.size(); ++j) {
+        ImageCle &k = p.cles[restes[j]];
+        k.interp = Interpolation::Lineaire;
+        if (k.valeur.size() != 2 || restes.size() < 3)
+            continue;
+        const ImageCle &av = p.cles[restes[std::max(0, j - 1)]], &ap = p.cles[restes[std::min(int(restes.size()) - 1, j + 1)]];
+        const QPointF d = QPointF(ap.valeur[0] - av.valeur[0], ap.valeur[1] - av.valeur[1]) / 6.0;
+        k.tan_sortie = j + 1 < restes.size() ? d : QPointF();
+        k.tan_entree = j > 0 ? -d : QPointF();
+    }
+}
+
+void lisserCles(Propriete &p, const QVector<int> &indices, int passes)
+{
+    QVector<int> ix;
+    for (int i : indices)
+        if (i >= 0 && i < p.cles.size())
+            ix << i;
+    std::sort(ix.begin(), ix.end());
+    ix.erase(std::unique(ix.begin(), ix.end()), ix.end());
+    if (ix.size() < 3)
+        return;
+    for (int n = 0; n < passes; ++n) {
+        QVector<QVector<double>> v;
+        for (int i : ix)
+            v << p.cles[i].valeur;
+        for (int j = 1; j + 1 < ix.size(); ++j)
+            for (int c = 0; c < v[j].size(); ++c)
+                p.cles[ix[j]].valeur[c] = 0.25 * v[j - 1].value(c) + 0.5 * v[j][c] + 0.25 * v[j + 1].value(c);
+    }
 }
 
 void appliquerVitesse(Propriete &p, int i, Vitesse v)

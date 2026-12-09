@@ -6,6 +6,7 @@
 #include "document.h"
 #include "dialogue_export.h"
 #include "fenetre.h"
+#include "visionneuse.h"
 #include "dialogue_suivi.h"
 #include "aide.h"
 #include "preferences.h"
@@ -24,6 +25,8 @@
 #include <QPushButton>
 #include <QDockWidget>
 #include <QTimer>
+#include <QThread>
+#include <QMouseEvent>
 
 #include <clocale>
 #include <memory>
@@ -176,6 +179,26 @@ int main(int argc, char *argv[])
                         if (z->inherits("PanneauProprietes"))
                             z->verticalScrollBar()->setValue(z->verticalScrollBar()->maximum());
                 QCoreApplication::processEvents();
+                if (qEnvironmentVariableIntValue("PIXANE_ENREGISTRER") > 0) {   // geste de souris en cercle, enregistré
+                    Visionneuse *v = f->visionneuse();
+                    v->setEnregistrement(true);
+                    const QPointF c(v->width() / 2.0, v->height() / 2.0);
+                    auto souris = [v](QEvent::Type ty, QPointF q) {
+                        QMouseEvent e(ty, q, v->mapToGlobal(q), Qt::LeftButton,
+                                      ty == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+                        QCoreApplication::sendEvent(v, &e);
+                    };
+                    souris(QEvent::MouseButtonPress, c);
+                    for (int i = 1; i <= 60; ++i) {
+                        const double a = i / 60.0 * 2 * M_PI;
+                        QThread::msleep(20);
+                        QCoreApplication::processEvents();
+                        souris(QEvent::MouseMove, c + QPointF(120 * std::sin(a), 60 * (1 - std::cos(a))));
+                    }
+                    souris(QEvent::MouseButtonRelease, c);
+                    v->setEnregistrement(false);
+                    QCoreApplication::processEvents();
+                }
                 if (qEnvironmentVariableIntValue("PIXANE_SUIVI") > 0) {   // fenêtre du suivi (<capture>_suivi.png), puis suivi
                     if (const motion::Calque *k = f->document()->calqueChoisi(); k && k->genre == motion::Genre::Video) {
                         DialogueSuivi ds(f->document(), k->id, f);

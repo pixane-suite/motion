@@ -17,6 +17,7 @@ Visionneuse::Visionneuse(Document *doc, QWidget *parent) : QWidget(parent), m_do
 {
     setMouseTracking(true);
     setMinimumSize(200, 120);
+    connect(&m_tickEnreg, &QTimer::timeout, this, &Visionneuse::imageEnregistree);
     setFocusPolicy(Qt::ClickFocus);
     connect(doc, &Document::change, this, [this] {
         oublier();
@@ -313,9 +314,100 @@ Visionneuse::Prise Visionneuse::priseSous(QPointF ecran, int *coin)
     return Prise::Aucune;
 }
 
+void Visionneuse::setEnregistrement(bool oui)
+{
+    m_modeEnreg = oui;
+    if (!oui && m_enreg)
+        finirEnregistrement();
+    setCursor(oui ? Qt::CrossCursor : Qt::ArrowCursor);
+}
+
+void Visionneuse::commencerEnregistrement(QPointF ecran)
+{
+    const Composition *c = m_doc->comp();
+    if (!c)
+        return;
+    QString id = calqueSous(ecran);
+    if (id.isEmpty())
+        id = m_doc->choisi();
+    if (id.isEmpty())
+        return;
+    m_doc->choisir(id);
+    const Calque *k = c->calque(id);
+    if (!k || k->verrou)
+        return;
+    const double t0 = m_doc->temps();
+    m_enregFin = std::min(k->sortie, c->duree);
+    if (t0 >= m_enregFin - 1e-6)
+        return;
+    QTransform parent;
+    if (const Calque *pa = c->calque(k->parent))
+        parent = Rendu::matrice(*c, *pa, t0);
+    m_inverseEnreg = (parent * vue()).inverted();
+    m_valeurDepart = k->position.brut(t0);
+    m_depart = m_sourisEnreg = ecran;
+    m_idEnreg = id;
+    m_enregT0 = t0;
+    const QVector<double> v0 = m_valeurDepart;
+    const double fin = m_enregFin;
+    // une seule étape d'Annuler pour tout l'enregistrement
+    m_doc->modifier(tr("Enregistrer un mouvement"), [&](Projet &p) {
+        Composition *cc = p.composition(c->id);
+        const int i = cc ? cc->indice(id) : -1;
+        if (i < 0)
+            return;
+        Propriete &pos = cc->calques[i].position;
+        pos.cles.erase(std::remove_if(pos.cles.begin(), pos.cles.end(),
+                                      [&](const ImageCle &x) { return x.temps >= t0 - 1e-9 && x.temps <= fin + 1e-9; }),
+                       pos.cles.end());
+        pos.ajouterCle(t0, v0);
+    }, QStringLiteral("enregistrer-mouvement"));
+    m_enreg = true;
+    m_horlogeEnreg.start();
+    m_tickEnreg.setInterval(std::max(5, int(1000 / std::max(1.0, c->ips))));
+    m_tickEnreg.start();
+}
+
+void Visionneuse::imageEnregistree()
+{
+    if (!m_enreg)
+        return;
+    const double t = std::min(m_enregFin, m_enregT0 + m_horlogeEnreg.elapsed() / 1000.0);
+    const QPointF d = m_inverseEnreg.map(m_sourisEnreg) - m_inverseEnreg.map(m_depart);
+    m_doc->allerA(t);
+    m_doc->poserPropriete(m_idEnreg, QStringLiteral("position"), {m_valeurDepart.value(0) + d.x(), m_valeurDepart.value(1) + d.y()},
+                          QStringLiteral("enregistrer-mouvement"));
+    if (t >= m_enregFin - 1e-9)
+        finirEnregistrement();
+}
+
+void Visionneuse::finirEnregistrement()
+{
+    if (!m_enreg)
+        return;
+    m_enreg = false;
+    m_tickEnreg.stop();
+    const Composition *c = m_doc->comp();
+    if (!c)
+        return;
+    const QString id = m_idEnreg;
+    const double t0 = m_enregT0, t1 = m_doc->temps();
+    m_doc->modifier(tr("Enregistrer un mouvement"), [&](Projet &p) {
+        Composition *cc = p.composition(c->id);
+        const int i = cc ? cc->indice(id) : -1;
+        if (i >= 0)
+            simplifierCles(cc->calques[i].position, t0, t1, 3);
+    }, QStringLiteral("enregistrer-mouvement"));
+    m_doc->finGeste();
+}
+
 void Visionneuse::mousePressEvent(QMouseEvent *e)
 {
     m_depart = e->position();
+    if (m_modeEnreg && e->button() == Qt::LeftButton && !(e->modifiers() & Qt::AltModifier)) {
+        commencerEnregistrement(e->position());
+        return;
+    }
     if (e->button() == Qt::MiddleButton || (e->button() == Qt::LeftButton && e->modifiers() & Qt::AltModifier)) {
         m_prise = Prise::Vue;
         m_decalageDepart = m_decalage;
@@ -362,6 +454,10 @@ void Visionneuse::mousePressEvent(QMouseEvent *e)
 
 void Visionneuse::mouseMoveEvent(QMouseEvent *e)
 {
+    if (m_enreg) {
+        m_sourisEnreg = e->position();
+        return;
+    }
     if (m_prise == Prise::Aucune) {
         int coin = 0;
         const Prise p = priseSous(e->position(), &coin);
@@ -445,6 +541,10 @@ void Visionneuse::mouseMoveEvent(QMouseEvent *e)
 
 void Visionneuse::mouseReleaseEvent(QMouseEvent *)
 {
+    if (m_enreg) {
+        finirEnregistrement();
+        return;
+    }
     if (m_prise == Prise::Vue)
         unsetCursor();
     m_prise = Prise::Aucune;

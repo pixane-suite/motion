@@ -350,6 +350,32 @@ void Fenetre::creerMenus()
         }
         DialogueSuivi(m_doc, k->id, this).exec();
     });
+    QAction *enreg = anim->addAction(tr("Enregistrer un mouvement à la souris (position)"));
+    enreg->setCheckable(true);
+    connect(enreg, &QAction::toggled, this, [this](bool oui) {
+        m_vue->setEnregistrement(oui);
+        if (oui)
+            statusBar()->showMessage(tr("Appuyez sur un calque dans l'image et bougez : le temps avance, la position suit la souris. "
+                                        "Relâchez pour arrêter."), 10000);
+    });
+    action(anim, tr("Lisser les images clés choisies"), {}, [this] {
+        auto choisies = m_doc->clesChoisies;
+        if (choisies.size() < 3) {
+            statusBar()->showMessage(tr("Choisissez au moins trois images clés d'une même propriété (losanges)."), 5000);
+            return;
+        }
+        m_doc->modifier(tr("Lisser les images clés"), [&](Projet &p) {
+            Composition *cc = p.composition(p.active);
+            QMap<QPair<QString, QString>, QVector<int>> groupes;
+            for (const auto &ch : choisies)
+                groupes[qMakePair(ch.calque, ch.prop)] << ch.indice;
+            for (auto it = groupes.cbegin(); it != groupes.cend(); ++it)
+                if (const int i = cc->indice(it.key().first); i >= 0)
+                    if (Propriete *pr = trouverPropriete(cc->calques[i], it.key().second))
+                        lisserCles(*pr, it.value());
+        });
+        m_doc->clesChoisies = choisies;
+    });
     QMenu *vitesse = anim->addMenu(tr("Vitesse des images clés choisies"));
     const QList<QPair<QString, Vitesse>> vitesses = {
         {tr("Linéaire"), Vitesse::Lineaire}, {tr("Douce (entrée et sortie)"), Vitesse::Douce},

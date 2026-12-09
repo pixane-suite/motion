@@ -154,6 +154,11 @@ Une **image clé** retient une valeur à un moment ; entre deux images clés, Pi
    deuxième image clé est posée toute seule.
 4. **Espace** lit l'animation.
 
+- **Animation > Enregistrer un mouvement à la souris** : appuyez sur un calque dans l'image et bougez ; le temps
+  avance pendant que vous bougez et la position suit la main. Relâchez pour arrêter (une seule étape d'Annuler).
+  Les images clés inutiles sont retirées et la trajectoire est arrondie.
+- **Animation > Lisser les images clés choisies** : adoucit un mouvement tremblé (au moins trois losanges choisis ;
+  recommencez pour lisser davantage).
 - Le bouton **◆** pose une image clé au temps courant (ou l'enlève s'il y en a une) ; **‹ ›** vont à la précédente
   ou à la suivante. **Animation > Image clé ici** (K) en pose une sur toutes les valeurs animées du calque.
 - Un nouveau clic sur le chronomètre **arrête l'animation** (la valeur vue à ce moment est gardée).

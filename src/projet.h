@@ -78,6 +78,11 @@ struct Propriete {
 
 // Applique un préréglage de vitesse entre la clé i et la suivante.
 void appliquerVitesse(Propriete &p, int i, Vitesse v);
+// Mouvement enregistré (une clé par image) entre t0 et t1 : garde les clés utiles (écart toléré, en unités de la
+// valeur), puis trajectoire courbe et douce pour une position (poignées calculées).
+void simplifierCles(Propriete &p, double t0, double t1, double tolerance);
+// Lisse les valeurs des clés d'indices donnés (moyenne avec les voisines, la première et la dernière restent).
+void lisserCles(Propriete &p, const QVector<int> &indices, int passes = 2);
 // Courbe de Bézier du temps : x de 0 à 1 -> progression (peut dépasser 0..1 pour un rebond).
 double courbe(double x, QPointF p1, QPointF p2);
 // Point d'une trajectoire courbe de a (poignée ta) à b (poignée tb), à la part s de sa longueur (0..1).

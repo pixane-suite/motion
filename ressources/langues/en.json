@@ -819,5 +819,11 @@
  "Suivre un mouvement de la vidéo…": "Track motion in the video…",
  "Taille du carré suivi": "Tracked square size",
  "Zone de recherche": "Search area",
- "Étalonnage cinéma (chaud)": "Cinema grade (warm)"
+ "Étalonnage cinéma (chaud)": "Cinema grade (warm)",
+ "Appuyez sur un calque dans l'image et bougez : le temps avance, la position suit la souris. Relâchez pour arrêter.": "Press on a layer in the picture and move: time runs, the position follows the mouse. Release to stop.",
+ "Choisissez au moins trois images clés d'une même propriété (losanges).": "Choose at least three keyframes of the same property (diamonds).",
+ "Enregistrer un mouvement": "Record a movement",
+ "Enregistrer un mouvement à la souris (position)": "Record a movement with the mouse (position)",
+ "Lisser les images clés": "Smooth keyframes",
+ "Lisser les images clés choisies": "Smooth the chosen keyframes"
 }

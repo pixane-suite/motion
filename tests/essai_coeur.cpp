@@ -1435,6 +1435,30 @@ int main(int argc, char **argv)
         rr.image(pp, pp.compositions[0], 0, 1).save(sortie + "/trois_d_planche.png");
     }
 
+    // ---- mouvement enregistré : une clé par image, simplifié ; lissage
+    {
+        Propriete pos{QStringLiteral("position"), {0, 0}};
+        for (int i = 0; i <= 100; ++i) {          // cercle parcouru en 4 s, avec un peu de tremblement
+            const double t = i / 25.0, a = t * M_PI / 2;
+            pos.ajouterCle(t, {500 + 200 * std::cos(a) + 0.4 * std::sin(i * 2.3), 300 + 200 * std::sin(a) + 0.4 * std::cos(i * 1.7)});
+        }
+        simplifierCles(pos, 0, 4, 3);
+        double ecart = 0;
+        for (int i = 0; i <= 400; ++i) {
+            const double t = i / 100.0, a = t * M_PI / 2;
+            const auto v = pos.a(t);
+            ecart = std::max(ecart, std::hypot(v.value(0) - 500 - 200 * std::cos(a), v.value(1) - 300 - 200 * std::sin(a)));
+        }
+        std::printf("      (mouvement enregistré : %d clés sur 101, écart %.2f px)\n", int(pos.cles.size()), ecart);
+        verifier(pos.cles.size() < 40 && ecart < 3, "mouvement enregistré : clés simplifiées, trajet gardé");
+        Propriete z{QStringLiteral("rotation"), {0}};
+        for (int i = 0; i < 7; ++i)
+            z.ajouterCle(i, {i % 2 ? 10.0 : 0.0});
+        lisserCles(z, {0, 1, 2, 3, 4, 5, 6});
+        verifier(z.cles[0].valeur[0] == 0 && z.cles[6].valeur[0] == 0 && std::abs(z.cles[3].valeur[0] - 5) < 2.6,
+                 "lisser les images clés : les écarts diminuent, les bouts restent");
+    }
+
     // ---- suivi de mouvement : texture qui glisse et tourne, mouvement connu
     {
         QImage petite(120, 90, QImage::Format_RGB32);

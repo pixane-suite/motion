@@ -143,6 +143,11 @@ A **keyframe** remembers a value at a moment; between two keyframes, Pixane Moti
    keyframe is set automatically.
 4. **Space** plays the animation.
 
+- **Animation > Record a movement with the mouse**: press on a layer in the picture and move; time runs while you
+  move and the position follows your hand. Release to stop (a single Undo step). Useless keyframes are removed and
+  the path is rounded.
+- **Animation > Smooth the chosen keyframes**: softens a shaky movement (at least three diamonds chosen; do it
+  again to smooth more).
 - The **◆** button sets a keyframe at the current time (or removes it if there is one); **‹ ›** go to the previous
   or next one. **Animation > Keyframe here** (K) sets one on all animated values of the layer.
 - Clicking the stopwatch again **stops the animation** (the value seen at that moment is kept).

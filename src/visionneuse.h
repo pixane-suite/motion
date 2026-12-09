@@ -4,6 +4,7 @@
 
 #include "avance_rendu.h"
 #include <QElapsedTimer>
+#include <QTimer>
 #include <QHash>
 #include <QImage>
 #include <QPointF>
@@ -26,6 +27,9 @@ public:
     void oublier();                      // vider le cache des images (projet changé)
     void lecture(bool oui);              // lecture : images calculées d'avance dans un fil à part
     QImage imageCourante();
+    // mode « enregistrer un mouvement » : appuyer sur un calque lance le temps, la position suit la souris
+    void setEnregistrement(bool oui);
+    bool enregistrement() const { return m_modeEnreg; }
 
 signals:
     void zoomChange(double z);
@@ -64,4 +68,15 @@ private:
     QPointF m_decalageDepart;
     int m_cleTrajet = -1, m_sens = 0;    // clé de la trajectoire tirée ; poignée : 1 sortie, -1 entrée
     QTransform repereTrajet() const;     // repère de la position du calque choisi -> écran
+    // enregistrement d'un mouvement à la souris
+    void commencerEnregistrement(QPointF ecran);
+    void imageEnregistree();
+    void finirEnregistrement();
+    bool m_modeEnreg = false, m_enreg = false;
+    QTimer m_tickEnreg;
+    QElapsedTimer m_horlogeEnreg;
+    double m_enregT0 = 0, m_enregFin = 0;
+    QPointF m_sourisEnreg;
+    QTransform m_inverseEnreg;           // écran -> repère du parent
+    QString m_idEnreg;
 };
