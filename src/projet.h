@@ -29,6 +29,10 @@ struct ImageCle {
     Interpolation interp = Interpolation::Lineaire;
     QPointF sortie{1.0 / 3, 1.0 / 3};   // poignée de départ vers la clé suivante
     QPointF entree{2.0 / 3, 2.0 / 3};   // poignée d'arrivée depuis la clé précédente
+    // trajectoire (valeurs à 2 nombres : position) : poignées dans l'espace, relatives à la valeur de la clé ;
+    // (0, 0) : trait droit. Le chemin entre deux clés est alors une courbe de Bézier, parcourue à vitesse régulière.
+    QPointF tan_entree, tan_sortie;
+    bool tangentes() const { return !tan_entree.isNull() || !tan_sortie.isNull(); }
 };
 
 // Préréglages de vitesse (menu « Vitesse » d'une image clé)
@@ -76,6 +80,8 @@ struct Propriete {
 void appliquerVitesse(Propriete &p, int i, Vitesse v);
 // Courbe de Bézier du temps : x de 0 à 1 -> progression (peut dépasser 0..1 pour un rebond).
 double courbe(double x, QPointF p1, QPointF p2);
+// Point d'une trajectoire courbe de a (poignée ta) à b (poignée tb), à la part s de sa longueur (0..1).
+QPointF pointTrajet(QPointF a, QPointF ta, QPointF tb, QPointF b, double s);
 
 // ------------------------------------------------------------------ calques
 enum class Genre { Couleur, Image, Video, Son, Texte, Forme, Nul, Ajustement, Composition };
@@ -167,6 +173,7 @@ struct Calque {
     double entree = 0, sortie = 10;     // partie visible (temps de la composition)
     bool visible = true, son = true, solo = false, verrou = false, ouvert = false;
     bool flou_mouvement = false;
+    bool orienter_trajet = false;       // tourné dans le sens de la trajectoire (en plus de sa rotation)
     QJsonObject reglages;               // composition imbriquée : valeurs choisies pour ses valeurs publiées (par nom)
     Fusion fusion = Fusion::Normal;
     Cache cache = Cache::Aucun;

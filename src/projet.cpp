@@ -133,6 +133,33 @@ QVector<double> Propriete::a(double t) const
     return v;
 }
 
+QPointF pointTrajet(QPointF a, QPointF ta, QPointF tb, QPointF b, double s)
+{
+    const QPointF c1 = a + ta, c2 = b + tb;
+    auto bez = [&](double u) {
+        const double v = 1 - u;
+        return a * (v * v * v) + c1 * (3 * v * v * u) + c2 * (3 * v * u * u) + b * (u * u * u);
+    };
+    // vitesse régulière le long de la courbe : s (part de la longueur) -> paramètre u
+    constexpr int N = 48;
+    double L[N + 1];
+    L[0] = 0;
+    QPointF prec = a;
+    for (int i = 1; i <= N; ++i) {
+        const QPointF q = bez(double(i) / N);
+        L[i] = L[i - 1] + std::hypot(q.x() - prec.x(), q.y() - prec.y());
+        prec = q;
+    }
+    if (L[N] <= 1e-9 || s <= 0 || s >= 1)          // hors de 0..1 (rebond) : prolongé avec le paramètre
+        return bez(s);
+    const double cible = s * L[N];
+    int i = 1;
+    while (i < N && L[i] < cible)
+        ++i;
+    const double u = (i - 1 + (cible - L[i - 1]) / std::max(1e-12, L[i] - L[i - 1])) / N;
+    return bez(u);
+}
+
 QVector<double> Propriete::brut(double t) const
 {
     if (cles.isEmpty())
@@ -155,6 +182,12 @@ QVector<double> Propriete::brut(double t) const
         const double a = d < k0.valeur.size() ? k0.valeur[d] : 0;
         const double b = d < k1.valeur.size() ? k1.valeur[d] : a;
         r[d] = a + (b - a) * y;
+    }
+    if (r.size() >= 2 && k0.valeur.size() >= 2 && k1.valeur.size() >= 2 && (!k0.tan_sortie.isNull() || !k1.tan_entree.isNull())) {
+        const QPointF p = pointTrajet(QPointF(k0.valeur[0], k0.valeur[1]), k0.tan_sortie, k1.tan_entree,
+                                      QPointF(k1.valeur[0], k1.valeur[1]), y);
+        r[0] = p.x();
+        r[1] = p.y();
     }
     return r;
 }
@@ -803,6 +836,10 @@ QJsonValue prop(const Propriete &p)
             c["sortie"] = QJsonArray{k.sortie.x(), k.sortie.y()};
         if (k.interp == Interpolation::Courbe || autre(k.entree, 2.0 / 3))
             c["entree"] = QJsonArray{k.entree.x(), k.entree.y()};
+        if (!k.tan_entree.isNull())
+            c["te"] = QJsonArray{k.tan_entree.x(), k.tan_entree.y()};
+        if (!k.tan_sortie.isNull())
+            c["ts"] = QJsonArray{k.tan_sortie.x(), k.tan_sortie.y()};
         cles.append(c);
     }
     o["cles"] = cles;
@@ -855,6 +892,10 @@ void prop(Propriete &p, const QJsonValue &j)
             k.sortie = {c["sortie"].toArray().at(0).toDouble(), c["sortie"].toArray().at(1).toDouble()};
         if (c.contains("entree"))
             k.entree = {c["entree"].toArray().at(0).toDouble(), c["entree"].toArray().at(1).toDouble()};
+        if (c.contains("te"))
+            k.tan_entree = {c["te"].toArray().at(0).toDouble(), c["te"].toArray().at(1).toDouble()};
+        if (c.contains("ts"))
+            k.tan_sortie = {c["ts"].toArray().at(0).toDouble(), c["ts"].toArray().at(1).toDouble()};
         p.cles.append(k);
     }
     p.trier();
@@ -882,6 +923,7 @@ QJsonObject calqueJson(const Calque &k)
     if (k.solo) o["solo"] = true;
     if (k.verrou) o["verrou"] = true;
     if (k.flou_mouvement) o["flou_mouvement"] = true;
+    if (k.orienter_trajet) o["orienter_trajet"] = true;
     if (k.copies.actif) {
         Duplicateur &d = const_cast<Duplicateur &>(k.copies);
         QJsonObject x{{"disposition", QStringList{"ligne", "grille", "cercle"}.value(int(d.disposition))},
@@ -987,6 +1029,7 @@ Calque calqueDepuis(const QJsonObject &o)
     k.solo = o["solo"].toBool();
     k.verrou = o["verrou"].toBool();
     k.flou_mouvement = o["flou_mouvement"].toBool();
+    k.orienter_trajet = o["orienter_trajet"].toBool();
     if (o.contains("copies")) {
         const QJsonObject x = o["copies"].toObject();
         Duplicateur &d = k.copies;

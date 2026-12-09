@@ -405,7 +405,21 @@ QTransform Rendu::matrice(const Composition &c, const Calque &k, double t)
     QTransform m;
     const auto a = k.ancrage.a(t), p = k.position.a(t), s = k.echelle.a(t);
     m.translate(p.value(0), p.value(1));
-    m.rotate(k.rotation.a1(t));
+    double rot = k.rotation.a1(t);
+    if (k.orienter_trajet && k.position.animee()) {   // dans le sens du mouvement
+        const double h = 1.0 / 120;
+        const auto av = k.position.a(t - h), ap = k.position.a(t + h);
+        const double dx = ap.value(0) - av.value(0), dy = ap.value(1) - av.value(1);
+        if (std::hypot(dx, dy) > 1e-6)
+            rot += std::atan2(dy, dx) * 180 / M_PI;
+        else if (t <= k.position.cles.first().temps) {   // avant de partir : déjà tourné vers le départ
+            const auto b = k.position.a(k.position.cles.first().temps + h);
+            const auto a0 = k.position.cles.first().valeur;
+            if (std::hypot(b.value(0) - a0.value(0), b.value(1) - a0.value(1)) > 1e-6)
+                rot += std::atan2(b.value(1) - a0.value(1), b.value(0) - a0.value(0)) * 180 / M_PI;
+        }
+    }
+    m.rotate(rot);
     m.scale(s.value(0) / 100, s.value(1) / 100);
     m.translate(-a.value(0), -a.value(1));
     if (!k.parent.isEmpty()) {

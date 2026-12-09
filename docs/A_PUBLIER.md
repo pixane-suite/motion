@@ -12,6 +12,8 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   par une file d'exportation en arrière-plan ; exporter l'image affichée.
 - **Formes d'onde** du son dans la ligne de temps ; décodage des vidéos **par la carte graphique** (option).
 - **Journal de bord** (Aide > Ouvrir le dossier des journaux) : actions, erreurs, plantages et fenêtre figée.
+- **Trajectoire en arc** : poignées tirées depuis les points du chemin dans l'image (Ctrl + glisser), vitesse
+  régulière le long de l'arc ; **s'orienter le long de la trajectoire**.
 - **Éditeur de courbes** (onglet COURBES) : valeur et vitesse des images clés, poignées à la souris, double-clic pour
   une clé, zoom.
 - **Formes** : dégradé du remplissage et du contour (linéaire, radial, conique animable), décalage du tracé (le trait

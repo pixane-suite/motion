@@ -213,6 +213,16 @@ void Visionneuse::paintEvent(QPaintEvent *)
             p.setBrush(QColor(coul.panneau));
             for (const ImageCle &cle : k->position.cles) {
                 const QPointF e = (parent * v).map(QPointF(cle.valeur.value(0), cle.valeur.value(1)));
+                if (id == m_doc->choisi() && cle.tangentes()) {   // poignées de la trajectoire
+                    const QPointF base(cle.valeur.value(0), cle.valeur.value(1));
+                    for (const QPointF &tg : {cle.tan_entree, cle.tan_sortie}) {
+                        if (tg.isNull())
+                            continue;
+                        const QPointF h = (parent * v).map(base + tg);
+                        p.drawLine(e, h);
+                        p.drawEllipse(h, 4, 4);
+                    }
+                }
                 p.drawRect(QRectF(e - QPointF(3.5, 3.5), QSizeF(7, 7)));
             }
             p.setBrush(Qt::NoBrush);
@@ -241,6 +251,17 @@ QString Visionneuse::calqueSous(QPointF ecran)
     return {};
 }
 
+QTransform Visionneuse::repereTrajet() const
+{
+    const Composition *c = m_doc->comp();
+    const Calque *k = c ? c->calque(m_doc->choisi()) : nullptr;
+    QTransform parent;
+    if (k)
+        if (const Calque *pa = c->calque(k->parent))
+            parent = Rendu::matrice(*c, *pa, m_doc->temps());
+    return parent * vue();
+}
+
 Visionneuse::Prise Visionneuse::priseSous(QPointF ecran, int *coin)
 {
     const Composition *c = m_doc->comp();
@@ -248,6 +269,30 @@ Visionneuse::Prise Visionneuse::priseSous(QPointF ecran, int *coin)
     if (!k || k->verrou)
         return Prise::Aucune;
     const double t = m_doc->temps();
+    if (k->position.animee() && k->position.cles.first().valeur.size() >= 2) {
+        const QTransform rp = repereTrajet();
+        for (int i = 0; i < k->position.cles.size(); ++i) {
+            const ImageCle &cle = k->position.cles[i];
+            const QPointF base(cle.valeur.value(0), cle.valeur.value(1));
+            if (!cle.tan_sortie.isNull() && QLineF(rp.map(base + cle.tan_sortie), ecran).length() < 7) {
+                m_cleTrajet = i;
+                m_sens = 1;
+                return Prise::Tangente;
+            }
+            if (!cle.tan_entree.isNull() && QLineF(rp.map(base + cle.tan_entree), ecran).length() < 7) {
+                m_cleTrajet = i;
+                m_sens = -1;
+                return Prise::Tangente;
+            }
+        }
+        for (int i = 0; i < k->position.cles.size(); ++i) {
+            const ImageCle &cle = k->position.cles[i];
+            if (QLineF(rp.map(QPointF(cle.valeur.value(0), cle.valeur.value(1))), ecran).length() < 7) {
+                m_cleTrajet = i;
+                return Prise::CleTrajet;
+            }
+        }
+    }
     const QTransform m = Rendu::matrice(*c, *k, t) * vue();
     const QRectF r = m_doc->rendu.contenu(m_doc->projet, *k, t);
     if (r.isEmpty())
@@ -291,6 +336,18 @@ void Visionneuse::mousePressEvent(QMouseEvent *e)
         return;
     }
     const double t = m_doc->temps();
+    if (m_prise == Prise::CleTrajet && m_cleTrajet < k->position.cles.size()) {
+        const ImageCle &cle = k->position.cles[m_cleTrajet];
+        m_valeurDepart = cle.valeur;
+        // Ctrl : tirer des poignées depuis la clé (trajectoire en arc)
+        if (e->modifiers() & Qt::ControlModifier) {
+            m_prise = Prise::Tangente;
+            m_sens = 1;
+        }
+        return;
+    }
+    if (m_prise == Prise::Tangente)
+        return;
     if (m_prise == Prise::Deplacer)
         m_valeurDepart = k->position.brut(t);
     else if (m_prise == Prise::Coin)
@@ -324,6 +381,39 @@ void Visionneuse::mouseMoveEvent(QMouseEvent *e)
         return;
     const double t = m_doc->temps();
     const QString id = k->id;
+    if (m_prise == Prise::CleTrajet || m_prise == Prise::Tangente) {
+        const QTransform inv = repereTrajet().inverted();
+        const int i = m_cleTrajet;
+        const int sens = m_sens;
+        const bool libre = m_prise == Prise::Tangente && (e->modifiers() & Qt::AltModifier);
+        const QPointF souris = inv.map(e->position());
+        const QPointF d = souris - inv.map(m_depart);
+        const bool cle = m_prise == Prise::CleTrajet;
+        const QVector<double> depart = m_valeurDepart;
+        const QString comp = c->id;
+        m_doc->modifier(cle ? tr("Déplacer un point de la trajectoire") : tr("Courber la trajectoire"), [&](Projet &pj) {
+            Composition *cc = pj.composition(comp);
+            const int j = cc ? cc->indice(id) : -1;
+            if (j < 0 || i >= cc->calques[j].position.cles.size())
+                return;
+            ImageCle &ic = cc->calques[j].position.cles[i];
+            if (cle) {
+                ic.valeur[0] = depart.value(0) + d.x();
+                ic.valeur[1] = depart.value(1) + d.y();
+                return;
+            }
+            const QPointF tg = souris - QPointF(ic.valeur.value(0), ic.valeur.value(1));
+            QPointF &a = sens > 0 ? ic.tan_sortie : ic.tan_entree;
+            QPointF &b = sens > 0 ? ic.tan_entree : ic.tan_sortie;
+            a = tg;
+            if (!libre) {                        // poignées alignées (courbe sans cassure) ; Alt : indépendantes
+                const double lb = b.isNull() ? std::hypot(tg.x(), tg.y()) : std::hypot(b.x(), b.y());
+                const double la = std::max(1e-9, std::hypot(tg.x(), tg.y()));
+                b = -tg * (lb / la);
+            }
+        }, QStringLiteral("glisser-trajet"));
+        return;
+    }
     if (m_prise == Prise::Deplacer) {
         // déplacement de la souris, ramené dans le repère du parent
         QTransform parent;
@@ -359,6 +449,30 @@ void Visionneuse::mouseReleaseEvent(QMouseEvent *)
         unsetCursor();
     m_prise = Prise::Aucune;
     m_doc->finGeste();
+}
+
+void Visionneuse::mouseDoubleClickEvent(QMouseEvent *e)
+{
+    // double-clic sur un point de la trajectoire : poignées enlevées (trait droit)
+    int coin = 0;
+    if (priseSous(e->position(), &coin) != Prise::CleTrajet)
+        return;
+    const Calque *k = m_doc->calqueChoisi();
+    const Composition *c = m_doc->comp();
+    if (!k || !c)
+        return;
+    const QString id = k->id, comp = c->id;
+    const int i = m_cleTrajet;
+    m_doc->modifier(tr("Trajectoire droite"), [&](Projet &pj) {
+        Composition *cc = pj.composition(comp);
+        const int j = cc ? cc->indice(id) : -1;
+        if (j >= 0 && i < cc->calques[j].position.cles.size()) {
+            cc->calques[j].position.cles[i].tan_entree = {};
+            cc->calques[j].position.cles[i].tan_sortie = {};
+        }
+    });
+    m_doc->finGeste();
+    m_prise = Prise::Aucune;
 }
 
 void Visionneuse::wheelEvent(QWheelEvent *e)

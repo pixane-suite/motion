@@ -35,13 +35,14 @@ protected:
     void mousePressEvent(QMouseEvent *e) override;
     void mouseMoveEvent(QMouseEvent *e) override;
     void mouseReleaseEvent(QMouseEvent *e) override;
+    void mouseDoubleClickEvent(QMouseEvent *e) override;
     void wheelEvent(QWheelEvent *e) override;
     void resizeEvent(QResizeEvent *) override;
 
 private:
     QTransform vue() const;              // composition -> écran
     QString calqueSous(QPointF ecran);
-    enum class Prise { Aucune, Deplacer, Coin, Rotation, Vue };
+    enum class Prise { Aucune, Deplacer, Coin, Rotation, Vue, CleTrajet, Tangente };
     Prise priseSous(QPointF ecran, int *coin);
 
     Document *m_doc;
@@ -61,4 +62,6 @@ private:
     QVector<double> m_valeurDepart;      // position / échelle / rotation au départ
     double m_angleDepart = 0;
     QPointF m_decalageDepart;
+    int m_cleTrajet = -1, m_sens = 0;    // clé de la trajectoire tirée ; poignée : 1 sortie, -1 entrée
+    QTransform repereTrajet() const;     // repère de la position du calque choisi -> écran
 };

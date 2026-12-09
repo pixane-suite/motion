@@ -131,6 +131,18 @@ Dans la visionneuse, un clic choisit le calque sous la souris (Ctrl+clic : plusi
 
 Le petit rond barré d'une croix est le **point d'ancrage** : le calque tourne et grandit autour de lui.
 
+**Trajectoire** : quand la position est animée, son chemin est dessiné en pointillés, avec un petit carré par image
+clé.
+- **glisser un carré** déplace ce point du chemin ;
+- **Ctrl + glisser un carré** en tire deux **poignées** : le chemin devient un **arc** (une balle qui rebondit, une
+  lettre qui saute) ; on le parcourt à vitesse régulière ;
+- **glisser une poignée** courbe le chemin (les deux poignées restent alignées ; maintenir **Alt** pendant qu'on
+  tire pour les régler à part : un angle net, comme un rebond) ;
+- **double-clic sur un carré** : retour au trait droit.
+
+Case **S'orienter le long de la trajectoire** (PROPRIÉTÉS, cadre du calque) : le calque tourne dans le sens de son
+mouvement (voiture, flèche, avion) ; sa propre rotation s'y ajoute.
+
 ## Animer : les images clés
 
 Une **image clé** retient une valeur à un moment ; entre deux images clés, Pixane Motion calcule le mouvement.

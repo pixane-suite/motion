@@ -426,6 +426,13 @@ void PanneauProprietes::reconstruire()
             surCalque(d, tr("Flou de mouvement"), id, [&](Calque &k) { k.flou_mouvement = v; });
         });
         f->addRow(QString(), flou);
+        auto *orienter = new QCheckBox(tr("S'orienter le long de la trajectoire"));
+        orienter->setChecked(k.orienter_trajet);
+        orienter->setToolTip(tr("Le calque tourne dans le sens de son mouvement (une voiture, une flèche, un avion)"));
+        connect(orienter, &QCheckBox::toggled, this, [d, id](bool v) {
+            surCalque(d, tr("S'orienter le long de la trajectoire"), id, [&](Calque &k) { k.orienter_trajet = v; });
+        });
+        f->addRow(QString(), orienter);
     }
 
     // ---- contenu

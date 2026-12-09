@@ -987,6 +987,83 @@ int main(int argc, char **argv)
                  "courbes : arrivée sur la dernière clé gardée à l'enregistrement");
     }
 
+    // ---- trajectoire courbe (poignées dans l'espace), orientation le long du chemin
+    {
+        Composition ct;
+        ct.id = "trajet";
+        ct.largeur = 1200;
+        ct.hauteur = 600;
+        ct.duree = 3;
+        Calque k = nouveauCalque(Genre::Forme, ct);
+        k.position.ajouterCle(0, {100, 500});
+        k.position.ajouterCle(1, {500, 500});
+        k.position.cles[0].tan_sortie = {0, -300};
+        k.position.cles[1].tan_entree = {0, -300};
+        const auto m = k.position.a(0.5);
+        verifier(std::abs(m[0] - 300) < 1 && m[1] < 300, "trajectoire : arc entre deux clés (poignées)");
+        // vitesse régulière : à mi-temps, à mi-longueur
+        double L1 = 0, L2 = 0;
+        QPointF prec(100, 500);
+        for (int i = 1; i <= 200; ++i) {
+            const auto q = k.position.a(i / 200.0);
+            const double l = std::hypot(q[0] - prec.x(), q[1] - prec.y());
+            (i <= 100 ? L1 : L2) += l;
+            prec = QPointF(q[0], q[1]);
+        }
+        verifier(std::abs(L1 - L2) < 0.03 * (L1 + L2), "trajectoire : parcourue à vitesse régulière");
+        k.orienter_trajet = true;
+        const QTransform m0 = Rendu::matrice(ct, k, 0.0), m5 = Rendu::matrice(ct, k, 0.5);
+        const double a0 = std::atan2(m0.m12(), m0.m11()) * 180 / M_PI, a5 = std::atan2(m5.m12(), m5.m11()) * 180 / M_PI;
+        verifier(std::abs(a0 + 90) < 3 && std::abs(a5) < 3, "orientation : vers le haut au départ, à plat au sommet");
+        Projet pt;
+        ct.calques = {k};
+        pt.compositions = {ct};
+        pt.active = ct.id;
+        const Calque kr = Projet::depuisJson(pt.versJson()).compositions[0].calques[0];
+        verifier(kr.orienter_trajet && kr.position.cles[0].tan_sortie == QPointF(0, -300) &&
+                     kr.position.cles[1].tan_entree == QPointF(0, -300) && kr.position.cles[1].tan_sortie.isNull(),
+                 "trajectoire : poignées et orientation relues");
+        // planche : une flèche qui saute en deux arcs, orientée, 8 moments superposés
+        Calque f = nouveauCalque(Genre::Forme, ct);
+        f.id = "carre";
+        f.forme = GenreForme::Polygone;
+        f.cotes = 3;
+        f.taille_forme.valeur = {70, 40};
+        f.couleur = QColor(255, 201, 74);
+        f.position.ajouterCle(0, {100, 500});
+        f.position.ajouterCle(1, {600, 500});
+        f.position.ajouterCle(2, {1100, 500});
+        f.position.cles[0].tan_sortie = {120, -380};
+        f.position.cles[1].tan_entree = {-120, -380};
+        f.position.cles[1].tan_sortie = {120, -260};
+        f.position.cles[2].tan_entree = {-120, -260};
+        f.orienter_trajet = true;
+        f.rotation.valeur = {90};                 // le triangle pointe vers la droite
+        QImage pl(1200, 600, QImage::Format_ARGB32_Premultiplied);
+        pl.fill(QColor(30, 32, 44));
+        QPainter q(&pl);
+        for (int n = 0; n <= 10; ++n) {
+            Composition c2 = ct;
+            c2.fond = Qt::transparent;
+            c2.calques = {f};
+            Projet p2;
+            p2.compositions = {c2};
+            p2.active = c2.id;
+            Rendu r2;
+            q.drawImage(0, 0, r2.image(p2, p2.compositions[0], n * 0.2, 1));
+        }
+        q.end();
+        pl.save(sortie + "/trajet_planche.png");
+        Projet p3;
+        Composition c3 = ct;
+        c3.calques = {f};
+        p3.compositions = {c3};
+        p3.active = c3.id;
+        QFile f3(sortie + "/trajet.pixmot");
+        if (f3.open(QIODevice::WriteOnly))
+            f3.write(QJsonDocument(p3.versJson()).toJson());
+    }
+
     // ---- enregistrer / relire
     const QByteArray j = QJsonDocument(pr.versJson()).toJson();
     const Projet relu = Projet::depuisJson(QJsonDocument::fromJson(j).object());

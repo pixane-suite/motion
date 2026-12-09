@@ -121,6 +121,17 @@ In the viewer, a click chooses the layer under the mouse (Ctrl+click: several).
 
 The small crossed circle is the **anchor point**: the layer rotates and scales around it.
 
+**Motion path**: when the position is animated, its path is drawn dotted, with a small square for each keyframe.
+- **drag a square** to move this point of the path;
+- **Ctrl + drag a square** pulls out two **handles**: the path becomes an **arc** (a bouncing ball, a jumping
+  letter); it is travelled at a steady speed;
+- **drag a handle** to curve the path (both handles stay aligned; hold **Alt** while dragging to set them apart:
+  a sharp corner, like a bounce);
+- **double-click a square**: back to a straight line.
+
+**Orient along the motion path** checkbox (PROPERTIES, layer box): the layer turns in the direction of its movement
+(car, arrow, plane); its own rotation is added.
+
 ## Animating: keyframes
 
 A **keyframe** remembers a value at a moment; between two keyframes, Pixane Motion computes the movement.
