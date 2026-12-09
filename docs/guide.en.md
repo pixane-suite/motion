@@ -58,6 +58,21 @@ The **Audio** group in PROPERTIES sets the **Volume** in dB (0 = unchanged, −6
 animated with the stopwatch, to fade the sound in or out. The volume of a nested composition sets all its sound.
 **Sound on** mutes or unmutes a layer. Sound is heard **during playback** and goes into **exports**.
 
+The bar of a video or sound layer shows the **waveform** of its sound in the timeline (volume included: it grows or
+shrinks with it); it appears a moment after importing, the time to read the sound.
+
+**View > Decode videos with the graphics card**: videos are read by the graphics card instead of the processor.
+Useful if the processor is not powerful; on a recent processor it is often faster to leave it unchecked (the default).
+Applies to videos opened afterwards, and to exports.
+
+## Log
+
+**Help > Open the logs folder**: the Pixane Suite log (`%LOCALAPPDATA%\Pixane\logs`), one file per program and per
+day. Startup (version, Windows, processor, memory, graphics card), projects opened and saved, imports, menu actions,
+exports (duration, success or failure), video reading errors. If Pixane Motion **crashes**, or if its window **stops
+responding** for 10 seconds, it writes there what each of its threads was doing (and a `.dmp` file for deeper
+analysis). If you have a problem, attach this file to your message. Kept 14 days; **nothing is sent** anywhere.
+
 ## Placing with the mouse
 
 In the viewer, a click chooses the layer under the mouse (Ctrl+click: several).

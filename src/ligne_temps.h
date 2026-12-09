@@ -8,6 +8,11 @@
 #include <QAbstractScrollArea>
 #include <QVector>
 
+class QPainter;
+namespace motion {
+struct Calque;
+}
+
 class Document;
 
 class LigneTemps : public QAbstractScrollArea
@@ -33,6 +38,8 @@ protected:
     void contextMenuEvent(QContextMenuEvent *e) override;
 
 private:
+    void dessinerOnde(QPainter &p, const motion::Calque &k, const QRectF &barre, int ln, int W, QColor couleur);
+    bool m_attenteOndes = false;
     struct Ligne {
         QString calque;
         QString prop;              // vide : la ligne du calque

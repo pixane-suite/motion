@@ -126,7 +126,10 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
         s->setSuffix(unite);
         s->setKeyboardTracking(false);
         s->setButtonSymbols(QAbstractSpinBox::NoButtons);
-        s->setMinimumWidth(s->fontMetrics().horizontalAdvance(QStringLiteral("-0000,0 px")));
+        {   // assez large pour « -0000,00 % » (selon les décimales et l'unité), cadre et marges du champ compris
+            const QString exemple = QStringLiteral("-0000,") + QString(s->decimals(), QLatin1Char('0')) + unite;
+            s->setMinimumWidth(s->fontMetrics().horizontalAdvance(exemple) + s->fontMetrics().averageCharWidth() * 2 + 8);
+        }
         s->setAccelerated(true);
         h->addWidget(s, 1);
         champs.append(s);

@@ -2,6 +2,7 @@
 
 #include "document.h"
 #include "effets.h"
+#include "media.h"
 #include "theme.h"
 
 #include <QContextMenuEvent>
@@ -11,6 +12,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QScrollBar>
+#include <QTimer>
 #include <QWheelEvent>
 
 #include <algorithm>
@@ -70,6 +72,43 @@ int LigneTemps::largeurNoms() const
 int LigneTemps::hauteurRegle() const
 {
     return QFontMetrics(font()).height() + 12;
+}
+
+// Forme d'onde du son d'un calque dans sa barre : crêtes (par centième de seconde) prises dans la partie de la source
+// sous chaque pixel, volume du calque compris (animé ou non). Son pas encore décodé : redessiné un peu plus tard.
+void LigneTemps::dessinerOnde(QPainter &p, const motion::Calque &k, const QRectF &barre, int ln, int W, QColor couleur)
+{
+    const auto cretes = motion::cretesSon(k.fichier);
+    if (!cretes || cretes->isEmpty()) {
+        if (!motion::sonPret(k.fichier) && !m_attenteOndes) {
+            m_attenteOndes = true;
+            motion::prechaufferSon(k.fichier);
+            QTimer::singleShot(400, this, [this] {
+                m_attenteOndes = false;
+                viewport()->update();
+            });
+        }
+        return;
+    }
+    couleur.setAlpha(k.son ? 150 : 60);
+    p.setPen(couleur);
+    const double milieu = barre.center().y(), demi = barre.height() / 2 - 1;
+    const int x0 = std::max<int>(ln, int(std::floor(barre.left()))), x1 = std::min<int>(W, int(std::ceil(barre.right())));
+    const qsizetype n = cretes->size();
+    for (int x = x0; x < x1; ++x) {
+        const double t = tDe(x), t2 = tDe(x + 1);
+        const qsizetype i0 = std::max<qsizetype>(0, qsizetype(std::floor((t - k.debut) * 100)));
+        const qsizetype i1 = std::min<qsizetype>(n, std::max(i0 + 1, qsizetype(std::ceil((t2 - k.debut) * 100))));
+        if (i0 >= n)
+            break;
+        float crete = 0;
+        for (qsizetype i = i0; i < i1; ++i)
+            crete = std::max(crete, (*cretes)[i]);
+        const double db = k.volume.a1(t);
+        const double h = std::min(demi, crete * (db <= -60 ? 0 : std::pow(10.0, db / 20.0)) * demi);
+        if (h >= 0.5)
+            p.drawLine(QPointF(x + 0.5, milieu - h), QPointF(x + 0.5, milieu + h));
+    }
 }
 
 double LigneTemps::xDe(double t) const
@@ -222,6 +261,8 @@ void LigneTemps::paintEvent(QPaintEvent *)
             p.drawRoundedRect(barre.intersected(QRectF(ln, y, W, hl)), 3, 3);
             p.setBrush(Qt::NoBrush);
             p.setRenderHint(QPainter::Antialiasing, false);
+            if (k->genre == Genre::Son || k->genre == Genre::Video)
+                dessinerOnde(p, *k, barre, ln, W, texte);
             // résumé des images clés du calque
             if (!k->ouvert) {
                 p.setPen(Qt::NoPen);

@@ -10,7 +10,9 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 - **Vidéos et sons** : import, volume animable, son pendant la lecture.
 - **Exportation** dans 63 formats, avec le son (vidéo, transparence, montage, sans perte, animations web, suites d'images),
   par une file d'exportation en arrière-plan ; exporter l'image affichée.
+- **Formes d'onde** du son dans la ligne de temps ; décodage des vidéos **par la carte graphique** (option).
+- **Journal de bord** (Aide > Ouvrir le dossier des journaux) : actions, erreurs, plantages et fenêtre figée.
 
 ## Corrections
 
-- (aucune)
+- Champs du panneau PROPRIÉTÉS (Échelle…) assez larges pour lire la valeur et son unité.

@@ -1,4 +1,6 @@
 #include "fenetre.h"
+#include "journal_bord.h"
+#include "journal_bord_qt.h"
 
 #include "dialogue_export.h"
 #include "document.h"
@@ -341,6 +343,20 @@ void Fenetre::creerMenus()
         m_vue->setZoom((m_vue->zoom() > 0 ? m_vue->zoom() : 0.5) / 1.25);
     });
     action(affichage, tr("Toute la composition"), QKeySequence(QStringLiteral("Ctrl+0")), [this] { m_vue->ajuster(); });
+    {
+        affichage->addSeparator();
+        QAction *a = affichage->addAction(tr("Décoder les vidéos par la carte graphique"));
+        a->setCheckable(true);
+        a->setChecked(motion::Videos::materiel());
+        a->setToolTip(tr("Soulage le processeur (utile s'il est peu puissant). Sur un processeur récent, le décodage "
+                         "par le processeur est souvent plus rapide. Pour les vidéos ouvertes ensuite."));
+        connect(a, &QAction::toggled, this, [](bool oui) {
+            motion::Videos::utiliserMateriel(oui);
+            QSettings().setValue("decodage_materiel", oui);
+        });
+        affichage->setToolTipsVisible(true);
+        affichage->addSeparator();
+    }
     action(affichage, tr("Taille réelle (100 %)"), QKeySequence(QStringLiteral("Ctrl+1")), [this] { m_vue->setZoom(1); });
     affichage->addSeparator();
     action(affichage, tr("Ligne de temps : tout voir"), QKeySequence(QStringLiteral("Shift+Z")), [this] { m_ligne->toutVoir(); });
@@ -375,6 +391,10 @@ void Fenetre::creerMenus()
         fenetres->addAction(d->toggleViewAction());
 
     QMenu *aide = menuBar()->addMenu(tr("A&ide"));
+    QAction *journaux = action(aide, tr("Ouvrir le dossier des journaux"), {}, [] { jb::ouvrirDossier(); });
+    journaux->setToolTip(tr("Journal de bord de la Suite Pixane : ce que fait le logiciel, ses erreurs et ses plantages, "
+                            "jour par jour (gardé 14 jours, rien n'est envoyé). Utile pour trouver la cause d'un problème."));
+    aide->setToolTipsVisible(true);
     action(aide, tr("À propos de Pixane Motion"), {}, [this] { aPropos(); });
 }
 
@@ -484,6 +504,7 @@ void Fenetre::importer()
 
 void Fenetre::importerFichiers(const QStringList &fichiers)
 {
+    JB_INFO("importer : %s", qUtf8Printable(fichiers.join(QStringLiteral(" | ")).left(1500)));
     const Composition *c = m_doc->comp();
     if (!c)
         return;
@@ -787,6 +808,7 @@ void Fenetre::enregistrer()
 
 bool Fenetre::enregistrerSous(const QString &chemin)
 {
+    JB_INFO("enregistrer %s", qUtf8Printable(chemin));
     QString erreur;
     if (!m_doc->enregistrer(chemin, &erreur)) {
         QMessageBox::warning(this, QStringLiteral("Pixane Motion"), erreur);
@@ -811,6 +833,7 @@ void Fenetre::ouvrir()
 
 bool Fenetre::ouvrirFichier(const QString &chemin)
 {
+    JB_INFO("ouvrir %s", qUtf8Printable(chemin));
     QString erreur;
     if (!m_doc->ouvrir(chemin, &erreur)) {
         QMessageBox::warning(this, QStringLiteral("Pixane Motion"), erreur);

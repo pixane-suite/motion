@@ -34,6 +34,11 @@ public:
     // image (ARGB32 prémultiplié) de la source au temps donné (secondes dans la source) ; nulle hors de la vidéo
     QImage image(const QString &fichier, double temps);
     void oublier();
+    // décodage par la carte graphique (D3D11VA, sinon NVDEC ; repli sur le processeur). Oui par défaut.
+    static void utiliserMateriel(bool oui);
+    static bool materiel();
+    // comment le fichier est décodé : « d3d11va », « cuda » ou « processeur » (vide : pas encore ouvert)
+    QString decodage(const QString &fichier);
 
 private:
     QMutex m_verrou;
@@ -45,6 +50,10 @@ constexpr int FREQUENCE_SON = 48000;   // tout le son est mélangé en 48 kHz st
 // Son entier d'un fichier, décodé une fois (gardé en mémoire) ; vide si le fichier n'a pas de son.
 // attendre = faux : rend un son vide s'il n'est pas encore décodé (et lance le décodage) ; pour la lecture.
 std::shared_ptr<const QVector<float>> sonDe(const QString &fichier, bool attendre = true);
+// Son déjà décodé ? (pour dessiner les formes d'onde sans attendre)
+bool sonPret(const QString &fichier);
+// Crêtes du son par centième de seconde (0..1, gauche et droite mélangées) ; vide si pas prêt ou sans son.
+std::shared_ptr<const QVector<float>> cretesSon(const QString &fichier);
 // Décode le son en arrière-plan (à l'import, pour que la lecture démarre sans attendre).
 void prechaufferSon(const QString &fichier);
 
@@ -53,5 +62,8 @@ bool aDuSon(const Projet &p, const Composition &c, int profondeur = 0);
 // Mélange le son de la composition de t0 (secondes) pendant n échantillons : sortie[2 * n] (gauche, droite).
 void mixerSon(const Projet &p, const Composition &c, double t0, int n, float *sortie, int profondeur = 0,
               bool attendre = true);
+
+// Erreurs de FFmpeg (décodage, encodage) écrites dans le journal de bord (journal_bord.h).
+void journalFFmpeg();
 
 } // namespace motion

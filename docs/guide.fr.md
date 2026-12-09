@@ -65,6 +65,22 @@ le chronomètre, pour faire monter ou descendre le son. Le volume d'une composit
 **Son actif** coupe ou rend le son d'un calque. Le son est entendu **pendant la lecture** et
 mis dans les **exportations**.
 
+La barre d'un calque vidéo ou son montre la **forme d'onde** de son son dans la ligne de temps (volume compris : elle
+grandit ou rapetisse avec lui) ; elle apparaît quelques instants après l'import, le temps de lire le son.
+
+**Affichage > Décoder les vidéos par la carte graphique** : les vidéos sont lues par la carte graphique au lieu du
+processeur. Utile si le processeur est peu puissant ; sur un processeur récent, il est souvent plus rapide de laisser
+la case décochée (réglage de départ). S'applique aux vidéos ouvertes ensuite, et aux exportations.
+
+## Journal de bord
+
+**Aide > Ouvrir le dossier des journaux** : le journal de bord de la Suite Pixane (`%LOCALAPPDATA%\Pixane\logs`),
+un fichier par logiciel et par jour. Démarrage (version, Windows, processeur, mémoire, carte graphique), projets
+ouverts et enregistrés, imports, actions des menus, exportations (durée, réussite ou échec), erreurs de lecture des
+vidéos. Si Pixane Motion **plante**, ou si sa fenêtre **ne répond plus** pendant 10 secondes, il y écrit où en était
+chacun de ses fils de calcul (et un fichier `.dmp` pour une analyse poussée). En cas de problème, c'est ce fichier
+qu'il faut joindre à votre message. Gardé 14 jours ; **rien n'est envoyé** nulle part.
+
 ## Placer à la souris
 
 Dans la visionneuse, un clic choisit le calque sous la souris (Ctrl+clic : plusieurs).

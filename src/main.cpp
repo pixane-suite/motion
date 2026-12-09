@@ -1,4 +1,8 @@
 // Pixane Motion — logiciel d'animation et d'effets de la Suite Pixane (Licence Pixane 1.3).
+#include "journal_bord.h"
+#include <windows.h>
+#include "journal_bord_qt.h"
+#include "media.h"
 #include "document.h"
 #include "dialogue_export.h"
 #include "fenetre.h"
@@ -50,8 +54,12 @@ void echelleInterface()
 
 int main(int argc, char *argv[])
 {
+    // journal de bord : %LOCALAPPDATA%\Pixane\logs (plantages, fenêtre figée, actions ; rien n'est envoyé)
+    jb::demarrer(L"Pixane Motion", PIXANE_VERSION);
     echelleInterface();
     QApplication app(argc, argv);
+    jb::installerQt();
+    motion::journalFFmpeg();
     QApplication::setOrganizationName(QStringLiteral("Pixane"));
     QApplication::setApplicationName(nomReglages());
     QApplication::setApplicationDisplayName(QStringLiteral("Pixane Motion"));
@@ -60,6 +68,7 @@ int main(int argc, char *argv[])
     QSettings::setDefaultFormat(QSettings::NativeFormat);
     std::setlocale(LC_NUMERIC, "C");
     langue::installer(app, QSettings().value("langue", langue::AUTO).toString());
+    motion::Videos::utiliserMateriel(QSettings().value("decodage_materiel", false).toBool());
     theme::appliquer(app, theme::modeDepuisNom(QSettings().value("affichage/theme", "auto").toString()));
 
     InstanceUnique unique;
@@ -77,6 +86,16 @@ int main(int argc, char *argv[])
     }
     auto fenetre = std::make_unique<Fenetre>();
     fenetre->show();
+    jb::suivreActions(fenetre.get());
+    jb::chienDeGarde(10);
+    // essais du journal : PIXANE_ESSAI_JOURNAL=fige (fenêtre bloquée 13 s) ou plante (accès interdit)
+    if (const QString e = qEnvironmentVariable("PIXANE_ESSAI_JOURNAL"); !e.isEmpty())
+        QTimer::singleShot(1500, [e] {
+            if (e == QLatin1String("fige"))
+                Sleep(13000);
+            else if (e == QLatin1String("plante"))
+                *static_cast<volatile int *>(nullptr) = 1;
+        });
     QObject::connect(&unique, &InstanceUnique::demande, fenetre.get(), &Fenetre::ouvrirDemande, Qt::QueuedConnection);
     fenetre->demarrerAvec(demandes);
     // essais : PIXANE_CAPTURE=<png> : image de la fenêtre (calque « carre » choisi, temps 1 s), puis fermeture
@@ -127,5 +146,7 @@ int main(int argc, char *argv[])
             });
         }
     }
-    return app.exec();
+    const int code = app.exec();
+    jb::arreter();
+    return code;
 }

@@ -1,12 +1,15 @@
 #include "media.h"
+#include "journal_bord.h"
 
 #include <QDir>
+#include <QSet>
 #include <QTransform>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/display.h>
+#include <libavutil/hwcontext.h>
 #include <libavutil/opt.h>
 #include <libavutil/pixdesc.h>
 #include <libswresample/swresample.h>
@@ -15,6 +18,8 @@ extern "C" {
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstring>
 #include <atomic>
 #include <mutex>
 #include <thread>
@@ -61,7 +66,57 @@ const AVCodec *decodeurVideo(const AVStream *s, bool *alpha)
     return c;
 }
 
+// processeur par défaut : mesuré plus rapide ici (4K : 17 contre 13 à 14 images/s, la recopie et la conversion de
+// l'image se font sur un seul fil) ; la carte graphique soulage un processeur faible (Affichage > Décodage…)
+std::atomic<bool> g_materiel{false};
+
+// format des images de la carte graphique demandé au décodeur
+enum AVPixelFormat choisirFormatMateriel(AVCodecContext *cc, const enum AVPixelFormat *proposes)
+{
+    const auto voulu = AVPixelFormat(reinterpret_cast<intptr_t>(cc->opaque));
+    for (const AVPixelFormat *f = proposes; *f != AV_PIX_FMT_NONE; ++f)
+        if (*f == voulu)
+            return *f;
+    // pas possible pour cette vidéo : le premier format du processeur
+    for (const AVPixelFormat *f = proposes; *f != AV_PIX_FMT_NONE; ++f) {
+        const AVPixFmtDescriptor *d = av_pix_fmt_desc_get(*f);
+        if (d && !(d->flags & AV_PIX_FMT_FLAG_HWACCEL))
+            return *f;
+    }
+    return proposes[0];
+}
+
+// une carte graphique ouverte par genre, partagée par toutes les vidéos
+AVBufferRef *appareil(AVHWDeviceType genre)
+{
+    static QMutex verrou;
+    static QHash<int, AVBufferRef *> ouverts;
+    static QSet<int> impossibles;
+    QMutexLocker v(&verrou);
+    if (impossibles.contains(int(genre)))
+        return nullptr;
+    if (AVBufferRef *a = ouverts.value(int(genre)))
+        return av_buffer_ref(a);
+    AVBufferRef *a = nullptr;
+    if (av_hwdevice_ctx_create(&a, genre, nullptr, nullptr, 0) < 0 || !a) {
+        impossibles.insert(int(genre));
+        return nullptr;
+    }
+    ouverts.insert(int(genre), a);
+    return av_buffer_ref(a);
+}
+
 } // namespace
+
+void Videos::utiliserMateriel(bool oui)
+{
+    g_materiel = oui;
+}
+
+bool Videos::materiel()
+{
+    return g_materiel;
+}
 
 InfoMedia lireInfos(const QString &fichier)
 {
@@ -118,12 +173,51 @@ public:
         const AVCodec *codec = decodeurVideo(s, nullptr);
         if (!codec)
             return;
-        m_cc = avcodec_alloc_context3(codec);
-        avcodec_parameters_to_context(m_cc, s->codecpar);
-        m_cc->thread_count = 0;
-        if (avcodec_open2(m_cc, codec, nullptr) < 0) {
-            avcodec_free_context(&m_cc);
-            return;
+        bool alpha = false;
+        decodeurVideo(s, &alpha);
+        // carte graphique d'abord (sauf transparence : elle ne la décode pas), sinon le processeur
+        if (g_materiel && !alpha && qEnvironmentVariableIsEmpty("PIXANE_SANS_MATERIEL")) {
+            // essais : PIXANE_MATERIEL=cuda essaie CUDA d'abord
+            const bool cudaDabord = qEnvironmentVariable("PIXANE_MATERIEL") == QLatin1String("cuda");
+            for (AVHWDeviceType genre : cudaDabord ? std::initializer_list<AVHWDeviceType>{AV_HWDEVICE_TYPE_CUDA, AV_HWDEVICE_TYPE_D3D11VA}
+                                                   : std::initializer_list<AVHWDeviceType>{AV_HWDEVICE_TYPE_D3D11VA, AV_HWDEVICE_TYPE_CUDA}) {
+                AVPixelFormat format = AV_PIX_FMT_NONE;
+                for (int i = 0;; ++i) {
+                    const AVCodecHWConfig *h = avcodec_get_hw_config(codec, i);
+                    if (!h)
+                        break;
+                    if ((h->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX) && h->device_type == genre) {
+                        format = h->pix_fmt;
+                        break;
+                    }
+                }
+                if (format == AV_PIX_FMT_NONE)
+                    continue;
+                AVBufferRef *a = appareil(genre);
+                if (!a)
+                    continue;
+                m_cc = avcodec_alloc_context3(codec);
+                avcodec_parameters_to_context(m_cc, s->codecpar);
+                m_cc->hw_device_ctx = a;
+                m_cc->opaque = reinterpret_cast<void *>(intptr_t(format));
+                m_cc->get_format = choisirFormatMateriel;
+                if (avcodec_open2(m_cc, codec, nullptr) >= 0) {
+                    m_formatMateriel = format;
+                    m_decodage = QString::fromLatin1(av_hwdevice_get_type_name(genre));
+                    break;
+                }
+                avcodec_free_context(&m_cc);
+            }
+        }
+        if (!m_cc) {
+            m_cc = avcodec_alloc_context3(codec);
+            avcodec_parameters_to_context(m_cc, s->codecpar);
+            m_cc->thread_count = 0;
+            if (avcodec_open2(m_cc, codec, nullptr) < 0) {
+                avcodec_free_context(&m_cc);
+                return;
+            }
+            m_decodage = QStringLiteral("processeur");
         }
         m_tb = av_q2d(s->time_base);
         m_debut = s->start_time != AV_NOPTS_VALUE ? s->start_time * m_tb : 0;
@@ -135,13 +229,17 @@ public:
         m_rotation = rotationDe(s);
         m_pkt = av_packet_alloc();
         m_frame = av_frame_alloc();
+        m_copie = av_frame_alloc();
     }
+
+    QString decodage() const { return m_decodage; }
 
     ~LecteurVideo()
     {
         if (m_sws)
             sws_freeContext(m_sws);
         av_frame_free(&m_frame);
+        av_frame_free(&m_copie);
         av_packet_free(&m_pkt);
         avcodec_free_context(&m_cc);
         avformat_close_input(&m_fc);
@@ -245,6 +343,20 @@ private:
     {
         if (!m_attente.isNull())
             return m_attente;
+        AVFrame *fr = m_frame;
+        if (m_formatMateriel != AV_PIX_FMT_NONE && m_frame->format == m_formatMateriel) {
+            // image dans la carte graphique : recopiée en mémoire (NV12 / P010), réglages de couleur compris
+            av_frame_unref(m_copie);
+            if (av_hwframe_transfer_data(m_copie, m_frame, 0) < 0)
+                return {};
+            av_frame_copy_props(m_copie, m_frame);
+            fr = m_copie;
+        }
+        return convertir(fr);
+    }
+
+    QImage convertir(AVFrame *m_frame)
+    {
         const AVPixFmtDescriptor *d = av_pix_fmt_desc_get(AVPixelFormat(m_frame->format));
         const bool alpha = d && (d->flags & AV_PIX_FMT_FLAG_ALPHA);
         m_sws = sws_getCachedContext(m_sws, m_frame->width, m_frame->height, AVPixelFormat(m_frame->format),
@@ -275,6 +387,9 @@ private:
     AVCodecContext *m_cc = nullptr;
     AVPacket *m_pkt = nullptr;
     AVFrame *m_frame = nullptr;
+    AVFrame *m_copie = nullptr;
+    AVPixelFormat m_formatMateriel = AV_PIX_FMT_NONE;
+    QString m_decodage;
     SwsContext *m_sws = nullptr;
     int m_flux = -1;
     double m_tb = 0, m_debut = 0, m_pas = 1.0 / 25, m_duree = 0, m_rotation = 0;
@@ -299,6 +414,13 @@ QImage Videos::image(const QString &fichier, double temps)
     static QMutex verrouDecodage;   // un décodage à la fois par lecteur
     QMutexLocker v(&verrouDecodage);
     return l->image(temps);
+}
+
+QString Videos::decodage(const QString &fichier)
+{
+    QMutexLocker v(&m_verrou);
+    const auto l = m_lecteurs.value(fichier);
+    return l ? l->decodage() : QString();
 }
 
 void Videos::oublier()
@@ -436,6 +558,44 @@ std::shared_ptr<const QVector<float>> sonDe(const QString &fichier, bool attendr
     return s->donnees;
 }
 
+bool sonPret(const QString &fichier)
+{
+    QMutexLocker v(&verrouSons);
+    const auto s = sons.value(fichier);
+    return s && s->pret;
+}
+
+std::shared_ptr<const QVector<float>> cretesSon(const QString &fichier)
+{
+    static QMutex verrou;
+    static QHash<QString, std::shared_ptr<const QVector<float>>> faites;
+    {
+        QMutexLocker v(&verrou);
+        if (auto c = faites.value(fichier))
+            return c;
+    }
+    if (!sonPret(fichier)) {
+        sonDe(fichier, false);                     // lance le décodage
+        return {};
+    }
+    const auto son = sonDe(fichier);
+    auto c = std::make_shared<QVector<float>>();
+    const int pas = FREQUENCE_SON / 100;
+    const qsizetype n = son->size() / 2;
+    c->resize((n + pas - 1) / pas);
+    const float *x = son->constData();
+    for (qsizetype i = 0; i < c->size(); ++i) {
+        float m = 0;
+        const qsizetype fin = std::min(n, (i + 1) * pas);
+        for (qsizetype j = i * pas; j < fin; ++j)
+            m = std::max(m, std::abs(x[2 * j] + x[2 * j + 1]) * 0.5f);
+        (*c)[i] = std::min(1.f, m);
+    }
+    QMutexLocker v(&verrou);
+    faites.insert(fichier, c);
+    return c;
+}
+
 void prechaufferSon(const QString &fichier)
 {
     std::thread([fichier] { sonDe(fichier); }).detach();
@@ -512,6 +672,23 @@ void mixerSon(const Projet &p, const Composition &c, double t0, int n, float *so
     if (profondeur == 0)                            // jamais au-delà de 0 dB (pas de craquement)
         for (qsizetype i = 0; i < 2 * qsizetype(n); ++i)
             sortie[i] = std::clamp(sortie[i], -1.f, 1.f);
+}
+
+void journalFFmpeg()
+{
+    av_log_set_callback([](void *avcl, int niveau, const char *format, va_list args) {
+        if (niveau > AV_LOG_ERROR)
+            return;
+        char texte[2048];
+        std::vsnprintf(texte, sizeof texte, format, args);
+        size_t n = std::strlen(texte);
+        while (n > 0 && (texte[n - 1] == '\n' || texte[n - 1] == '\r'))
+            texte[--n] = 0;
+        if (n == 0)
+            return;
+        const AVClass *c = avcl ? *static_cast<AVClass **>(avcl) : nullptr;
+        jb::ecrire(jb::Niveau::Erreur, "FFmpeg %s : %s", c ? c->class_name : "", texte);
+    });
 }
 
 } // namespace motion

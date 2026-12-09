@@ -22,6 +22,7 @@ set(PIXANE_COEUR
     src/rendu.cpp src/rendu.h
     src/exportation.cpp src/exportation.h
     src/media.cpp src/media.h
+    src/journal_bord.cpp src/journal_bord.h
 )
 add_library(pixane_motion_coeur STATIC ${PIXANE_COEUR})
 target_include_directories(pixane_motion_coeur PUBLIC src "${PIXANE_VCPKG}/include")
@@ -33,6 +34,7 @@ target_link_libraries(pixane_motion_coeur PUBLIC Qt6::Widgets
 add_executable(pixane_motion_export src/pixane_motion_export.cpp src/langue.cpp src/langue.h)
 set_target_properties(pixane_motion_export PROPERTIES OUTPUT_NAME "pixane-motion-export")
 target_link_libraries(pixane_motion_export PRIVATE pixane_motion_coeur Qt6::Gui)
+target_compile_definitions(pixane_motion_export PRIVATE PIXANE_VERSION="${PROJECT_VERSION}")
 
 add_executable(PixaneMotion WIN32
     src/main.cpp
@@ -48,6 +50,7 @@ add_executable(PixaneMotion WIN32
     src/dialogue_export.cpp src/dialogue_export.h
     src/file_export.cpp src/file_export.h
     src/lecture_son.cpp src/lecture_son.h
+    src/journal_bord_qt.cpp src/journal_bord_qt.h
     ressources/ressources.qrc
     ressources/pixane-motion.rc
 )
@@ -89,3 +92,9 @@ if(MSVC)
     target_compile_options(essai_export PRIVATE /utf-8)
 endif()
 add_dependencies(PixaneMotion pixane_motion_export)
+
+add_executable(essai_decodage tests/essai_decodage.cpp)
+target_link_libraries(essai_decodage PRIVATE pixane_motion_coeur Qt6::Gui)
+if(MSVC)
+    target_compile_options(essai_decodage PRIVATE /utf-8)
+endif()

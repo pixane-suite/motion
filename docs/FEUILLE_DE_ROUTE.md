@@ -28,8 +28,11 @@ On avance par étapes ; chaque étape donne un logiciel qui marche. [x] = fait, 
       transparence, DNxHR, CineForm, WebM VP9 / VP8 avec transparence, sans perte, GIF / APNG / WebP / AVIF animés,
       suites d'images dont OpenEXR et DPX, MPEG-2, WMV…) ; file d'exportation en arrière-plan ; image affichée
 - [x] Son dans les exportations ; Lottie : étape 6
-- [ ] Formes d'onde du son dans la ligne de temps ; décodage vidéo par la carte graphique ; vitesse d'un calque vidéo
-      (étape 2 : remappage du temps)
+- [x] Formes d'onde du son dans la ligne de temps ; décodage vidéo par la carte graphique (option, processeur par défaut :
+      plus rapide ici) ; journal de bord de la Suite
+- [ ] Vitesse d'un calque vidéo (étape 2 : remappage du temps)
+- [ ] Lecture des vidéos plus rapide : conversion de l'image sur plusieurs cœurs (sws en fils) et image suivante
+      décodée d'avance ; puis remesurer la carte graphique (4K : 13 à 14 i/s contre 17 au processeur le 09/12/2026)
 - [ ] Lecture fluide : rendu dans un fil à part, images gardées en mémoire, son pendant la lecture
 - [ ] Pixane Video ouvre les .pixmot sur sa ligne de temps
 - [ ] Préférences, aide intégrée (guide), installateur, mise à jour signée
