@@ -7,6 +7,7 @@
 #include "journal_bord_qt.h"
 
 #include "dialogue_export.h"
+#include "dialogue_suivi.h"
 #include "document.h"
 #include "file_export.h"
 #include "icones.h"
@@ -340,6 +341,15 @@ void Fenetre::creerMenus()
 
     QMenu *anim = menuBar()->addMenu(tr("A&nimation"));
     action(anim, tr("Image clé ici (propriétés animées du calque)"), QKeySequence(QStringLiteral("K")), [this] { ajouterCleIci(); });
+    action(anim, tr("Suivre un mouvement de la vidéo…"), {}, [this] {
+        const Calque *k = m_doc->calqueChoisi();
+        if (!k || k->genre != Genre::Video) {
+            QMessageBox::information(this, tr("Suivre un mouvement de la vidéo"),
+                                     tr("Choisissez d'abord un calque vidéo, et placez la tête de lecture là où le suivi doit commencer."));
+            return;
+        }
+        DialogueSuivi(m_doc, k->id, this).exec();
+    });
     QMenu *vitesse = anim->addMenu(tr("Vitesse des images clés choisies"));
     const QList<QPair<QString, Vitesse>> vitesses = {
         {tr("Linéaire"), Vitesse::Lineaire}, {tr("Douce (entrée et sortie)"), Vitesse::Douce},

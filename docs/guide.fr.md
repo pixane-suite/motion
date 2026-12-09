@@ -305,6 +305,25 @@ Dans PROPRIÉTÉS, **Parent** : le calque suit les déplacements, l'échelle et 
 lune qui tourne autour d'une planète, ou un **objet nul** qui déplace plusieurs calques d'un coup. Le nom du parent
 s'affiche à côté du calque dans la ligne de temps (↳).
 
+## Suivre un mouvement de la vidéo
+
+Pour poser un titre sur un bâtiment dans une vue aérienne, ou faire suivre une flèche à une voiture :
+
+1. Choisissez le calque **vidéo**, placez la tête de lecture là où le suivi commence.
+2. **Animation > Suivre un mouvement de la vidéo…** : posez le carré sur un détail bien net et contrasté (un coin de
+   fenêtre, une tache, une lettre) qui reste visible jusqu'au bout. **Deux points** (assez écartés) suivent aussi la
+   rotation et le changement de taille (caméra qui tourne, qui s'approche).
+3. **Taille du carré suivi** : plus grand pour un détail flou ; **Zone de recherche** : plus grande pour un mouvement
+   rapide.
+4. **Appliquer à** :
+   - **Nouvel objet nul** : il suit le mouvement ; dans le titre, choisissez ce nul comme **Parent** : le titre le
+     suit en gardant sa place ;
+   - un calque existant : il reçoit directement les images clés ;
+   - **la vidéo elle-même** : **stabilisation**, le point suivi reste immobile (agrandissez un peu la vidéo pour
+     cacher les bords).
+5. **Suivre** : une image clé par image. Si le suivi se perd, le logiciel donne le moment : recommencez de là avec
+   un autre détail.
+
 ## Masques et caches
 
 - **Ajouter un masque** (rectangle ou ellipse) dans PROPRIÉTÉS : seule la partie dans le masque reste visible.
@@ -337,7 +356,9 @@ s'affiche à côté du calque dans la ligne de temps (↳).
   - **Température** : image plus chaude (orangée) ou plus froide (bleutée), et teinte vert / magenta ;
   - **Rayons de lumière** : les parties claires s'étirent depuis un centre (sur un calque d'effets, au-dessus d'un
     texte : rayons qui sortent derrière les lettres) ;
-  - **Aberration chromatique** : rouge et bleu décalés vers les bords, comme un objectif bon marché ou un « glitch ».
+  - **Aberration chromatique** : rouge et bleu décalés vers les bords, comme un objectif bon marché ou un « glitch » ;
+  - **Étalonnage cinéma (chaud)** : lumières orangées, ombres bleu-vert, contraste en S ; **Force** pour le doser
+    (sur un calque d'effets, il colore toute la vidéo).
   Changez la **Variante** pour un autre dessin du bruit.
 - **Flou de mouvement** : un calque qui bouge vite devient flou dans le sens du mouvement, comme filmé.
 - **Début du tracé / Fin du tracé** (formes) : animez-les de 0 à 100 % pour qu'un contour **se dessine**.

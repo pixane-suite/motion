@@ -80,7 +80,7 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
    **Niveaux / Courbes / Seuil** pour fabriquer des caches à partir du bruit, texture vue à travers le texte (cache
    déjà fait), rayons de lumière, poussière.
 7. ✅ (09/12/2026) **Aberration chromatique** (couleurs décalées), **lueur** plus forte (déjà faite), **flou par lettre** (fait).
-8. **Suivi de caméra** pour poser un titre dans une vue aérienne qui bouge (aftermovie) ; étalonnage chaud de cinéma.
+8. ✅ (10/12/2026 ; suivi de points 2D, la caméra 3D reste à l'étape 5) **Suivi de caméra** pour poser un titre dans une vue aérienne qui bouge (aftermovie) ; étalonnage chaud de cinéma.
 
 ## Étape 2 — animation avancée
 
@@ -132,7 +132,8 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
 
 ## Étape 5 — suivi et IA (moteur IA de la Suite, sur le PC)
 
-- [ ] **Suivi de points** (stabiliser, suivre un mouvement, coins pour remplacer un écran)
+- [x] **Suivi de points** (un ou deux points : position, rotation, échelle ; stabiliser)
+- [ ] Quatre coins pour remplacer un écran (suivi planaire)
 - [ ] Suivi de caméra 3D
 - [ ] **Détourage par l'IA** (personne, objet, avec SAM 2 comme Pixane Video), masques qui suivent
 - [ ] Remplissage d'après le contenu (enlever un objet sur toute la durée, LaMa comme Video)

@@ -291,6 +291,24 @@ In PROPERTIES, **Parent**: the layer follows the movement, scale and rotation of
 turning around a planet, or a **null object** that moves several layers at once. The parent's name is shown next to
 the layer in the timeline (↳).
 
+## Track motion in the video
+
+To put a title on a building in an aerial shot, or make an arrow follow a car:
+
+1. Choose the **video** layer and put the playhead where tracking starts.
+2. **Animation > Track motion in the video…**: put the square on a sharp, contrasted detail (a window corner, a spot,
+   a letter) that stays visible to the end. **Two points** (well apart) also follow rotation and size changes (a
+   camera that turns or moves closer).
+3. **Tracked square size**: larger for a blurry detail; **Search area**: larger for fast movement.
+4. **Apply to**:
+   - **New null object**: it follows the movement; in the title, choose this null as **Parent**: the title follows it
+     and keeps its place;
+   - an existing layer: it receives the keyframes directly;
+   - **the video itself**: **stabilisation**, the tracked point stays still (enlarge the video a little to hide the
+     edges).
+5. **Track**: one keyframe per frame. If tracking gets lost, the software tells you when: start again from there with
+   another detail.
+
 ## Masks and mattes
 
 - **Add a mask** (rectangle or ellipse) in PROPERTIES: only the part inside the mask stays visible. Settings:
@@ -323,7 +341,9 @@ the layer in the timeline (↳).
   - **Temperature**: a warmer (orange) or cooler (blue) image, and a green / magenta tint;
   - **Light rays**: the bright parts stretch out from a centre (on an adjustment layer above a text: rays coming
     out behind the letters);
-  - **Chromatic aberration**: red and blue shifted towards the edges, like a cheap lens or a glitch.
+  - **Chromatic aberration**: red and blue shifted towards the edges, like a cheap lens or a glitch;
+  - **Cinema grade (warm)**: orange highlights, teal shadows, S-curve contrast; **Amount** to dose it (on an
+    adjustment layer, it colours the whole video).
   Change the **Variant** for another noise pattern.
 - **Motion blur**: a fast-moving layer becomes blurred in the direction of movement, as if filmed.
 - **Trim start / Trim end** (shapes): animate them from 0 to 100 % so that a stroke **draws itself**.

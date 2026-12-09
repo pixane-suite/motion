@@ -22,6 +22,7 @@ set(PIXANE_COEUR
     src/rendu.cpp src/rendu.h
     src/exportation.cpp src/exportation.h
     src/media.cpp src/media.h
+    src/suivi.cpp src/suivi.h
     src/journal_bord.cpp src/journal_bord.h
 )
 add_library(pixane_motion_coeur STATIC ${PIXANE_COEUR})
@@ -64,6 +65,7 @@ add_executable(PixaneMotion WIN32
     src/icones.cpp src/icones.h
     src/instance_unique.cpp src/instance_unique.h
     src/dialogue_export.cpp src/dialogue_export.h
+    src/dialogue_suivi.cpp src/dialogue_suivi.h
     src/file_export.cpp src/file_export.h
     src/lecture_son.cpp src/lecture_son.h
     src/journal_bord_qt.cpp src/journal_bord_qt.h

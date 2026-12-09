@@ -6,6 +6,7 @@
 #include "document.h"
 #include "dialogue_export.h"
 #include "fenetre.h"
+#include "dialogue_suivi.h"
 #include "aide.h"
 #include "preferences.h"
 #include "file_export.h"
@@ -20,6 +21,7 @@
 #include <QSettings>
 #include <QTabWidget>
 #include <QComboBox>
+#include <QPushButton>
 #include <QDockWidget>
 #include <QTimer>
 
@@ -174,6 +176,21 @@ int main(int argc, char *argv[])
                         if (z->inherits("PanneauProprietes"))
                             z->verticalScrollBar()->setValue(z->verticalScrollBar()->maximum());
                 QCoreApplication::processEvents();
+                if (qEnvironmentVariableIntValue("PIXANE_SUIVI") > 0) {   // fenêtre du suivi (<capture>_suivi.png), puis suivi
+                    if (const motion::Calque *k = f->document()->calqueChoisi(); k && k->genre == motion::Genre::Video) {
+                        DialogueSuivi ds(f->document(), k->id, f);
+                        if (auto *g = ds.findChild<QComboBox *>())
+                            g->setCurrentIndex(qEnvironmentVariableIntValue("PIXANE_SUIVI") - 1);
+                        ds.show();
+                        QCoreApplication::processEvents();
+                        ds.grab().save(QString(capture).replace(QStringLiteral(".png"), QStringLiteral("_suivi.png")));
+                        for (QPushButton *b : ds.findChildren<QPushButton *>())
+                            if (b->text() == DialogueSuivi::tr("Suivre"))
+                                b->click();
+                        f->document()->allerA(f->document()->temps() + qEnvironmentVariable("PIXANE_SUIVI_APRES", QStringLiteral("2")).toDouble());
+                        QCoreApplication::processEvents();
+                    }
+                }
                 f->grab().save(capture);
                 if (qEnvironmentVariableIntValue("PIXANE_AIDE") > 0) {   // aussi : guide (<capture>_guide.png), À propos
                     aide::FenetreGuide g(f);

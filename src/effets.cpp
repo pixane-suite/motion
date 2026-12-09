@@ -110,6 +110,10 @@ const QVector<DescriptionEffet> &catalogueEffets()
          {{"niveau", N_("Niveau"), {50}, 0, 100}, {"douceur", N_("Douceur"), {0}, 0, 50}}},
         {"temperature", N_("Température (chaud, froid)"), N_("Couleurs"),
          {{"temperature", N_("Température"), {30}, -100, 100}, {"teinte", N_("Teinte (vert, magenta)"), {0}, -100, 100}}},
+        {"cinema", N_("Étalonnage cinéma (chaud)"), N_("Couleurs"),
+         {{"chaud", N_("Hautes lumières chaudes"), {60}, 0, 100}, {"froid", N_("Ombres froides"), {40}, 0, 100},
+          {"contraste", N_("Contraste (courbe en S)"), {30}, 0, 100}, {"saturation", N_("Saturation"), {10}, -100, 100},
+          {"force", N_("Force"), {100}, 0, 100}}},
         {"rayons", N_("Rayons de lumière"), N_("Styles"),
          {{"centre_x", N_("Centre horizontal (%)"), {50}, -100, 200}, {"centre_y", N_("Centre vertical (%)"), {30}, -100, 200},
           {"longueur", N_("Longueur"), {40}, 0, 95}, {"intensite", N_("Intensité"), {100}, 0, 400},
@@ -879,6 +883,32 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
                 b *= 1 + 0.06 * ti;
             });
         }
+    } else if (ty == "cinema") {
+        // lumières vers l'orangé, ombres vers le bleu-vert, courbe en S, saturation
+        const double chaud = val(e, "chaud", t, 60) / 100, froid = val(e, "froid", t, 40) / 100;
+        const double ct = val(e, "contraste", t, 30) / 100, sat = val(e, "saturation", t, 10) / 100;
+        const double force = val(e, "force", t, 100) / 100;
+        auto lisse = [](double a, double b, double x) {
+            const double u = std::clamp((x - a) / (b - a), 0.0, 1.0);
+            return u * u * (3 - 2 * u);
+        };
+        pixels(img, [&](double &r, double &g, double &b, int, int) {
+            const double r0 = r, g0 = g, b0 = b;
+            for (double *v : {&r, &g, &b})
+                *v += ct * (lisse(0, 1, *v) - *v);
+            const double y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            const double hi = lisse(0.35, 1, y), lo = 1 - lisse(0, 0.55, y);
+            r += chaud * hi * 0.12 - froid * lo * 0.07;
+            g += chaud * hi * 0.035 + froid * lo * 0.025;
+            b += -chaud * hi * 0.11 + froid * lo * 0.09;
+            const double y2 = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            r = y2 + (r - y2) * (1 + sat);
+            g = y2 + (g - y2) * (1 + sat);
+            b = y2 + (b - y2) * (1 + sat);
+            r = r0 + (r - r0) * force;
+            g = g0 + (g - g0) * force;
+            b = b0 + (b - b0) * force;
+        });
     } else if (ty == "rayons") {
         // les parties claires, étirées depuis le centre (rayons), ajoutées à l'image
         const double cx = val(e, "centre_x", t, 50) / 100 * img.width(), cy = val(e, "centre_y", t, 30) / 100 * img.height();

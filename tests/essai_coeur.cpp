@@ -4,6 +4,8 @@
 #include "effets.h"
 #include "projet.h"
 #include "rendu.h"
+#include "suivi.h"
+#include "media.h"
 
 #include <QDir>
 #include <QElapsedTimer>
@@ -1195,6 +1197,12 @@ int main(int argc, char **argv)
         i = gris(128);
         appliquerEffet(i, nouvelEffet("temperature"), 0, 1);
         verifier(qRed(i.pixel(5, 5)) > 135 && qBlue(i.pixel(5, 5)) < 120, "température : plus chaud");
+        i = gris(200);
+        appliquerEffet(i, nouvelEffet("cinema"), 0, 1);
+        i2 = gris(40);
+        appliquerEffet(i2, nouvelEffet("cinema"), 0, 1);
+        verifier(qRed(i.pixel(5, 5)) > qBlue(i.pixel(5, 5)) + 20 && qBlue(i2.pixel(5, 5)) > qRed(i2.pixel(5, 5)) + 8,
+                 "étalonnage cinéma : lumières chaudes, ombres froides");
         // aberration : carré blanc, frange rouge dehors à droite (rouge agrandi), bleu en retrait
         QImage ab(200, 200, QImage::Format_ARGB32_Premultiplied);
         ab.fill(Qt::black);
@@ -1425,6 +1433,139 @@ int main(int argc, char **argv)
         pp.active = cpp.id;
         Rendu rr;
         rr.image(pp, pp.compositions[0], 0, 1).save(sortie + "/trois_d_planche.png");
+    }
+
+    // ---- suivi de mouvement : texture qui glisse et tourne, mouvement connu
+    {
+        QImage petite(120, 90, QImage::Format_RGB32);
+        uint32_t h = 12345;
+        for (int y = 0; y < petite.height(); ++y)
+            for (int x = 0; x < petite.width(); ++x) {
+                h = h * 1664525u + 1013904223u;
+                const int g = int(h >> 24);
+                petite.setPixel(x, y, qRgb(g, (g * 3) & 255, 255 - g));
+            }
+        const QImage texture = petite.scaled(960, 720, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        const QPointF C(320, 180);
+        auto mouvement = [&](double t, QPointF &d, double &ang) {
+            d = QPointF(60 * t + 8 * std::sin(3 * t), -25 * t);
+            ang = 6 * t;    // degrés
+        };
+        auto scene = [&](double t, const QPointF &p) {   // où se trouve à l'image t le point p de l'image 0
+            QPointF d;
+            double ang;
+            mouvement(t, d, ang);
+            QTransform m;
+            m.translate(C.x() + d.x(), C.y() + d.y());
+            m.rotate(ang);
+            m.translate(-C.x(), -C.y());
+            return m.map(p);
+        };
+        auto image = [&](double t) {
+            QImage im(640, 360, QImage::Format_ARGB32_Premultiplied);
+            im.fill(Qt::black);
+            QPainter q(&im);
+            q.setRenderHint(QPainter::SmoothPixmapTransform);
+            QPointF d;
+            double ang;
+            mouvement(t, d, ang);
+            q.translate(C.x() + d.x(), C.y() + d.y());
+            q.rotate(ang);
+            q.translate(-C.x(), -C.y());
+            q.drawImage(QPointF(-160, -180), texture);
+            return im;
+        };
+        const QPointF p1(200, 150), p2(440, 210);
+        QElapsedTimer ch;
+        ch.start();
+        int appels = 0;
+        const ResultatSuivi r = suivre(image, 0, 2, 1.0 / 25, {{p1, 16, 40}, {p2, 16, 40}}, [&](int, int) { ++appels; return true; });
+        const qint64 ms = ch.elapsed();
+        double err = 0;
+        for (int i = 0; i < r.temps.size(); ++i) {
+            // centre des pixels : le pixel x couvre [x, x + 1] pour le dessin
+            const QPointF h(0.5, 0.5);
+            err = std::max(err, QLineF(r.points[i][0], scene(r.temps[i], p1 + h) - h).length());
+            err = std::max(err, QLineF(r.points[i][1], scene(r.temps[i], p2 + h) - h).length());
+            if (qEnvironmentVariableIntValue("PIXANE_DETAIL") > 0)
+                std::printf("        %.2f : %.2f %.2f\n", r.temps[i], QLineF(r.points[i][0], scene(r.temps[i], p1 + h) - h).length(),
+                            QLineF(r.points[i][1], scene(r.temps[i], p2 + h) - h).length());
+        }
+        std::printf("      (suivi : %d images, erreur maximale %.2f px, %lld ms)\n", int(r.temps.size()), err, qlonglong(ms));
+        verifier(r.temps.size() == 51 && appels == 50 && err < 0.75 && r.perdu() < 0, "suivi : deux points suivis à moins d'un pixel");
+        // arrêt demandé
+        const ResultatSuivi ra = suivre(image, 0, 2, 1.0 / 25, {{p1, 16, 40}}, [](int f, int) { return f < 5; });
+        verifier(ra.interrompu && ra.temps.size() == 5, "suivi : arrêt demandé");
+
+        // appliquer : un objet nul suit le mouvement (position, rotation, échelle)
+        Composition cs;
+        cs.id = "cs";
+        cs.largeur = 640;
+        cs.hauteur = 360;
+        cs.duree = 2;
+        Calque v = nouveauCalque(Genre::Video, cs);
+        v.id = "v";
+        v.largeur = 640;
+        v.hauteur = 360;
+        v.ancrage.valeur = {320, 180};
+        Calque nul = nouveauCalque(Genre::Nul, cs);
+        nul.id = "nul";
+        nul.position.valeur = {100, 100};
+        cs.calques = {nul, v};
+        Composition c1 = cs;
+        verifier(appliquerSuivi(c1, "v", "nul", r, ApplicationSuivi::PositionRotationEchelle), "suivi appliqué");
+        const Calque &n1 = c1.calques[0];
+        const auto fin = n1.position.a(2);
+        const double e1 = QLineF(QPointF(fin.value(0), fin.value(1)), scene(2, {100, 100})).length();
+        std::printf("      (calque qui suit : écart %.2f px, rotation %.2f°, échelle %.2f %%)\n", e1, n1.rotation.a1(2),
+                    n1.echelle.a(2).value(0));
+        verifier(e1 < 1.5 && std::abs(n1.rotation.a1(2) - 12) < 0.3 && std::abs(n1.echelle.a(2).value(0) - 100) < 0.5 &&
+                     n1.position.cles.size() == 51,
+                 "suivi : le calque suit (position, rotation, échelle)");
+        // stabiliser : le point suivi ne bouge plus à l'écran
+        Composition c2 = cs;
+        appliquerSuivi(c2, "v", "v", r, ApplicationSuivi::PositionRotationEchelle);
+        double bouge = 0;
+        for (int i = 0; i < r.temps.size(); i += 5) {
+            const QPointF ecran = Rendu::matrice(c2, c2.calques[1], r.temps[i]).map(scene(r.temps[i], p1));
+            bouge = std::max(bouge, QLineF(ecran, p1).length());
+            const QPointF ecran2 = Rendu::matrice(c2, c2.calques[1], r.temps[i]).map(scene(r.temps[i], {320, 300}));
+            bouge = std::max(bouge, QLineF(ecran2, QPointF(320, 300)).length());
+        }
+        std::printf("      (stabilisation : %.2f px)\n", bouge);
+        verifier(bouge < 1.5, "suivi : vidéo stabilisée");
+    }
+    // PIXANE_ESSAI_SUIVI=<vidéo>|x|y (x, y : 0..1) : suivi sur une vraie vidéo, images avec une croix (suivi_reel_<n>.png)
+    if (const QStringList es = qEnvironmentVariable("PIXANE_ESSAI_SUIVI").split('|'); es.size() == 3) {
+        Videos vids;
+        const QString fic = es[0];
+        const QImage i0 = vids.image(fic, 0);
+        const QPointF dep(es[1].toDouble() * i0.width(), es[2].toDouble() * i0.height());
+        const InfoMedia inf = lireInfos(fic);
+        const ResultatSuivi r = suivre([&](double t) { return vids.image(fic, t); }, 0, inf.duree - 0.1, 1.0 / inf.ips, {{dep, 16, 48}});
+        {   // étalonnage cinéma sur la première image : avant / après (suivi_reel_cinema.png)
+            QImage av = i0.convertToFormat(QImage::Format_ARGB32_Premultiplied).scaledToWidth(640, Qt::SmoothTransformation);
+            QImage ap = av;
+            appliquerEffet(ap, nouvelEffet("cinema"), 0, 1);
+            QImage deux(640, av.height() * 2, QImage::Format_RGB32);
+            QPainter q(&deux);
+            q.drawImage(0, 0, av);
+            q.drawImage(0, av.height(), ap);
+            q.end();
+            deux.save(sortie + QStringLiteral("/suivi_reel_cinema.png"));
+        }
+        std::printf("      (vraie vidéo : %d images, perdu %.2f)\n", int(r.temps.size()), r.perdu());
+        for (int i = 0; i < r.temps.size(); i += std::max(1, int(r.temps.size()) / 4)) {
+            QImage im = vids.image(fic, r.temps[i]).convertToFormat(QImage::Format_RGB32);
+            QPainter q(&im);
+            q.setPen(QPen(QColor(255, 60, 200), 3));
+            const QPointF c = r.points[i][0];
+            q.drawLine(c - QPointF(30, 0), c + QPointF(30, 0));
+            q.drawLine(c - QPointF(0, 30), c + QPointF(0, 30));
+            q.drawRect(QRectF(c.x() - 16, c.y() - 16, 32, 32));
+            q.end();
+            im.scaledToWidth(640, Qt::SmoothTransformation).save(sortie + QStringLiteral("/suivi_reel_%1.png").arg(i));
+        }
     }
 
     // ---- enregistrer / relire
