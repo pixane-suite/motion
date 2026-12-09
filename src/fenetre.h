@@ -36,6 +36,7 @@ public:
 
     // actions (aussi pour les essais automatiques)
     void nouveauCalque(int genre);
+    void trouverRythme();
     bool ouvrirFichier(const QString &chemin);
     bool enregistrerSous(const QString &chemin);
     void importerFichiers(const QStringList &fichiers);

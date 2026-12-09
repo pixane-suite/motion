@@ -252,6 +252,19 @@ clés : on peut animer une position et la faire trembler en plus.
 **n'importe quelle valeur** du calque, effets et animations du texte compris (par exemple faire trembler la force d'une
 lueur, ou faire tourner le décalage d'une animation du texte).
 
+## Au rythme de la musique
+
+1. Choisissez le calque de la musique (un son, ou une vidéo avec du son), puis **Composition > Trouver le rythme de la
+   musique** : les temps apparaissent en petits traits sur la règle du temps (plus longs au début de chaque mesure).
+2. **Animation > Caler les images clés choisies sur les temps de la musique** : chaque losange choisi va sur le temps
+   le plus proche.
+3. **Comportements > Battre au rythme de la musique** : le calque grossit d'un coup à chaque temps, puis revient.
+   Réglages : **Amplitude**, **Retombée** (temps pour revenir), **Un temps sur** (2 : un temps sur deux, 4 : une fois
+   par mesure). Le modulateur **Au rythme de la musique** fait de même sur n'importe quelle valeur (opacité, rotation,
+   lueur…).
+
+Tout est calculé sur l'ordinateur. Si la musique change, refaites « Trouver le rythme » : les comportements suivent.
+
 ## Copies : le duplicateur
 
 Dans PROPRIÉTÉS, cadre **Copies (duplicateur)**, case **Dupliquer le calque** : le calque est dessiné plusieurs fois.

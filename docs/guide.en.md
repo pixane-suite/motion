@@ -239,6 +239,17 @@ can be animated and wiggle as well.
 **Modulator on a value** (same menu): oscillate, wiggle, constant speed or acceleration on **any value** of the layer,
 effects and text animations included (for example make a glow's strength flicker).
 
+## To the beat of the music
+
+1. Choose the music layer (a sound, or a video with sound), then **Composition > Find the beat of the music**: the
+   beats appear as small marks on the time ruler (longer at the start of each bar).
+2. **Animation > Snap the chosen keyframes to the music's beats**: each chosen diamond moves to the nearest beat.
+3. **Behaviours > Pulse to the beat of the music**: the layer grows suddenly on each beat, then comes back. Settings:
+   **Amplitude**, **Fall back** (time to come back), **One beat in** (2: every other beat, 4: once per bar). The
+   **To the beat of the music** modulator does the same on any value (opacity, rotation, glow…).
+
+Everything is computed on the computer. If the music changes, run "Find the beat" again: the behaviours follow.
+
 ## Copies: the duplicator
 
 In PROPERTIES, **Copies (duplicator)** box, **Duplicate the layer** checkbox: the layer is drawn several times.

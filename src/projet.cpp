@@ -86,6 +86,20 @@ double Modulateur::ajout(double t, int composante) const
     const double f = force.value(composante, force.isEmpty() ? 0 : force.last());
     if (f == 0)
         return 0;
+    if (genre == GenreModulateur::Rythme) {
+        if (fin >= 0 && t > fin)
+            return 0;
+        // dernier temps passé (un sur « chaque ») : coup franc, puis retombée
+        const auto it = std::upper_bound(temps_rythme.cbegin(), temps_rythme.cend(), t);
+        int i = int(it - temps_rythme.cbegin()) - 1;
+        const int n = std::max(1, chaque);
+        while (i >= 0 && i % n != 0)
+            --i;
+        if (i < 0 || temps_rythme[i] < debut)
+            return 0;
+        const double dt = t - temps_rythme[i];
+        return f * std::exp(-3 * dt / std::max(0.02, impulsion));
+    }
     if (genre == GenreModulateur::Vitesse || genre == GenreModulateur::Acceleration) {
         // le mouvement s'arrête à la fin (la valeur atteinte reste)
         const double dt = (fin >= 0 ? std::min(t, fin) : t) - debut;
@@ -288,6 +302,27 @@ void simplifierCles(Propriete &p, double t0, double t1, double tolerance)
         k.tan_sortie = j + 1 < restes.size() ? d : QPointF();
         k.tan_entree = j > 0 ? -d : QPointF();
     }
+}
+
+double tempsRythmeProche(const QVector<double> &temps, double t)
+{
+    if (temps.isEmpty())
+        return t;
+    const auto it = std::lower_bound(temps.cbegin(), temps.cend(), t);
+    if (it == temps.cbegin())
+        return *it;
+    if (it == temps.cend())
+        return temps.last();
+    return (*it - t) < (t - *(it - 1)) ? *it : *(it - 1);
+}
+
+void majRythme(Composition &c)
+{
+    for (Calque &k : c.calques)
+        for (Propriete *p : k.proprietes())
+            for (Modulateur &m : p->modulateurs)
+                if (m.genre == GenreModulateur::Rythme)
+                    m.temps_rythme = c.temps_rythme;
 }
 
 void lisserCles(Propriete &p, const QVector<int> &indices, int passes)
@@ -767,6 +802,7 @@ QString nomGenreModulateur(GenreModulateur g)
     case GenreModulateur::Trembler: return tr(N_("Trembler"));
     case GenreModulateur::Vitesse: return tr(N_("Vitesse constante"));
     case GenreModulateur::Acceleration: return tr(N_("Accélération"));
+    case GenreModulateur::Rythme: return tr(N_("Au rythme de la musique"));
     }
     return {};
 }
@@ -896,7 +932,7 @@ QVector<QPointF> points(const QJsonValue &j)
     return l;
 }
 
-const QStringList GENRES_MOD = {"osciller", "trembler", "vitesse", "acceleration"};
+const QStringList GENRES_MOD = {"osciller", "trembler", "vitesse", "acceleration", "rythme"};
 const QStringList FORMES_ONDE = {"sinus", "triangle", "carre", "dent_de_scie"};
 
 QJsonValue prop(const Propriete &p)
@@ -921,6 +957,11 @@ QJsonValue prop(const Propriete &p)
                 j["montee"] = m.montee;
             if (!m.actif)
                 j["actif"] = false;
+            if (m.genre == GenreModulateur::Rythme) {
+                j["temps_rythme"] = nombres(m.temps_rythme);
+                j["impulsion"] = m.impulsion;
+                j["chaque"] = m.chaque;
+            }
             ms.append(j);
         }
         o["modulateurs"] = ms;
@@ -978,6 +1019,9 @@ void prop(Propriete &p, const QJsonValue &j)
         m.fin = j["fin"].toDouble(-1);
         m.montee = j["montee"].toDouble();
         m.actif = j["actif"].toBool(true);
+        m.temps_rythme = nombres(j["temps_rythme"]);
+        m.impulsion = j["impulsion"].toDouble(0.3);
+        m.chaque = std::max(1, j["chaque"].toInt(1));
         p.modulateurs.append(m);
     }
     p.cles.clear();
@@ -1300,6 +1344,7 @@ QJsonObject Projet::versJson() const
             co["publiees"] = pub;
         }
         if (c.protege_debut > 0) co["protege_debut"] = c.protege_debut;
+        if (!c.temps_rythme.isEmpty()) co["rythme"] = QJsonObject{{"bpm", c.bpm}, {"temps", nombres(c.temps_rythme)}};
         if (c.protege_fin > 0) co["protege_fin"] = c.protege_fin;
         comps.append(co);
     }
@@ -1332,6 +1377,8 @@ Projet Projet::depuisJson(const QJsonObject &o, QString *erreur)
             c.publiees.append({po["nom"].toString(), po["calque"].toString(), po["chemin"].toString()});
         }
         c.protege_debut = x["protege_debut"].toDouble();
+        c.temps_rythme = nombres(x["rythme"].toObject()["temps"]);
+        c.bpm = x["rythme"].toObject()["bpm"].toDouble();
         c.protege_fin = x["protege_fin"].toDouble();
         for (const QJsonValue &kv : x["calques"].toArray())
             c.calques.append(calqueDepuis(kv.toObject()));

@@ -41,7 +41,7 @@ enum class Vitesse { Lineaire, Douce, Entree, Sortie, Rebond, Elastique, Maintie
 // Modulateur : un mouvement ajouté à une valeur sans images clés (comportements, modulateurs). Il s'ajoute à la valeur
 // donnée par les clés : osciller (aller-retour régulier), trembler (bruit doux, au hasard), vitesse constante
 // (avance de « force » par seconde), accélération (gravité : « force » par seconde au carré).
-enum class GenreModulateur { Osciller, Trembler, Vitesse, Acceleration };
+enum class GenreModulateur { Osciller, Trembler, Vitesse, Acceleration, Rythme };
 enum class FormeOnde { Sinus, Triangle, Carre, DentDeScie };
 
 struct Modulateur {
@@ -54,6 +54,10 @@ struct Modulateur {
     int graine = 1;                     // trembler : un autre tirage
     double debut = 0, fin = -1;         // secondes de la composition (fin < 0 : jusqu'au bout)
     double montee = 0;                  // secondes : la force arrive (et repart) en douceur (osciller, trembler)
+    // au rythme de la musique : un coup à chaque temps (copie des temps de la composition), qui retombe
+    QVector<double> temps_rythme;
+    double impulsion = 0.3;             // secondes pour retomber
+    int chaque = 1;                     // un temps sur « chaque »
     bool actif = true;
     double ajout(double t, int composante) const;   // ce qui s'ajoute à la valeur au temps t
 };
@@ -83,6 +87,11 @@ void appliquerVitesse(Propriete &p, int i, Vitesse v);
 void simplifierCles(Propriete &p, double t0, double t1, double tolerance);
 // Lisse les valeurs des clés d'indices donnés (moyenne avec les voisines, la première et la dernière restent).
 void lisserCles(Propriete &p, const QVector<int> &indices, int passes = 2);
+// Temps de la musique le plus proche de t (t lui-même s'il n'y en a pas)
+double tempsRythmeProche(const QVector<double> &temps, double t);
+struct Composition;
+// Les comportements « au rythme » de la composition reprennent ses temps (après une nouvelle analyse)
+void majRythme(Composition &c);
 // Courbe de Bézier du temps : x de 0 à 1 -> progression (peut dépasser 0..1 pour un rebond).
 double courbe(double x, QPointF p1, QPointF p2);
 // Point d'une trajectoire courbe de a (poignée ta) à b (poignée tb), à la part s de sa longueur (0..1).
@@ -287,6 +296,9 @@ struct Composition {
     // début et fin protégés (secondes) : si la composition est posée plus longue ou plus courte que sa durée, ces
     // parties gardent leur vitesse (animations d'entrée et de sortie intactes) ; seul le milieu s'étire
     double protege_debut = 0, protege_fin = 0;
+    // rythme de la musique (Composition > Trouver le rythme) : temps en secondes de la composition
+    QVector<double> temps_rythme;
+    double bpm = 0;
 
     int indice(const QString &idCalque) const;
     // temps dans la composition quand elle est jouée sur une longueur donnée (début et fin protégés)

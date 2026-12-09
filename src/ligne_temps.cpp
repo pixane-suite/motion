@@ -368,6 +368,18 @@ void LigneTemps::paintEvent(QPaintEvent *)
                                   : QStringLiteral("%1:%2").arg(min).arg(sec, 2, 10, QLatin1Char('0'));
         p.drawText(QPointF(x + 3, hr - 8), txt);
     }
+    // temps de la musique (Composition > Trouver le rythme) : petits traits sur la règle
+    if (!c->temps_rythme.isEmpty()) {
+        QColor ct(accent);
+        ct.setAlpha(170);
+        p.setPen(QPen(ct, 1.5));
+        for (int i = 0; i < c->temps_rythme.size(); ++i) {
+            const double x = xDe(c->temps_rythme[i]);
+            if (x < ln || x > W)
+                continue;
+            p.drawLine(QPointF(x, 0), QPointF(x, i % 4 == 0 ? 7 : 4));
+        }
+    }
     // tête de lecture
     const double xt = xDe(t);
     if (xt >= ln) {

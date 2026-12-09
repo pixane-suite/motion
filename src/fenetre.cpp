@@ -8,6 +8,7 @@
 
 #include "dialogue_export.h"
 #include "dialogue_suivi.h"
+#include "rythme.h"
 #include "document.h"
 #include "file_export.h"
 #include "icones.h"
@@ -41,6 +42,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenuBar>
+#include <QProgressDialog>
 #include <QMessageBox>
 #include <QPainter>
 #include <QProcess>
@@ -329,6 +331,7 @@ void Fenetre::creerMenus()
     action(comp, tr("Nouvelle composition…"), QKeySequence(QStringLiteral("Ctrl+N")), [this] { reglagesComposition(true); });
     action(comp, tr("Réglages de la composition…"), QKeySequence(QStringLiteral("Ctrl+K")), [this] { reglagesComposition(false); });
     action(comp, tr("Précomposer les calques choisis"), QKeySequence(QStringLiteral("Ctrl+Shift+C")), [this] { precomposer(); });
+    action(comp, tr("Trouver le rythme de la musique (calque choisi)"), {}, [this] { trouverRythme(); });
 
     QMenu *calque = menuBar()->addMenu(tr("C&alque"));
     QMenu *nouveau = calque->addMenu(tr("Nouveau"));
@@ -349,6 +352,35 @@ void Fenetre::creerMenus()
             return;
         }
         DialogueSuivi(m_doc, k->id, this).exec();
+    });
+    action(anim, tr("Caler les images clés choisies sur les temps de la musique"), {}, [this] {
+        const auto choisies = m_doc->clesChoisies;
+        const Composition *c = m_doc->comp();
+        if (!c || c->temps_rythme.isEmpty() || choisies.isEmpty()) {
+            statusBar()->showMessage(tr("Trouvez d'abord le rythme (menu Composition) et choisissez des images clés."), 6000);
+            return;
+        }
+        m_doc->modifier(tr("Caler sur les temps"), [&](Projet &p) {
+            Composition *cc = p.composition(p.active);
+            // nouveaux temps calculés avant de bouger (les indices changent au tri)
+            QMap<QPair<QString, QString>, QVector<QPair<int, double>>> aBouger;
+            for (const auto &ch : choisies)
+                if (const int i = cc->indice(ch.calque); i >= 0)
+                    if (Propriete *pr = trouverPropriete(cc->calques[i], ch.prop); pr && ch.indice < pr->cles.size())
+                        aBouger[qMakePair(ch.calque, ch.prop)] << qMakePair(ch.indice, tempsRythmeProche(cc->temps_rythme, pr->cles[ch.indice].temps));
+            for (auto it = aBouger.cbegin(); it != aBouger.cend(); ++it)
+                if (Propriete *pr = trouverPropriete(cc->calques[cc->indice(it.key().first)], it.key().second)) {
+                    for (const auto &[i, tn] : it.value())
+                        pr->cles[i].temps = tn;
+                    pr->trier();
+                    // deux clés au même temps : une seule gardée
+                    for (int j = pr->cles.size() - 1; j > 0; --j)
+                        if (std::abs(pr->cles[j].temps - pr->cles[j - 1].temps) < 1e-6)
+                            pr->cles.removeAt(j);
+                }
+        });
+        m_doc->clesChoisies.clear();
+        emit m_doc->selectionChange();
     });
     QAction *enreg = anim->addAction(tr("Enregistrer un mouvement à la souris (position)"));
     enreg->setCheckable(true);
@@ -908,6 +940,48 @@ void Fenetre::precomposer()
         p.compositions.append(nouvelle);
     });
     m_doc->choisir(lien.id);
+}
+
+void Fenetre::trouverRythme()
+{
+    const Calque *k = m_doc->calqueChoisi();
+    if (!k || k->fichier.isEmpty() || (k->genre != Genre::Son && k->genre != Genre::Video)) {
+        QMessageBox::information(this, tr("Trouver le rythme de la musique"),
+                                 tr("Choisissez d'abord le calque de la musique (un son ou une vidéo avec du son)."));
+        return;
+    }
+    const Calque musique = *k;
+    QProgressDialog avance(tr("Écoute de la musique…"), tr("Arrêter"), 0, 100, this);
+    avance.setWindowModality(Qt::WindowModal);
+    avance.setMinimumDuration(300);
+    const rythme::Resultat r = rythme::analyser(musique.fichier, 0, 0, [&](int v) {
+        avance.setValue(v);
+        QCoreApplication::processEvents();
+        return !avance.wasCanceled();
+    });
+    avance.close();
+    if (!r.valide) {
+        QMessageBox::information(this, tr("Trouver le rythme de la musique"), tr("Pas de rythme trouvé dans ce son."));
+        return;
+    }
+    // temps du fichier -> temps de la composition (vitesse du calque comprise), dans la partie visible
+    QVector<double> temps;
+    const double v = std::max(1e-6, musique.vitesse / 100.0);
+    for (double ts : r.temps) {
+        const double t = musique.debut + ts / v;
+        if (t >= musique.entree - 1e-6 && t < musique.sortie)
+            temps << t;
+    }
+    m_doc->modifier(tr("Trouver le rythme"), [&](Projet &p) {
+        if (Composition *cc = p.composition(p.active)) {
+            cc->temps_rythme = temps;
+            cc->bpm = r.bpm;
+            majRythme(*cc);
+        }
+    });
+    statusBar()->showMessage(tr("%1 temps trouvés, %2 battements par minute. Animation > Caler les images clés choisies "
+                                "sur les temps ; Comportements > Battre au rythme de la musique.")
+                                 .arg(temps.size()).arg(r.bpm, 0, 'f', 1), 12000);
 }
 
 void Fenetre::ajouterCleIci()

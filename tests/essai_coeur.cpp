@@ -6,6 +6,7 @@
 #include "rendu.h"
 #include "suivi.h"
 #include "media.h"
+#include "rythme.h"
 
 #include <QDir>
 #include <QElapsedTimer>
@@ -1433,6 +1434,34 @@ int main(int argc, char **argv)
         pp.active = cpp.id;
         Rendu rr;
         rr.image(pp, pp.compositions[0], 0, 1).save(sortie + "/trois_d_planche.png");
+    }
+
+    // ---- rythme : clics réguliers à 120 temps par minute, analysés ; comportement « au rythme »
+    {
+        const int fr = 48000;
+        QVector<float> mono(fr * 12, 0.0f);
+        for (int b = 0; b < 24; ++b)
+            for (int i = 0; i < 2400; ++i) {
+                const int j = int((0.5 + b * 0.5) * fr) + i;
+                if (j < mono.size())
+                    mono[j] = float(0.8 * std::exp(-i / 300.0) * std::sin(i * 0.3) + 0.3 * std::exp(-i / 900.0) * std::sin(i * 0.05));
+            }
+        const rythme::Resultat r = rythme::suivre(rythme::attaques(mono, fr));
+        double ecart = 0;
+        for (double t : r.temps)
+            ecart = std::max(ecart, std::abs(t - 0.5 - std::round((t - 0.5) / 0.5) * 0.5));
+        std::printf("      (rythme : %.1f temps par minute, %d temps, écart %.3f s)\n", r.bpm, int(r.temps.size()), ecart);
+        verifier(r.valide && std::abs(r.bpm - 120) < 2 && ecart < 0.03, "rythme : tempo et temps trouvés");
+        Modulateur m;
+        m.genre = GenreModulateur::Rythme;
+        m.force = {10};
+        m.temps_rythme = {1.0, 1.5, 2.0};
+        verifier(m.ajout(0.9, 0) == 0 && std::abs(m.ajout(1.0, 0) - 10) < 1e-9 && m.ajout(1.3, 0) < 1 && m.ajout(1.5, 0) > 9.9,
+                 "au rythme : un coup à chaque temps, qui retombe");
+        m.chaque = 2;
+        verifier(m.ajout(1.5, 0) < 1 && m.ajout(2.0, 0) > 9.9, "au rythme : un temps sur deux");
+        verifier(tempsRythmeProche({1.0, 1.5, 2.0}, 1.3) == 1.5 && tempsRythmeProche({1.0, 1.5}, 0.2) == 1.0,
+                 "rythme : temps le plus proche");
     }
 
     // ---- police variable : graisse et largeur

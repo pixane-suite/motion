@@ -21,6 +21,7 @@
 #include <QLineEdit>
 #include <QLabel>
 #include <QMenu>
+#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSignalBlocker>
@@ -320,7 +321,7 @@ void PanneauProprietes::groupeModulateur(const QString &id, const QString &chemi
         f->addRow(m0.genre == GenreModulateur::Vitesse ? tr("Par seconde")
                   : m0.genre == GenreModulateur::Acceleration ? tr("Accélération") : tr("Amplitude"), w);
     }
-    if (!mouvement) {
+    if (!mouvement && m0.genre != GenreModulateur::Rythme) {
         auto *fr = nombre(0, 100, 2, tr(" /s"), [](const Modulateur &m) { return m.frequence; });
         fr->setToolTip(tr("Nombre d'allers-retours par seconde"));
         connect(fr, &QDoubleSpinBox::valueChanged, this, [modifier](double v) { modifier("freq", [v](Modulateur &m) { m.frequence = v; }); });
@@ -339,6 +340,16 @@ void PanneauProprietes::groupeModulateur(const QString &id, const QString &chemi
         connect(ph, &QDoubleSpinBox::valueChanged, this, [modifier](double v) { modifier("phase", [v](Modulateur &m) { m.phase = v; }); });
         f->addRow(tr("Phase"), ph);
     }
+    if (m0.genre == GenreModulateur::Rythme) {
+        auto *im = nombre(0.02, 10, 2, QStringLiteral(" s"), [](const Modulateur &m) { return m.impulsion; });
+        im->setToolTip(tr("Temps pour revenir après chaque coup"));
+        connect(im, &QDoubleSpinBox::valueChanged, this, [modifier](double v) { modifier("impulsion", [v](Modulateur &m) { m.impulsion = v; }); });
+        f->addRow(tr("Retombée"), im);
+        auto *ch = nombre(1, 16, 0, {}, [](const Modulateur &m) { return m.chaque; });
+        ch->setToolTip(tr("1 : chaque temps ; 2 : un temps sur deux ; 4 : une fois par mesure"));
+        connect(ch, &QDoubleSpinBox::valueChanged, this, [modifier](double v) { modifier("chaque", [v](Modulateur &m) { m.chaque = int(v); }); });
+        f->addRow(tr("Un temps sur"), ch);
+    }
     if (m0.genre == GenreModulateur::Trembler) {
         auto *g = nombre(1, 9999, 0, {}, [](const Modulateur &m) { return m.graine; });
         g->setToolTip(tr("Un autre nombre donne un autre tremblement"));
@@ -352,7 +363,7 @@ void PanneauProprietes::groupeModulateur(const QString &id, const QString &chemi
     fi->setSpecialValueText(tr("jusqu'au bout"));
     connect(fi, &QDoubleSpinBox::valueChanged, this, [modifier](double v) { modifier("fin", [v](Modulateur &m) { m.fin = v < 0 ? -1 : v; }); });
     f->addRow(tr("Fin"), fi);
-    if (!mouvement) {
+    if (!mouvement && m0.genre != GenreModulateur::Rythme) {
         auto *mo = nombre(0, 60, 2, QStringLiteral(" s"), [](const Modulateur &m) { return m.montee; });
         mo->setToolTip(tr("Le mouvement arrive (et repart avant la fin) en douceur"));
         connect(mo, &QDoubleSpinBox::valueChanged, this, [modifier](double v) { modifier("montee", [v](Modulateur &m) { m.montee = v; }); });
@@ -1147,6 +1158,31 @@ void PanneauProprietes::reconstruire()
             });
             a->setToolTip(aideComportement(n));
         }
+        {
+            QAction *a = mc->addAction(tr("Battre au rythme de la musique"), this, [this, d, id] {
+                const Calque *kk = d->calqueChoisi();
+                const Composition *cc = d->comp();
+                if (!kk || !cc)
+                    return;
+                if (cc->temps_rythme.isEmpty()) {
+                    QMessageBox::information(this, tr("Battre au rythme de la musique"),
+                                             tr("Trouvez d'abord le rythme : choisissez le calque de la musique, puis "
+                                                "Composition > Trouver le rythme de la musique."));
+                    return;
+                }
+                const QVector<double> temps = cc->temps_rythme;
+                surCalque(d, tr("Ajouter un comportement"), id, [&](Calque &k) {
+                    Modulateur m;
+                    m.nom = tr("Battre au rythme");
+                    m.genre = GenreModulateur::Rythme;
+                    m.force = {12, 12};
+                    m.temps_rythme = temps;
+                    m.debut = k.entree;
+                    k.echelle.modulateurs.append(m);
+                });
+            });
+            a->setToolTip(tr("Le calque grossit d'un coup à chaque temps de la musique, puis revient"));
+        }
         mc->addSeparator();
         QMenu *sur = mc->addMenu(tr("Modulateur sur une valeur"));
         Calque copie = k;
@@ -1155,7 +1191,7 @@ void PanneauProprietes::reconstruire()
             const QString chemin = v.chemin;
             const int dims = std::max(1, int(v.propriete->valeur.size()));
             for (GenreModulateur g : {GenreModulateur::Osciller, GenreModulateur::Trembler, GenreModulateur::Vitesse,
-                                      GenreModulateur::Acceleration})
+                                      GenreModulateur::Acceleration, GenreModulateur::Rythme})
                 mv->addAction(nomGenreModulateur(g), this, [d, id, chemin, dims, g] {
                     const Calque *kk = d->calqueChoisi();
                     if (!kk)
@@ -1165,6 +1201,9 @@ void PanneauProprietes::reconstruire()
                         Modulateur m;
                         m.genre = g;
                         m.force = QVector<double>(dims, 10);
+                        if (g == GenreModulateur::Rythme)
+                            if (const Composition *cc = d->comp())
+                                m.temps_rythme = cc->temps_rythme;
                         m.debut = tl >= k.entree && tl < k.sortie ? tl : k.entree;
                         if (Propriete *p = trouverPropriete(k, chemin))
                             p->modulateurs.append(m);

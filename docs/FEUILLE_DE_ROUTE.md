@@ -162,7 +162,7 @@ vidéos d'essai, à placer dans les étapes :
 - [ ] **Vue « schéma »** des liens entre calques, parents, caches et compositions — étape 6
 - [ ] **Animer automatiquement** une affiche ou un PSD par l'IA locale (une entrée pour chaque élément) — étape 5
 - [ ] Export **Lottie** puis animations **interactives** pour le web (états, boutons) — étape 6
-- [ ] **Calage sur le rythme** de la musique (temps trouvés comme dans Pixane Video) — étape 6
+- [x] **Calage sur le rythme** de la musique (temps trouvés comme dans Pixane Video) — étape 6
 - [ ] **Scripts et extensions** pour ajouter des fonctions — plus tard
 
 ## Idées notées en passant
