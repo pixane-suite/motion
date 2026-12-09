@@ -37,7 +37,7 @@ On avance par étapes ; chaque étape donne un logiciel qui marche. [x] = fait, 
       montrée si le calcul est en retard ; fluidité notée dans le journal à chaque arrêt
 - [ ] Plus tard : plusieurs fils de calcul d'avance (compositions très lourdes en pleine qualité : environ 7 i/s),
       effets par la carte graphique
-- [ ] Pixane Video ouvre les .pixmot sur sa ligne de temps
+- [x] Pixane Video ouvre les .pixmot sur sa ligne de temps (calculés en ProRes 4444, « Mettre à jour depuis Pixane Motion »)
 - [x] Aide intégrée (guide, F1, licence, éléments tiers, À propos), recherche de mise à jour signée (reprise de
       Pixane Video ; marchera quand le dépôt aura des versions publiées)
 - [x] Projets récents, sauvegarde automatique et récupération
