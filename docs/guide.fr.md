@@ -175,6 +175,16 @@ s'affiche à côté du calque dans la ligne de temps (↳).
 - **Ajouter un effet** (PROPRIÉTÉS) : flou gaussien, flou directionnel, ombre portée, lueur, luminosité et contraste,
   teinte, remplir d'une couleur, inverser les couleurs, noir et blanc, mosaïque, vignette, grain. Chaque réglage
   s'anime. Les effets s'appliquent dans l'ordre (▲ ▼ pour le changer), **Actif** les coupe sans les perdre.
+- Effets pour les matières et les transformations :
+  - **Bruit fractal** (doux, turbulent, crêtes) : nuages, fumée, brume, textures. **Évolution** le fait bouger sur
+    place (animez-la), **Défilement** le fait glisser ; mode **Transparence** pour une fumée ou une brume, mode
+    **Mélanger** pour salir ou user une image ;
+  - **Turbulence**, **Vagues**, **Tourbillon** : déforment le calque (eau, chaleur, tourbillon) ;
+  - **Flou radial (zoom)** et **Flou tournoyant** autour d'un centre : impression de vitesse, de rotation rapide ;
+  - **Bords rongés, brûlure** : animez la **Progression** de 0 à 100 % : le calque se ronge et disparaît, avec un
+    bord brûlé de la couleur choisie (largeur 0 : sans brûlure) ;
+  - **Écho (traînées)** : le calque laisse des copies de plus en plus pâles là où il est passé.
+  Changez la **Variante** pour un autre dessin du bruit.
 - **Flou de mouvement** : un calque qui bouge vite devient flou dans le sens du mouvement, comme filmé.
 - **Début du tracé / Fin du tracé** (formes) : animez-les de 0 à 100 % pour qu'un contour **se dessine**.
 

@@ -87,7 +87,10 @@ les pages ; le contenu exact reste à voir (captures de Christophe, ou télécha
 
 - [ ] Couleurs : courbes, niveaux, roues, LUT .cube, balance des blancs, teinte / saturation, colorama
 - [ ] Incrustation : **fond vert**, pinceau de détourage, nettoyage des bords, suppression du débordement
-- [ ] Distorsion : déformation par maillage, marionnette (épingles), vagues, turbulence, sphère, miroir, kaléidoscope
+- [x] Bruit fractal (doux, turbulent, crêtes ; fumée), turbulence, vagues, tourbillon, flou radial et tournoyant, bords
+      rongés / brûlure, écho (09/12/2026)
+- [ ] Distorsion : déformation par maillage, marionnette (épingles), sphère, miroir, kaléidoscope, déplacement par un
+      autre calque (carte de déplacement), resserrer / élargir la transparence, fissures, désintégration
 - [ ] Générer : dégradés, damier, bruit fractal, rayons, éclair, lens flare, grille, cercle, trait
 - [ ] Styles : glitch, chromatique, néon, demi-teinte, peinture, contour lumineux, échos, stroboscope
 - [ ] Temps : écho, flou de mouvement par pixels, interpolation d'images

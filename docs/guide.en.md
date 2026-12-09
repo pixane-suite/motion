@@ -165,6 +165,16 @@ the layer in the timeline (↳).
 - **Add an effect** (PROPERTIES): Gaussian blur, directional blur, drop shadow, glow, brightness and contrast, tint,
   fill with a colour, invert colours, black and white, mosaic, vignette, grain. Every setting can be animated.
   Effects apply in order (▲ ▼ to change it); **On** turns one off without losing it.
+- Effects for textures and transformations:
+  - **Fractal noise** (soft, turbulent, ridges): clouds, smoke, mist, textures. **Evolution** makes it move in place
+    (animate it), **Scroll** makes it slide; **Transparency** mode for smoke or mist, **Blend** mode to dirty or wear
+    an image;
+  - **Turbulence**, **Waves**, **Twirl**: distort the layer (water, heat, swirl);
+  - **Radial blur (zoom)** and **Spin blur** around a centre: a feeling of speed, of fast rotation;
+  - **Eaten edges, burn**: animate **Progress** from 0 to 100 %: the layer is eaten away and disappears, with a
+    burnt edge in the chosen colour (width 0: no burn);
+  - **Echo (trails)**: the layer leaves paler and paler copies where it went.
+  Change the **Variant** for another noise pattern.
 - **Motion blur**: a fast-moving layer becomes blurred in the direction of movement, as if filmed.
 - **Trim start / Trim end** (shapes): animate them from 0 to 100 % so that a stroke **draws itself**.
 

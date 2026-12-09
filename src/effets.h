@@ -15,6 +15,7 @@ struct DescriptionParam {
     QVector<double> defaut;
     double min, max;
     bool couleur = false;     // 3 nombres 0..255
+    QVector<const char *> choix;   // non vide : liste de choix (valeur = numéro du choix)
 };
 
 struct DescriptionEffet {

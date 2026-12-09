@@ -12,6 +12,8 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   par une file d'exportation en arrière-plan ; exporter l'image affichée.
 - **Formes d'onde** du son dans la ligne de temps ; décodage des vidéos **par la carte graphique** (option).
 - **Journal de bord** (Aide > Ouvrir le dossier des journaux) : actions, erreurs, plantages et fenêtre figée.
+- **Nouveaux effets** : bruit fractal (nuages, fumée, brume), turbulence, vagues, tourbillon, flou radial et
+  tournoyant, bords rongés avec brûlure, écho (traînées).
 - **Animer le texte** lettre par lettre, mot par mot ou ligne par ligne : 11 préréglages d'entrée et de sortie,
   sélection réglable (position, échelle, rotation, opacité, flou, couleur).
 - **Vitesse** d'un calque (ralenti, accéléré), **lecture inversée**, **remappage du temps** animable et **image

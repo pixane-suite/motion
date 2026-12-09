@@ -6,6 +6,7 @@
 #include "rendu.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QGuiApplication>
 #include <QJsonDocument>
@@ -305,6 +306,158 @@ int main(int argc, char **argv)
         verifier(QJsonDocument(rl.versJson()).toJson() == QJsonDocument(pt.versJson()).toJson() &&
                      rl.compositions[0].calques[0].animations_texte.size() == 1,
                  "animation du texte gardée dans le projet");
+    }
+
+    // ---- effets de distorsion, bruit, flous, transitions, écho
+    {
+        Composition ce;
+        ce.id = "effets";
+        ce.fond = Qt::transparent;          // fond transparent : on peut voir ce qui est vide
+        ce.largeur = 480;
+        ce.hauteur = 270;
+        ce.duree = 2;
+        Calque fond = nouveauCalque(Genre::Couleur, ce);
+        fond.id = "fond";
+        fond.couleur = QColor(40, 90, 200);
+        fond.largeur = 480;
+        fond.hauteur = 270;
+        fond.ancrage.valeur = {240, 135};
+        fond.position.valeur = {240, 135};
+        Calque tx = nouveauCalque(Genre::Texte, ce);
+        tx.id = "tx";
+        tx.texte = QStringLiteral("PIXANE");
+        tx.couleur = QColor(255, 220, 60);
+        tx.taille_texte.valeur = {90};
+        tx.position.valeur = {240, 135};
+        tx.ancrage.valeur = {0, 0};
+        tx.entree = 0;
+        tx.sortie = 2;
+        tx.position.ajouterCle(0, {120, 135});
+        tx.position.ajouterCle(2, {360, 135});
+        fond.entree = 0;
+        fond.sortie = 2;
+        struct Cas { const char *type; const char *nom; QVector<QPair<QString, double>> reglages; bool surFond; };
+        const QVector<Cas> cas = {
+            {nullptr, "sans effet", {}, false},
+            {"bruit_fractal", "bruit fractal doux", {}, true},
+            {"bruit_fractal", "bruit turbulent", {{"genre", 1}, {"taille", 80}}, true},
+            {"bruit_fractal", "fumée (transparence)", {{"mode", 1}, {"contraste", 200}}, true},
+            {"turbulence", "turbulence", {{"quantite", 25}, {"taille", 40}}, false},
+            {"vagues", "vagues", {{"hauteur", 12}, {"largeur", 80}}, false},
+            {"tourbillon", "tourbillon", {{"angle", 120}, {"rayon", 200}}, false},
+            {"flou_radial", "flou radial", {{"quantite", 30}}, false},
+            {"flou_tournoyant", "flou tournoyant", {{"angle", 25}}, false},
+            {"ronge", "bords rongés 50 %", {{"progression", 50}, {"taille", 40}}, false},
+            {"echo", "écho", {{"nombre", 8}, {"delai", 0.06}}, false},
+        };
+        Rendu re;
+        QImage planche(480 * 3, 270 * ((cas.size() + 2) / 3), QImage::Format_ARGB32_Premultiplied);
+        planche.fill(QColor(20, 20, 20));
+        QImage sans;
+        bool tousDifferents = true, determinste = true;
+        QString temps;
+        for (int i = 0; i < cas.size(); ++i) {
+            Calque f2 = fond, t2 = tx;
+            if (cas[i].type) {
+                Effet e = nouvelEffet(QString::fromLatin1(cas[i].type));
+                for (const auto &rg : cas[i].reglages)
+                    if (Propriete *pp = e.param(rg.first))
+                        pp->valeur = {rg.second};
+                (cas[i].surFond ? f2 : t2).effets.append(e);
+            }
+            ce.calques = {t2, f2};
+            Projet pe;
+            pe.compositions = {ce};
+            pe.active = ce.id;
+            const QImage im = re.image(pe, ce, 1.0);
+            if (!cas[i].type)
+                sans = im;
+            else {
+                tousDifferents = tousDifferents && im != sans;
+                determinste = determinste && im == re.image(pe, ce, 1.0);
+                // temps en pleine HD
+                Composition hd = ce;
+                hd.largeur = 1920;
+                hd.hauteur = 1080;
+                for (Calque &x : hd.calques)
+                    if (x.genre == Genre::Couleur)
+                        x.largeur = 1920, x.hauteur = 1080, x.ancrage.valeur = {960, 540}, x.position.valeur = {960, 540};
+                Projet ph = pe;
+                ph.compositions = {hd};
+                QElapsedTimer ch;
+                ch.start();
+                re.image(ph, hd, 1.0);
+                temps += QStringLiteral("%1 %2 ms ; ").arg(QString::fromUtf8(cas[i].nom)).arg(ch.elapsed());
+            }
+            QPainter q(&planche);
+            q.drawImage((i % 3) * 480, (i / 3) * 270, im);
+            q.setPen(Qt::white);
+            q.drawText((i % 3) * 480 + 6, (i / 3) * 270 + 16, QString::fromUtf8(cas[i].nom));
+        }
+        planche.save(sortie + "/effets_planche.png");
+        std::printf("      temps en 1920x1080 : %s\n", qPrintable(temps));
+        verifier(tousDifferents, "nouveaux effets : chacun change l'image");
+        verifier(determinste, "nouveaux effets : même image à chaque calcul");
+        // bords rongés : 0 % = rien ne change ; 100 % = tout disparu
+        auto avecRonge = [&](double prog) {
+            Calque t2 = tx;
+            Effet e = nouvelEffet("ronge");
+            e.param("progression")->valeur = {prog};
+            t2.effets = {e};
+            Composition c2 = ce;
+            c2.calques = {t2};
+            Projet pe;
+            pe.compositions = {c2};
+            pe.active = c2.id;
+            return re.image(pe, c2, 1.0);
+        };
+        Composition c0 = ce;
+        c0.calques = {tx};
+        Projet p0;
+        p0.compositions = {c0};
+        p0.active = c0.id;
+        const QImage seul = re.image(p0, c0, 1.0), r100 = avecRonge(100);
+        bool vide100 = true;
+        for (int y = 0; y < r100.height(); y += 3)
+            for (int x = 0; x < r100.width(); x += 3)
+                vide100 = vide100 && qAlpha(r100.pixel(x, y)) == 0;
+        std::printf("      rongé : 0 %% identique %d, 100 %% vide %d\n", int(avecRonge(0) == seul), int(vide100));
+        verifier(avecRonge(0) == seul && vide100, "bords rongés : 0 % intact, 100 % disparu");
+        // bruit fractal : aperçu à 50 % = même dessin, plus petit
+        Calque f3 = fond;
+        f3.effets = {nouvelEffet("bruit_fractal")};
+        Composition c3 = ce;
+        c3.calques = {f3};
+        Projet p3;
+        p3.compositions = {c3};
+        p3.active = c3.id;
+        const QImage plein = re.image(p3, c3, 0.5), moitie = re.image(p3, c3, 0.5 * 0.5);
+        const QImage reduit = plein.scaled(moitie.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        double ecart = 0;
+        for (int y = 0; y < moitie.height(); ++y)
+            for (int x = 0; x < moitie.width(); ++x)
+                ecart += std::abs(qRed(moitie.pixel(x, y)) - qRed(reduit.pixel(x, y)));
+        ecart /= double(moitie.width()) * moitie.height();
+        verifier(ecart < 6, "bruit fractal : même dessin à toutes les tailles d'aperçu");
+        // écho : à 0 s (avant le calque, rien), après : des copies pâles derrière
+        Calque t4 = tx;
+        Effet ec = nouvelEffet("echo");
+        ec.param("delai")->valeur = {0.2};
+        ec.param("nombre")->valeur = {3};
+        t4.effets = {ec};
+        Composition c4 = ce;
+        c4.calques = {t4};
+        Projet p4;
+        p4.compositions = {c4};
+        p4.active = c4.id;
+        const QImage eco = re.image(p4, c4, 1.0), san = re.image(p0, c0, 1.0);
+        int plus = 0;
+        for (int y = 0; y < eco.height(); y += 2)
+            for (int x = 0; x < eco.width(); x += 2)
+                if (qAlpha(eco.pixel(x, y)) > 0 && qAlpha(san.pixel(x, y)) == 0)
+                    ++plus;
+        std::printf("      écho : %d pixels en plus\n", plus);
+        verifier(plus > 200, "écho : des traînées là où le calque est passé");
     }
 
     // ---- enregistrer / relire

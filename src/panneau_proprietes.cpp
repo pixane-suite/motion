@@ -84,8 +84,14 @@ QString PanneauProprietes::signature() const
     if (!k)
         return {};
     QString s = k->id + QString::number(int(k->genre)) + QString::number(int(k->forme)) + QLatin1Char('|');
-    for (const Effet &e : k->effets)
+    for (const Effet &e : k->effets) {
         s += e.type + QString::number(e.actif) + QLatin1Char(',');
+        if (const DescriptionEffet *de = descriptionEffet(e.type))   // choix dans une liste (annuler les remet)
+            for (const DescriptionParam &dp : de->params)
+                if (!dp.choix.isEmpty())
+                    if (const Propriete *pr = e.param(dp.id))
+                        s += QString::number(pr->valeur.value(0)) + QLatin1Char(';');
+    }
     s += QString::number(k->masques.size());
     for (const AnimTexte &a : k->animations_texte)   // réglages de chaque animation du texte (annuler les remet)
         s += QStringLiteral("|a%1%2%3%4%5%6%7").arg(a.actif).arg(int(a.unite)).arg(int(a.forme)).arg(int(a.ordre))
@@ -670,6 +676,14 @@ void PanneauProprietes::reconstruire()
                             d->poserPropriete(id, pid, {double(n.red()), double(n.green()), double(n.blue())});
                     });
                     f->addRow(trm(p.nom), b);
+                } else if (!p.choix.isEmpty()) {
+                    auto *c = new QComboBox;
+                    for (const char *x : p.choix)
+                        c->addItem(trm(x));
+                    const Propriete *pr = e.param(p.id);
+                    c->setCurrentIndex(std::clamp(int((pr ? pr->a1(d->temps()) : p.defaut.value(0)) + 0.5), 0, int(p.choix.size()) - 1));
+                    connect(c, &QComboBox::currentIndexChanged, this, [d, id, pid](int v) { d->poserPropriete(id, pid, {double(v)}); });
+                    f->addRow(trm(p.nom), c);
                 } else {
                     f->addRow(trm(p.nom), ligneValeur(id, pid, {}, 1, p.min, p.max, p.max - p.min > 50 ? 1 : 0.1, {}));
                 }

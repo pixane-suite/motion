@@ -571,8 +571,36 @@ QImage Rendu::calque(const Projet &p, const Composition &c, const Calque &k, dou
         if (!premier)
             multiplierAlpha(img, masque, false, false);
     }
-    for (const Effet &e : k.effets)
+    for (int ie = 0; ie < k.effets.size(); ++ie) {
+        const Effet &e = k.effets[ie];
+        if (e.type == QLatin1String("echo")) {
+            if (!e.actif || profondeur > 8)
+                continue;
+            // écho : le calque (avec les effets placés avant l'écho) aux instants précédents, de plus en plus pâle,
+            // dessous ; l'image actuelle par-dessus
+            const Propriete *pn = e.param(QStringLiteral("nombre")), *pd = e.param(QStringLiteral("delai")),
+                            *pa = e.param(QStringLiteral("attenuation"));
+            const int n = std::clamp(int((pn ? pn->a1(t) : 6) + 0.5), 1, 50);
+            const double delai = pd ? pd->a1(t) : 0.04, att = std::clamp((pa ? pa->a1(t) : 70) / 100, 0.0, 1.0);
+            Calque kk = k;
+            kk.effets = k.effets.mid(0, ie);
+            QImage res = vide(img.size());
+            QPainter q(&res);
+            for (int i = n; i >= 1; --i) {
+                const double ti = t - i * delai, op = std::pow(att, i);
+                if (op < 0.004 || !kk.actifA(ti))
+                    continue;
+                q.setOpacity(op);
+                q.drawImage(0, 0, calque(p, c, kk, ti, echelle, profondeur + 1));
+            }
+            q.setOpacity(1);
+            q.drawImage(0, 0, img);
+            q.end();
+            img = res;
+            continue;
+        }
         appliquerEffet(img, e, t, echelle);
+    }
     return img;
 }
 
