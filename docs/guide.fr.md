@@ -60,6 +60,25 @@ Dans la **ligne de temps** :
 (Suppr). **Composition > Précomposer les calques choisis** (Ctrl+Maj+C) les met dans une nouvelle composition,
 qui les remplace par un seul calque.
 
+## Affiche ou PSD : calques et animation automatique
+
+**Fichier > Importer un PSD en calques…** (ou un .psd glissé, puis **Chaque calque**) : chaque calque du document
+Photoshop devient une image à sa place, dans une nouvelle composition à la taille du document (posée dans la
+composition ouverte ; double-clic dans PROJET pour l'ouvrir). Gardés : noms, opacité, calques cachés (et ceux des
+groupes cachés), modes de fusion courants. Documents en 8 bits, RVB ou niveaux de gris. Les calques de réglage et
+les effets de Photoshop ne sont pas repris ; les textes arrivent en image.
+
+**Animation > Animer automatiquement (affiche, PSD)** : chaque élément de la composition reçoit une entrée, dans
+l'ordre de lecture (de haut en bas, de gauche à droite), l'une après l'autre à partir de la tête de lecture :
+
+- le **fond** (qui couvre presque toute l'image) apparaît en fondu puis fait un lent zoom ;
+- un **texte** : lettres qui montent ;
+- un **petit élément** (logo, pastille) : arrive en rebond ;
+- un **grand élément** : glisse depuis le bord le plus proche, en fondu.
+
+Ce qui est déjà animé n'est pas touché ; avec plusieurs calques choisis, seuls ceux-là sont animés. Tout se
+modifie ensuite comme d'habitude (images clés), ou Ctrl+Z.
+
 ## Vidéos et sons
 
 **Fichier > Importer…** (Ctrl+I) accepte les images, les **vidéos** (MP4, MOV, MKV, WebM, AVI, MXF, MTS, WMV, GIF

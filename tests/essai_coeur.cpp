@@ -5,6 +5,8 @@
 #include "projet.h"
 #include "lottie.h"
 #include "marionnette.h"
+#include "psd.h"
+#include "auto_anim.h"
 #include "rendu.h"
 #include "suivi.h"
 #include "media.h"
@@ -1510,6 +1512,66 @@ int main(int argc, char **argv)
         verifier(kj.epingles.size() == 3 && kj.epingles[2].position.cles.size() == 2 && kj.epingles[0].repos == QPointF(-110, 0) &&
                      const_cast<Calque &>(kj).propriete("epingle3") != nullptr,
                  "marionnette : épingles enregistrées et relues, animables");
+    }
+
+    // ---- PSD en calques (fichier d'essai fait par outils : PIXANE_ESSAI_PSD) et animation automatique
+    if (const QString psd = qEnvironmentVariable("PIXANE_ESSAI_PSD"); !psd.isEmpty()) {
+        QSize t;
+        QVector<CalquePsd> cps;
+        QString err;
+        const bool ok = lirePsd(psd, &t, &cps, &err);
+        std::printf("      (PSD : %s ; %d calques)\n", qUtf8Printable(err), int(cps.size()));
+        verifier(ok && t == QSize(200, 100) && cps.size() == 3, "PSD : 3 calques d'image (séparateurs de groupe écartés)");
+        if (cps.size() == 3) {
+            verifier(cps[0].nom == "Fond" && qBlue(cps[0].image.pixel(5, 5)) == 200 && cps[0].visible,
+                     "PSD : fond (brut) lu");
+            verifier(!cps[1].visible && cps[1].position == QPoint(10, 10) && qGreen(cps[1].image.pixel(3, 3)) == 255,
+                     "PSD : calque d'un groupe caché, caché, à sa place");
+            verifier(cps[2].nom == QStringLiteral("Carré été") && std::abs(cps[2].opacite - 50.2) < 0.1 && cps[2].fusion == "scrn" &&
+                         cps[2].image.size() == QSize(40, 40) && qRed(cps[2].image.pixel(20, 20)) == 250,
+                     "PSD : nom Unicode, opacité, fusion, compression RLE");
+            // décodeur PSD de FFmpeg (image aplatie) : contrôle indépendant de la structure du fichier d'essai
+            Rendu rpsd;
+            const QImage aplatie = rpsd.imageVideo(psd, 0);
+            std::printf("      (FFmpeg : %dx%d, %08x au fond, %08x dans le carré)\n", aplatie.width(), aplatie.height(),
+                        aplatie.isNull() ? 0u : aplatie.pixel(5, 5), aplatie.isNull() ? 0u : aplatie.pixel(140, 60));
+            verifier(aplatie.size() == QSize(200, 100) && qBlue(aplatie.pixel(5, 5)) == 200 && qRed(aplatie.pixel(140, 60)) > 100,
+                     "PSD : fichier d'essai lu aussi par FFmpeg");
+        }
+    }
+    {
+        Composition ca;
+        ca.largeur = 1000;
+        ca.hauteur = 500;
+        ca.duree = 5;
+        Calque fond = nouveauCalque(Genre::Couleur, ca);
+        Calque titre = nouveauCalque(Genre::Texte, ca);
+        titre.position.valeur = {500, 80};
+        Calque petit = nouveauCalque(Genre::Forme, ca);
+        petit.taille_forme.valeur = {60, 60};
+        petit.position.valeur = {900, 400};
+        Calque grand = nouveauCalque(Genre::Forme, ca);
+        grand.taille_forme.valeur = {300, 200};
+        grand.position.valeur = {200, 250};      // bord gauche le plus proche (200, contre 250 en haut et en bas)
+        const double xg = 200;
+        ca.calques = {titre, petit, grand, fond};
+        Projet pa;
+        pa.compositions = {ca};
+        Rendu ra;
+        ReglageAuto ra0;
+        ra0.debut = 0.5;
+        const int n = animerAutomatiquement(pa, pa.compositions[0], {}, ra0, ra);
+        const Composition &cr = pa.compositions[0];
+        verifier(n == 4 && cr.calques[3].echelle.animee() && cr.calques[0].animations_texte.size() == 1 &&
+                     cr.calques[1].echelle.cles.size() == 2 && cr.calques[1].echelle.cles[0].valeur[0] == 0,
+                 "animer automatiquement : fond (zoom), texte (lettres), petit (rebond)");
+        // le grand élément glisse depuis la gauche (bord le plus proche) et finit à sa place ; ordre : titre puis grand
+        const Calque &g = cr.calques[2];
+        verifier(g.position.cles.size() == 2 && g.position.cles[0].valeur[0] < xg && std::abs(g.position.cles[1].valeur[0] - xg) < 1e-9 &&
+                     cr.calques[0].animations_texte[0].debut.cles.value(0).temps < g.position.cles[0].temps,
+                 "animer automatiquement : grand élément glissé du bord, ordre de lecture");
+        const int n2 = animerAutomatiquement(pa, pa.compositions[0], {}, ra0, ra);
+        verifier(n2 == 0, "animer automatiquement : déjà animé, rien n'est écrasé");
     }
 
     // ---- squelette : cinématique inverse (longueurs gardées, racine fixe, enfants qui suivent)

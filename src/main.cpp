@@ -200,6 +200,18 @@ int main(int argc, char *argv[])
                     v->setEnregistrement(false);
                     QCoreApplication::processEvents();
                 }
+                if (const QString psd = qEnvironmentVariable("PIXANE_PSD"); !psd.isEmpty()) {   // PSD en calques, ouvert, animé
+                    f->importerPsd(psd);
+                    Document *d = f->document();
+                    d->projet.active = d->projet.compositions.last().id;
+                    d->choisir({});
+                    emit d->compositionChange();
+                    emit d->change();
+                    d->allerA(0);
+                    f->animerAuto();
+                    d->allerA(qEnvironmentVariable("PIXANE_TEMPS", QStringLiteral("0.5")).toDouble());
+                    QCoreApplication::processEvents();
+                }
                 if (qEnvironmentVariableIntValue("PIXANE_MARIONNETTE") > 0) {   // forme, 3 épingles plantées, la 3e tirée
                     f->nouveauCalque(int(motion::Genre::Forme));
                     f->document()->modifier(QStringLiteral("essai"), [](motion::Projet &pj) {

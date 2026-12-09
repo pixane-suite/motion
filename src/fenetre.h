@@ -55,6 +55,8 @@ protected:
 public:
     void vueSchema();
     void exporterLottie();
+    void importerPsd(const QString &fichier);
+    void animerAuto();
 
 private:
     QDialog *m_schema = nullptr;

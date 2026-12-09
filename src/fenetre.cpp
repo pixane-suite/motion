@@ -10,6 +10,9 @@
 #include "dialogue_suivi.h"
 #include "vue_schema.h"
 #include "lottie.h"
+#include "psd.h"
+#include "auto_anim.h"
+#include "dossiers.h"
 #include "rythme.h"
 #include "document.h"
 #include "file_export.h"
@@ -251,6 +254,95 @@ void Fenetre::exporter()
     m_dockFile->raise();
 }
 
+void Fenetre::importerPsd(const QString &fichier)
+{
+    const motion::Composition *c = m_doc->comp();
+    if (!c)
+        return;
+    QSize taille;
+    QVector<motion::CalquePsd> cps;
+    QString err;
+    if (!motion::lirePsd(fichier, &taille, &cps, &err)) {
+        QMessageBox::warning(this, tr("Importer un PSD en calques"), tr("Impossible de lire les calques : %1").arg(err));
+        return;
+    }
+    // images des calques : dans le dossier de travail
+    const QString base = QFileInfo(fichier).completeBaseName();
+    const QString dossier = dossiers::travail(QStringLiteral("psd/%1_%2").arg(base).arg(QDateTime::currentMSecsSinceEpoch()));
+    QDir().mkpath(dossier);
+    Composition nouvelle;
+    nouvelle.id = motion::nouvelId("comp");
+    nouvelle.nom = base;
+    nouvelle.largeur = taille.width();
+    nouvelle.hauteur = taille.height();
+    nouvelle.ips = c->ips;
+    nouvelle.duree = c->duree;
+    nouvelle.fond = Qt::transparent;
+    static const QHash<QByteArray, motion::Fusion> fusions = {
+        {"mul ", motion::Fusion::Produit}, {"scrn", motion::Fusion::Ecran}, {"over", motion::Fusion::Incrustation},
+        {"lddg", motion::Fusion::Addition}, {"diff", motion::Fusion::Difference}, {"lite", motion::Fusion::Eclaircir},
+        {"dark", motion::Fusion::Assombrir}, {"sLit", motion::Fusion::Lumiere}};
+    QStringList nonGardees;
+    for (int i = 0; i < cps.size(); ++i) {
+        const motion::CalquePsd &cp = cps[i];
+        const QString png = QDir(dossier).filePath(QStringLiteral("%1.png").arg(i + 1, 3, 10, QLatin1Char('0')));
+        if (!cp.image.save(png))
+            continue;
+        Calque k = motion::nouveauCalque(Genre::Image, nouvelle);
+        k.fichier = png;
+        k.nom = cp.nom;
+        k.largeur = cp.image.width();
+        k.hauteur = cp.image.height();
+        k.ancrage.valeur = {k.largeur / 2.0, k.hauteur / 2.0};
+        k.position.valeur = {cp.position.x() + k.largeur / 2.0, cp.position.y() + k.hauteur / 2.0};
+        k.opacite.valeur = {std::round(cp.opacite * 10) / 10};
+        k.visible = cp.visible;
+        if (cp.fusion != "norm" && cp.fusion != "pass") {
+            if (fusions.contains(cp.fusion))
+                k.fusion = fusions.value(cp.fusion);
+            else if (!nonGardees.contains(QString::fromLatin1(cp.fusion)))
+                nonGardees << QString::fromLatin1(cp.fusion);
+        }
+        nouvelle.calques.prepend(k);             // le premier de la liste est en haut
+    }
+    Calque lien = motion::nouveauCalque(Genre::Composition, *c);
+    lien.fichier = nouvelle.id;
+    lien.nom = nouvelle.nom;
+    lien.largeur = nouvelle.largeur;
+    lien.hauteur = nouvelle.hauteur;
+    lien.ancrage.valeur = {nouvelle.largeur / 2.0, nouvelle.hauteur / 2.0};
+    const double f = std::min(1.0, std::min(double(c->largeur) / nouvelle.largeur, double(c->hauteur) / nouvelle.hauteur));
+    lien.echelle.valeur = {f * 100, f * 100};
+    m_doc->modifier(tr("Importer un PSD en calques"), [&](Projet &p) {
+        p.compositions.append(nouvelle);
+        if (Composition *cc = p.composition(p.active))
+            cc->calques.prepend(lien);
+    });
+    m_doc->choisir(lien.id);
+    QString message = tr("%n calque(s) importé(s) dans la composition « %1 » (double-clic dans PROJET pour l'ouvrir).", nullptr,
+                         int(nouvelle.calques.size())).arg(base);
+    if (!nonGardees.isEmpty())
+        message += QLatin1Char(' ') + tr("Modes de fusion remplacés par Normal : %1.").arg(nonGardees.join(QStringLiteral(", ")));
+    statusBar()->showMessage(message, 12000);
+}
+
+void Fenetre::animerAuto()
+{
+    const Composition *c = m_doc->comp();
+    if (!c)
+        return;
+    motion::ReglageAuto r;
+    r.debut = m_doc->temps() < c->duree - 1 ? m_doc->temps() : 0;
+    const QStringList ids = m_doc->choisis().size() > 1 ? m_doc->choisis() : QStringList{};
+    int n = 0;
+    m_doc->modifier(tr("Animer automatiquement"), [&](Projet &p) {
+        if (Composition *cc = p.composition(p.active))
+            n = motion::animerAutomatiquement(p, *cc, ids, r, m_doc->rendu);
+    });
+    statusBar()->showMessage(n ? tr("%n élément(s) animé(s) à partir de la tête de lecture. Ctrl+Z pour revenir.", nullptr, n)
+                               : tr("Rien à animer : les éléments sont déjà animés (ou cachés)."), 8000);
+}
+
 void Fenetre::exporterLottie()
 {
     const motion::Composition *c = m_doc->comp();
@@ -345,6 +437,11 @@ void Fenetre::creerMenus()
     action(fichier, tr("Exporter…"), QKeySequence(QStringLiteral("Ctrl+M")), [this] { exporter(); });
     action(fichier, tr("Exporter l'image affichée…"), QKeySequence(QStringLiteral("Ctrl+Alt+S")), [this] { exporterImage(); });
     action(fichier, tr("Exporter en Lottie (sites, applications)…"), {}, [this] { exporterLottie(); });
+    action(fichier, tr("Importer un PSD en calques…"), {}, [this] {
+        const QString f = QFileDialog::getOpenFileName(this, tr("Importer un PSD en calques"), {}, tr("Photoshop (*.psd)"));
+        if (!f.isEmpty())
+            importerPsd(f);
+    });
     fichier->addSeparator();
     action(fichier, tr("Quitter"), QKeySequence::Quit, [this] { close(); });
 
@@ -423,6 +520,7 @@ void Fenetre::creerMenus()
         m_doc->clesChoisies.clear();
         emit m_doc->selectionChange();
     });
+    action(anim, tr("Animer automatiquement (affiche, PSD)"), {}, [this] { animerAuto(); });
     QAction *epingles = anim->addAction(tr("Marionnette : planter et tirer des épingles"));
     epingles->setCheckable(true);
     epingles->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+P")));
@@ -682,6 +780,17 @@ void Fenetre::importerFichiers(const QStringList &fichiers)
         return;
     QString dernier;
     for (const QString &f : fichiers) {
+        if (f.endsWith(QLatin1String(".psd"), Qt::CaseInsensitive)) {
+            QMessageBox q(QMessageBox::Question, tr("Importer"), tr("« %1 » : importer chaque calque, ou l'image aplatie ?")
+                                                                        .arg(QFileInfo(f).fileName()));
+            QPushButton *enCalques = q.addButton(tr("Chaque calque"), QMessageBox::AcceptRole);
+            q.addButton(tr("Image aplatie"), QMessageBox::RejectRole);
+            q.exec();
+            if (q.clickedButton() == enCalques) {
+                importerPsd(f);
+                continue;
+            }
+        }
         // image fixe (lue par Qt), sinon vidéo ou son (lus par FFmpeg)
         QImageReader r(f);
         r.setAutoTransform(true);

@@ -931,5 +931,18 @@
  "Attachée à": "Attached to",
  "Marionnette et squelette : image exportée sans déformation": "Puppet and skeleton: picture exported without bending",
  "Squelette : un os relie les deux épingles ; tirer le bout d'une chaîne fait suivre les articulations en gardant la longueur des os": "Skeleton: a bone links the two pins; dragging the end of a chain makes the joints follow while keeping the bone lengths",
- "Tirer le squelette": "Drag the skeleton"
+ "Tirer le squelette": "Drag the skeleton",
+ "%n calque(s) importé(s) dans la composition « %1 » (double-clic dans PROJET pour l'ouvrir).": "%n layer(s) imported into the composition “%1” (double-click it in PROJECT to open it).",
+ "%n élément(s) animé(s) à partir de la tête de lecture. Ctrl+Z pour revenir.": "%n element(s) animated from the playhead. Ctrl+Z to undo.",
+ "Animer automatiquement": "Animate automatically",
+ "Animer automatiquement (affiche, PSD)": "Animate automatically (poster, PSD)",
+ "Chaque calque": "Each layer",
+ "Image aplatie": "Flattened image",
+ "Importer un PSD en calques": "Import a PSD as layers",
+ "Importer un PSD en calques…": "Import a PSD as layers…",
+ "Impossible de lire les calques : %1": "Cannot read the layers: %1",
+ "Modes de fusion remplacés par Normal : %1.": "Blending modes replaced by Normal: %1.",
+ "Photoshop (*.psd)": "Photoshop (*.psd)",
+ "Rien à animer : les éléments sont déjà animés (ou cachés).": "Nothing to animate: the elements are already animated (or hidden).",
+ "« %1 » : importer chaque calque, ou l'image aplatie ?": "“%1”: import each layer, or the flattened image?"
 }

@@ -55,6 +55,24 @@ In the **timeline**:
 **Composition > Precompose the chosen layers** (Ctrl+Shift+C) puts them into a new composition, which replaces
 them with a single layer.
 
+## Poster or PSD: layers and automatic animation
+
+**File > Import a PSD as layers…** (or drop a .psd, then **Each layer**): each layer of the Photoshop document becomes
+an image at its place, in a new composition the size of the document (put in the open composition; double-click it
+in PROJECT to open it). Kept: names, opacity, hidden layers (and those of hidden groups), common blending modes.
+8-bit documents, RGB or greyscale. Photoshop adjustment layers and effects are not kept; texts come as pictures.
+
+**Animation > Animate automatically (poster, PSD)**: each element of the composition gets an entrance, in reading
+order (top to bottom, left to right), one after the other from the playhead:
+
+- the **background** (covering almost the whole picture) fades in then slowly zooms;
+- a **text**: rising letters;
+- a **small element** (logo, badge): bounces in;
+- a **large element**: slides in from the nearest edge, fading in.
+
+What is already animated is left alone; with several layers chosen, only those are animated. Everything can then be
+changed as usual (keyframes), or Ctrl+Z.
+
 ## Videos and sounds
 
 **File > Import…** (Ctrl+I) accepts images, **videos** (MP4, MOV, MKV, WebM, AVI, MXF, MTS, WMV, animated GIF…) and

@@ -12,6 +12,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   par une file d'exportation en arrière-plan ; exporter l'image affichée.
 - **Formes d'onde** du son dans la ligne de temps ; décodage des vidéos **par la carte graphique** (option).
 - **Journal de bord** (Aide > Ouvrir le dossier des journaux) : actions, erreurs, plantages et fenêtre figée.
+- **PSD en calques** et **Animer automatiquement** : chaque calque d'un document Photoshop à sa place ; une entrée pour chaque élément d'une affiche (fond, textes, petits et grands éléments), dans l'ordre de lecture.
 - **Marionnette** : épingles plantées dans un calque, l'image se plie autour (formes gardées), épingles animables.
 - **Squelette** : épingles attachées en chaînes (os) ; tirer la main fait suivre le coude (cinématique inverse).
 - **Export Lottie** (.json pour les sites et les applications) : formes, textes en tracés, images, compositions imbriquées, images clés et vitesses, parents, caches, masques.
