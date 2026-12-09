@@ -457,7 +457,7 @@ void Fenetre::majProjet()
 {
     m_liste->clear();
     for (const Composition &c : m_doc->projet.compositions) {
-        auto *it = new QListWidgetItem(icones::icone("film"), QStringLiteral("%1   %2×%3, %4 i/s, %5 s")
+        auto *it = new QListWidgetItem(icones::icone("film"), tr("%1   %2×%3, %4 i/s, %5 s")
                                                                   .arg(c.nom).arg(c.largeur).arg(c.hauteur)
                                                                   .arg(c.ips).arg(c.duree));
         it->setData(Qt::UserRole, c.id);

@@ -12,6 +12,8 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   par une file d'exportation en arrière-plan ; exporter l'image affichée.
 - **Formes d'onde** du son dans la ligne de temps ; décodage des vidéos **par la carte graphique** (option).
 - **Journal de bord** (Aide > Ouvrir le dossier des journaux) : actions, erreurs, plantages et fenêtre figée.
+- **Installateur** (Pixane-Motion-Setup) : dossier Pixane\Pixane Motion, pour soi ou pour tous, icône, ouverture
+  des .pixmot, taille de l'interface, mise à jour par-dessus, désinstallation qui garde projets et exportations.
 - **Projets récents**, **sauvegarde automatique** avec récupération après un plantage, **Préférences** (affichage,
   taille de l'interface, aperçu, dossiers, sauvegarde, mises à jour).
 - **Aide** : guide intégré avec recherche, F1 pour les raccourcis, licence, éléments tiers, recherche de mise à jour

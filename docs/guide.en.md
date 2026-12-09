@@ -1,5 +1,13 @@
 *Version 0.1.0 — **development version, not finished yet**: many features are still missing.*
 
+## Installing
+
+The installer **Pixane-Motion-Setup-x.y.z-64bits.exe** puts Pixane Motion in `Pixane\Pixane Motion` (the `Pixane`
+folder gathers the Suite), for you only (no administrator rights) or for all users. Options: desktop icon, **open
+.pixmot projects** with a double-click, interface size. Nothing is downloaded. A new version installs over the old
+one and keeps your settings. When uninstalling, settings and the work folder are deleted only if you ask; your
+projects and exports are never touched.
+
 ## The window
 
 - **Viewer** (centre): the composition's image at the playhead time. Below the image: start, previous frame,

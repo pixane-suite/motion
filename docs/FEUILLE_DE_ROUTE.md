@@ -42,7 +42,7 @@ On avance par étapes ; chaque étape donne un logiciel qui marche. [x] = fait, 
       Pixane Video ; marchera quand le dépôt aura des versions publiées)
 - [x] Projets récents, sauvegarde automatique et récupération
 - [x] Préférences (dossiers, sauvegarde, aperçu, décodage, thème, langue, taille de l'interface, mises à jour)
-- [ ] Installateur (case et identifiant d'essai à part), association des .pixmot
+- [x] Installateur (case et identifiant d'essai à part), association des .pixmot
 
 ## Épreuves : exemples à refaire dans Pixane Motion (demande de Christophe, 09/12/2026)
 

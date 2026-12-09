@@ -508,7 +508,6 @@ FenetreTiers::FenetreTiers(QWidget *parent)
         {"OpenH264", "https://www.openh264.org", tr("Exportation en H.264 sans carte NVIDIA"), "BSD-2-Clause"},
         {"Opus", "https://opus-codec.org", tr("Son Opus"), "BSD-3-Clause"},
         {"LAME", "https://lame.sourceforge.io", tr("Son MP3"), "LGPL-2.0"},
-        {"libogg / libvorbis", "https://xiph.org", tr("Son Ogg Vorbis"), "BSD-3-Clause"},
         {"soxr", "https://sourceforge.net/projects/soxr/", tr("Changement de fréquence du son"), "LGPL-2.1"},
         {"libwebp", "https://chromium.googlesource.com/webm/libwebp", tr("Images WebP"), "BSD-3-Clause"},
     };

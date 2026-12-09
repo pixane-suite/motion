@@ -3,3 +3,5 @@ JOURNAL.md
 CLAUDE.md
 *.user
 build.log
+publication/
+installateur.log

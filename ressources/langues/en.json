@@ -576,7 +576,6 @@
  "Rien trouvé dans les tutoriels.": "Nothing found in the tutorials.",
  "Rôle": "Role",
  "Son MP3": "MP3 audio",
- "Son Ogg Vorbis": "Ogg Vorbis audio",
  "Son Opus": "Opus audio",
  "Traduction de courtoisie : seul le texte français (fichier LICENSE) fait foi.": "Courtesy translation: only the French text (LICENSE file) is legally binding.",
  "Tutoriels": "Tutorials",
@@ -624,5 +623,6 @@
  "Une nouvelle version est montrée avec ses nouveautés ; rien n'est installé sans votre accord. L'installateur est vérifié par la signature de la Suite Pixane.": "A new version is shown with what is new; nothing is installed without your agreement. The installer is checked with the Pixane Suite signature.",
  "Vider la liste": "Clear the list",
  "Vider la liste des projets récents": "Clear the recent projects list",
- "Vider le dossier de travail": "Empty the work folder"
+ "Vider le dossier de travail": "Empty the work folder",
+ "%1   %2×%3, %4 i/s, %5 s": "%1   %2×%3, %4 fps, %5 s"
 }
