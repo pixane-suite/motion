@@ -824,7 +824,7 @@ void MisesAJour::installer(const Version &version)
         v.installateur.empreinte = empreinte;
         v.installateur.taille = taille;
     }
-    const QString dossier = QDir::tempPath() + QStringLiteral("/Pixane-Video-mise-a-jour");
+    const QString dossier = QDir::tempPath() + QStringLiteral("/Pixane-Motion-mise-a-jour");
     QDir().mkpath(dossier);
     const QString fini = dossier + QLatin1Char('/') + v.installateur.nom, partiel = fini + QStringLiteral(".part");
     if (!bonFichier(fini, v.installateur)) { // sinon : déjà téléchargé
