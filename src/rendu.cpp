@@ -4,6 +4,7 @@
 
 #include "effets.h"
 #include "relief.h"
+#include "modele3d.h"
 
 #include <QFont>
 #include <QFontMetricsF>
@@ -836,6 +837,7 @@ QRectF Rendu::contenu(const Projet &p, const Calque &k, double t)
         return QRectF(0, 0, s.width(), s.height());
     }
     case Genre::Video:
+    case Genre::Modele:
         return QRectF(0, 0, k.largeur, k.hauteur);
     case Genre::Composition:
         if (const Composition *c = p.composition(k.fichier))
@@ -1272,10 +1274,12 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
         } else {
             img = calque(p, c, k, t, echelle, profondeur);
         }
-        if (k.trois_d && k.recoit_lumiere && scene.active())    // lumières 3D : éclairage, reflets, ombres portées
+        if (k.genre == Genre::Modele)            // objet 3D : dessiné par la caméra, éclairé par la scène
+            ajouterModele(img, c, k, t, echelle, scene);
+        else if (k.trois_d && k.recoit_lumiere && scene.active())    // lumières 3D : éclairage, reflets, ombres portées
             eclairer(img, scene, monde3D(c, k, t), matrice(c, k, t) * QTransform::fromScale(echelle, echelle), k.id,
                      k.recoit_ombres, std::clamp(k.brillance.a1(t), 0.0, 400.0) / 100);
-        if (k.trois_d && !k.copies.actif && k.relief.a1(t) > 0.01)   // relief en volume : côtés et dos
+        if (k.trois_d && k.genre != Genre::Modele && !k.copies.actif && k.relief.a1(t) > 0.01)   // relief en volume : côtés et dos
             ajouterVolume(img, p, c, k, t, echelle, scene, profondeur);
         if (k.trois_d && camera && camera->profondeur_champ) {   // profondeur de champ : flou selon la distance
             const double net = std::max(1.0, camera->mise_au_point.a1(t));
@@ -1301,6 +1305,33 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
 } // namespace motion
 
 namespace motion {
+
+void Rendu::ajouterModele(QImage &img, const Composition &c, const Calque &k, double t, double echelle,
+                          const Scene3D &scene)
+{
+    const auto m = chargerModele(k.fichier);
+    if (!m || !m->ok())
+        return;
+    // l'objet tient dans le carré du calque (largeur), centré ; Y vers le haut et Z vers l'avant dans le fichier
+    const QVector3D centre = (m->min + m->max) / 2, d = m->max - m->min;
+    const double u = k.largeur / std::max({double(d.x()), double(d.y()), double(d.z()), 1e-9});
+    const double sz = k.echelle.a(t).value(0) / 100;      // la profondeur suit l'échelle horizontale
+    QMatrix4x4 local;
+    local.translate(float(k.largeur / 2.0), float(k.hauteur / 2.0), 0.f);
+    local.scale(float(u), float(-u), float(-u * sz));
+    local.translate(-centre);
+    VueModele v;
+    v.placement = monde3D(c, k, t) * local;
+    v.camera = vueCamera(c, t, &v.zoom);
+    v.largeur = c.largeur;
+    v.hauteur = c.hauteur;
+    v.echelle = echelle;
+    v.scene = k.recoit_lumiere ? &scene : nullptr;
+    v.id = k.id;
+    v.recoitOmbres = k.recoit_ombres;
+    v.brillance = std::clamp(k.brillance.a1(t), 0.0, 400.0) / 100;
+    dessinerModele(img, *m, v);
+}
 
 void Rendu::ajouterVolume(QImage &img, const Projet &p, const Composition &c, const Calque &k, double t, double echelle,
                           const Scene3D &scene, int profondeur)

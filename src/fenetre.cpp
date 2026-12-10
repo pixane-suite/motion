@@ -10,6 +10,7 @@
 #include "dialogue_export.h"
 #include "dialogue_suivi.h"
 #include "suivi_camera.h"
+#include "modele3d.h"
 #include "vue_schema.h"
 #include "lottie.h"
 #include "psd.h"
@@ -1104,11 +1105,13 @@ void Fenetre::nouvellesParticules(const QString &type)
 
 void Fenetre::importer()
 {
-    const QStringList tout = extensionsImages() + EXT_VIDEOS + EXT_SONS;
+    const QStringList objets = {QStringLiteral("*.gltf"), QStringLiteral("*.glb")};
+    const QStringList tout = extensionsImages() + EXT_VIDEOS + EXT_SONS + objets;
     const QString filtre = tr("Tous les médias (%1)").arg(tout.join(' ')) + QStringLiteral(";;") +
                            tr("Images (%1)").arg(extensionsImages().join(' ')) + QStringLiteral(";;") +
                            tr("Vidéos (%1)").arg(EXT_VIDEOS.join(' ')) + QStringLiteral(";;") +
-                           tr("Sons (%1)").arg(EXT_SONS.join(' ')) + QStringLiteral(";;") + tr("Tous les fichiers (*)");
+                           tr("Sons (%1)").arg(EXT_SONS.join(' ')) + QStringLiteral(";;") +
+                           tr("Objets 3D (%1)").arg(objets.join(' ')) + QStringLiteral(";;") + tr("Tous les fichiers (*)");
     const QStringList f = QFileDialog::getOpenFileNames(this, tr("Importer"), QSettings().value("dossier_import").toString(),
                                                         filtre);
     if (f.isEmpty())
@@ -1125,6 +1128,24 @@ void Fenetre::importerFichiers(const QStringList &fichiers)
         return;
     QString dernier;
     for (const QString &f : fichiers) {
+        if (f.endsWith(QLatin1String(".gltf"), Qt::CaseInsensitive) || f.endsWith(QLatin1String(".glb"), Qt::CaseInsensitive)) {
+            // objet 3D : un calque 3D qui le dessine en perspective
+            const auto m = motion::chargerModele(f);
+            if (!m->ok()) {
+                QMessageBox::warning(this, tr("Importer"), tr("Impossible de lire « %1 » : %2").arg(QFileInfo(f).fileName(), m->erreur));
+                continue;
+            }
+            Calque k = motion::nouveauCalque(Genre::Modele, *c);
+            k.fichier = f;
+            k.nom = QFileInfo(f).fileName();
+            dernier = k.id;
+            m_doc->modifier(tr("Importer « %1 »").arg(k.nom), [&](Projet &p) {
+                if (!p.media(f))
+                    p.medias.append({nouvelId("m"), f, QFileInfo(f).fileName(), k.largeur, k.hauteur, 0, 0, false});
+                p.composition(p.active)->calques.prepend(k);
+            });
+            continue;
+        }
         if (f.endsWith(QLatin1String(".psd"), Qt::CaseInsensitive)) {
             QMessageBox q(QMessageBox::Question, tr("Importer"), tr("« %1 » : importer chaque calque, ou l'image aplatie ?")
                                                                         .arg(QFileInfo(f).fileName()));

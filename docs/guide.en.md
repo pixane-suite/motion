@@ -562,6 +562,20 @@ object, even from behind.
 - For a thickness look on a 2D layer, without a camera, the **Thickness (extruded depth)** effect (Layer styles) is
   simpler.
 
+### 3D objects (glTF)
+
+**File > Import** accepts 3D objects in **glTF** format (`.gltf` or `.glb`, the open format offered by Blender, 3D
+model websites and most 3D software). The object becomes a 3D layer, "3D object":
+
+- it fits in a square of 60 % of the composition height, in the centre; **Position**, **Scale**, **X, Y, Z
+  Rotation** and **parent** place and animate it like any 3D layer; the **camera** sees it in perspective, from every
+  side;
+- its **colours** and **textures** (base colour) and its own light are kept; it is lit by the composition's
+  **lights** (Shininess included), otherwise by a studio light;
+- PROPERTIES, **3D object** group: number of triangles and materials read.
+
+Not yet: animations and skeletons stored in the file, compressed files (Draco), shadows cast by the object.
+
 ## Link diagram
 
 **View > Link diagram** (F4): a window shows each composition as a column (the open one first, then those it

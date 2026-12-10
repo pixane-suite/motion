@@ -101,7 +101,7 @@ double courbe(double x, QPointF p1, QPointF p2);
 QPointF pointTrajet(QPointF a, QPointF ta, QPointF tb, QPointF b, double s);
 
 // ------------------------------------------------------------------ calques
-enum class Genre { Couleur, Image, Video, Son, Texte, Forme, Nul, Ajustement, Composition, Camera, Dessin, Lumiere };
+enum class Genre { Couleur, Image, Video, Son, Texte, Forme, Nul, Ajustement, Composition, Camera, Dessin, Lumiere, Modele };
 enum class GenreLumiere { Ponctuelle, Projecteur, Parallele, Ambiante };
 enum class Fusion { Normal, Produit, Ecran, Incrustation, Addition, Difference, Eclaircir, Assombrir, Lumiere };
 enum class Cache { Aucun, Alpha, AlphaInverse, Luminance, LuminanceInverse };  // cache par le calque du dessus

@@ -586,6 +586,21 @@ le volume comme un objet réel, même de dos.
 - Pour un effet d'épaisseur sur un calque 2D, sans caméra, l'effet **Épaisseur (relief extrudé)** (Styles de calque)
   reste plus simple.
 
+### Objets 3D (glTF)
+
+**Fichier > Importer** accepte les objets 3D au format **glTF** (`.gltf` ou `.glb`, le format ouvert que proposent
+Blender, les sites de modèles 3D et la plupart des logiciels 3D). L'objet devient un calque 3D « Objet 3D » :
+
+- il tient dans un carré de 60 % de la hauteur de la composition, au centre ; **Position**, **Échelle**, **Rotation X,
+  Y, Z** et **parent** le placent et l'animent comme tout calque 3D ; la **caméra** le voit en perspective, de tous les
+  côtés ;
+- ses **couleurs** et **textures** (couleur de base) et sa lumière propre sont gardées ; il est éclairé par les
+  **lumières** de la composition (Brillance comprise), sinon par un éclairage de studio ;
+- PROPRIÉTÉS, groupe **Objet 3D** : nombre de triangles et de matières lus.
+
+Pas encore : les animations et squelettes enregistrés dans le fichier, les fichiers compressés (Draco), les ombres
+portées par l'objet.
+
 ## Schéma des liens
 
 **Affichage > Schéma des liens** (F4) : une fenêtre montre chaque composition en colonne (celle ouverte d'abord, puis

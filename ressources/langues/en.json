@@ -1320,5 +1320,12 @@
  "Il faut au moins 6 images.": "At least 6 frames are needed.",
  "Image de la vidéo illisible.": "Unreadable video frame.",
  "Pas assez de détails à suivre dans la vidéo.": "Not enough detail to track in the video.",
- "La caméra n'a pu être retrouvée que sur une partie de la vidéo (%1 images sur %2).": "The camera could only be solved on part of the video (%1 of %2 frames)."
+ "La caméra n'a pu être retrouvée que sur une partie de la vidéo (%1 images sur %2).": "The camera could only be solved on part of the video (%1 of %2 frames).",
+ "%1 triangles, %2 matières": "%1 triangles, %2 materials",
+ "Aucune surface à dessiner dans ce fichier.": "No surface to draw in this file.",
+ "Ce n'est pas un fichier glTF lisible.": "This is not a readable glTF file.",
+ "Fichier compressé ou extension non prise en charge : %1": "Compressed file or unsupported extension: %1",
+ "Impossible de lire « %1 » : %2": "Cannot read “%1”: %2",
+ "Objet 3D": "3D object",
+ "Objets 3D (%1)": "3D objects (%1)"
 }

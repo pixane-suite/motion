@@ -22,6 +22,7 @@
 #include <random>
 #include <QMatrix4x4>
 #include "relief.h"
+#include "modele3d.h"
 #include "suivi_camera.h"
 #include "suivi.h"
 #include "media.h"
@@ -2381,6 +2382,151 @@ int main(int argc, char **argv)
                      a0.portee.valeur.value(0) == 900 && !a0.ombres && a0.position_z.valeur.value(0) == lj.position_z.valeur.value(0) &&
                      a1.projette_ombres && a1.brillance.valeur.value(0) == 35 && a0.couleur == QColor(40, 120, 250),
                  "lumières : enregistrées et relues");
+    }
+
+    // ---- objets 3D (glTF)
+    {
+        // un cube de 6 couleurs (+Z rouge, -Z jaune, +X vert, -X magenta, +Y bleu, -Y cyan), en .gltf et en .glb
+        auto cube = [](bool glb) {
+            QByteArray bin;
+            auto f32 = [&](float x) { bin.append(reinterpret_cast<const char *>(&x), 4); };
+            const float faces[6][9] = {{0, 0, 1, 1, 0, 0, 0, 1, 0}, {0, 0, -1, -1, 0, 0, 0, 1, 0}, {1, 0, 0, 0, 0, -1, 0, 1, 0},
+                                       {-1, 0, 0, 0, 0, 1, 0, 1, 0}, {0, 1, 0, 1, 0, 0, 0, 0, -1}, {0, -1, 0, 1, 0, 0, 0, 0, 1}};
+            for (const auto &fa : faces)
+                for (const int c : {0, 1, 2, 3}) {
+                    const float su = (c == 1 || c == 2) ? 1.f : -1.f, sv = c >= 2 ? 1.f : -1.f;
+                    for (int k = 0; k < 3; ++k)
+                        f32(fa[k] + su * fa[3 + k] + sv * fa[6 + k]);
+                }
+            for (const auto &fa : faces)
+                for (int c = 0; c < 4; ++c)
+                    for (int k = 0; k < 3; ++k)
+                        f32(fa[k]);
+            for (int fc = 0; fc < 6; ++fc)
+                for (const int i : {0, 1, 2, 0, 2, 3}) {
+                    const quint16 x = quint16(fc * 4 + i);
+                    bin.append(reinterpret_cast<const char *>(&x), 2);
+                }
+            const float couleurs[6][3] = {{1, 0, 0}, {1, 1, 0}, {0, 1, 0}, {1, 0, 1}, {0, 0, 1}, {0, 1, 1}};
+            QJsonArray vues{QJsonObject{{"buffer", 0}, {"byteOffset", 0}, {"byteLength", 288}},
+                            QJsonObject{{"buffer", 0}, {"byteOffset", 288}, {"byteLength", 288}}};
+            QJsonArray acc{QJsonObject{{"bufferView", 0}, {"componentType", 5126}, {"count", 24}, {"type", "VEC3"},
+                                       {"min", QJsonArray{-1, -1, -1}}, {"max", QJsonArray{1, 1, 1}}},
+                           QJsonObject{{"bufferView", 1}, {"componentType", 5126}, {"count", 24}, {"type", "VEC3"}}};
+            QJsonArray prims, mats;
+            for (int fc = 0; fc < 6; ++fc) {
+                vues.append(QJsonObject{{"buffer", 0}, {"byteOffset", 576 + fc * 12}, {"byteLength", 12}});
+                acc.append(QJsonObject{{"bufferView", 2 + fc}, {"componentType", 5123}, {"count", 6}, {"type", "SCALAR"}});
+                prims.append(QJsonObject{{"attributes", QJsonObject{{"POSITION", 0}, {"NORMAL", 1}}}, {"indices", 2 + fc}, {"material", fc}});
+                mats.append(QJsonObject{{"pbrMetallicRoughness", QJsonObject{{"baseColorFactor",
+                    QJsonArray{couleurs[fc][0], couleurs[fc][1], couleurs[fc][2], 1}}}}});
+            }
+            QJsonObject tampon{{"byteLength", bin.size()}};
+            if (!glb)
+                tampon["uri"] = QString::fromLatin1("data:application/octet-stream;base64," + bin.toBase64());
+            const QJsonObject g{{"asset", QJsonObject{{"version", "2.0"}}}, {"scene", 0},
+                                {"scenes", QJsonArray{QJsonObject{{"nodes", QJsonArray{0}}}}},
+                                {"nodes", QJsonArray{QJsonObject{{"mesh", 0}}}},
+                                {"meshes", QJsonArray{QJsonObject{{"primitives", prims}}}}, {"materials", mats},
+                                {"buffers", QJsonArray{tampon}}, {"bufferViews", vues}, {"accessors", acc}};
+            QByteArray json = QJsonDocument(g).toJson(QJsonDocument::Compact);
+            if (!glb)
+                return json;
+            while (json.size() % 4)
+                json.append(' ');
+            QByteArray o;
+            auto u32 = [&](quint32 x) { o.append(reinterpret_cast<const char *>(&x), 4); };
+            o.append("glTF");
+            u32(2);
+            u32(quint32(12 + 8 + json.size() + 8 + bin.size()));
+            u32(quint32(json.size()));
+            u32(0x4E4F534A);
+            o.append(json);
+            u32(quint32(bin.size()));
+            u32(0x004E4942);
+            o.append(bin);
+            return o;
+        };
+        const QString fg = sortie + QStringLiteral("/cube.gltf"), fb = sortie + QStringLiteral("/cube.glb");
+        for (const auto &[f, glb] : {std::pair{fg, false}, std::pair{fb, true}}) {
+            QFile x(f);
+            x.open(QIODevice::WriteOnly);
+            x.write(cube(glb));
+        }
+        const auto mg = chargerModele(fg), mb = chargerModele(fb);
+        verifier(mg->ok() && mb->ok() && mg->triangles == 12 && mb->triangles == 12 && mg->matieres.size() == 6,
+                 "objet 3D : cube lu en .gltf et en .glb (12 triangles, 6 matières)");
+        QFile cass(sortie + QStringLiteral("/casse.glb"));
+        cass.open(QIODevice::WriteOnly);
+        cass.write("glTF n'importe quoi");
+        cass.close();
+        verifier(!chargerModele(cass.fileName())->ok() && !chargerModele(sortie + "/absent.gltf")->ok(),
+                 "objet 3D : fichier abîmé ou absent refusé sans planter");
+
+        Composition cm;
+        cm.id = "objet";
+        cm.largeur = 640;
+        cm.hauteur = 360;
+        cm.fond = QColor(0, 0, 0);
+        Calque ko = nouveauCalque(Genre::Modele, cm);
+        ko.fichier = fb;
+        cm.calques = {ko};
+        Projet pm;
+        pm.compositions = {cm};
+        Rendu rm;
+        auto teinte = [](const QImage &im, int x, int y) { return im.pixelColor(x, y); };
+        const QImage face = rm.image(pm, pm.compositions[0], 0);
+        face.save(sortie + QStringLiteral("/objet_face.png"));
+        const QColor cf = teinte(face, 320, 180);
+        verifier(cf.red() > 120 && cf.green() < 40 && cf.blue() < 40 && qGray(face.pixel(10, 10)) < 5,
+                 "objet 3D : vu de face, la face rouge (+Z du fichier) regarde la caméra");
+        int n = 0;
+        for (int y = 0; y < 360; ++y)
+            for (int x = 0; x < 640; ++x)
+                n += qGray(face.pixel(x, y)) > 10;
+        std::printf("      (objet de face : %d pixels, attendu près de %d)\n", n, 216 * 216);
+        verifier(n > 216 * 216 * 0.75 && n < 216 * 216 * 1.3, "objet 3D : taille du carré du calque (60 % de la hauteur)");
+        pm.compositions[0].calques[0].rotation_y.valeur = {35};
+        pm.compositions[0].calques[0].rotation_x.valeur = {-25};
+        const QImage biais = rm.image(pm, pm.compositions[0], 0);
+        biais.save(sortie + QStringLiteral("/objet_biais.png"));
+        int rouges = 0, verts = 0, bleus = 0, magentas = 0;
+        for (int y = 0; y < 360; ++y)
+            for (int x = 0; x < 640; ++x) {
+                const QColor q = biais.pixelColor(x, y);
+                rouges += q.red() > 80 && q.green() < 30 && q.blue() < 30;
+                verts += q.green() > 80 && q.red() < 30 && q.blue() < 30;
+                bleus += q.blue() > 80 && q.red() < 30 && q.green() < 30;
+                magentas += q.red() > 80 && q.blue() > 80 && q.green() < 30;
+            }
+        std::printf("      (tourné : rouge %d, vert %d, bleu %d, magenta %d)\n", rouges, verts, bleus, magentas);
+        verifier(rouges > 2000 && (verts > 2000) != (magentas > 2000) && bleus + rouges + verts + magentas > 8000,
+                 "objet 3D : tourné, trois faces visibles (devant, un côté, dessus ou dessous)");
+        // la caméra de la composition : plus près = plus grand
+        Calque cam = nouveauCalque(Genre::Camera, pm.compositions[0]);
+        cam.position_z.valeur = {cam.position_z.valeur.value(0) * 0.6};
+        pm.compositions[0].calques[0].rotation_y.valeur = {0};
+        pm.compositions[0].calques[0].rotation_x.valeur = {0};
+        pm.compositions[0].calques.prepend(cam);
+        const QImage pres = rm.image(pm, pm.compositions[0], 0);
+        int n2 = 0;
+        for (int y = 0; y < 360; ++y)
+            for (int x = 0; x < 640; ++x)
+                n2 += qGray(pres.pixel(x, y)) > 10;
+        verifier(n2 > n * 1.6, "objet 3D : vu par la caméra (plus près, plus grand)");
+        // lumière de la scène : une lumière ambiante faible assombrit l'objet
+        Calque lu = nouveauCalque(Genre::Lumiere, pm.compositions[0]);
+        lu.lumiere = GenreLumiere::Ambiante;
+        lu.intensite.valeur = {30};
+        pm.compositions[0].calques.prepend(lu);
+        const QImage sombre = rm.image(pm, pm.compositions[0], 0);
+        sombre.save(sortie + QStringLiteral("/objet_lumiere.png"));
+        const QColor cs = teinte(sombre, 320, 180);
+        std::printf("      (rouge au centre : %d en lumière de studio, %d en ambiante 30 %%)\n", cf.red(), cs.red());
+        verifier(cs.red() > 30 && cs.red() < cf.red() * 0.6 && cs.green() < 20, "objet 3D : éclairé par les lumières de la composition");
+        const Projet relu = Projet::depuisJson(pm.versJson());
+        const Calque &kr = relu.compositions[0].calques[2];
+        verifier(kr.genre == Genre::Modele && kr.fichier == fb && kr.trois_d && kr.largeur == 216, "objet 3D : enregistré et relu");
     }
 
     // ---- relief en volume (calques 3D)

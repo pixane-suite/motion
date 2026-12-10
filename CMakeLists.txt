@@ -38,6 +38,7 @@ set(PIXANE_COEUR
     src/ligne_commande.cpp src/ligne_commande.h
     src/lumieres.cpp src/lumieres.h
     src/relief.cpp src/relief.h
+    src/modele3d.cpp src/modele3d.h
     src/eclatement.cpp src/eclatement.h
     src/suivi_camera.cpp src/suivi_camera.h
     src/detourage_ia.cpp src/detourage_ia.h

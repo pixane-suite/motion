@@ -1,7 +1,8 @@
 // Fabrique trois projets de démonstration (assez longs pour bien voir) des nouveautés du 10/12/2026 :
 //   1. relief en volume (texte et formes 3D épais, caméra qui tourne autour, lumières et ombres) ;
 //   2. éclatement (des titres et un logo se fissurent puis tombent en morceaux) ;
-//   3. suivi de caméra 3D (une vidéo de drone : caméra retrouvée, titre posé sur le sol de la vidéo).
+//   3. suivi de caméra 3D (une vidéo de drone : caméra retrouvée, titre posé sur le sol de la vidéo) ;
+//   4. objets 3D (glTF fabriqués ici : nœud doré, cube au logo, gemme), lumières et caméra qui tourne.
 //
 //   fabrique_demos <dossier de sortie> <vidéo de drone> <logo (png)> <musique>
 //
@@ -12,7 +13,10 @@
 #include "rendu.h"
 #include "suivi_camera.h"
 
+#include <QBuffer>
 #include <QDir>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
@@ -241,6 +245,311 @@ Projet relief(const QString &son)
     orbite(cam, 0, 15, -55, 55, 2100, 260, 960, 540);
     orbite(cam, 15.2, 30, 55, -25, 2100, 360, 960, 540);
     orbite(cam, 30.2, 45, -25, 15, 2300, 200, 960, 540);
+    poser(c, cam);
+    c.calques.append(musique(c, son));
+    return projet(c);
+}
+
+// ================================================================== 4. objets 3D (glTF fabriqués ici)
+struct Maillage {
+    QVector<float> pos, nor, uv;
+    QVector<quint32> idx;
+    QVector<double> couleur{1, 1, 1, 1};          // linéaire (comme dans le format)
+    QVector<double> emission{0, 0, 0};
+    QByteArray png;                               // texture de couleur (vide : aucune)
+};
+
+bool ecrireGlb(const QString &fichier, const Maillage &m)
+{
+    QByteArray bin;
+    QJsonArray vues, acc;
+    auto bloc = [&](const QByteArray &o) {
+        while (bin.size() % 4)
+            bin.append('\0');
+        vues.append(QJsonObject{{"buffer", 0}, {"byteOffset", bin.size()}, {"byteLength", o.size()}});
+        bin.append(o);
+        return vues.size() - 1;
+    };
+    auto flottants = [&](const QVector<float> &v, int c, const char *type) {
+        const int b = bloc(QByteArray(reinterpret_cast<const char *>(v.constData()), v.size() * 4));
+        QJsonObject a{{"bufferView", b}, {"componentType", 5126}, {"count", v.size() / c}, {"type", type}};
+        if (c == 3) {                              // boîte englobante (obligatoire pour POSITION)
+            float mn[3] = {1e30f, 1e30f, 1e30f}, mx[3] = {-1e30f, -1e30f, -1e30f};
+            for (int i = 0; i < v.size(); ++i) {
+                mn[i % 3] = std::min(mn[i % 3], v[i]);
+                mx[i % 3] = std::max(mx[i % 3], v[i]);
+            }
+            a["min"] = QJsonArray{mn[0], mn[1], mn[2]};
+            a["max"] = QJsonArray{mx[0], mx[1], mx[2]};
+        }
+        acc.append(a);
+        return acc.size() - 1;
+    };
+    QJsonObject attr{{"POSITION", flottants(m.pos, 3, "VEC3")}};
+    if (!m.nor.isEmpty())
+        attr["NORMAL"] = flottants(m.nor, 3, "VEC3");
+    if (!m.uv.isEmpty())
+        attr["TEXCOORD_0"] = flottants(m.uv, 2, "VEC2");
+    const int bi = bloc(QByteArray(reinterpret_cast<const char *>(m.idx.constData()), m.idx.size() * 4));
+    acc.append(QJsonObject{{"bufferView", bi}, {"componentType", 5125}, {"count", m.idx.size()}, {"type", "SCALAR"}});
+    QJsonObject pbr{{"baseColorFactor", QJsonArray{m.couleur[0], m.couleur[1], m.couleur[2], m.couleur[3]}},
+                    {"metallicFactor", 0.0}, {"roughnessFactor", 0.5}};
+    QJsonObject g{{"asset", QJsonObject{{"version", "2.0"}, {"generator", "Pixane Motion (démonstration)"}}}, {"scene", 0},
+                  {"scenes", QJsonArray{QJsonObject{{"nodes", QJsonArray{0}}}}},
+                  {"nodes", QJsonArray{QJsonObject{{"mesh", 0}}}},
+                  {"meshes", QJsonArray{QJsonObject{{"primitives", QJsonArray{QJsonObject{{"attributes", attr},
+                                                                                         {"indices", acc.size() - 1},
+                                                                                         {"material", 0}}}}}}}};
+    if (!m.png.isEmpty()) {
+        const int iv = bloc(m.png);
+        g["images"] = QJsonArray{QJsonObject{{"bufferView", iv}, {"mimeType", "image/png"}}};
+        g["textures"] = QJsonArray{QJsonObject{{"source", 0}}};
+        pbr["baseColorTexture"] = QJsonObject{{"index", 0}};
+    }
+    g["materials"] = QJsonArray{QJsonObject{{"pbrMetallicRoughness", pbr},
+                                            {"emissiveFactor", QJsonArray{m.emission[0], m.emission[1], m.emission[2]}}}};
+    while (bin.size() % 4)
+        bin.append('\0');
+    g["buffers"] = QJsonArray{QJsonObject{{"byteLength", bin.size()}}};
+    g["bufferViews"] = vues;
+    g["accessors"] = acc;
+    QByteArray json = QJsonDocument(g).toJson(QJsonDocument::Compact);
+    while (json.size() % 4)
+        json.append(' ');
+    QByteArray o;
+    auto u32 = [&](quint32 x) { o.append(reinterpret_cast<const char *>(&x), 4); };
+    o.append("glTF");
+    u32(2);
+    u32(quint32(12 + 8 + json.size() + 8 + bin.size()));
+    u32(quint32(json.size()));
+    u32(0x4E4F534A);
+    o.append(json);
+    u32(quint32(bin.size()));
+    u32(0x004E4942);
+    o.append(bin);
+    QFile f(fichier);
+    return f.open(QIODevice::WriteOnly) && f.write(o) == o.size();
+}
+
+// nœud torique (2, 3) : un tube lisse
+Maillage noeud()
+{
+    Maillage m;
+    const int nu = 420, nv = 28;
+    // calcul en double (un pas trop fin en float rend le repère du tube instable : le tube se pince)
+    struct V3 { double x, y, z; };
+    auto courbe = [](double a) {
+        const double R = 2, r = 0.85;
+        return V3{(R + r * std::cos(3 * a)) * std::cos(2 * a), (R + r * std::cos(3 * a)) * std::sin(2 * a), -r * std::sin(3 * a)};
+    };
+    auto vec = [](const V3 &v) { return QVector3D(float(v.x), float(v.y), float(v.z)); };
+    for (int i = 0; i < nu; ++i) {
+        const double a = 2 * M_PI * i / nu, d = 1e-2;
+        const V3 p0 = courbe(a - d), p1 = courbe(a), p2 = courbe(a + d);
+        const QVector3D c = vec(p1);
+        const QVector3D T = vec(V3{p2.x - p0.x, p2.y - p0.y, p2.z - p0.z}).normalized();
+        QVector3D N = vec(V3{p2.x + p0.x - 2 * p1.x, p2.y + p0.y - 2 * p1.y, p2.z + p0.z - 2 * p1.z}).normalized();
+        const QVector3D B = QVector3D::crossProduct(T, N).normalized();
+        N = QVector3D::crossProduct(B, T);
+        for (int j = 0; j < nv; ++j) {
+            const double b = 2 * M_PI * j / nv;
+            const QVector3D n = N * float(std::cos(b)) + B * float(std::sin(b));
+            const QVector3D p = c + n * 0.42f;
+            m.pos << p.x() << p.y() << p.z();
+            m.nor << n.x() << n.y() << n.z();
+        }
+    }
+    for (int i = 0; i < nu; ++i)
+        for (int j = 0; j < nv; ++j) {
+            const quint32 a = quint32(i * nv + j), b = quint32(((i + 1) % nu) * nv + j), c = quint32(((i + 1) % nu) * nv + (j + 1) % nv),
+                          d = quint32(i * nv + (j + 1) % nv);
+            m.idx << a << b << c << a << c << d;
+        }
+    m.couleur = {0.95, 0.55, 0.08, 1};
+    return m;
+}
+
+// cube : le logo sur chaque face
+Maillage cubeLogo(const QString &logo)
+{
+    Maillage m;
+    const float faces[6][9] = {{0, 0, 1, 1, 0, 0, 0, -1, 0}, {0, 0, -1, -1, 0, 0, 0, -1, 0}, {1, 0, 0, 0, 0, -1, 0, -1, 0},
+                               {-1, 0, 0, 0, 0, 1, 0, -1, 0}, {0, 1, 0, 1, 0, 0, 0, 0, 1}, {0, -1, 0, 1, 0, 0, 0, 0, -1}};
+    for (int f = 0; f < 6; ++f) {
+        const auto &fa = faces[f];
+        for (const int c : {0, 1, 2, 3}) {
+            const float su = (c == 1 || c == 2) ? 1.f : -1.f, sv = c >= 2 ? 1.f : -1.f;
+            for (int k = 0; k < 3; ++k)
+                m.pos << fa[k] + su * fa[3 + k] + sv * fa[6 + k];
+            for (int k = 0; k < 3; ++k)
+                m.nor << fa[k];
+            m.uv << (su + 1) / 2 << (sv + 1) / 2;
+        }
+        for (const int i : {0, 1, 2, 0, 2, 3})
+            m.idx << quint32(f * 4 + i);
+    }
+    // texture : le logo sur un fond sombre, avec un cadre
+    QImage t(512, 512, QImage::Format_ARGB32);
+    t.fill(QColor(22, 24, 40));
+    {
+        QPainter q(&t);
+        q.setRenderHint(QPainter::Antialiasing);
+        q.setRenderHint(QPainter::SmoothPixmapTransform);
+        q.setPen(QPen(QColor(167, 139, 250), 18));
+        q.drawRect(QRectF(9, 9, 494, 494));
+        const QImage l = QImage(logo);
+        if (!l.isNull())
+            q.drawImage(QRectF(76, 76, 360, 360), l);
+    }
+    QBuffer b(&m.png);
+    b.open(QIODevice::WriteOnly);
+    t.save(&b, "PNG");
+    return m;
+}
+
+// gemme : icosaèdre partagé une fois, à facettes (sans normales : une par triangle)
+Maillage gemme()
+{
+    const double p = (1 + std::sqrt(5.0)) / 2;
+    QVector<QVector3D> v = {{-1, float(p), 0}, {1, float(p), 0}, {-1, float(-p), 0}, {1, float(-p), 0},
+                            {0, -1, float(p)}, {0, 1, float(p)}, {0, -1, float(-p)}, {0, 1, float(-p)},
+                            {float(p), 0, -1}, {float(p), 0, 1}, {float(-p), 0, -1}, {float(-p), 0, 1}};
+    QVector<int> f = {0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
+                      3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1};
+    for (QVector3D &x : v)
+        x.normalize();
+    QVector<int> f2;
+    for (int i = 0; i < f.size(); i += 3) {
+        int m[3];
+        for (int k = 0; k < 3; ++k) {
+            v << ((v[f[i + k]] + v[f[i + (k + 1) % 3]]) / 2).normalized();
+            m[k] = v.size() - 1;
+        }
+        f2 << f[i] << m[0] << m[2] << f[i + 1] << m[1] << m[0] << f[i + 2] << m[2] << m[1] << m[0] << m[1] << m[2];
+    }
+    Maillage g;
+    std::mt19937 h(7);
+    std::uniform_real_distribution<float> bosse(0.88f, 1.08f);
+    QVector<float> r(v.size());
+    for (float &x : r)
+        x = bosse(h);
+    for (int i = 0; i < f2.size(); ++i) {
+        const QVector3D x = v[f2[i]] * r[f2[i]] * QVector3D(1, 1.35f, 1);
+        g.pos << x.x() << x.y() << x.z();
+        g.idx << quint32(i);
+    }
+    g.couleur = {0.30, 0.10, 0.95, 1};
+    g.emission = {0.05, 0.02, 0.12};
+    return g;
+}
+
+Projet objets3D(const QString &dossier, const QString &logo, const QString &son)
+{
+    const QString fn = QDir(dossier).filePath(QStringLiteral("noeud-dore.glb")),
+                  fc = QDir(dossier).filePath(QStringLiteral("cube-logo.glb")),
+                  fg = QDir(dossier).filePath(QStringLiteral("gemme.glb"));
+    if (!ecrireGlb(fn, noeud()) || !ecrireGlb(fc, cubeLogo(logo)) || !ecrireGlb(fg, gemme())) {
+        std::printf("objets 3D : écriture impossible\n");
+        ++g_erreurs;
+    }
+    Composition c = comp(QStringLiteral("Objets 3D"), 45, QColor(6, 8, 16));
+    poser(c, fond(c, QColor(40, 34, 70), QColor(5, 6, 14)));
+    Calque sol = calque(Genre::Forme, c, QStringLiteral("Sol"));
+    sol.forme = GenreForme::Rectangle;
+    sol.taille_forme.valeur = {5200, 5200};
+    sol.couleur = QColor(44, 46, 62);
+    sol.trois_d = true;
+    sol.position.valeur = {960, 540 + 300};
+    sol.position_z.valeur = {300};
+    sol.rotation_x.valeur = {90};
+    sol.brillance.valeur = {30};
+    poser(c, sol);
+    auto objet = [&](const QString &f, const QString &nom, double entree, double sortie) {
+        Calque k = calque(Genre::Modele, c, nom, entree, sortie);
+        k.fichier = f;
+        k.brillance.valeur = {120};
+        return k;
+    };
+    // 0-15 s : le nœud doré tourne, la caméra tourne autour
+    Calque n = objet(fn, QStringLiteral("Nœud doré"), 0, 15.2);
+    n.position.valeur = {960, 500};
+    anim(n.rotation_y, {{0, {0}}, {15.2, {200}}}, Vitesse::Lineaire);
+    anim(n.rotation_x, {{0, {-10}}, {7, {25}}, {15.2, {-10}}});
+    fondu(n, 0, 1.5, 14, 15.2);
+    poser(c, n);
+    // 15-30 s : le cube au logo bascule, la gemme flotte à côté
+    Calque cu = objet(fc, QStringLiteral("Cube au logo"), 14.6, 30.2);
+    cu.position.valeur = {700, 520};
+    cu.echelle.valeur = {75, 75};
+    anim(cu.rotation_y, {{14.6, {-30}}, {30.2, {330}}}, Vitesse::Lineaire);
+    anim(cu.rotation_x, {{14.6, {-20}}, {22, {20}}, {30.2, {-20}}});
+    fondu(cu, 14.6, 16, 29, 30.2);
+    poser(c, cu);
+    Calque ge = objet(fg, QStringLiteral("Gemme"), 14.6, 30.2);
+    ge.position.valeur = {1260, 480};
+    ge.echelle.valeur = {70, 70};
+    anim(ge.rotation_y, {{14.6, {0}}, {30.2, {-280}}}, Vitesse::Lineaire);
+    anim(ge.position, {{14.6, {1260, 500}}, {18.5, {1260, 440}}, {22.4, {1260, 500}}, {26.3, {1260, 440}}, {30.2, {1260, 500}}});
+    fondu(ge, 14.6, 16, 29, 30.2);
+    poser(c, ge);
+    // 30-45 s : les trois ensemble
+    Calque n2 = objet(fn, QStringLiteral("Nœud (fin)"), 29.6, 45);
+    n2.position.valeur = {960, 560};
+    n2.echelle.valeur = {60, 60};
+    anim(n2.rotation_y, {{29.6, {0}}, {45, {180}}}, Vitesse::Lineaire);
+    fondu(n2, 29.6, 31, 43.5, 45);
+    poser(c, n2);
+    Calque c2 = objet(fc, QStringLiteral("Cube (fin)"), 29.6, 45);
+    c2.position.valeur = {500, 600};
+    c2.echelle.valeur = {50, 50};
+    anim(c2.rotation_y, {{29.6, {20}}, {45, {-160}}}, Vitesse::Lineaire);
+    fondu(c2, 29.6, 31, 43.5, 45);
+    poser(c, c2);
+    Calque g2 = objet(fg, QStringLiteral("Gemme (fin)"), 29.6, 45);
+    g2.position.valeur = {1420, 580};
+    g2.echelle.valeur = {50, 50};
+    anim(g2.rotation_y, {{29.6, {0}}, {45, {240}}}, Vitesse::Lineaire);
+    fondu(g2, 29.6, 31, 43.5, 45);
+    poser(c, g2);
+    Calque leg = texte(c, QStringLiteral("Objets 3D importés (glTF) : couleurs, textures, lumières de la scène"), 34,
+                       QColor(235, 235, 245));
+    leg.police = QStringLiteral("Segoe UI Semibold");
+    leg.position.valeur = {960, 1020};
+    fondu(leg, 0.5, 1.5, 9, 10);
+    poser(c, leg);
+
+    Calque spot = calque(Genre::Lumiere, c, QStringLiteral("Projecteur"));
+    spot.lumiere = GenreLumiere::Projecteur;
+    spot.couleur = QColor(255, 236, 210);
+    spot.intensite.valeur = {130};
+    spot.position.valeur = {420, -320};
+    spot.position_z.valeur = {-1100};
+    spot.cible.valeur = {960, 560, 0};
+    spot.cone.valeur = {85};
+    spot.cone_doux.valeur = {60};
+    spot.ombres = false;
+    anim(spot.position, {{30, {420, -320}}, {37, {1650, -320}}, {44, {420, -320}}});
+    poser(c, spot);
+    Calque amb = calque(Genre::Lumiere, c, QStringLiteral("Ambiante"));
+    amb.lumiere = GenreLumiere::Ambiante;
+    amb.couleur = QColor(150, 165, 210);
+    amb.intensite.valeur = {35};
+    poser(c, amb);
+    Calque bleu = calque(Genre::Lumiere, c, QStringLiteral("Contre-jour"));
+    bleu.lumiere = GenreLumiere::Parallele;
+    bleu.couleur = QColor(120, 150, 255);
+    bleu.intensite.valeur = {55};
+    bleu.ombres = false;
+    bleu.position.valeur = {2600, 200};
+    bleu.position_z.valeur = {1600};
+    bleu.cible.valeur = {960, 540, 0};
+    poser(c, bleu);
+
+    Calque cam = calque(Genre::Camera, c, QStringLiteral("Caméra"));
+    cam.zoom.valeur = {2000};
+    orbite(cam, 0, 15, -50, 50, 2000, 240, 960, 540);
+    orbite(cam, 15.2, 30, 40, -30, 2000, 320, 960, 540);
+    orbite(cam, 30.2, 45, -30, 30, 2200, 260, 960, 540);
     poser(c, cam);
     c.calques.append(musique(c, son));
     return projet(c);
@@ -538,6 +847,8 @@ int main(int argc, char **argv)
     QDir().mkpath(sortie.path());
     ecrire(relief(a[4]), sortie.filePath(QStringLiteral("1-relief-en-volume.pixmot")));
     ecrire(eclatement(a[3], a[4]), sortie.filePath(QStringLiteral("2-eclatement.pixmot")));
+    QDir().mkpath(sortie.filePath(QStringLiteral("objets")));
+    ecrire(objets3D(sortie.filePath(QStringLiteral("objets")), a[3], a[4]), sortie.filePath(QStringLiteral("4-objets-3d.pixmot")));
     if (a[2] == QLatin1String("-")) {             // sans le suivi de caméra
         std::printf("ERREURS : %s\n", g_erreurs ? qPrintable(QString::number(g_erreurs)) : "aucune");
         return g_erreurs ? 1 : 0;

@@ -2,6 +2,7 @@
 
 #include "document.h"
 #include "effets.h"
+#include "modele3d.h"
 #include "particules.h"
 #include "etalonnage.h"
 #include "icones.h"
@@ -870,8 +871,16 @@ void PanneauProprietes::reconstruire()
             f->addRow(td);
         }
     }
+    if (k.genre == Genre::Modele) {
+        groupe(tr("Objet 3D"), &f);
+        const auto m = chargerModele(k.fichier);
+        auto *info = new QLabel(m && m->ok() ? tr("%1 triangles, %2 matières").arg(m->triangles).arg(m->matieres.size())
+                                             : (m ? m->erreur : QString()));
+        info->setWordWrap(true);
+        f->addRow(info);
+    }
     if (k.trois_d && k.genre != Genre::Camera && k.genre != Genre::Lumiere && k.genre != Genre::Nul &&
-        k.genre != Genre::Son && k.genre != Genre::Ajustement) {
+        k.genre != Genre::Son && k.genre != Genre::Ajustement && k.genre != Genre::Modele) {
         groupe(tr("Relief en volume"), &f);
         f->addRow(nomPropriete("relief"), ligneValeur(id, "relief", {}, 1, 0, 100000, 1, QStringLiteral(" px")));
         auto *cr = new QComboBox;

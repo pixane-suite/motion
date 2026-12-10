@@ -919,6 +919,7 @@ QString nomGenre(Genre g)
     case Genre::Composition: return tr("Composition");
     case Genre::Camera: return tr("Caméra");
     case Genre::Lumiere: return tr("Lumière");
+    case Genre::Modele: return tr("Objet 3D");
     case Genre::Dessin: return tr("Dessin");
     }
     return {};
@@ -1160,6 +1161,12 @@ Calque nouveauCalque(Genre g, const Composition &c)
         k.cible.valeur = {c.largeur / 2.0, c.hauteur / 2.0, 0};
         k.portee.valeur = {0};
         break;
+    case Genre::Modele:
+        // objet 3D : tient dans un carré de 60 % de la hauteur, au centre
+        k.trois_d = true;
+        k.largeur = k.hauteur = std::max(1, int(std::lround(c.hauteur * 0.6)));
+        k.ancrage.valeur = {k.largeur / 2.0, k.hauteur / 2.0};
+        break;
     case Genre::Camera: {
         // comme un objectif de 50 mm : un calque à la profondeur 0 garde sa taille
         const double z = c.largeur * 1.38889;
@@ -1335,7 +1342,7 @@ void prop(Propriete &p, const QJsonValue &j)
 }
 
 const QStringList GENRES = {"couleur", "image", "video", "son", "texte", "forme", "nul", "ajustement", "composition",
-                            "camera", "dessin", "lumiere"};
+                            "camera", "dessin", "lumiere", "modele"};
 const QStringList LUMIERES = {"ponctuelle", "projecteur", "parallele", "ambiante"};
 const QStringList FUSIONS = {"normal", "produit", "ecran", "incrustation", "addition", "difference", "eclaircir",
                              "assombrir", "lumiere"};
@@ -1452,7 +1459,7 @@ QJsonObject calqueJson(const Calque &k)
             o["temps"] = prop(k.temps);
         }
     }
-    if (k.genre == Genre::Video || k.genre == Genre::Image) {
+    if (k.genre == Genre::Video || k.genre == Genre::Image || k.genre == Genre::Modele) {
         o["largeur"] = k.largeur;
         o["hauteur"] = k.hauteur;
     }

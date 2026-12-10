@@ -1,0 +1,541 @@
+// Objets 3D (glTF 2.0) : lecture et dessin. Voir modele3d.h.
+#include "modele3d.h"
+#include "lumieres.h"
+
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QHash>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QMutex>
+#include <QPainter>
+#include <QQuaternion>
+#include <QUrl>
+#include <QtEndian>
+#include <QCoreApplication>
+#include <algorithm>
+#include <cmath>
+#include <execution>
+#include <functional>
+#include <numeric>
+#include <vector>
+
+#define N_(x) x
+
+namespace motion {
+
+namespace {
+
+QString tr(const char *s) { return QCoreApplication::translate("motion", s); }
+
+// ---------- lecture du fichier ----------
+
+struct Lecteur {
+    QJsonObject g;
+    QVector<QByteArray> tampons;
+    QString dossier;
+    QString erreur;
+
+    QByteArray donneesUri(const QString &uri)
+    {
+        if (uri.startsWith(QLatin1String("data:"))) {
+            const int v = uri.indexOf(',');
+            return v < 0 ? QByteArray() : QByteArray::fromBase64(uri.mid(v + 1).toLatin1());
+        }
+        QFile f(QDir(dossier).filePath(QUrl::fromPercentEncoding(uri.toUtf8())));
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    }
+
+    // une vue de tampon : octets et pas entre deux éléments (0 = serré)
+    bool vue(int i, QByteArray *octets, int *pas)
+    {
+        const QJsonObject v = g["bufferViews"].toArray().at(i).toObject();
+        const int b = v["buffer"].toInt(-1);
+        if (b < 0 || b >= tampons.size())
+            return false;
+        const qint64 deb = v["byteOffset"].toInteger(0), lg = v["byteLength"].toInteger(0);
+        if (deb < 0 || lg < 0 || deb + lg > tampons[b].size())
+            return false;
+        *octets = tampons[b].mid(int(deb), int(lg));
+        *pas = v["byteStride"].toInt(0);
+        return true;
+    }
+
+    // un accesseur lu en nombres (par élément : « comp » valeurs)
+    bool accesseur(int i, QVector<float> *sortie, int *comp, int *nombre)
+    {
+        const QJsonObject a = g["accessors"].toArray().at(i).toObject();
+        if (a.isEmpty())
+            return false;
+        static const QHash<QString, int> TYPES = {{"SCALAR", 1}, {"VEC2", 2}, {"VEC3", 3}, {"VEC4", 4}, {"MAT4", 16}};
+        const int c = TYPES.value(a["type"].toString(), 0), n = a["count"].toInt(0), ct = a["componentType"].toInt();
+        const bool norm = a["normalized"].toBool(false);
+        int taille = 0;
+        switch (ct) {
+        case 5120: case 5121: taille = 1; break;
+        case 5122: case 5123: taille = 2; break;
+        case 5125: case 5126: taille = 4; break;
+        default: return false;
+        }
+        if (c == 0 || n <= 0)
+            return false;
+        *comp = c;
+        *nombre = n;
+        sortie->fill(0.f, n * c);
+        if (!a.contains("bufferView"))
+            return true;                          // tout à zéro (permis par le format)
+        QByteArray o;
+        int pas = 0;
+        if (!vue(a["bufferView"].toInt(), &o, &pas))
+            return false;
+        if (pas <= 0)
+            pas = c * taille;
+        const qint64 deb = a["byteOffset"].toInteger(0);
+        if (deb < 0 || deb + qint64(n - 1) * pas + qint64(c) * taille > o.size())
+            return false;
+        const uchar *d = reinterpret_cast<const uchar *>(o.constData()) + deb;
+        for (int e = 0; e < n; ++e)
+            for (int k = 0; k < c; ++k) {
+                const uchar *q = d + qint64(e) * pas + qint64(k) * taille;
+                float x = 0;
+                switch (ct) {
+                case 5120: x = float(qint8(*q)); if (norm) x = std::max(x / 127.f, -1.f); break;
+                case 5121: x = float(*q); if (norm) x /= 255.f; break;
+                case 5122: x = float(qFromLittleEndian<qint16>(q)); if (norm) x = std::max(x / 32767.f, -1.f); break;
+                case 5123: x = float(qFromLittleEndian<quint16>(q)); if (norm) x /= 65535.f; break;
+                case 5125: x = float(qFromLittleEndian<quint32>(q)); break;
+                case 5126: x = qFromLittleEndian<float>(q); break;
+                }
+                (*sortie)[e * c + k] = x;
+            }
+        return true;
+    }
+
+    QImage image(int i)
+    {
+        const QJsonObject im = g["images"].toArray().at(i).toObject();
+        QByteArray o;
+        if (im.contains("uri")) {
+            o = donneesUri(im["uri"].toString());
+        } else if (im.contains("bufferView")) {
+            int pas = 0;
+            vue(im["bufferView"].toInt(), &o, &pas);
+        }
+        QImage r = QImage::fromData(o);
+        return r.isNull() ? r : r.convertToFormat(QImage::Format_ARGB32);
+    }
+};
+
+double versSrgb(double x)
+{
+    x = std::clamp(x, 0.0, 1.0);
+    return x <= 0.0031308 ? 12.92 * x : 1.055 * std::pow(x, 1 / 2.4) - 0.055;
+}
+
+QMatrix4x4 matriceNoeud(const QJsonObject &n)
+{
+    QMatrix4x4 m;
+    const QJsonArray mat = n["matrix"].toArray();
+    if (mat.size() == 16) {
+        for (int c = 0; c < 4; ++c)
+            for (int r = 0; r < 4; ++r)
+                m(r, c) = float(mat[c * 4 + r].toDouble());
+        return m;
+    }
+    const QJsonArray t = n["translation"].toArray(), q = n["rotation"].toArray(), s = n["scale"].toArray();
+    if (t.size() == 3)
+        m.translate(float(t[0].toDouble()), float(t[1].toDouble()), float(t[2].toDouble()));
+    if (q.size() == 4)
+        m.rotate(QQuaternion(float(q[3].toDouble()), float(q[0].toDouble()), float(q[1].toDouble()), float(q[2].toDouble()))
+                     .normalized());
+    if (s.size() == 3)
+        m.scale(float(s[0].toDouble()), float(s[1].toDouble()), float(s[2].toDouble()));
+    return m;
+}
+
+std::shared_ptr<Modele3D> lire(const QString &fichier)
+{
+    auto m = std::make_shared<Modele3D>();
+    QFile f(fichier);
+    if (!f.open(QIODevice::ReadOnly)) {
+        m->erreur = tr(N_("Fichier introuvable ou illisible."));
+        return m;
+    }
+    const QByteArray tout = f.readAll();
+    Lecteur L;
+    L.dossier = QFileInfo(fichier).absolutePath();
+    QByteArray json, bin;
+    if (tout.startsWith("glTF")) {                // .glb : en-tête, morceau JSON, morceau binaire
+        const uchar *d = reinterpret_cast<const uchar *>(tout.constData());
+        qint64 pos = 12;
+        while (pos + 8 <= tout.size()) {
+            const quint32 lg = qFromLittleEndian<quint32>(d + pos), genre = qFromLittleEndian<quint32>(d + pos + 4);
+            if (pos + 8 + lg > quint64(tout.size()))
+                break;
+            if (genre == 0x4E4F534A)
+                json = tout.mid(int(pos + 8), int(lg));
+            else if (genre == 0x004E4942)
+                bin = tout.mid(int(pos + 8), int(lg));
+            pos += 8 + lg;
+        }
+    } else {
+        json = tout;
+    }
+    QJsonParseError pe;
+    const QJsonDocument doc = QJsonDocument::fromJson(json, &pe);
+    if (!doc.isObject()) {
+        m->erreur = tr(N_("Ce n'est pas un fichier glTF lisible."));
+        return m;
+    }
+    L.g = doc.object();
+    for (const QJsonValue &e : L.g["extensionsRequired"].toArray()) {
+        m->erreur = tr(N_("Fichier compressé ou extension non prise en charge : %1")).arg(e.toString());
+        return m;
+    }
+    const QJsonArray tampons = L.g["buffers"].toArray();
+    for (int i = 0; i < tampons.size(); ++i) {
+        const QJsonObject b = tampons[i].toObject();
+        L.tampons << (b.contains("uri") ? L.donneesUri(b["uri"].toString()) : bin);
+    }
+
+    // matières
+    const QJsonArray textures = L.g["textures"].toArray();
+    QHash<int, QImage> images;
+    for (const QJsonValue &v : L.g["materials"].toArray()) {
+        const QJsonObject mo = v.toObject();
+        const QJsonObject pbr = mo["pbrMetallicRoughness"].toObject();
+        MatiereModele mt;
+        const QJsonArray bc = pbr["baseColorFactor"].toArray();
+        if (bc.size() == 4)
+            mt.couleur = QVector4D(float(versSrgb(bc[0].toDouble())), float(versSrgb(bc[1].toDouble())),
+                                   float(versSrgb(bc[2].toDouble())), float(std::clamp(bc[3].toDouble(), 0.0, 1.0)));
+        if (pbr.contains("baseColorTexture")) {
+            const int ti = pbr["baseColorTexture"].toObject()["index"].toInt(-1);
+            const int src = textures.at(ti).toObject()["source"].toInt(-1);
+            if (src >= 0) {
+                if (!images.contains(src))
+                    images[src] = L.image(src);
+                mt.texture = images[src];
+            }
+        }
+        const QJsonArray em = mo["emissiveFactor"].toArray();
+        if (em.size() == 3)
+            mt.emission = QVector3D(float(versSrgb(em[0].toDouble())), float(versSrgb(em[1].toDouble())),
+                                    float(versSrgb(em[2].toDouble())));
+        m->matieres << mt;
+    }
+
+    // nœuds de la scène (avec leurs enfants), maillages placés
+    const QJsonArray noeuds = L.g["nodes"].toArray(), maillages = L.g["meshes"].toArray();
+    QVector<int> racines;
+    const QJsonArray scenes = L.g["scenes"].toArray();
+    if (!scenes.isEmpty()) {
+        for (const QJsonValue &v : scenes.at(L.g["scene"].toInt(0)).toObject()["nodes"].toArray())
+            racines << v.toInt();
+    } else {
+        QVector<bool> enfant(noeuds.size());
+        for (const QJsonValue &v : noeuds)
+            for (const QJsonValue &c : v.toObject()["children"].toArray())
+                if (c.toInt() >= 0 && c.toInt() < enfant.size())
+                    enfant[c.toInt()] = true;
+        for (int i = 0; i < noeuds.size(); ++i)
+            if (!enfant[i])
+                racines << i;
+    }
+    bool premier = true;
+    std::function<void(int, const QMatrix4x4 &, int)> parcourir = [&](int i, const QMatrix4x4 &haut, int prof) {
+        if (i < 0 || i >= noeuds.size() || prof > 64)
+            return;
+        const QJsonObject n = noeuds[i].toObject();
+        const QMatrix4x4 mat = haut * matriceNoeud(n);
+        if (n.contains("mesh")) {
+            const QMatrix3x3 nm = mat.normalMatrix();
+            for (const QJsonValue &pv : maillages.at(n["mesh"].toInt()).toObject()["primitives"].toArray()) {
+                const QJsonObject po = pv.toObject();
+                const int mode = po["mode"].toInt(4);
+                if (mode < 4 || mode > 6)
+                    continue;                     // points et lignes : pas de surface
+                const QJsonObject at = po["attributes"].toObject();
+                QVector<float> pos, nor, uv;
+                int c = 0, nb = 0, cn = 0, nn = 0, cu = 0, nu = 0;
+                if (!L.accesseur(at["POSITION"].toInt(-1), &pos, &c, &nb) || c != 3)
+                    continue;
+                const bool aN = at.contains("NORMAL") && L.accesseur(at["NORMAL"].toInt(), &nor, &cn, &nn) && cn == 3 && nn == nb;
+                const bool aU = at.contains("TEXCOORD_0") && L.accesseur(at["TEXCOORD_0"].toInt(), &uv, &cu, &nu) && cu == 2 && nu == nb;
+                PrimitiveModele pr;
+                pr.matiere = po["material"].toInt(-1);
+                if (pr.matiere >= m->matieres.size())
+                    pr.matiere = -1;
+                pr.sommets.resize(nb);
+                for (int s = 0; s < nb; ++s) {
+                    SommetModele &so = pr.sommets[s];
+                    so.p = mat.map(QVector3D(pos[3 * s], pos[3 * s + 1], pos[3 * s + 2]));
+                    if (aN) {
+                        const QVector3D a(nor[3 * s], nor[3 * s + 1], nor[3 * s + 2]);
+                        so.n = QVector3D(nm(0, 0) * a.x() + nm(0, 1) * a.y() + nm(0, 2) * a.z(),
+                                         nm(1, 0) * a.x() + nm(1, 1) * a.y() + nm(1, 2) * a.z(),
+                                         nm(2, 0) * a.x() + nm(2, 1) * a.y() + nm(2, 2) * a.z()).normalized();
+                    }
+                    if (aU)
+                        so.uv = QVector2D(uv[2 * s], uv[2 * s + 1]);
+                    if (premier) {
+                        m->min = m->max = so.p;
+                        premier = false;
+                    }
+                    m->min = QVector3D(std::min(m->min.x(), so.p.x()), std::min(m->min.y(), so.p.y()), std::min(m->min.z(), so.p.z()));
+                    m->max = QVector3D(std::max(m->max.x(), so.p.x()), std::max(m->max.y(), so.p.y()), std::max(m->max.z(), so.p.z()));
+                }
+                QVector<quint32> idx;
+                if (po.contains("indices")) {
+                    QVector<float> iv;
+                    int ci = 0, ni = 0;
+                    if (!L.accesseur(po["indices"].toInt(), &iv, &ci, &ni) || ci != 1)
+                        continue;
+                    idx.resize(ni);
+                    for (int k = 0; k < ni; ++k)
+                        idx[k] = quint32(iv[k]);
+                } else {
+                    idx.resize(nb);
+                    std::iota(idx.begin(), idx.end(), 0u);
+                }
+                if (mode == 4) {
+                    pr.indices = idx;
+                } else {                          // bandes et éventails : en triangles
+                    for (int k = 2; k < idx.size(); ++k) {
+                        if (mode == 5)
+                            pr.indices << idx[k % 2 ? k - 1 : k - 2] << idx[k % 2 ? k - 2 : k - 1] << idx[k];
+                        else
+                            pr.indices << idx[0] << idx[k - 1] << idx[k];
+                    }
+                }
+                pr.indices.resize(pr.indices.size() / 3 * 3);
+                for (const quint32 x : std::as_const(pr.indices))
+                    if (x >= quint32(nb)) {
+                        pr.indices.clear();
+                        break;
+                    }
+                m->triangles += pr.indices.size() / 3;
+                if (!pr.indices.isEmpty())
+                    m->primitives << pr;
+            }
+        }
+        for (const QJsonValue &cv : n["children"].toArray())
+            parcourir(cv.toInt(), mat, prof + 1);
+    };
+    for (const int r : racines)
+        parcourir(r, QMatrix4x4(), 0);
+    if (m->triangles == 0)
+        m->erreur = tr(N_("Aucune surface à dessiner dans ce fichier."));
+    return m;
+}
+
+// ---------- dessin ----------
+
+inline QVector4D texel(const QImage &t, float u, float v)
+{
+    const int w = t.width(), h = t.height();
+    const float x = (u - std::floor(u)) * w - 0.5f, y = (v - std::floor(v)) * h - 0.5f;
+    const int x0 = int(std::floor(x)), y0 = int(std::floor(y));
+    const float fx = x - x0, fy = y - y0;
+    auto px = [&](int a, int b) {
+        a = ((a % w) + w) % w;
+        b = ((b % h) + h) % h;
+        const QRgb c = reinterpret_cast<const QRgb *>(t.constScanLine(b))[a];
+        return QVector4D(qRed(c), qGreen(c), qBlue(c), qAlpha(c)) / 255.f;
+    };
+    return (px(x0, y0) * (1 - fx) + px(x0 + 1, y0) * fx) * (1 - fy) + (px(x0, y0 + 1) * (1 - fx) + px(x0 + 1, y0 + 1) * fx) * fy;
+}
+
+} // namespace
+
+std::shared_ptr<const Modele3D> chargerModele(const QString &fichier)
+{
+    static QMutex verrou;
+    static QHash<QString, QPair<QDateTime, std::shared_ptr<const Modele3D>>> memoire;
+    const QDateTime date = QFileInfo(fichier).lastModified();
+    {
+        QMutexLocker l(&verrou);
+        const auto it = memoire.constFind(fichier);
+        if (it != memoire.constEnd() && it->first == date)
+            return it->second;
+    }
+    std::shared_ptr<const Modele3D> m = lire(fichier);
+    QMutexLocker l(&verrou);
+    if (memoire.size() > 32)
+        memoire.clear();
+    memoire[fichier] = {date, m};
+    return m;
+}
+
+void dessinerModele(QImage &img, const Modele3D &m, const VueModele &v)
+{
+    if (!m.ok() || img.isNull())
+        return;
+    const QMatrix4x4 pc = v.camera * v.placement;
+    const QMatrix3x3 nm = v.placement.normalMatrix();
+    const QMatrix3x3 nc = v.camera.normalMatrix();
+    const QVector3D oeil = v.camera.inverted().map(QVector3D(0, 0, 0));
+    const float pres = 1.f;                       // plus près que ça : le triangle n'est pas dessiné
+
+    // sommets transformés (tous les maillages bout à bout)
+    std::vector<QVector3D> W, C, N;
+    std::vector<QVector2D> UV;
+    struct Tri { int a, b, c, mat; QVector3D nf; bool lisse; };
+    std::vector<Tri> tris;
+    tris.reserve(size_t(m.triangles));
+    for (const PrimitiveModele &pr : m.primitives) {
+        const int base = int(W.size());
+        for (const SommetModele &s : pr.sommets) {
+            W.push_back(v.placement.map(s.p));
+            C.push_back(pc.map(s.p));
+            QVector3D n(nm(0, 0) * s.n.x() + nm(0, 1) * s.n.y() + nm(0, 2) * s.n.z(),
+                        nm(1, 0) * s.n.x() + nm(1, 1) * s.n.y() + nm(1, 2) * s.n.z(),
+                        nm(2, 0) * s.n.x() + nm(2, 1) * s.n.y() + nm(2, 2) * s.n.z());
+            N.push_back(n.lengthSquared() > 1e-12f ? n.normalized() : QVector3D());
+            UV.push_back(s.uv);
+        }
+        for (int k = 0; k + 2 < pr.indices.size(); k += 3) {
+            Tri t{base + int(pr.indices[k]), base + int(pr.indices[k + 1]), base + int(pr.indices[k + 2]), pr.matiere, {}, true};
+            if (C[t.a].z() < pres || C[t.b].z() < pres || C[t.c].z() < pres)
+                continue;
+            t.nf = QVector3D::crossProduct(W[t.b] - W[t.a], W[t.c] - W[t.a]);
+            if (t.nf.lengthSquared() < 1e-20f)
+                continue;
+            t.nf.normalize();
+            t.lisse = !N[t.a].isNull() && !N[t.b].isNull() && !N[t.c].isNull();
+            tris.push_back(t);
+        }
+    }
+    if (tris.empty())
+        return;
+
+    // écran (sous-échantillonné ss × ss pour des bords lisses)
+    const int Wi = img.width(), Hi = img.height();
+    auto ecran = [&](const QVector3D &c) {
+        return QPointF((v.largeur / 2 + v.zoom * c.x() / c.z()) * v.echelle, (v.hauteur / 2 + v.zoom * c.y() / c.z()) * v.echelle);
+    };
+    std::vector<QPointF> S(C.size());
+    double x0 = 1e18, y0 = 1e18, x1 = -1e18, y1 = -1e18;
+    std::vector<char> utile(C.size(), 0);
+    for (const Tri &t : tris)
+        utile[size_t(t.a)] = utile[size_t(t.b)] = utile[size_t(t.c)] = 1;
+    for (size_t i = 0; i < C.size(); ++i)
+        if (utile[i]) {
+            S[i] = ecran(C[i]);
+            x0 = std::min(x0, S[i].x()); x1 = std::max(x1, S[i].x());
+            y0 = std::min(y0, S[i].y()); y1 = std::max(y1, S[i].y());
+        }
+    const int bx0 = std::max(0, int(std::floor(x0)) - 1), by0 = std::max(0, int(std::floor(y0)) - 1);
+    const int bx1 = std::min(Wi, int(std::ceil(x1)) + 1), by1 = std::min(Hi, int(std::ceil(y1)) + 1);
+    if (bx1 <= bx0 || by1 <= by0)
+        return;
+    const int bw = bx1 - bx0, bh = by1 - by0;
+    const int ss = qint64(bw) * bh <= 4000000 ? 2 : 1;
+    const int gw = bw * ss, gh = bh * ss;
+    std::vector<float> prof(size_t(gw) * gh, 0.f), l1(size_t(gw) * gh), l2(size_t(gw) * gh);   // 1/z (plus grand = plus près)
+    std::vector<int> num(size_t(gw) * gh, -1);
+
+    // 1re passe : quel triangle est devant, à chaque échantillon
+    for (int ti = 0; ti < int(tris.size()); ++ti) {
+        const Tri &t = tris[size_t(ti)];
+        const QPointF p0 = (S[size_t(t.a)] - QPointF(bx0, by0)) * ss, p1 = (S[size_t(t.b)] - QPointF(bx0, by0)) * ss,
+                      p2 = (S[size_t(t.c)] - QPointF(bx0, by0)) * ss;
+        const double aire = (p1.x() - p0.x()) * (p2.y() - p0.y()) - (p1.y() - p0.y()) * (p2.x() - p0.x());
+        if (std::abs(aire) < 1e-9)
+            continue;
+        const int ax = std::max(0, int(std::floor(std::min({p0.x(), p1.x(), p2.x()})))),
+                  bx = std::min(gw - 1, int(std::ceil(std::max({p0.x(), p1.x(), p2.x()}))));
+        const int ay = std::max(0, int(std::floor(std::min({p0.y(), p1.y(), p2.y()})))),
+                  by = std::min(gh - 1, int(std::ceil(std::max({p0.y(), p1.y(), p2.y()}))));
+        const float iz0 = 1.f / C[size_t(t.a)].z(), iz1 = 1.f / C[size_t(t.b)].z(), iz2 = 1.f / C[size_t(t.c)].z();
+        for (int y = ay; y <= by; ++y) {
+            const double py = y + 0.5;
+            for (int x = ax; x <= bx; ++x) {
+                const double px = x + 0.5;
+                const double w0 = ((p1.x() - px) * (p2.y() - py) - (p1.y() - py) * (p2.x() - px)) / aire;
+                const double w1 = ((p2.x() - px) * (p0.y() - py) - (p2.y() - py) * (p0.x() - px)) / aire;
+                const double w2 = 1 - w0 - w1;
+                if (w0 < 0 || w1 < 0 || w2 < 0)
+                    continue;
+                const float iz = float(w0 * iz0 + w1 * iz1 + w2 * iz2);
+                const size_t o = size_t(y) * gw + x;
+                if (iz > prof[o]) {
+                    prof[o] = iz;
+                    num[o] = ti;
+                    l1[o] = float(w1);
+                    l2[o] = float(w2);
+                }
+            }
+        }
+    }
+
+    // 2e passe : couleur et lumière de chaque échantillon, moyenne par pixel
+    QImage sortie(bw, bh, QImage::Format_ARGB32_Premultiplied);
+    const QVector3D studio = QVector3D(-0.35f, -0.75f, -0.55f).normalized();   // vers la lumière (repère de la caméra)
+    const bool scene = v.scene && v.scene->active();
+    std::vector<int> lignes(static_cast<size_t>(bh));
+    std::iota(lignes.begin(), lignes.end(), 0);
+    std::for_each(std::execution::par, lignes.begin(), lignes.end(), [&](int y) {
+        QRgb *out = reinterpret_cast<QRgb *>(sortie.scanLine(y));
+        for (int x = 0; x < bw; ++x) {
+            QVector4D acc;
+            for (int sy = 0; sy < ss; ++sy)
+                for (int sx = 0; sx < ss; ++sx) {
+                    const size_t o = size_t(y * ss + sy) * gw + (x * ss + sx);
+                    const int ti = num[o];
+                    if (ti < 0)
+                        continue;
+                    const Tri &t = tris[size_t(ti)];
+                    // barycentres corrigés de la perspective
+                    const float s1 = l1[o], s2 = l2[o], s0 = 1 - s1 - s2;
+                    float q0 = s0 / C[size_t(t.a)].z(), q1 = s1 / C[size_t(t.b)].z(), q2 = s2 / C[size_t(t.c)].z();
+                    const float qs = q0 + q1 + q2;
+                    q0 /= qs; q1 /= qs; q2 /= qs;
+                    const QVector3D p = W[size_t(t.a)] * q0 + W[size_t(t.b)] * q1 + W[size_t(t.c)] * q2;
+                    QVector3D n = t.lisse ? (N[size_t(t.a)] * q0 + N[size_t(t.b)] * q1 + N[size_t(t.c)] * q2).normalized() : t.nf;
+                    const QVector3D vue = (oeil - p).normalized();
+                    if (QVector3D::dotProduct(n, vue) < 0)
+                        n = -n;                   // les deux faces sont dessinées
+                    QVector4D base(1, 1, 1, 1);
+                    QVector3D emission;
+                    if (t.mat >= 0) {
+                        const MatiereModele &mt = m.matieres[t.mat];
+                        base = mt.couleur;
+                        emission = mt.emission;
+                        if (!mt.texture.isNull()) {
+                            const QVector2D uv = UV[size_t(t.a)] * q0 + UV[size_t(t.b)] * q1 + UV[size_t(t.c)] * q2;
+                            base *= texel(mt.texture, uv.x(), uv.y());
+                        }
+                    }
+                    QVector3D col;
+                    const QVector3D b3 = base.toVector3D();
+                    if (scene) {
+                        QVector3D d, r;
+                        lumiereEn(*v.scene, p, n, vue, v.id, v.recoitOmbres, v.brillance, &d, &r);
+                        col = b3 * d + r + emission;
+                    } else {
+                        const QVector3D ncam = QVector3D(nc(0, 0) * n.x() + nc(0, 1) * n.y() + nc(0, 2) * n.z(),
+                                                         nc(1, 0) * n.x() + nc(1, 1) * n.y() + nc(1, 2) * n.z(),
+                                                         nc(2, 0) * n.x() + nc(2, 1) * n.y() + nc(2, 2) * n.z()).normalized();
+                        const float dif = 0.30f + 0.70f * std::max(0.f, QVector3D::dotProduct(ncam, studio));
+                        const QVector3D h = (studio + QVector3D(0, 0, -1)).normalized();
+                        const float sp = float((0.12 + 0.5 * v.brillance) *
+                                               std::pow(std::max(0.f, QVector3D::dotProduct(ncam, h)), 40.f));
+                        col = b3 * dif + QVector3D(sp, sp, sp) + emission;
+                    }
+                    const float a = std::clamp(base.w(), 0.f, 1.f);
+                    acc += QVector4D(std::clamp(col.x(), 0.f, 1.f) * a, std::clamp(col.y(), 0.f, 1.f) * a,
+                                     std::clamp(col.z(), 0.f, 1.f) * a, a);
+                }
+            acc /= float(ss * ss);
+            out[x] = qRgba(int(acc.x() * 255 + 0.5f), int(acc.y() * 255 + 0.5f), int(acc.z() * 255 + 0.5f), int(acc.w() * 255 + 0.5f));
+        }
+    });
+    QPainter pt(&img);
+    pt.drawImage(bx0, by0, sortie);
+}
+
+} // namespace motion

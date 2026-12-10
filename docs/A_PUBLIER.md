@@ -4,6 +4,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Nouveautés
 
+- **Objets 3D** (glTF : .gltf, .glb) : importés comme calques 3D, avec leurs couleurs et textures, vus par la caméra de tous les côtés et éclairés par les lumières de la composition.
 - **Relief en volume** : un calque 3D (texte, forme, image, composition) prend une vraie épaisseur ; côtés et dos en perspective, éclairés par les lumières, visibles quand la caméra tourne autour.
 - **Éclatement** (effet) : le calque se fissure depuis un point d'impact, puis se casse en morceaux qui tournent, basculent, tombent et s'effacent.
 - **Suivre la caméra 3D de la vidéo** (menu Animation) : la caméra qui a filmé est retrouvée en 3D ; caméra animée, points de la scène et sol pour poser un titre sur le paysage.

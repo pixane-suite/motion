@@ -86,7 +86,8 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
 dans D:\dev-pixane\epreuves\resultats, hors dépôt). Ajouté en chemin : effet **Épaisseur (relief extrudé)**, dégradé
 **arc-en-ciel**, **Lueur aux couleurs du calque**. Faits ensuite le 10/12/2026 : **relief en volume** (calques 3D
 épais), **éclatement** (fissures puis morceaux), **suivi de caméra 3D** (démonstrations : `build/fabrique_demos.exe`,
-vidéos dans D:\dev-pixane\epreuves\demonstrations). Reste : modèles 3D (glTF).
+vidéos dans D:\dev-pixane\epreuves\demonstrations), puis **objets 3D glTF** (même jour). Restent : les épreuves 1 et 4
+(tutoriels YouTube pas encore sur l'ordinateur).
 
 ## Étape 2 — animation avancée
 
@@ -121,7 +122,8 @@ vidéos dans D:\dev-pixane\epreuves\demonstrations). Reste : modèles 3D (glTF).
 - [ ] Caméra à deux points (point visé), vues de dessus / de côté, orientation d'un calque vers la caméra
 - [ ] **Lumières** (ponctuelle, spot, parallèle, ambiante), ombres portées
 - [x] Texte et formes en **relief en volume** (calques 3D épais, côtés éclairés) (10/12/2026)
-- [ ] Modèles 3D simples (glTF)
+- [x] **Objets 3D glTF** (.gltf / .glb : couleurs, textures, lumières de la scène) (10/12/2026) ; plus tard :
+  animations et squelettes du fichier, Draco, ombres portées par l'objet
 
 ## Étape 4 — effets
 
