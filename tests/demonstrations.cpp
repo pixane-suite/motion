@@ -402,9 +402,10 @@ Projet suiviCamera(const QString &video, double duree, QString *rapport)
         t.trois_d = true;
         t.parent = idSol;
         t.position.valeur = {ici.x(), ici.y()};
-        // les lettres sortent du sol : épaisseur qui grandit, face avant levée d'autant (le dos reste au sol)
-        anim(t.relief, {{1.5, {0}}, {5, {38}}});
-        anim(t.position_z, {{1.5, {0}}, {5, {-38}}});
+        // couché sur la colline, puis il se redresse sur sa base, comme un panneau planté dans le paysage
+        t.ancrage.valeur = {0, 230 * 0.36};
+        t.relief.valeur = {38};
+        anim(t.rotation_x, {{2.5, {0}}, {6, {90}}});
         t.couleur_relief = QColor(120, 135, 160);
         fondu(t, 1.5, 2.5, duree - 1.5, duree);
         poser(c, t);
