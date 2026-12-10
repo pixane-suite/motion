@@ -594,6 +594,66 @@ void lisserCles(Propriete &p, const QVector<int> &indices, int passes)
     }
 }
 
+void decalerCalque(Calque &k, double dt)
+{
+    k.entree += dt;
+    k.sortie += dt;
+    k.debut += dt;
+    for (Propriete *pr : k.toutesProprietes()) {
+        for (ImageCle &cle : pr->cles)
+            cle.temps += dt;
+        for (Modulateur &m : pr->modulateurs) {
+            m.debut += dt;
+            if (m.fin >= 0)
+                m.fin += dt;
+            for (double &x : m.temps_rythme)
+                x += dt;
+        }
+    }
+}
+
+void decalerComposition(Composition &c, double dt)
+{
+    for (Calque &k : c.calques)
+        decalerCalque(k, dt);
+    for (int i = c.marqueurs.size() - 1; i >= 0; --i) {
+        c.marqueurs[i].temps += dt;
+        if (c.marqueurs[i].temps < -1e-9)
+            c.marqueurs.removeAt(i);
+    }
+    for (double &x : c.temps_rythme)
+        x += dt;
+}
+
+QJsonArray marqueursVersJson(const QVector<Marqueur> &m)
+{
+    QJsonArray a;
+    for (const Marqueur &x : m) {
+        QJsonObject o{{"temps", x.temps}, {"nom", x.nom}, {"couleur", x.couleur.name()}};
+        if (x.duree > 0)
+            o["duree"] = x.duree;
+        a.append(o);
+    }
+    return a;
+}
+
+QVector<Marqueur> marqueursDepuisJson(const QJsonArray &a)
+{
+    QVector<Marqueur> r;
+    for (const QJsonValue &v : a) {
+        const QJsonObject o = v.toObject();
+        Marqueur x;
+        x.temps = o["temps"].toDouble();
+        x.duree = std::max(0.0, o["duree"].toDouble());
+        x.nom = o["nom"].toString();
+        if (const QColor c(o["couleur"].toString()); c.isValid())
+            x.couleur = c;
+        r.append(x);
+    }
+    std::stable_sort(r.begin(), r.end(), [](const Marqueur &a, const Marqueur &b) { return a.temps < b.temps; });
+    return r;
+}
+
 void appliquerVitesse(Propriete &p, int i, Vitesse v)
 {
     if (i < 0 || i >= p.cles.size())
@@ -1554,6 +1614,8 @@ QJsonObject calqueJson(const Calque &k)
                                  {"id", e.position.id}, {"parent", e.parent}});
         o["epingles"] = a;
     }
+    if (!k.marqueurs.isEmpty())
+        o["marqueurs"] = marqueursVersJson(k.marqueurs);
     if (!k.animations_texte.isEmpty()) {
         QJsonArray a;
         for (const AnimTexte &x : k.animations_texte) {
@@ -1798,6 +1860,7 @@ Calque calqueDepuis(const QJsonObject &o)
         x.parent = e["parent"].toString();
         k.epingles.append(x);
     }
+    k.marqueurs = marqueursDepuisJson(o["marqueurs"].toArray());
     for (const QJsonValue &av : o["animations_texte"].toArray()) {
         const QJsonObject a = av.toObject();
         AnimTexte x;
@@ -1855,6 +1918,8 @@ QJsonObject Projet::versJson() const
         if (c.protege_debut > 0) co["protege_debut"] = c.protege_debut;
         if (!c.temps_rythme.isEmpty()) co["rythme"] = QJsonObject{{"bpm", c.bpm}, {"temps", nombres(c.temps_rythme)}};
         if (c.protege_fin > 0) co["protege_fin"] = c.protege_fin;
+        if (!c.marqueurs.isEmpty()) co["marqueurs"] = marqueursVersJson(c.marqueurs);
+        if (c.aZone()) co["zone"] = QJsonArray{c.zone_debut, c.zone_fin};
         comps.append(co);
     }
     QJsonArray meds;
@@ -1890,6 +1955,9 @@ Projet Projet::depuisJson(const QJsonObject &o, QString *erreur)
         c.temps_rythme = nombres(x["rythme"].toObject()["temps"]);
         c.bpm = x["rythme"].toObject()["bpm"].toDouble();
         c.protege_fin = x["protege_fin"].toDouble();
+        c.marqueurs = marqueursDepuisJson(x["marqueurs"].toArray());
+        c.zone_debut = x["zone"].toArray().at(0).toDouble();
+        c.zone_fin = x["zone"].toArray().at(1).toDouble();
         for (const QJsonValue &kv : x["calques"].toArray())
             c.calques.append(calqueDepuis(kv.toObject()));
         p.compositions.append(c);

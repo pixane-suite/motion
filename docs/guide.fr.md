@@ -705,6 +705,42 @@ Le message de fin donne l'**écart moyen** (en pixels : moins de 1, c'est très 
 relief et des détails (pas un ciel uni) ; si la caméra ne fait que **tourner sur place** (panoramique), seules ses
 rotations sont retrouvées et les points sont posés à la même distance.
 
+## Animations prêtes à l'emploi
+
+**Animation > Animations prêtes à l'emploi** anime d'un clic les calques choisis (texte, forme, image, vidéo…) :
+
+- **Entrées**, au début du calque : apparaître en fondu, glisser depuis la gauche / la droite / le haut / le bas,
+  grandir, surgir avec un rebond, arriver en tournant, tomber d'en haut et rebondir, arriver de loin ;
+- **Sorties**, à la fin du calque : disparaître en fondu, glisser vers un bord, rétrécir, partir avec un élan, partir
+  en tournant, tomber, foncer vers l'écran ;
+- **Accents**, à la tête de lecture : pulsation, secouer, sauter, balancer, clignoter.
+
+La **Durée** (0,3 à 3 secondes) se choisit dans le même menu et reste retenue. L'animation pose des **images clés
+ordinaires** (position, échelle, rotation, opacité) : on les retrouve dans la ligne de temps pour les déplacer ou
+changer leur vitesse. Les clés déjà là pendant l'animation sont remplacées, les autres sont gardées. Pour les textes,
+les animations lettre par lettre restent dans PROPRIÉTÉS > Animation du texte.
+
+## Marqueurs et zone de travail
+
+Les **marqueurs** sont des repères nommés dans le temps (un couplet, un refrain, une coupe, un coup de batterie) :
+
+- **M** (Composition > Ajouter un marqueur de composition) : un fanion sur la règle de la ligne de temps, à la tête de
+  lecture ; **Maj+M** : un marqueur sur le **calque choisi** (petit triangle sous sa barre, il suit le calque quand on
+  le déplace) ;
+- **double-clic** sur un marqueur (ou M là où il y en a déjà un) : son **nom**, sa **durée** (0 : un simple repère ;
+  plus : une plage, dessinée en couleur) et sa **couleur** ; clic droit : modifier ou supprimer ;
+- tirer le fanion d'un marqueur le déplace ; **Ctrl+Alt+← / →** : marqueur précédent / suivant (ceux de la
+  composition et des calques choisis).
+
+La **zone de travail** limite la lecture et l'exportation à une partie de la composition : **B** pose son début à la
+tête de lecture, **N** sa fin (ou clic droit sur la règle). Elle est dessinée par une bande au bas de la règle (ses
+bords se tirent à la souris) ; le reste de la ligne de temps est voilé. La **lecture** tourne en boucle dans la zone,
+et l'**exportation** propose « Zone de travail » (choisie d'office). **Composition > Zone de travail : toute la
+composition** l'enlève ; **Raccourcir la composition à la zone de travail** coupe ce qui est avant et après (calques,
+images clés et marqueurs sont avancés d'autant).
+
+Les marqueurs de la composition sont gardés dans l'exportation **Lottie** (une page web peut jouer une seule partie).
+
 ## Expressions
 
 Une **expression** est une petite formule qui calcule une valeur à chaque image, à la place des images clés (ou en
@@ -895,6 +931,9 @@ pixane-motion-export "Bandeau.pixmot" -o "C:\Rendus\bandeau.mov" --tableau invit
 | F9 | Vitesse douce sur les images clés choisies |
 | U | Feuille d'exposition (propriétés animées seules) |
 | Alt+← / Alt+→ | Image clé précédente / suivante |
+| M, Maj+M | Marqueur de composition, marqueur sur le calque choisi |
+| Ctrl+Alt+← / Ctrl+Alt+→ | Marqueur précédent / suivant |
+| B, N | Début, fin de la zone de travail à la tête de lecture |
 | Alt + glisser des losanges | Étirer / resserrer les images clés |
 | Ctrl+C, Ctrl+V | Copier, coller (images clés à la tête de lecture, ou calques) |
 | Ctrl+T, Ctrl+Maj+F | Nouveau texte, nouvelle forme |

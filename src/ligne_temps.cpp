@@ -6,7 +6,14 @@
 #include "media.h"
 #include "theme.h"
 
+#include <QColorDialog>
 #include <QContextMenuEvent>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QDoubleSpinBox>
+#include <QFormLayout>
+#include <QLineEdit>
+#include <QPushButton>
 #include <QCoreApplication>
 #include <QFontMetrics>
 #include <QMenu>
@@ -305,6 +312,35 @@ void LigneTemps::paintEvent(QPaintEvent *)
                     if (const double x = xDe(k->debut + dd.temps); x >= ln && x <= W)
                         p.drawLine(QPointF(x, y + 5), QPointF(x, y + hl - 6));
             }
+            // marqueurs du calque : petit triangle au bas de la barre, avec son nom s'il y a la place
+            for (int mi = 0; mi < k->marqueurs.size(); ++mi) {
+                const Marqueur &mq = k->marqueurs[mi];
+                const double x = xDe(k->debut + mq.temps);
+                if (x < ln - 40 || x > W)
+                    continue;
+                p.setRenderHint(QPainter::Antialiasing);
+                p.setPen(Qt::NoPen);
+                if (mq.duree > 0) {
+                    QColor cd = mq.couleur;
+                    cd.setAlpha(90);
+                    p.fillRect(QRectF(std::max<double>(x, ln), y + hl - 7, std::max(0.0, xDe(k->debut + mq.temps + mq.duree) - std::max<double>(x, ln)), 3), cd);
+                }
+                if (x >= ln) {
+                    p.setBrush(mq.couleur);
+                    p.drawPolygon(QPolygonF{QPointF(x - 4, y + hl - 3), QPointF(x + 4, y + hl - 3), QPointF(x, y + hl - 9)});
+                    p.setBrush(Qt::NoBrush);
+                }
+                p.setRenderHint(QPainter::Antialiasing, false);
+                if (!mq.nom.isEmpty() && x + 6 >= ln) {
+                    p.setPen(texte);
+                    QFont f = p.font();
+                    f.setPointSizeF(f.pointSizeF() * 0.85);
+                    p.save();
+                    p.setFont(f);
+                    p.drawText(QPointF(std::max<double>(x + 6, ln + 2), y + hl - 3), mq.nom);
+                    p.restore();
+                }
+            }
             // résumé des images clés du calque
             if (!k->ouvert || m_seulementAnimees) {
                 // résumé : un petit losange par temps où le calque a des clés (cliquer : les choisir toutes)
@@ -434,6 +470,55 @@ void LigneTemps::paintEvent(QPaintEvent *)
             p.drawLine(QPointF(x, 0), QPointF(x, i % 4 == 0 ? 7 : 4));
         }
     }
+    // zone de travail : bande au bas de la règle ; dehors, les pistes sont un peu voilées
+    if (c->aZone()) {
+        const double xa = std::max<double>(xDe(c->debutZone()), ln), xb = std::min<double>(xDe(c->finZone()), W);
+        QColor cz(accent);
+        cz.setAlpha(150);
+        if (xb > xa)
+            p.fillRect(QRectF(xa, hr - 6, xb - xa, 5), cz);
+        p.setPen(QPen(accent, 2));
+        for (const double xz : {xDe(c->debutZone()), xDe(c->finZone())})
+            if (xz >= ln && xz <= W)
+                p.drawLine(QPointF(xz, hr - 9), QPointF(xz, hr - 1));
+        QColor voile(co.fond);
+        voile.setAlpha(110);
+        if (xa > ln)
+            p.fillRect(QRectF(ln, hr, xa - ln, H - hr), voile);
+        if (xb < W)
+            p.fillRect(QRectF(xb, hr, W - xb, H - hr), voile);
+    }
+    // marqueurs de la composition : fanion en haut de la règle, nom à côté, trait fin sur les pistes
+    for (const Marqueur &mq : c->marqueurs) {
+        const double x = xDe(mq.temps);
+        if (x > W || xDe(mq.temps + mq.duree) < ln)
+            continue;
+        QColor cm = mq.couleur;
+        if (mq.duree > 0) {
+            cm.setAlpha(70);
+            const double xa = std::max<double>(x, ln);
+            p.fillRect(QRectF(xa, 0, std::max(0.0, std::min<double>(xDe(mq.temps + mq.duree), W) - xa), hr - 7), cm);
+            cm.setAlpha(255);
+        }
+        if (x < ln)
+            continue;
+        cm.setAlpha(90);
+        p.setPen(QPen(cm, 1, Qt::DashLine));
+        p.drawLine(QPointF(x, hr), QPointF(x, H));
+        cm.setAlpha(255);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        p.setBrush(cm);
+        p.drawPolygon(QPolygonF{QPointF(x - 5, 1), QPointF(x + 5, 1), QPointF(x + 5, hr - 13), QPointF(x, hr - 8), QPointF(x - 5, hr - 13)});
+        p.setBrush(Qt::NoBrush);
+        p.setRenderHint(QPainter::Antialiasing, false);
+        if (!mq.nom.isEmpty()) {
+            p.setPen(texte);
+            const QRectF r(x + 7, 0, 160, hr - 8);
+            p.fillRect(QRectF(x + 6, 2, p.fontMetrics().horizontalAdvance(mq.nom) + 4, p.fontMetrics().height()), QColor(co.panneau));
+            p.drawText(r, Qt::AlignLeft | Qt::AlignTop, mq.nom);
+        }
+    }
     // tête de lecture
     const double xt = xDe(t);
     if (xt >= ln) {
@@ -456,6 +541,22 @@ void LigneTemps::mousePressEvent(QMouseEvent *e)
     const int ln = largeurNoms();
     if (pos.y() < hauteurRegle()) {
         if (pos.x() >= ln) {
+            if (const int mi = marqueurA(pos); mi >= 0) {
+                m_geste = Geste::Marqueur;
+                m_indiceGeste = mi;
+                m_doc->allerA(c->marqueurs[mi].temps);
+                return;
+            }
+            if (c->aZone() && pos.y() >= hauteurRegle() - 10) {
+                if (std::abs(pos.x() - xDe(c->debutZone())) < 6) {
+                    m_geste = Geste::ZoneDebut;
+                    return;
+                }
+                if (std::abs(pos.x() - xDe(c->finZone())) < 6) {
+                    m_geste = Geste::ZoneFin;
+                    return;
+                }
+            }
             m_geste = Geste::Temps;
             m_doc->allerA(tDe(pos.x()));
         }
@@ -585,6 +686,22 @@ void LigneTemps::mouseMoveEvent(QMouseEvent *e)
     auto image = [&](double t) { return c->image(t) / c->ips; };
     if (m_geste == Geste::Temps) {
         m_doc->allerA(tDe(pos.x()));
+    } else if (m_geste == Geste::Marqueur) {
+        const double tn = std::clamp(image(tDe(pos.x())), 0.0, c->duree);
+        const int mi = m_indiceGeste;
+        if (mi >= 0 && mi < c->marqueurs.size() && std::abs(c->marqueurs[mi].temps - tn) > 1e-9) {
+            m_doc->modifier(tr("Déplacer un marqueur"), [&](Projet &p) { p.composition(p.active)->marqueurs[mi].temps = tn; });
+            m_doc->allerA(tn);
+        }
+    } else if (m_geste == Geste::ZoneDebut || m_geste == Geste::ZoneFin) {
+        const double tn = std::clamp(image(tDe(pos.x())), 0.0, c->duree);
+        const bool debut = m_geste == Geste::ZoneDebut;
+        m_doc->modifier(tr("Zone de travail"), [&](Projet &p) {
+            Composition *cc = p.composition(p.active);
+            const double a = cc->debutZone(), b = cc->finZone();
+            cc->zone_debut = debut ? std::min(tn, b - 1.0 / cc->ips) : a;
+            cc->zone_fin = debut ? b : std::max(tn, a + 1.0 / cc->ips);
+        });
     } else if (m_geste == Geste::Barre || m_geste == Geste::BordDebut || m_geste == Geste::BordFin) {
         const double d = image(dt) - image(m_ecart);
         if (std::abs(d) < 1e-9)
@@ -717,6 +834,15 @@ void LigneTemps::mouseReleaseEvent(QMouseEvent *)
 
 void LigneTemps::mouseDoubleClickEvent(QMouseEvent *e)
 {
+    if (const int mi = marqueurA(e->position()); mi >= 0) {
+        m_geste = Geste::Aucun;
+        editerMarqueurCompo(mi);
+        return;
+    }
+    if (const auto [idc, mi] = marqueurCalqueA(e->position()); mi >= 0) {
+        editerMarqueurCalque(idc, mi);
+        return;
+    }
     // double-clic dans une ligne de propriété : image clé au temps courant
     const int i = ligneA(int(e->position().y()));
     if (i < 0 || e->position().x() < largeurNoms())
@@ -758,6 +884,62 @@ void LigneTemps::resizeEvent(QResizeEvent *e)
 void LigneTemps::contextMenuEvent(QContextMenuEvent *e)
 {
     const QPointF pos = viewport()->mapFrom(this, e->pos());
+    if (const Composition *c = m_doc->comp(); c && pos.y() < hauteurRegle() && pos.x() >= largeurNoms()) {
+        QMenu m(this);
+        const double tc = std::clamp(c->image(tDe(pos.x())) / c->ips, 0.0, c->duree);
+        if (const int mi = marqueurA(pos); mi >= 0) {
+            m.addAction(tr("Modifier le marqueur…"), this, [this, mi] { editerMarqueurCompo(mi); });
+            m.addAction(tr("Supprimer le marqueur"), this, [this, mi] {
+                m_doc->modifier(tr("Supprimer un marqueur"), [&](Projet &p) { p.composition(p.active)->marqueurs.removeAt(mi); });
+            });
+        } else {
+            m.addAction(tr("Ajouter un marqueur ici"), this, [this, tc] {
+                m_doc->modifier(tr("Ajouter un marqueur"), [&](Projet &p) {
+                    Marqueur mq;
+                    mq.temps = tc;
+                    p.composition(p.active)->marqueurs.append(mq);
+                });
+            });
+        }
+        m.addSeparator();
+        m.addAction(tr("Début de la zone de travail ici"), this, [this, tc] {
+            m_doc->modifier(tr("Zone de travail"), [&](Projet &p) {
+                Composition *cc = p.composition(p.active);
+                const double b = cc->finZone();
+                cc->zone_debut = std::min(tc, b - 1.0 / cc->ips);
+                cc->zone_fin = b;
+            });
+        });
+        m.addAction(tr("Fin de la zone de travail ici"), this, [this, tc] {
+            m_doc->modifier(tr("Zone de travail"), [&](Projet &p) {
+                Composition *cc = p.composition(p.active);
+                const double a = cc->debutZone();
+                cc->zone_debut = a;
+                cc->zone_fin = std::max(tc, a + 1.0 / cc->ips);
+            });
+        });
+        m.addAction(tr("Zone de travail : toute la composition"), this, [this] {
+            m_doc->modifier(tr("Zone de travail"), [&](Projet &p) {
+                Composition *cc = p.composition(p.active);
+                cc->zone_debut = cc->zone_fin = 0;
+            });
+        })->setEnabled(c->aZone());
+        m.exec(e->globalPos());
+        return;
+    }
+    if (const auto [idc, mi] = marqueurCalqueA(pos); mi >= 0) {
+        QMenu m(this);
+        m.addAction(tr("Modifier le marqueur…"), this, [this, idc, mi] { editerMarqueurCalque(idc, mi); });
+        m.addAction(tr("Supprimer le marqueur"), this, [this, idc, mi] {
+            m_doc->modifier(tr("Supprimer un marqueur"), [&](Projet &p) {
+                Composition *cc = p.composition(p.active);
+                if (const int i = cc->indice(idc); i >= 0 && mi < cc->calques[i].marqueurs.size())
+                    cc->calques[i].marqueurs.removeAt(mi);
+            });
+        });
+        m.exec(e->globalPos());
+        return;
+    }
     const auto cles = clesA(pos);
     if (cles.isEmpty())
         return;
@@ -811,4 +993,127 @@ void LigneTemps::contextMenuEvent(QContextMenuEvent *e)
         });
     });
     m.exec(e->globalPos());
+}
+
+int LigneTemps::marqueurA(QPointF p) const
+{
+    const Composition *c = m_doc->comp();
+    if (!c || p.y() >= hauteurRegle() || p.x() < largeurNoms())
+        return -1;
+    int meilleur = -1;
+    double ecart = 7;
+    for (int i = 0; i < c->marqueurs.size(); ++i)
+        if (const double d = std::abs(xDe(c->marqueurs[i].temps) - p.x()); d < ecart) {
+            ecart = d;
+            meilleur = i;
+        }
+    return meilleur;
+}
+
+QPair<QString, int> LigneTemps::marqueurCalqueA(QPointF p) const
+{
+    const Composition *c = m_doc->comp();
+    const int i = ligneA(int(p.y()));
+    if (!c || i < 0 || p.x() < largeurNoms() || !m_lignes[i].prop.isEmpty())
+        return {QString(), -1};
+    const Calque *k = c->calque(m_lignes[i].calque);
+    if (!k)
+        return {QString(), -1};
+    const int y = hauteurRegle() + i * hauteurLigne() - verticalScrollBar()->value();
+    if (p.y() < y + hauteurLigne() - 12)
+        return {QString(), -1};
+    for (int m = 0; m < k->marqueurs.size(); ++m)
+        if (std::abs(xDe(k->debut + k->marqueurs[m].temps) - p.x()) < 6)
+            return {k->id, m};
+    return {QString(), -1};
+}
+
+void LigneTemps::editerMarqueurCompo(int i)
+{
+    const Composition *c = m_doc->comp();
+    if (!c || i < 0 || i >= c->marqueurs.size())
+        return;
+    Marqueur mq = c->marqueurs[i];
+    bool supprimer = false;
+    if (!editerMarqueur(this, mq, supprimer))
+        return;
+    m_doc->modifier(supprimer ? tr("Supprimer un marqueur") : tr("Modifier un marqueur"), [&](Projet &p) {
+        Composition *cc = p.composition(p.active);
+        if (supprimer)
+            cc->marqueurs.removeAt(i);
+        else
+            cc->marqueurs[i] = mq;
+    });
+    m_doc->finGeste();
+}
+
+void LigneTemps::editerMarqueurCalque(const QString &idCalque, int i)
+{
+    const Composition *c = m_doc->comp();
+    const Calque *k = c ? c->calque(idCalque) : nullptr;
+    if (!k || i < 0 || i >= k->marqueurs.size())
+        return;
+    Marqueur mq = k->marqueurs[i];
+    bool supprimer = false;
+    if (!editerMarqueur(this, mq, supprimer))
+        return;
+    m_doc->modifier(supprimer ? tr("Supprimer un marqueur") : tr("Modifier un marqueur"), [&](Projet &p) {
+        Composition *cc = p.composition(p.active);
+        const int j = cc->indice(idCalque);
+        if (j < 0 || i >= cc->calques[j].marqueurs.size())
+            return;
+        if (supprimer)
+            cc->calques[j].marqueurs.removeAt(i);
+        else
+            cc->calques[j].marqueurs[i] = mq;
+    });
+    m_doc->finGeste();
+}
+
+bool editerMarqueur(QWidget *parent, Marqueur &m, bool &supprimer)
+{
+    supprimer = false;
+    QDialog dl(parent);
+    dl.setWindowTitle(LigneTemps::tr("Marqueur"));
+    auto *f = new QFormLayout(&dl);
+    auto *nom = new QLineEdit(m.nom);
+    nom->setPlaceholderText(LigneTemps::tr("Refrain, chapitre, coupe…"));
+    f->addRow(LigneTemps::tr("Nom"), nom);
+    auto *duree = new QDoubleSpinBox;
+    duree->setRange(0, 36000);
+    duree->setDecimals(2);
+    duree->setSuffix(LigneTemps::tr(" s"));
+    duree->setValue(m.duree);
+    duree->setToolTip(LigneTemps::tr("0 : un simple repère ; plus : une plage (un refrain, un chapitre…)"));
+    f->addRow(LigneTemps::tr("Durée"), duree);
+    auto *couleur = new QPushButton;
+    QColor choisie = m.couleur;
+    auto peindre = [couleur, &choisie] {
+        couleur->setText(choisie.name());
+        couleur->setStyleSheet(QStringLiteral("background:%1;color:%2").arg(choisie.name(), choisie.lightness() > 140 ? "#000" : "#fff"));
+    };
+    peindre();
+    QObject::connect(couleur, &QPushButton::clicked, &dl, [&] {
+        const QColor c = QColorDialog::getColor(choisie, &dl, LigneTemps::tr("Couleur du marqueur"));
+        if (c.isValid()) {
+            choisie = c;
+            peindre();
+        }
+    });
+    f->addRow(LigneTemps::tr("Couleur"), couleur);
+    auto *boutons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    QPushButton *enlever = boutons->addButton(LigneTemps::tr("Supprimer"), QDialogButtonBox::DestructiveRole);
+    QObject::connect(enlever, &QPushButton::clicked, &dl, [&] {
+        supprimer = true;
+        dl.accept();
+    });
+    QObject::connect(boutons, &QDialogButtonBox::accepted, &dl, &QDialog::accept);
+    QObject::connect(boutons, &QDialogButtonBox::rejected, &dl, &QDialog::reject);
+    f->addRow(boutons);
+    if (dl.exec() != QDialog::Accepted)
+        return false;
+    m.nom = nom->text().trimmed();
+    m.duree = duree->value();
+    m.couleur = choisie;
+    return true;
 }

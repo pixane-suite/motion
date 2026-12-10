@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <QColor>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QPair>
 #include <QPainterPath>
@@ -100,6 +101,23 @@ void majRythme(Composition &c);
 double courbe(double x, QPointF p1, QPointF p2);
 // Point d'une trajectoire courbe de a (poignée ta) à b (poignée tb), à la part s de sa longueur (0..1).
 QPointF pointTrajet(QPointF a, QPointF ta, QPointF tb, QPointF b, double s);
+
+// Marqueur : un repère nommé dans le temps (composition : secondes de la composition ; calque : secondes depuis le
+// début de sa source, il suit le calque quand on le déplace). Durée > 0 : une plage (chapitre, refrain…).
+struct Marqueur {
+    double temps = 0;
+    double duree = 0;
+    QString nom;
+    QColor couleur{255, 196, 0};
+};
+QJsonArray marqueursVersJson(const QVector<Marqueur> &m);
+struct Calque;
+struct Composition;
+// Décale dans le temps un calque (source, partie visible, images clés, modulateurs) ou toute une composition (ses
+// calques, marqueurs et temps de la musique) de dt secondes
+void decalerCalque(Calque &k, double dt);
+void decalerComposition(Composition &c, double dt);
+QVector<Marqueur> marqueursDepuisJson(const QJsonArray &a);
 
 // ------------------------------------------------------------------ calques
 enum class Genre { Couleur, Image, Video, Son, Texte, Forme, Nul, Ajustement, Composition, Camera, Dessin, Lumiere, Modele };
@@ -343,6 +361,7 @@ struct Calque {
 
     QVector<Masque> masques;
     QVector<Epingle> epingles;          // marionnette
+    QVector<Marqueur> marqueurs;        // repères du calque (temps depuis « debut »)
     QVector<Effet> effets;
     QVector<AnimTexte> animations_texte;   // calque de texte
     Duplicateur copies;
@@ -386,6 +405,12 @@ struct Composition {
     // rythme de la musique (Composition > Trouver le rythme) : temps en secondes de la composition
     QVector<double> temps_rythme;
     double bpm = 0;
+    QVector<Marqueur> marqueurs;        // repères de la composition, triés par temps
+    // zone de travail (lecture en boucle, exportation de la zone) ; zone_fin <= zone_debut : toute la composition
+    double zone_debut = 0, zone_fin = 0;
+    bool aZone() const { return zone_fin > zone_debut + 1e-6 && (zone_debut > 1e-6 || zone_fin < duree - 1e-6); }
+    double debutZone() const { return aZone() ? std::clamp(zone_debut, 0.0, duree) : 0.0; }
+    double finZone() const { return aZone() ? std::clamp(zone_fin, 0.0, duree) : duree; }
 
     int indice(const QString &idCalque) const;
     // temps dans la composition quand elle est jouée sur une longueur donnée (début et fin protégés)

@@ -25,6 +25,7 @@
 #include "modele3d.h"
 #include "trace.h"
 #include "expressions.h"
+#include "animations_pretes.h"
 #include "suivi_camera.h"
 #include "suivi.h"
 #include "media.h"
@@ -2384,6 +2385,89 @@ int main(int argc, char **argv)
                      a0.portee.valeur.value(0) == 900 && !a0.ombres && a0.position_z.valeur.value(0) == lj.position_z.valeur.value(0) &&
                      a1.projette_ombres && a1.brillance.valeur.value(0) == 35 && a0.couleur == QColor(40, 120, 250),
                  "lumières : enregistrées et relues");
+    }
+
+    // ---- animations prêtes, marqueurs, zone de travail
+    {
+        Composition ca;
+        ca.id = "pretes";
+        ca.largeur = 400;
+        ca.hauteur = 300;
+        ca.ips = 25;
+        ca.duree = 6;
+        Calque k = nouveauCalque(Genre::Forme, ca);
+        k.entree = 1;
+        k.sortie = 5;
+        k.position.valeur = {200, 150};
+        const Calque base = k;
+        auto proche = [](double x, double y, double e = 1e-6) { return std::abs(x - y) < e; };
+        verifier(appliquerAnimationPrete(k, ca, 1, 0.5, 0) && proche(k.position.a(1)[0], 200 - 400) &&
+                     proche(k.position.a(1.5)[0], 200) && proche(k.position.a(3)[0], 200) && k.position.a(1.25)[0] > -200 + 100,
+                 "animations prêtes : glisser depuis la gauche (au début du calque, arrivée douce)");
+        k = base;
+        appliquerAnimationPrete(k, ca, 10, 0.5, 0);
+        verifier(proche(k.opacite.a(4.5)[0], 100) && proche(k.opacite.a(5)[0], 0) && proche(k.opacite.a(2)[0], 100),
+                 "animations prêtes : disparaître en fondu (à la fin du calque)");
+        k = base;
+        appliquerAnimationPrete(k, ca, 6, 0.6, 0);
+        double maxi = 0;
+        for (int i = 0; i <= 60; ++i)
+            maxi = std::max(maxi, k.echelle.a(1 + i * 0.01)[0]);
+        verifier(proche(k.echelle.a(1)[0], 0) && proche(k.echelle.a(1.6)[0], 100) && maxi > 105,
+                 "animations prêtes : surgir avec un rebond (dépasse puis revient)");
+        k = base;
+        appliquerAnimationPrete(k, ca, 20, 0.5, 2);
+        verifier(proche(k.echelle.a(2)[0], 100) && k.echelle.a(2.2)[0] > 115 && proche(k.echelle.a(2.5)[0], 100),
+                 "animations prêtes : pulsation à la tête de lecture");
+        k = base;
+        k.rotation.ajouterCle(1.2, {10});
+        k.rotation.ajouterCle(1.3, {20});
+        k.rotation.ajouterCle(4, {30});
+        appliquerAnimationPrete(k, ca, 7, 1, 0);
+        verifier(k.rotation.cleA(1.2) < 0 && k.rotation.cleA(1.3) < 0 && k.rotation.cleA(4) >= 0 &&
+                     proche(k.rotation.a(1)[0], k.rotation.a(2)[0] - 360),
+                 "animations prêtes : les clés au milieu sont remplacées, les autres gardées");
+        int ok = 0;
+        for (int n = 0; n < animationsPretes().size(); ++n) {
+            Calque x = base;
+            ok += appliquerAnimationPrete(x, ca, n, 0.6, 3);
+        }
+        Calque son = nouveauCalque(Genre::Son, ca);
+        verifier(ok == animationsPretes().size() && !appliquerAnimationPrete(son, ca, 0, 0.6, 0),
+                 "animations prêtes : toutes s'appliquent (pas sur un son)");
+
+        // marqueurs et zone de travail
+        ca.marqueurs = {{2.5, 1, QStringLiteral("Refrain"), QColor(255, 0, 0)}, {0.5, 0, QStringLiteral("Début"), QColor(0, 0, 255)}};
+        Calque km = base;
+        km.debut = 1;
+        km.marqueurs = {{0.4, 0, QStringLiteral("Coup"), QColor(0, 255, 0)}};
+        ca.calques = {km};
+        ca.zone_debut = 1;
+        ca.zone_fin = 4;
+        Projet pm;
+        pm.compositions = {ca};
+        const Projet rm = Projet::depuisJson(pm.versJson());
+        const Composition &cr = rm.compositions[0];
+        verifier(cr.marqueurs.size() == 2 && cr.marqueurs[0].nom == QStringLiteral("Début") && proche(cr.marqueurs[1].duree, 1) &&
+                     cr.marqueurs[1].couleur == QColor(255, 0, 0) && cr.calques[0].marqueurs.size() == 1 &&
+                     cr.calques[0].marqueurs[0].nom == QStringLiteral("Coup") && proche(cr.debutZone(), 1) && proche(cr.finZone(), 4),
+                 "marqueurs (composition et calque) et zone de travail : enregistrés et relus");
+        Composition sz = ca;
+        sz.zone_debut = sz.zone_fin = 0;
+        Composition tout = ca;
+        tout.zone_debut = 0;
+        tout.zone_fin = 6;
+        verifier(!sz.aZone() && proche(sz.finZone(), 6) && !tout.aZone(), "zone de travail : absente = toute la composition");
+        Composition d = ca;
+        d.calques[0].position.ajouterCle(2, {0, 0});
+        decalerComposition(d, -1);
+        verifier(proche(d.calques[0].entree, 0) && proche(d.calques[0].debut, 0) && d.calques[0].position.cleA(1) >= 0 &&
+                     d.marqueurs.size() == 1 && proche(d.marqueurs[0].temps, 1.5),
+                 "raccourcir à la zone : calques, clés et marqueurs décalés (ceux d'avant enlevés)");
+        const QJsonObject lot = versLottie(pm, ca);
+        verifier(lot["markers"].toArray().size() == 2 && lot["markers"].toArray()[1].toObject()["cm"].toString() == QStringLiteral("Refrain") &&
+                     proche(lot["markers"].toArray()[1].toObject()["dr"].toDouble(), 25),
+                 "marqueurs : exportés dans Lottie");
     }
 
     // ---- expressions

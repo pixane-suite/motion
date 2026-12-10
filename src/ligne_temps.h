@@ -15,6 +15,10 @@ struct Calque;
 
 class Document;
 
+namespace motion { struct Marqueur; }
+// Fenêtre de réglage d'un marqueur (nom, durée, couleur) ; « supprimer » vrai si l'on a choisi de l'enlever.
+bool editerMarqueur(QWidget *parent, motion::Marqueur &m, bool &supprimer);
+
 class LigneTemps : public QAbstractScrollArea
 {
     Q_OBJECT
@@ -57,13 +61,18 @@ private:
     double tDe(double x) const;
     int ligneA(int y) const;       // indice de ligne sous y (viewport), -1 sinon
     QVector<QPair<int, int>> clesA(QPointF p) const;   // (ligne, indice de clé) sous p
+    int marqueurA(QPointF p) const;                      // marqueur de composition sous p (règle), -1 sinon
+    QPair<QString, int> marqueurCalqueA(QPointF p) const; // (calque, indice) du marqueur de calque sous p
+    void editerMarqueurCompo(int i);
+    void editerMarqueurCalque(const QString &idCalque, int i);
+    int m_indiceGeste = -1;
 
     Document *m_doc;
     QVector<Ligne> m_lignes;
     double m_pxSeconde = 80;      // zoom du temps
     double m_debutVue = 0;        // temps au bord gauche
 
-    enum class Geste { Aucun, Temps, Barre, BordDebut, BordFin, Cles, Ordre, Rectangle, Etirer } m_geste = Geste::Aucun;
+    enum class Geste { Aucun, Temps, Barre, BordDebut, BordFin, Cles, Ordre, Rectangle, Etirer, Marqueur, ZoneDebut, ZoneFin } m_geste = Geste::Aucun;
     QPointF m_depart;
     QString m_calqueGeste;
     double m_ecart = 0;

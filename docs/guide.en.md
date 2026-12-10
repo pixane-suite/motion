@@ -678,6 +678,40 @@ The final message gives the **average error** (in pixels: below 1 is very good).
 details (not a plain sky); if the camera only **rotates on the spot** (pan), only its rotations are recovered and the
 points are placed at the same distance.
 
+## Ready-made animations
+
+**Animation > Ready-made animations** animates the selected layers (text, shape, image, video…) in one click:
+
+- **Entrances**, at the layer start: fade in, slide in from the left / right / top / bottom, grow, pop in with a
+  bounce, spin in, drop from the top and bounce, come from afar;
+- **Exits**, at the layer end: fade out, slide out to an edge, shrink, leave with a wind-up, spin out, drop, rush at
+  the screen;
+- **Accents**, at the playhead: pulse, shake, jump, sway, blink.
+
+The **Duration** (0.3 to 3 seconds) is chosen in the same menu and remembered. The animation sets **ordinary
+keyframes** (position, scale, rotation, opacity): you find them in the timeline to move them or change their speed.
+Keys already there during the animation are replaced, the others are kept. For texts, letter-by-letter animations
+stay in PROPERTIES > Text animation.
+
+## Markers and work area
+
+**Markers** are named marks in time (a verse, a chorus, a cut, a drum hit):
+
+- **M** (Composition > Add a composition marker): a flag on the timeline ruler, at the playhead; **Shift+M**: a marker
+  on the **selected layer** (small triangle under its bar, it follows the layer when you move it);
+- **double-click** a marker (or M where there already is one): its **name**, its **duration** (0: a simple mark;
+  more: a range, drawn in colour) and its **colour**; right-click: edit or delete;
+- dragging a marker's flag moves it; **Ctrl+Alt+← / →**: previous / next marker (those of the composition and of the
+  selected layers).
+
+The **work area** limits playback and export to a part of the composition: **B** sets its start at the playhead,
+**N** its end (or right-click the ruler). It is drawn as a band at the bottom of the ruler (drag its edges with the
+mouse); the rest of the timeline is dimmed. **Playback** loops inside the area, and **export** offers "Work area"
+(selected by default). **Composition > Work area: whole composition** removes it; **Trim the composition to the work
+area** cuts what is before and after (layers, keyframes and markers are moved forward accordingly).
+
+Composition markers are kept in the **Lottie** export (a web page can play only one part).
+
 ## Expressions
 
 An **expression** is a small formula that computes a value at every frame, instead of keyframes (or on top of them).
@@ -864,6 +898,9 @@ pixane-motion-export "Lower third.pixmot" -o "C:\Renders\lower.mov" --csv guests
 | F9 | Easy ease on the chosen keyframes |
 | U | Dope sheet (animated properties only) |
 | Alt+← / Alt+→ | Previous / next keyframe |
+| M, Shift+M | Composition marker, marker on the selected layer |
+| Ctrl+Alt+← / Ctrl+Alt+→ | Previous / next marker |
+| B, N | Work area start, end at the playhead |
 | Alt + drag diamonds | Stretch / squeeze keyframes |
 | Ctrl+C, Ctrl+V | Copy, paste (keyframes at the playhead, or layers) |
 | Ctrl+T, Ctrl+Shift+F | New text, new shape |

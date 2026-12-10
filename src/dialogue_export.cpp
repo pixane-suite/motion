@@ -13,6 +13,7 @@
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLocale>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QRegularExpression>
@@ -81,6 +82,8 @@ DialogueExport::DialogueExport(const Projet &p, const Composition &c, const QStr
     m_plage = new QComboBox;
     m_plage->addItem(tr("Toute la composition"));
     m_plage->addItem(tr("Une partie"));
+    if (c.aZone())
+        m_plage->addItem(tr("Zone de travail (%1 à %2 s)").arg(QLocale().toString(c.debutZone(), 'f', 2), QLocale().toString(c.finZone(), 'f', 2)));
     m_debut = new QDoubleSpinBox;
     m_fin = new QDoubleSpinBox;
     for (QDoubleSpinBox *s : {m_debut, m_fin}) {
@@ -103,6 +106,11 @@ DialogueExport::DialogueExport(const Projet &p, const Composition &c, const QStr
         m_fin->setEnabled(partie);
     };
     connect(m_plage, &QComboBox::currentIndexChanged, this, plage);
+    if (c.aZone()) {
+        m_debut->setValue(c.debutZone());
+        m_fin->setValue(c.finZone());
+        m_plage->setCurrentIndex(2);
+    }
     plage();
 
     m_taille = new QSpinBox;
@@ -220,7 +228,10 @@ ReglagesExport DialogueExport::reglages() const
     r.format = m_format->currentData().toString();
     r.fichier = QDir::fromNativeSeparators(m_fichier->text().trimmed());
     r.composition = m_comp.id;
-    if (m_plage->currentIndex() == 1) {
+    if (m_plage->currentIndex() == 2) {
+        r.debut = m_comp.debutZone();
+        r.fin = m_comp.finZone();
+    } else if (m_plage->currentIndex() == 1) {
         r.debut = std::min(m_debut->value(), m_fin->value());
         r.fin = std::max(m_debut->value(), m_fin->value());
     }

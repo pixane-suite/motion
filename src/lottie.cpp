@@ -130,6 +130,14 @@ public:
         m_vues.insert(c.id);
         o["layers"] = calques(c);
         o["assets"] = m_assets;
+        if (!c.marqueurs.isEmpty()) {          // repères lus par les lecteurs Lottie (playSegments…)
+            QJsonArray mq;
+            QVector<Marqueur> tries = c.marqueurs;
+            std::stable_sort(tries.begin(), tries.end(), [](const Marqueur &x, const Marqueur &y) { return x.temps < y.temps; });
+            for (const Marqueur &m : tries)
+                mq.append(QJsonObject{{"tm", std::round(m.temps * c.ips)}, {"cm", m.nom}, {"dr", std::round(m.duree * c.ips)}});
+            o["markers"] = mq;
+        }
         return o;
     }
 

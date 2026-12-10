@@ -40,6 +40,10 @@ public:
 
     // actions (aussi pour les essais automatiques)
     void nouveauCalque(int genre);
+    void animationPrete(int n);
+    void ajouterMarqueur(bool surCalque);
+    void allerMarqueur(int sens);
+    void zoneTravail(int quoi);   // 0 : début ici ; 1 : fin ici ; 2 : toute la composition ; 3 : raccourcir
     void nouvellesParticules(const QString &type);
     void nouveauModele(int n);
     void trouverRythme();
@@ -104,6 +108,7 @@ private:
     void copier();
     void coller();
     void allerCle(int sens);
+
     void detourer(const QString &idCalque, bool enlever = false);
     void suivreCamera3D();          // suivi de caméra 3D du calque vidéo choisi
     PanneauProprietes *m_props;

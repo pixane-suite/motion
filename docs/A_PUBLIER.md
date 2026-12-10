@@ -4,6 +4,8 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Nouveautés
 
+- **Animations prêtes à l'emploi** (menu Animation) : 25 entrées, sorties et accents posés d'un clic sur les calques choisis (images clés modifiables), durée au choix.
+- **Marqueurs** de composition (M) et de calque (Maj+M) avec nom, durée et couleur ; **zone de travail** (B, N) : lecture en boucle et exportation de la zone, raccourcir la composition à la zone ; marqueurs gardés dans Lottie.
 - **Expressions** (bouton = à côté de chaque valeur) : petites formules qui calculent une valeur à chaque image : trembler, boucler, rebond, hasard, lier une valeur à celle d'un autre calque ; exemples tout faits, valeur ou erreur affichée en écrivant.
 - **Plume** (touche G) : tracés de Bézier pour dessiner des formes libres et des masques, points et poignées modifiables, tracés animés ; une forme devient un tracé libre ; modificateurs : coins arrondis, zigzag, tourbillon, gonfler / pincer, fusion de plusieurs tracés.
 - **Objets 3D** (glTF : .gltf, .glb) : importés comme calques 3D, avec leurs couleurs et textures, vus par la caméra de tous les côtés et éclairés par les lumières de la composition.

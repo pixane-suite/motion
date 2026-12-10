@@ -326,6 +326,31 @@ int main(int argc, char *argv[])
                     clic({-60, -200});                    // point courbe choisi : ses poignées
                     QCoreApplication::processEvents();
                 }
+                if (qEnvironmentVariableIntValue("PIXANE_MARQUEURS") > 0) {   // marqueurs, zone de travail, animation prête
+                    Document *d = f->document();
+                    f->nouveauCalque(int(motion::Genre::Texte));
+                    f->animationPrete(6);                 // surgir avec un rebond
+                    f->animationPrete(11);                // glisser vers la gauche
+                    for (const double t : {1.0, 3.5}) {
+                        d->allerA(t);
+                        f->ajouterMarqueur(false);
+                    }
+                    d->modifier(QStringLiteral("essai"), [](motion::Projet &p) {
+                        motion::Composition *c = p.composition(p.active);
+                        c->marqueurs[0].nom = QStringLiteral("Couplet");
+                        c->marqueurs[1].nom = QStringLiteral("Refrain");
+                        c->marqueurs[1].duree = 2;
+                        c->marqueurs[1].couleur = QColor(230, 80, 120);
+                    });
+                    d->allerA(2);
+                    f->ajouterMarqueur(true);
+                    d->allerA(0.5);
+                    f->zoneTravail(0);
+                    d->allerA(6);
+                    f->zoneTravail(1);
+                    d->allerA(1.2);
+                    QCoreApplication::processEvents();
+                }
                 if (qEnvironmentVariableIntValue("PIXANE_DESSIN") > 0) {   // calque de dessin : un trait à 0 s, un autre 2 images plus loin
                     f->nouveauCalque(int(motion::Genre::Dessin));
                     Visionneuse *v = f->visionneuse();

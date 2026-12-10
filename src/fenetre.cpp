@@ -14,6 +14,7 @@
 #include "vue_schema.h"
 #include "lottie.h"
 #include "psd.h"
+#include "animations_pretes.h"
 #include "auto_anim.h"
 #include "scripts.h"
 #include "page_web.h"
@@ -35,6 +36,7 @@
 #include "theme.h"
 #include "visionneuse.h"
 
+#define N_(x) x
 #include <QAction>
 #include <QProgressDialog>
 #include <QActionGroup>
@@ -178,11 +180,11 @@ Fenetre::Fenetre()
         if (!c)
             return;
         double t = m_tempsDepart + m_horloge.elapsed() / 1000.0;
-        if (t >= c->duree) {                 // en boucle
-            m_tempsDepart = 0;
+        if (t >= c->finZone()) {             // en boucle (dans la zone de travail)
+            m_tempsDepart = c->debutZone();
             m_horloge.restart();
-            t = 0;
-            m_son->demarrer(m_doc->projet, m_doc->projet.active, 0);
+            t = m_tempsDepart;
+            m_son->demarrer(m_doc->projet, m_doc->projet.active, t);
         }
         m_doc->allerA(t);
     });
@@ -627,6 +629,15 @@ void Fenetre::creerMenus()
     action(comp, tr("Réglages de la composition…"), QKeySequence(QStringLiteral("Ctrl+K")), [this] { reglagesComposition(false); });
     action(comp, tr("Précomposer les calques choisis"), QKeySequence(QStringLiteral("Ctrl+Shift+C")), [this] { precomposer(); });
     action(comp, tr("Trouver le rythme de la musique (calque choisi)"), {}, [this] { trouverRythme(); });
+    comp->addSeparator();
+    action(comp, tr("Ajouter un marqueur de composition"), QKeySequence(QStringLiteral("M")), [this] { ajouterMarqueur(false); });
+    action(comp, tr("Ajouter un marqueur sur le calque choisi"), QKeySequence(QStringLiteral("Shift+M")), [this] { ajouterMarqueur(true); });
+    action(comp, tr("Marqueur précédent"), QKeySequence(QStringLiteral("Ctrl+Alt+Left")), [this] { allerMarqueur(-1); });
+    action(comp, tr("Marqueur suivant"), QKeySequence(QStringLiteral("Ctrl+Alt+Right")), [this] { allerMarqueur(1); });
+    action(comp, tr("Début de la zone de travail ici"), QKeySequence(QStringLiteral("B")), [this] { zoneTravail(0); });
+    action(comp, tr("Fin de la zone de travail ici"), QKeySequence(QStringLiteral("N")), [this] { zoneTravail(1); });
+    action(comp, tr("Zone de travail : toute la composition"), {}, [this] { zoneTravail(2); });
+    action(comp, tr("Raccourcir la composition à la zone de travail"), {}, [this] { zoneTravail(3); });
 
     QMenu *calque = menuBar()->addMenu(tr("C&alque"));
     QMenu *nouveau = calque->addMenu(tr("Nouveau"));
@@ -705,6 +716,31 @@ void Fenetre::creerMenus()
         emit m_doc->selectionChange();
     });
     action(anim, tr("Animer automatiquement (affiche, PSD)"), {}, [this] { animerAuto(); });
+    {
+        QMenu *pretes = anim->addMenu(tr("Animations prêtes à l'emploi"));
+        const char *familles[] = {N_("Entrées (au début du calque)"), N_("Sorties (à la fin du calque)"),
+                                  N_("Accents (à la tête de lecture)")};
+        int famille = -1;
+        for (int i = 0; i < animationsPretes().size(); ++i) {
+            const InfoAnimPrete &a = animationsPretes()[i];
+            if (int(a.famille) != famille) {
+                famille = int(a.famille);
+                pretes->addSection(tr(familles[famille]));
+            }
+            pretes->addAction(QCoreApplication::translate("motion", a.nom), this, [this, i] { animationPrete(i); });
+        }
+        pretes->addSeparator();
+        QMenu *durees = pretes->addMenu(tr("Durée"));
+        auto *groupe = new QActionGroup(durees);
+        const double actuelle = QSettings().value("animations/duree", 0.6).toDouble();
+        for (const double d : {0.3, 0.6, 1.0, 1.5, 2.0, 3.0}) {
+            QAction *a = durees->addAction(tr("%1 s").arg(QLocale().toString(d, 'g', 3)));
+            a->setCheckable(true);
+            a->setChecked(std::abs(d - actuelle) < 1e-6);
+            groupe->addAction(a);
+            connect(a, &QAction::triggered, this, [d] { QSettings().setValue("animations/duree", d); });
+        }
+    }
     anim->addSeparator();
     action(anim, tr("Image clé précédente"), QKeySequence(QStringLiteral("Alt+Left")), [this] { allerCle(-1); });
     action(anim, tr("Image clé suivante"), QKeySequence(QStringLiteral("Alt+Right")), [this] { allerCle(1); });
@@ -1007,7 +1043,8 @@ void Fenetre::lireOuPause()
     const Composition *c = m_doc->comp();
     if (!c)
         return;
-    m_tempsDepart = m_doc->temps() >= c->duree - 1.5 / c->ips ? 0 : m_doc->temps();
+    m_tempsDepart = m_doc->temps() >= c->finZone() - 1.5 / c->ips || m_doc->temps() < c->debutZone() - 1e-6
+                        ? c->debutZone() : m_doc->temps();
     if (m_tempsDepart != m_doc->temps())
         m_doc->allerA(m_tempsDepart);
     m_vue->lecture(true);
@@ -1480,6 +1517,150 @@ void Fenetre::coller()
 }
 
 // Alt+← / Alt+→ : tête de lecture sur la clé précédente / suivante (des calques choisis, sinon de tous)
+void Fenetre::animationPrete(int n)
+{
+    const QStringList ids = m_doc->choisis();
+    if (ids.isEmpty()) {
+        statusBar()->showMessage(tr("Choisissez d'abord un ou plusieurs calques."), 5000);
+        return;
+    }
+    const double duree = QSettings().value("animations/duree", 0.6).toDouble();
+    const double t = m_doc->temps();
+    int nb = 0;
+    m_doc->modifier(QCoreApplication::translate("motion", animationsPretes()[n].nom), [&](Projet &p) {
+        Composition *c = p.composition(p.active);
+        for (const QString &id : ids)
+            if (const int i = c->indice(id); i >= 0)
+                nb += appliquerAnimationPrete(c->calques[i], *c, n, duree, t);
+    });
+    m_doc->finGeste();
+    statusBar()->showMessage(nb ? tr("Animation posée sur %n calque(s) : images clés modifiables dans la ligne de temps.", nullptr, nb)
+                                : tr("Ces calques ne s'animent pas ainsi (son, caméra, lumière)."), 6000);
+}
+
+void Fenetre::ajouterMarqueur(bool surCalque)
+{
+    const Composition *c = m_doc->comp();
+    if (!c)
+        return;
+    const double t = c->image(m_doc->temps()) / c->ips;
+    const double e = 0.5 / c->ips;
+    if (surCalque) {
+        const Calque *k = m_doc->calqueChoisi();
+        if (!k) {
+            statusBar()->showMessage(tr("Choisissez d'abord un calque."), 5000);
+            return;
+        }
+        const QString id = k->id;
+        for (int i = 0; i < k->marqueurs.size(); ++i)
+            if (std::abs(k->debut + k->marqueurs[i].temps - t) < e) {   // déjà un marqueur ici : le régler
+                Marqueur mq = k->marqueurs[i];
+                bool supprimer = false;
+                if (editerMarqueur(this, mq, supprimer))
+                    m_doc->modifier(tr("Modifier un marqueur"), [&](Projet &p) {
+                        Composition *cc = p.composition(p.active);
+                        Calque &q = cc->calques[cc->indice(id)];
+                        if (supprimer)
+                            q.marqueurs.removeAt(i);
+                        else
+                            q.marqueurs[i] = mq;
+                    });
+                m_doc->finGeste();
+                return;
+            }
+        m_doc->modifier(tr("Ajouter un marqueur"), [&](Projet &p) {
+            Composition *cc = p.composition(p.active);
+            Calque &q = cc->calques[cc->indice(id)];
+            Marqueur mq;
+            mq.temps = t - q.debut;
+            mq.couleur = QColor(80, 200, 255);
+            q.marqueurs.append(mq);
+        });
+    } else {
+        for (int i = 0; i < c->marqueurs.size(); ++i)
+            if (std::abs(c->marqueurs[i].temps - t) < e) {
+                Marqueur mq = c->marqueurs[i];
+                bool supprimer = false;
+                if (editerMarqueur(this, mq, supprimer))
+                    m_doc->modifier(tr("Modifier un marqueur"), [&](Projet &p) {
+                        if (supprimer)
+                            p.composition(p.active)->marqueurs.removeAt(i);
+                        else
+                            p.composition(p.active)->marqueurs[i] = mq;
+                    });
+                m_doc->finGeste();
+                return;
+            }
+        m_doc->modifier(tr("Ajouter un marqueur"), [&](Projet &p) {
+            Marqueur mq;
+            mq.temps = t;
+            p.composition(p.active)->marqueurs.append(mq);
+        });
+    }
+    m_doc->finGeste();
+    statusBar()->showMessage(tr("Marqueur ajouté (double-clic dessus : nom, durée, couleur)."), 5000);
+}
+
+void Fenetre::allerMarqueur(int sens)
+{
+    const Composition *c = m_doc->comp();
+    if (!c)
+        return;
+    const double t = m_doc->temps(), e = 0.5 / c->ips;
+    QVector<double> temps;
+    for (const Marqueur &m : c->marqueurs)
+        temps << m.temps;
+    for (const QString &id : m_doc->choisis())
+        if (const Calque *k = c->calque(id))
+            for (const Marqueur &m : k->marqueurs)
+                temps << k->debut + m.temps;
+    double cible = -1;
+    for (const double x : temps)
+        if (sens < 0 ? x < t - e : x > t + e)
+            if (cible < 0 || (sens < 0 ? x > cible : x < cible))
+                cible = x;
+    if (cible >= 0)
+        m_doc->allerA(cible);
+}
+
+void Fenetre::zoneTravail(int quoi)
+{
+    const Composition *c = m_doc->comp();
+    if (!c)
+        return;
+    const double t = std::clamp(c->image(m_doc->temps()) / c->ips, 0.0, c->duree);
+    if (quoi == 3) {
+        if (!c->aZone()) {
+            statusBar()->showMessage(tr("Posez d'abord une zone de travail (touches B et N)."), 5000);
+            return;
+        }
+        const double a = c->debutZone(), b = c->finZone();
+        m_doc->modifier(tr("Raccourcir la composition à la zone de travail"), [&](Projet &p) {
+            Composition *cc = p.composition(p.active);
+            decalerComposition(*cc, -a);
+            cc->duree = b - a;
+            cc->zone_debut = cc->zone_fin = 0;
+        });
+        m_doc->finGeste();
+        m_doc->allerA(std::max(0.0, m_doc->temps() - a));
+        return;
+    }
+    m_doc->modifier(tr("Zone de travail"), [&](Projet &p) {
+        Composition *cc = p.composition(p.active);
+        const double a = cc->debutZone(), b = cc->finZone();
+        if (quoi == 0) {
+            cc->zone_debut = std::min(t, b - 1.0 / cc->ips);
+            cc->zone_fin = b;
+        } else if (quoi == 1) {
+            cc->zone_debut = a;
+            cc->zone_fin = std::max(t, a + 1.0 / cc->ips);
+        } else {
+            cc->zone_debut = cc->zone_fin = 0;
+        }
+    });
+    m_doc->finGeste();
+}
+
 void Fenetre::allerCle(int sens)
 {
     const Composition *c = m_doc->comp();
