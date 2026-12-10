@@ -24,6 +24,11 @@ de travail ne sont supprimés que si vous le demandez ; vos projets et vos expor
 Chaque panneau peut être déplacé, détaché ou fermé ; **Affichage > Panneaux** les remet. Pixane Motion se souvient
 de leur place.
 
+**Barre d'outils** (sous les menus) : ouvrir, enregistrer, annuler, rétablir, importer, exporter, nouveau texte,
+nouvelle forme. **Affichage > Personnaliser la barre d'outils…** (ou clic droit sur la barre) : à gauche toutes les
+commandes des menus, à droite celles de la barre dans l'ordre ; **Ajouter →** (ou double-clic), **← Retirer**,
+**Monter / Descendre**, **Ajouter un séparateur**, **Par défaut**. Le choix est gardé, même en changeant de langue.
+
 ## Projets et compositions
 
 - Un projet est un fichier **.pixmot**. **Fichier > Enregistrer** (Ctrl+S), **Enregistrer sous…** (Ctrl+Maj+S),

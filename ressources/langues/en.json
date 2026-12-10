@@ -1560,5 +1560,19 @@
  "« %1 » : importer le dessin en formes modifiables, ou en image ?": "“%1”: import the drawing as editable shapes, or as an image?",
  "À savoir :": "Good to know:",
  "Éléments réutilisés (use) : non repris": "Reused elements (use): not imported",
- "Étoile animée : forme du début gardée": "Animated star: starting shape kept"
+ "Étoile animée : forme du début gardée": "Animated star: starting shape kept",
+ "Ajouter un séparateur": "Add a separator",
+ "Ajouter →": "Add →",
+ "Choisir les commandes de la barre du haut (aussi par clic droit sur la barre)": "Choose the commands of the top bar (also by right-clicking the bar)",
+ "Choisissez les commandes les plus utilisées : elles seront à un clic, dans la barre du haut. Double-clic pour ajouter ou retirer.": "Choose the commands you use most: they will be one click away, in the top bar. Double-click to add or remove.",
+ "Commandes des menus": "Menu commands",
+ "Commandes disponibles": "Available commands",
+ "Dans la barre d'outils (dans l'ordre)": "In the toolbar (in order)",
+ "Personnaliser la barre d'outils": "Customize the toolbar",
+ "Personnaliser la barre d'outils…": "Customize the toolbar…",
+ "Raccourci": "Shortcut",
+ "← Retirer": "← Remove",
+ "Barre d'outils": "Toolbar",
+ "Monter": "Move up",
+ "Descendre": "Move down"
 }

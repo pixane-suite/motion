@@ -23,6 +23,11 @@ projects and exports are never touched.
 Each panel can be moved, detached or closed; **View > Panels** brings them back. Pixane Motion remembers where they
 are.
 
+**Toolbar** (under the menus): open, save, undo, redo, import, export, new text, new shape. **View > Customize the
+toolbar…** (or right-click the bar): on the left all the menu commands, on the right those of the bar in order;
+**Add →** (or double-click), **← Remove**, **Move up / Move down**, **Add a separator**, **Default**. The choice is
+kept, even when changing language.
+
 ## Projects and compositions
 
 - A project is a **.pixmot** file. **File > Save** (Ctrl+S), **Save as…** (Ctrl+Shift+S), **Open…** (Ctrl+O),

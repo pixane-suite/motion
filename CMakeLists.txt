@@ -86,6 +86,7 @@ add_executable(PixaneMotion WIN32
     src/panneau_proprietes.cpp src/panneau_proprietes.h
     src/theme.cpp src/theme.h
     src/langue.cpp src/langue.h
+    src/barre_perso.cpp src/barre_perso.h
     src/icones.cpp src/icones.h
     src/instance_unique.cpp src/instance_unique.h
     src/dialogue_export.cpp src/dialogue_export.h

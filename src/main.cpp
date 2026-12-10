@@ -1,3 +1,5 @@
+#include <cstdlib>
+#include <cstdio>
 // Pixane Motion — logiciel d'animation et d'effets de la Suite Pixane (Licence Pixane 1.3).
 #include "journal_bord.h"
 #include <windows.h>
@@ -115,6 +117,14 @@ int main(int argc, char *argv[])
         });
     QObject::connect(&unique, &InstanceUnique::demande, fenetre.get(), &Fenetre::ouvrirDemande, Qt::QueuedConnection);
     fenetre->demarrerAvec(demandes);
+    // essais : PIXANE_ESSAI_BARRE=<png> : barre d'outils personnalisable, puis quitte
+    if (qEnvironmentVariableIsSet("PIXANE_ESSAI_BARRE")) {
+        QApplication::processEvents();
+        const int e = fenetre->essaiBarre(qEnvironmentVariable("PIXANE_ESSAI_BARRE"));
+        std::printf("\n%s (%d erreur(s))\n", e ? "ÉCHEC" : "TOUT EST JUSTE", e);
+        std::fflush(stdout);
+        std::_Exit(e ? 1 : 0);
+    }
     // essais : PIXANE_CAPTURE=<png> : image de la fenêtre (calque « carre » choisi, temps 1 s), puis fermeture
     if (const QString capture = qEnvironmentVariable("PIXANE_CAPTURE"); !capture.isEmpty()) {
         // PIXANE_IMPORTER=<fichier> : importé (calque choisi) ; PIXANE_LIRE=1 : lecture (avec le son) pendant 1 s

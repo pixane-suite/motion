@@ -76,6 +76,15 @@ public:
 private:
     QDialog *m_schema = nullptr;
     void creerMenus();
+    // barre d'outils personnalisable (barre_perso.h, comme dans Pixane Video)
+    class QToolBar *m_barre = nullptr;
+    QStringList m_barreDefaut;
+    void creerBarre();
+    void remplirBarre();
+    void personnaliserBarre();
+public:
+    int essaiBarre(const QString &image); // essais (PIXANE_ESSAI_BARRE) : nombre d'erreurs
+private:
     void creerPanneaux();
     void majTitre();
     void majProjet();

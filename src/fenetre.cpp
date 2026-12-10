@@ -75,6 +75,9 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QSettings>
+#include <cstdio>
+#include <QToolBar>
+#include "barre_perso.h"
 #include <QFile>
 #include <QSignalBlocker>
 #include <QLocale>
@@ -193,6 +196,7 @@ Fenetre::Fenetre()
 
     creerPanneaux();
     creerMenus();
+    creerBarre();
     connect(m_doc, &Document::change, this, [this] { majTitre(); majProjet(); });
     connect(m_doc, &Document::compositionChange, this, [this] { majProjet(); majTemps(); });
     connect(m_doc, &Document::tempsChange, this, &Fenetre::majTemps);
@@ -688,6 +692,94 @@ void Fenetre::enregistrerModeleTitre()
                              10000);
 }
 
+void Fenetre::creerBarre()
+{
+    m_barre = new QToolBar(tr("Barre d'outils"), this);
+    m_barre->setObjectName("barre_principale");
+    m_barre->setMovable(false);
+    m_barre->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    DialogueBarre::nommer(menuBar(), langue::francais);
+    // icônes des commandes courantes (les autres montrent leur nom)
+    const std::pair<const char *, const char *> avecIcone[] = {
+        {"Fichier/Ouvrir…", "ouvrir"},   {"Fichier/Enregistrer", "enregistrer"}, {"Édition/Annuler", "annuler"},
+        {"Édition/Rétablir", "retablir"}, {"Fichier/Importer…", "importer"},     {"Fichier/Exporter…", "exporter"},
+        {"Calque/Nouveau/Texte", "texte"}};
+    for (const auto &[id, icone] : avecIcone)
+        if (QAction *a = DialogueBarre::trouver(menuBar(), QString::fromUtf8(id)))
+            a->setIcon(icones::icone(icone));
+    const QString sep = DialogueBarre::SEPARATEUR;
+    m_barreDefaut = QStringList{QStringLiteral("Fichier/Ouvrir…"),     QStringLiteral("Fichier/Enregistrer"), sep,
+                                QStringLiteral("Édition/Annuler"),     QStringLiteral("Édition/Rétablir"),    sep,
+                                QStringLiteral("Fichier/Importer…"),   QStringLiteral("Fichier/Exporter…"),   sep,
+                                QStringLiteral("Calque/Nouveau/Texte"), QStringLiteral("Calque/Nouveau/Forme")};
+    m_barre->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_barre, &QToolBar::customContextMenuRequested, this, [this](const QPoint &p) {
+        QMenu menu(this);
+        menu.addAction(tr("Personnaliser la barre d'outils…"), this, [this] { personnaliserBarre(); });
+        menu.exec(m_barre->mapToGlobal(p));
+    });
+    addToolBar(Qt::TopToolBarArea, m_barre);
+    remplirBarre();
+}
+
+void Fenetre::remplirBarre()
+{
+    DialogueBarre::remplir(m_barre, menuBar(), QSettings().value("barre/commandes", m_barreDefaut).toStringList());
+}
+
+void Fenetre::personnaliserBarre()
+{
+    DialogueBarre::nommer(menuBar(), langue::francais);
+    QSettings r;
+    DialogueBarre d(menuBar(), r.value("barre/commandes", m_barreDefaut).toStringList(), m_barreDefaut, this);
+    if (d.exec() != QDialog::Accepted)
+        return;
+    if (d.choisis() == m_barreDefaut)
+        r.remove("barre/commandes");
+    else
+        r.setValue("barre/commandes", d.choisis());
+    remplirBarre();
+}
+
+int Fenetre::essaiBarre(const QString &image)
+{
+    int erreurs = 0;
+    auto verifier = [&](bool ok, const QString &quoi) {
+        std::printf("%s  %s\n", ok ? "OK    " : "ERREUR", qUtf8Printable(quoi));
+        erreurs += !ok;
+    };
+    int trouves = 0, attendus = 0;
+    for (const QString &id : std::as_const(m_barreDefaut))
+        if (id != DialogueBarre::SEPARATEUR) {
+            ++attendus;
+            trouves += DialogueBarre::trouver(menuBar(), id) != nullptr;
+            if (!DialogueBarre::trouver(menuBar(), id))
+                std::printf("        introuvable : %s\n", qUtf8Printable(id));
+        }
+    verifier(trouves == attendus && attendus == 8,
+             QStringLiteral("barre par défaut : %1 commandes sur %2 retrouvées").arg(trouves).arg(attendus));
+    const QStringList l{QStringLiteral("Composition/Nouvelle composition…"), DialogueBarre::SEPARATEUR,
+                        QStringLiteral("Fichier/Exporter…")};
+    QSettings().setValue("barre/commandes", l);
+    remplirBarre();
+    verifier(m_barre->actions().size() == 3, QStringLiteral("barre personnalisée : %1 actions").arg(m_barre->actions().size()));
+    if (!image.isEmpty()) {
+        QSettings().remove("barre/commandes");
+        remplirBarre();
+        for (int i = 0; i < 20; ++i)
+            QApplication::processEvents();
+        grab().save(QString(image).replace(QStringLiteral(".png"), QStringLiteral("-fenetre.png")));
+        DialogueBarre d(menuBar(), l, m_barreDefaut, this);
+        d.show();
+        QApplication::processEvents();
+        d.grab().save(image);
+    }
+    QSettings().remove("barre/commandes");
+    remplirBarre();
+    verifier(m_barre->actions().size() >= 10, "retour à la barre par défaut");
+    return erreurs;
+}
+
 void Fenetre::creerMenus()
 {
     auto action = [this](QMenu *m, const QString &texte, const QKeySequence &touche, auto f) {
@@ -962,6 +1054,9 @@ void Fenetre::creerMenus()
     vitesse->actions().at(1)->setShortcut(QKeySequence(QStringLiteral("F9")));
 
     QMenu *affichage = menuBar()->addMenu(tr("A&ffichage"));
+    affichage->addAction(tr("Personnaliser la barre d'outils…"), this, [this] { personnaliserBarre(); })
+        ->setToolTip(tr("Choisir les commandes de la barre du haut (aussi par clic droit sur la barre)"));
+    affichage->addSeparator();
     {
         QAction *seul = affichage->addAction(tr("Feuille d'exposition : seulement les propriétés animées"));
         seul->setCheckable(true);
