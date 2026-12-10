@@ -105,7 +105,7 @@ QString PanneauProprietes::signature() const
     s += QString::number(k->masques.size());
     s += QStringLiteral("|d%1%2").arg(k->copies.actif).arg(int(k->copies.disposition));
     s += QStringLiteral("|f%1%2%3").arg(k->degrade_remplir).arg(k->degrade_contour).arg(k->contour_ext);
-    s += QStringLiteral("|3%1%2%3").arg(k->trois_d).arg(k->profondeur_champ).arg(k->police_variable);
+    s += QStringLiteral("|3%1%2%3%4").arg(k->trois_d).arg(k->profondeur_champ).arg(k->police_variable).arg(k->couleur_relief.isValid());
     s += QStringLiteral("|ia%1%2%3").arg(k->masque_ia).arg(k->masque_ia_inverse).arg(k->retouche_ia);
     s += QStringLiteral("|l%1%2%3%4%5").arg(int(k->lumiere)).arg(k->ombres).arg(k->recoit_lumiere).arg(k->projette_ombres).arg(k->recoit_ombres);
     if (k->genre == Genre::Lumiere)
@@ -868,6 +868,28 @@ void PanneauProprietes::reconstruire()
                 surCalque(d, tr("Calque 3D"), id, [&](Calque &k) { k.trois_d = v; });
             });
             f->addRow(td);
+        }
+    }
+    if (k.trois_d && k.genre != Genre::Camera && k.genre != Genre::Lumiere && k.genre != Genre::Nul &&
+        k.genre != Genre::Son && k.genre != Genre::Ajustement) {
+        groupe(tr("Relief en volume"), &f);
+        f->addRow(nomPropriete("relief"), ligneValeur(id, "relief", {}, 1, 0, 100000, 1, QStringLiteral(" px")));
+        auto *cr = new QComboBox;
+        cr->addItems({tr("Couleurs du bord du calque"), tr("Une couleur")});
+        cr->setCurrentIndex(k.couleur_relief.isValid() ? 1 : 0);
+        cr->setToolTip(tr("Couleur des côtés : celles du calque près de son bord, ou une couleur choisie"));
+        connect(cr, &QComboBox::currentIndexChanged, this, [d, id](int i) {
+            surCalque(d, tr("Couleur du relief"), id, [&](Calque &x) { x.couleur_relief = i ? QColor(90, 90, 100) : QColor(); });
+        });
+        f->addRow(tr("Côtés"), cr);
+        if (k.couleur_relief.isValid()) {
+            auto *b = boutonCouleur(k.couleur_relief);
+            connect(b, &QPushButton::clicked, this, [this, d, id, k] {
+                const QColor c = QColorDialog::getColor(k.couleur_relief, this, tr("Couleur des côtés"));
+                if (c.isValid())
+                    surCalque(d, tr("Couleur du relief"), id, [&](Calque &x) { x.couleur_relief = c; });
+            });
+            f->addRow(tr("Couleur des côtés"), b);
         }
     }
     if (k.genre == Genre::Lumiere) {

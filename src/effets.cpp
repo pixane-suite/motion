@@ -1,4 +1,5 @@
 #include "effets.h"
+#include "eclatement.h"
 #include "ofx_hote.h"
 #include "particules.h"
 #include "incrustation.h"
@@ -63,6 +64,20 @@ const QVector<DescriptionEffet> &catalogueEffets()
         {"vagues", N_("Vagues"), N_("Distorsion"),
          {{"hauteur", N_("Hauteur"), {20}, -1000, 1000}, {"largeur", N_("Largeur"), {200}, 2, 5000},
           {"angle", N_("Direction"), {0}, -360, 360}, {"vitesse", N_("Vitesse (par seconde)"), {1}, -100, 100}}},
+        {"eclatement", N_("Éclatement (fissures et morceaux)"), N_("Distorsion"),
+         {{"debut", N_("Moment de l'impact (s)"), {1}, -100000, 100000},
+          {"fissures", N_("Durée des fissures (s)"), {0.6}, 0, 60},
+          {"centre_x", N_("Point d'impact horizontal (%)"), {50}, -100, 200},
+          {"centre_y", N_("Point d'impact vertical (%)"), {50}, -100, 200},
+          {"morceaux", N_("Nombre de morceaux"), {80}, 2, 2000},
+          {"force", N_("Force de l'éclatement"), {300}, 0, 20000},
+          {"gravite", N_("Gravité"), {1400}, -50000, 50000},
+          {"rotation", N_("Rotation des morceaux (°/s)"), {220}, 0, 5000},
+          {"bascule", N_("Morceaux qui basculent (3D)"), {1}, 0, 1, false, {N_("Non"), N_("Oui")}},
+          {"epaisseur", N_("Épaisseur des fissures"), {2}, 0, 24},
+          {"couleur", N_("Couleur des fissures"), {25, 20, 18}, 0, 255, true},
+          {"disparition", N_("Disparition des morceaux (s)"), {1.2}, 0, 60},
+          {"germe", N_("Variante"), {1}, 1, 1000}}},
         {"tourbillon", N_("Tourbillon"), N_("Distorsion"),
          {{"angle", N_("Angle"), {180}, -3600, 3600}, {"rayon", N_("Rayon"), {400}, 1, 10000},
           {"centre_x", N_("Centre horizontal (%)"), {50}, -100, 200}, {"centre_y", N_("Centre vertical (%)"), {50}, -100, 200}}},
@@ -1187,6 +1202,22 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
                 sx = x - sa * d;
                 sy = y + ca * d;
             });
+    } else if (ty == "eclatement") {
+        ParamsEclatement pe;
+        pe.temps = t - val(e, "debut", t, 1);
+        pe.fissures = std::max(0.0, val(e, "fissures", t, 0.6));
+        pe.cx = val(e, "centre_x", t, 50) / 100 * img.width();
+        pe.cy = val(e, "centre_y", t, 50) / 100 * img.height();
+        pe.morceaux = int(val(e, "morceaux", t, 80) + 0.5);
+        pe.force = val(e, "force", t, 300) * echelle;
+        pe.gravite = val(e, "gravite", t, 1400) * echelle;
+        pe.rotation = val(e, "rotation", t, 220);
+        pe.bascule = val(e, "bascule", t, 1) > 0.5;
+        pe.epaisseur = val(e, "epaisseur", t, 2) * echelle;
+        pe.couleur = couleurParam(e, "couleur", t);
+        pe.disparition = std::max(0.0, val(e, "disparition", t, 1.2));
+        pe.germe = int(val(e, "germe", t, 1) + 0.5);
+        eclater(img, pe);
     } else if (ty == "tourbillon") {
         const double ang = val(e, "angle", t) * M_PI / 180, rayon = std::max(1.0, val(e, "rayon", t) * echelle);
         const double cx = val(e, "centre_x", t, 50) / 100 * img.width(), cy = val(e, "centre_y", t, 50) / 100 * img.height();

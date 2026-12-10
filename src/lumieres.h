@@ -44,6 +44,11 @@ struct Scene3D {
 void eclairer(QImage &img, const Scene3D &s, const QMatrix4x4 &monde, const QTransform &versImage, const QString &id,
               bool recoitOmbres, double brillance);
 
+// Lumière reçue au point p de normale n (normée, du côté de la caméra) ; vue : du point vers la caméra (normée).
+// diffus : à multiplier par la couleur ; reflet : à ajouter (0..1 par canal).
+void lumiereEn(const Scene3D &s, const QVector3D &p, const QVector3D &n, const QVector3D &vue, const QString &id,
+               bool recoitOmbres, double brillance, QVector3D *diffus, QVector3D *reflet);
+
 // Part de lumière arrêtée (0..1) par les calques qui font de l'ombre, entre le point P et la lumière L.
 double ombreEn(const Scene3D &s, const LumiereScene &l, const QVector3D &p, const QString &id);
 

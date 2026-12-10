@@ -9,6 +9,7 @@
 
 #include "dialogue_export.h"
 #include "dialogue_suivi.h"
+#include "suivi_camera.h"
 #include "vue_schema.h"
 #include "lottie.h"
 #include "psd.h"
@@ -34,6 +35,7 @@
 #include "visionneuse.h"
 
 #include <QAction>
+#include <QProgressDialog>
 #include <QActionGroup>
 #include <QApplication>
 #include <QCloseEvent>
@@ -671,6 +673,7 @@ void Fenetre::creerMenus()
         }
         DialogueSuivi(m_doc, k->id, this).exec();
     });
+    action(anim, tr("Suivre la caméra 3D de la vidéo…"), {}, [this] { suivreCamera3D(); });
     action(anim, tr("Caler les images clés choisies sur les temps de la musique"), {}, [this] {
         const auto choisies = m_doc->clesChoisies;
         const Composition *c = m_doc->comp();
@@ -1982,4 +1985,58 @@ void Fenetre::closeEvent(QCloseEvent *e)
     QSettings().setValue("fenetre/geometrie", saveGeometry());
     QSettings().setValue("fenetre/panneaux", saveState());
     e->accept();
+}
+
+// Suivi de caméra 3D : caméra animée, points de la scène et sol, d'après le calque vidéo choisi (sur toute sa durée)
+void Fenetre::suivreCamera3D()
+{
+    const Calque *k = m_doc->calqueChoisi();
+    const Composition *c = m_doc->comp();
+    if (!c || !k || k->genre != Genre::Video) {
+        QMessageBox::information(this, tr("Suivre la caméra 3D"), tr("Choisissez d'abord un calque vidéo."));
+        return;
+    }
+    const Calque video = *k;
+    const double pas = 1.0 / std::max(1.0, c->ips);
+    const double t0 = std::max(0.0, video.entree), t1 = std::min(video.sortie, c->duree) - pas;
+    if (t1 - t0 < 6 * pas) {
+        QMessageBox::information(this, tr("Suivre la caméra 3D"), tr("La vidéo est trop courte dans la composition."));
+        return;
+    }
+    QProgressDialog avance(tr("Suivi de la caméra : points suivis dans la vidéo, puis caméra retrouvée en 3D…"), tr("Arrêter"), 0, 100, this);
+    avance.setWindowModality(Qt::WindowModal);
+    avance.setMinimumDuration(200);
+    Rendu &rendu = m_doc->rendu;
+    const CameraSuivie cs = motion::suivreCamera(
+        [&](double t) { return rendu.imageVideo(video.fichier, video.tempsSource(t)); }, t0, t1, pas, {},
+        [&](int fait, int total) {
+            avance.setMaximum(total);
+            avance.setValue(fait);
+            return !avance.wasCanceled();
+        });
+    avance.close();
+    if (cs.interrompu)
+        return;
+    if (cs.poses.isEmpty()) {
+        QMessageBox::warning(this, tr("Suivre la caméra 3D"), tr("La caméra n'a pas pu être retrouvée : %1").arg(cs.probleme));
+        return;
+    }
+    QString idCam;
+    m_doc->modifier(tr("Suivre la caméra 3D"), [&](Projet &p) {
+        if (Composition *cc = p.composition(p.active))
+            idCam = appliquerCamera(*cc, video.id, cs, 8);
+    });
+    const double champ = 2 * std::atan(cs.taille.width() / 2.0 / std::max(1.0, cs.focale)) * 180 / M_PI;
+    QString texte = tr("Caméra retrouvée sur %1 images : écart moyen %2 pixel(s), %3 points de la scène, angle de vue %4°.")
+                        .arg(cs.poses.size())
+                        .arg(cs.erreur, 0, 'f', 2)
+                        .arg(cs.points.size())
+                        .arg(champ, 0, 'f', 1);
+    if (cs.rotationSeule)
+        texte += QLatin1Char('\n') + tr("La caméra ne fait que tourner sur place : les points sont posés à la même distance.");
+    if (!cs.probleme.isEmpty())
+        texte += QLatin1Char('\n') + cs.probleme;
+    texte += QLatin1Char('\n') + tr("Pour poser un titre sur la scène : faites-en un calque 3D et choisissez comme parent "
+                                    "« Sol (plan de la scène) » ou un « Point suivi ».");
+    QMessageBox::information(this, tr("Suivre la caméra 3D"), texte);
 }

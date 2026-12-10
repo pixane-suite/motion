@@ -651,7 +651,7 @@ QVector<Propriete *> Calque::proprietes()
             l << &ombre_obscurite << &ombre_douceur;
     }
     if (trois_d && genre != Genre::Camera && genre != Genre::Lumiere)
-        l << &brillance;
+        l << &brillance << &relief;
     if (!masque_ia.isEmpty())
         l << &masque_ia_marge << &masque_ia_doux;
     if (genre == Genre::Camera) {
@@ -935,7 +935,7 @@ QString nomPropriete(const QString &id)
         {"position_z", N_("Profondeur (Z)")}, {"rotation_x", N_("Rotation X")}, {"rotation_y", N_("Rotation Y")},
         {"intensite", N_("Intensité")}, {"cible", N_("Point visé")}, {"cone", N_("Angle du cône")},
         {"cone_doux", N_("Bord du cône adouci")}, {"portee", N_("Portée")}, {"ombre_obscurite", N_("Obscurité de l'ombre")},
-        {"ombre_douceur", N_("Douceur de l'ombre")}, {"brillance", N_("Brillance (reflets)")},
+        {"ombre_douceur", N_("Douceur de l'ombre")}, {"brillance", N_("Brillance (reflets)")}, {"relief", N_("Épaisseur en volume")},
         {"masque_ia_marge", N_("Élargir (+) / resserrer (−) le détourage")}, {"masque_ia_doux", N_("Bord du détourage adouci")},
         {"zoom", N_("Zoom de la caméra")}, {"mise_au_point", N_("Distance nette")}, {"ouverture", N_("Flou hors de la distance nette")}, {"angle_degrade", N_("Angle du dégradé")},
         {"epaisseur_ext", N_("Épaisseur du 2e contour")},
@@ -1419,6 +1419,12 @@ QJsonObject calqueJson(const Calque &k)
     if (k.trois_d && (!k.recoit_lumiere || k.projette_ombres || !k.recoit_ombres || k.brillance.animee() || k.brillance.valeur.value(0) != 0))
         o["materiau"] = QJsonObject{{"recoit_lumiere", k.recoit_lumiere}, {"projette_ombres", k.projette_ombres},
                                     {"recoit_ombres", k.recoit_ombres}, {"brillance", prop(k.brillance)}};
+    if (k.trois_d && (k.relief.animee() || k.relief.valeur.value(0) != 0 || k.couleur_relief.isValid())) {
+        QJsonObject x{{"profondeur", prop(k.relief)}};
+        if (k.couleur_relief.isValid())
+            x["couleur"] = couleur(k.couleur_relief);
+        o["relief"] = x;
+    }
     if (!k.retouche_ia.isEmpty())
         o["efface_ia"] = k.retouche_ia;
     if (!k.masque_ia.isEmpty())
@@ -1587,6 +1593,12 @@ Calque calqueDepuis(const QJsonObject &o)
             prop(k.masque_ia_marge, x["marge"]);
         if (x.contains("doux"))
             prop(k.masque_ia_doux, x["doux"]);
+    }
+    if (o.contains("relief")) {
+        const QJsonObject x = o["relief"].toObject();
+        prop(k.relief, x["profondeur"]);
+        if (x.contains("couleur"))
+            k.couleur_relief = QColor(x["couleur"].toString());
     }
     if (o.contains("materiau")) {
         const QJsonObject x = o["materiau"].toObject();

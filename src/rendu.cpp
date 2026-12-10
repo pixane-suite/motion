@@ -3,6 +3,7 @@
 #include "marionnette.h"
 
 #include "effets.h"
+#include "relief.h"
 
 #include <QFont>
 #include <QFontMetricsF>
@@ -1274,6 +1275,8 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
         if (k.trois_d && k.recoit_lumiere && scene.active())    // lumières 3D : éclairage, reflets, ombres portées
             eclairer(img, scene, monde3D(c, k, t), matrice(c, k, t) * QTransform::fromScale(echelle, echelle), k.id,
                      k.recoit_ombres, std::clamp(k.brillance.a1(t), 0.0, 400.0) / 100);
+        if (k.trois_d && !k.copies.actif && k.relief.a1(t) > 0.01)   // relief en volume : côtés et dos
+            ajouterVolume(img, p, c, k, t, echelle, scene, profondeur);
         if (k.trois_d && camera && camera->profondeur_champ) {   // profondeur de champ : flou selon la distance
             const double net = std::max(1.0, camera->mise_au_point.a1(t));
             const double rf = camera->ouverture.a1(t) * std::abs(profondeur3D(c, k, t) - net) / net * echelle;
@@ -1293,6 +1296,56 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
     }
     --profondeur;
     return res;
+}
+
+} // namespace motion
+
+namespace motion {
+
+void Rendu::ajouterVolume(QImage &img, const Projet &p, const Composition &c, const Calque &k, double t, double echelle,
+                          const Scene3D &scene, int profondeur)
+{
+    QRectF rect = contenu(p, k, t);
+    if (rect.isEmpty())
+        return;
+    const double marge = 4 + (k.contourner ? k.epaisseur.a1(t) : 0) + (k.contour_ext ? k.epaisseur_ext.a1(t) : 0);
+    rect.adjust(-marge, -marge, marge, marge);
+    Relief r;
+    r.profondeur = k.relief.a1(t);
+    r.couleur = k.couleur_relief;
+    r.monde = monde3D(c, k, t);
+    r.vue = vueCamera(c, t, &r.zoom) * r.monde;
+    r.largeur = c.largeur;
+    r.hauteur = c.hauteur;
+    r.echelle = echelle;
+    r.scene = k.recoit_lumiere ? &scene : nullptr;
+    r.id = k.id;
+    r.recoitOmbres = k.recoit_ombres;
+    r.brillance = std::clamp(k.brillance.a1(t), 0.0, 400.0) / 100;
+    // finesse du contour : à peu près celle de l'image (pixels de l'image par unité du calque)
+    double f = 1;
+    {
+        const auto an = k.ancrage.a(t);
+        const QVector3D a = r.vue.map(QVector3D(float(an.value(0)), float(an.value(1)), 0.f));
+        const QVector3D b = r.vue.map(QVector3D(float(an.value(0)) + 1.f, float(an.value(1)), 0.f));
+        if (a.z() > 1 && b.z() > 1)
+            f = std::hypot(b.x() / b.z() - a.x() / a.z(), b.y() / b.z() - a.y() / a.z()) * r.zoom * echelle;
+    }
+    f = std::clamp(f * 1.25, 0.15, 3.0);
+    f = std::min(f, 2400.0 / std::max(rect.width(), rect.height()));
+    r.rect = rect;
+    r.contenu = vide(QSize(std::max(1, int(std::ceil(rect.width() * f))), std::max(1, int(std::ceil(rect.height() * f)))))
+                    .convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    r.contenu.fill(Qt::transparent);
+    {
+        QPainter q(&r.contenu);
+        q.setRenderHint(QPainter::Antialiasing);
+        q.setRenderHint(QPainter::SmoothPixmapTransform);
+        q.scale(r.contenu.width() / rect.width(), r.contenu.height() / rect.height());
+        q.translate(-rect.x(), -rect.y());
+        dessinerContenu(q, p, k, t, f, profondeur);
+    }
+    ajouterRelief(img, r);
 }
 
 } // namespace motion

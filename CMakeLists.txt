@@ -37,6 +37,9 @@ set(PIXANE_COEUR
     src/cles.cpp src/cles.h
     src/ligne_commande.cpp src/ligne_commande.h
     src/lumieres.cpp src/lumieres.h
+    src/relief.cpp src/relief.h
+    src/eclatement.cpp src/eclatement.h
+    src/suivi_camera.cpp src/suivi_camera.h
     src/detourage_ia.cpp src/detourage_ia.h
     src/ofx_hote.cpp src/ofx_hote.h
     src/journal_bord.cpp src/journal_bord.h
@@ -154,4 +157,11 @@ add_executable(fabrique_epreuves tests/epreuves.cpp)
 target_link_libraries(fabrique_epreuves PRIVATE pixane_motion_coeur Qt6::Gui)
 if(MSVC)
     target_compile_options(fabrique_epreuves PRIVATE /utf-8)
+endif()
+
+# démonstrations des nouveautés du 10/12/2026 : relief, éclatement, suivi de caméra 3D (build/fabrique_demos.exe)
+add_executable(fabrique_demos tests/demonstrations.cpp)
+target_link_libraries(fabrique_demos PRIVATE pixane_motion_coeur Qt6::Gui)
+if(MSVC)
+    target_compile_options(fabrique_demos PRIVATE /utf-8)
 endif()

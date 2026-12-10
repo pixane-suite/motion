@@ -572,6 +572,20 @@ lumière, ce qu'elle n'atteint pas devient sombre : ajoutez une lumière **ambia
 - **Matériau** de chaque calque 3D : reçoit la lumière, projette une ombre, reçoit les ombres, **brillance** (reflets
   de la lumière vers la caméra).
 
+### Relief en volume
+
+Un calque 3D (texte, forme, image avec transparence, composition…) peut prendre une vraie **épaisseur** : dans
+PROPRIÉTÉS, groupe **Relief en volume**, réglez **Épaisseur en volume** (en pixels, vers l'arrière). Ses côtés et son
+dos sont dessinés en perspective : quand la caméra tourne autour, ou quand le calque pivote (Rotation X, Y), on voit
+le volume comme un objet réel, même de dos.
+
+- **Côtés** : *Couleurs du bord du calque* (les côtés prennent la couleur du calque près de son bord : un texte
+  multicolore garde ses couleurs) ou *Une couleur* au choix.
+- Avec des **lumières**, chaque côté est éclairé selon sa direction (Brillance comprise) ; sans lumière, un éclairage
+  de studio venu d'en haut à gauche les rend lisibles. L'épaisseur s'anime (des lettres qui sortent du fond).
+- Pour un effet d'épaisseur sur un calque 2D, sans caméra, l'effet **Épaisseur (relief extrudé)** (Styles de calque)
+  reste plus simple.
+
 ## Schéma des liens
 
 **Affichage > Schéma des liens** (F4) : une fenêtre montre chaque composition en colonne (celle ouverte d'abord, puis
@@ -656,6 +670,26 @@ gauche), et dans **Appliquer à** choisissez l'image. Elle est étirée sur tout
 **Épingler les coins (perspective)**, animé sur les 4 coins suivis. Cet effet sert aussi seul (Ajouter un effet >
 Distorsion) : chaque coin se règle en % de l'image.
 
+## Suivre la caméra 3D de la vidéo
+
+Pour poser un titre **sur le sol** d'une vue de drone, ou un objet 3D dans une rue filmée en marchant : le logiciel
+retrouve le mouvement de la caméra qui a filmé, en 3D.
+
+1. Choisissez le calque **vidéo** (il est suivi sur toute sa durée dans la composition).
+2. **Animation > Suivre la caméra 3D de la vidéo…** : des centaines de détails sont suivis d'image en image, puis la
+   caméra (place, rotations, angle de vue) et les points de la scène sont calculés en 3D. Comptez de quelques
+   secondes à quelques minutes selon la longueur.
+3. Le logiciel ajoute :
+   - une **Caméra suivie**, animée image par image, qui bouge comme celle de la vidéo ;
+   - un nul **Sol (plan de la scène)**, couché sur la surface principale (le sol, la mer, un mur) ;
+   - des nuls **Point suivi** posés sur des détails de la scène.
+4. Faites de votre titre un **calque 3D** et choisissez comme **Parent** le sol ou un point suivi : il reste collé à
+   la scène pendant que la caméra bouge. Avec **Relief en volume**, le titre a même une épaisseur.
+
+Le message de fin donne l'**écart moyen** (en pixels : moins de 1, c'est très bon). Conseils : une vidéo nette, avec du
+relief et des détails (pas un ciel uni) ; si la caméra ne fait que **tourner sur place** (panoramique), seules ses
+rotations sont retrouvées et les points sont posés à la même distance.
+
 ## Masques et caches
 
 - **Ajouter un masque** (rectangle ou ellipse) dans PROPRIÉTÉS : seule la partie dans le masque reste visible.
@@ -683,6 +717,11 @@ Distorsion) : chaque coin se règle en % de l'image.
   - **Écho (traînées)** : le calque laisse des copies de plus en plus pâles là où il est passé ;
   - **Cellules** : fissures, pierres ou bulles ; **Évolution** fait bouger le motif, mode **Mélanger** pour un mur
     craquelé, mode **Transparence** pour découper le calque en morceaux ;
+  - **Éclatement (fissures et morceaux)** : au **moment de l'impact**, des fissures partent du **point d'impact** et
+    s'étendent pendant la **durée des fissures**, puis le calque se casse en morceaux (plus petits près de l'impact)
+    qui partent, tournent, **basculent** en profondeur, tombent (**gravité** ; négative : ils montent) et
+    **disparaissent**. Réglez le nombre de morceaux, la force, la couleur et l'épaisseur des fissures ; **Variante**
+    donne un autre découpage. Placé après Épaisseur ou Ombre portée, les morceaux les gardent ;
   - **Niveaux**, **Courbes** (ombres, tons moyens, hautes lumières), **Seuil** (noir et blanc net, avec une douceur) :
     pour régler une image, ou fabriquer un cache net à partir d'un bruit (mettre Seuil après Bruit fractal) ;
   - **Température** : image plus chaude (orangée) ou plus froide (bleutée), et teinte vert / magenta ;

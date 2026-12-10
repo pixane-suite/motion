@@ -105,6 +105,7 @@ private:
     void coller();
     void allerCle(int sens);
     void detourer(const QString &idCalque, bool enlever = false);
+    void suivreCamera3D();          // suivi de caméra 3D du calque vidéo choisi
     PanneauProprietes *m_props;
     QListWidget *m_liste;
     FileExport *m_file;

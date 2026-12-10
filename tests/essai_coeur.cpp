@@ -19,6 +19,10 @@
 #include "detourage_ia.h"
 #include "exportation.h"
 #include "rendu.h"
+#include <random>
+#include <QMatrix4x4>
+#include "relief.h"
+#include "suivi_camera.h"
 #include "suivi.h"
 #include "media.h"
 #include "rythme.h"
@@ -748,6 +752,68 @@ int main(int argc, char **argv)
         i = carre();
         appliquerEffet(i, avec("degrade", {{"couleur1", {0, 0, 0}}, {"couleur2", {255, 255, 255}}, {"genre", {2}}, {"angle", {0}}}), 0, 1);
         verifier(qRed(i.pixel(190, 151)) < 40 && qRed(i.pixel(110, 151)) > 215, "dégradé conique : tour complet");
+        // éclatement : fissures depuis l'impact, puis morceaux qui tombent et s'effacent
+        {
+            auto lettres = [] {
+                QImage im(640, 360, QImage::Format_ARGB32_Premultiplied);
+                im.fill(Qt::transparent);
+                QPainter q(&im);
+                QFont f(QStringLiteral("Segoe UI"));
+                f.setPixelSize(170);
+                f.setBold(true);
+                q.setFont(f);
+                q.setPen(QColor(230, 220, 200));
+                q.drawText(im.rect(), Qt::AlignCenter, QStringLiteral("CASSE"));
+                return im;
+            };
+            auto opaques = [](const QImage &im, double *yMoyen) {
+                long n = 0;
+                double sy = 0;
+                for (int y = 0; y < im.height(); ++y)
+                    for (int x = 0; x < im.width(); ++x)
+                        if (qAlpha(im.pixel(x, y)) > 128) {
+                            ++n;
+                            sy += y;
+                        }
+                if (yMoyen)
+                    *yMoyen = n ? sy / n : 0;
+                return n;
+            };
+            const Effet ec = avec("eclatement", {{"debut", {0.2}}, {"fissures", {0.5}}, {"epaisseur", {3}}});
+            const QImage avant = lettres();
+            double y0 = 0, y1 = 0;
+            const long n0 = opaques(avant, &y0);
+            QImage a = lettres();
+            appliquerEffet(a, ec, 0.1, 1);
+            verifier(a == avant, "éclatement : rien avant l'impact");
+            QImage fi = lettres();
+            appliquerEffet(fi, ec, 0.6, 1);
+            int sombres = 0;
+            for (int y = 0; y < fi.height(); ++y)
+                for (int x = 0; x < fi.width(); ++x)
+                    sombres += qAlpha(fi.pixel(x, y)) > 200 && qGray(fi.pixel(x, y)) < 80;
+            verifier(sombres > 500 && opaques(fi, nullptr) == n0, "éclatement : fissures sombres, rien n'a encore bougé");
+            QImage to = lettres();
+            appliquerEffet(to, ec, 1.3, 1);
+            const long n1 = opaques(to, &y1);
+            verifier(y1 > y0 + 15 && to != fi, "éclatement : les morceaux partent et tombent");
+            QImage fin = lettres();
+            appliquerEffet(fin, ec, 4.0, 1);
+            const long n2 = opaques(fin, nullptr);
+            std::printf("      (éclatement : %ld pixels opaques, %ld en tombant, %ld à la fin ; %d de fissures)\n", n0, n1, n2, sombres);
+            verifier(n2 < n0 / 20, "éclatement : les morceaux ont disparu à la fin");
+            QImage planche(640, 360 * 4, QImage::Format_ARGB32_Premultiplied);
+            planche.fill(QColor(30, 34, 44));
+            QPainter q(&planche);
+            int k = 0;
+            for (const double tt : {0.45, 0.75, 0.95, 1.3}) {
+                QImage im = lettres();
+                appliquerEffet(im, ec, tt, 1);
+                q.drawImage(0, 360 * k++, im);
+            }
+            q.end();
+            planche.save(sortie + QStringLiteral("/eclatement.png"));
+        }
         i = carre();
         appliquerEffet(i, avec("extrusion", {{"profondeur", {20}}, {"angle", {0}}, {"melange", {0}}, {"assombrir", {80}}}), 0, 1);
         verifier(qAlpha(i.pixel(210, 150)) == 255 && qRed(i.pixel(210, 150)) < 110 && qRed(i.pixel(218, 150)) < qRed(i.pixel(203, 150)) &&
@@ -2315,6 +2381,302 @@ int main(int argc, char **argv)
                      a0.portee.valeur.value(0) == 900 && !a0.ombres && a0.position_z.valeur.value(0) == lj.position_z.valeur.value(0) &&
                      a1.projette_ombres && a1.brillance.valeur.value(0) == 35 && a0.couleur == QColor(40, 120, 250),
                  "lumières : enregistrées et relues");
+    }
+
+    // ---- relief en volume (calques 3D)
+    {
+        // contours d'une image : disque plein (1 contour), anneau (2 contours, sens opposés)
+        QImage dq(200, 200, QImage::Format_ARGB32_Premultiplied);
+        dq.fill(Qt::transparent);
+        {
+            QPainter q(&dq);
+            q.setRenderHint(QPainter::Antialiasing);
+            q.setPen(Qt::NoPen);
+            q.setBrush(Qt::white);
+            q.drawEllipse(QPointF(100, 100), 50, 50);
+        }
+        QVector<QPolygonF> cs = contoursAlpha(dq);
+        double aire = 0;
+        if (cs.size() == 1)
+            for (int i = 0; i < cs[0].size(); ++i) {
+                const QPointF &a = cs[0][i], &b = cs[0][(i + 1) % cs[0].size()];
+                aire += (a.x() * b.y() - b.x() * a.y()) / 2;
+            }
+        std::printf("      (contour du disque : %d contour(s), %d points, aire %.0f pour %.0f)\n", int(cs.size()),
+                    cs.isEmpty() ? 0 : int(cs[0].size()), std::abs(aire), M_PI * 2500);
+        verifier(cs.size() == 1 && std::abs(std::abs(aire) / (M_PI * 2500) - 1) < 0.02 && cs[0].size() < 120,
+                 "relief : contour d'un disque (un seul, bonne aire, simplifié)");
+        {
+            QPainter q(&dq);
+            q.setRenderHint(QPainter::Antialiasing);
+            q.setCompositionMode(QPainter::CompositionMode_Clear);
+            q.setPen(Qt::NoPen);
+            q.setBrush(Qt::white);
+            q.drawEllipse(QPointF(100, 100), 25, 25);
+        }
+        cs = contoursAlpha(dq);
+        auto aireDe = [](const QPolygonF &p) {
+            double a = 0;
+            for (int i = 0; i < p.size(); ++i)
+                a += (p[i].x() * p[(i + 1) % p.size()].y() - p[(i + 1) % p.size()].x() * p[i].y()) / 2;
+            return a;
+        };
+        verifier(cs.size() == 2 && aireDe(cs[0]) * aireDe(cs[1]) < 0, "relief : anneau = deux contours en sens opposés (trou)");
+
+        // texte 3D tourné : avec du relief, les côtés apparaissent (plus de pixels couverts), de la couleur choisie
+        Composition cr;
+        cr.id = "relief";
+        cr.largeur = 640;
+        cr.hauteur = 360;
+        cr.fond = QColor(0, 0, 0);
+        Calque tx = nouveauCalque(Genre::Texte, cr);
+        tx.texte = QStringLiteral("PIX 3D");
+        tx.taille_texte.valeur = {150};
+        tx.couleur = QColor(250, 200, 40);
+        tx.trois_d = true;
+        tx.rotation_y.valeur = {38};
+        tx.rotation_x.valeur = {-18};
+        cr.calques = {tx};
+        Projet prr;
+        prr.compositions = {cr};
+        Rendu rr;
+        auto couverts = [](const QImage &im) {
+            int n = 0;
+            for (int y = 0; y < im.height(); ++y)
+                for (int x = 0; x < im.width(); ++x)
+                    n += qGray(im.pixel(x, y)) > 20;
+            return n;
+        };
+        const QImage plat = rr.image(prr, prr.compositions[0], 0);
+        prr.compositions[0].calques[0].relief.valeur = {70};
+        const QImage vol = rr.image(prr, prr.compositions[0], 0);
+        vol.save(sortie + QStringLiteral("/relief_texte.png"));
+        const int np = couverts(plat), nv = couverts(vol);
+        std::printf("      (relief : %d pixels à plat, %d en volume)\n", np, nv);
+        verifier(nv > np * 1.25, "relief : les côtés du texte apparaissent quand il est tourné");
+        // la face avant reste devant : le centre d'une lettre garde la couleur du texte
+        prr.compositions[0].calques[0].couleur_relief = QColor(0, 200, 255);
+        const QImage bleu = rr.image(prr, prr.compositions[0], 0);
+        bleu.save(sortie + QStringLiteral("/relief_couleur.png"));
+        int nb = 0, nj = 0;
+        for (int y = 0; y < bleu.height(); ++y)
+            for (int x = 0; x < bleu.width(); ++x) {
+                const QColor q = bleu.pixelColor(x, y);
+                nb += q.blue() > 2 * q.red() + 20 && q.blue() > 60;
+                nj += q.red() > 200 && q.green() > 150 && q.blue() < 90;
+            }
+        std::printf("      (couleur choisie : %d pixels bleus de côté, %d jaunes de face)\n", nb, nj);
+        verifier(nb > 2000 && nj > np * 0.8, "relief : côtés de la couleur choisie, face avant intacte");
+        // vu de dos : le calque reste visible (dos et côtés), sans planter
+        prr.compositions[0].calques[0].rotation_y.valeur = {180 + 30};
+        const QImage dos = rr.image(prr, prr.compositions[0], 0);
+        dos.save(sortie + QStringLiteral("/relief_dos.png"));
+        verifier(couverts(dos) > np * 0.8, "relief : vu de dos, dos et côtés dessinés");
+        // avec une lumière : un côté tourné vers elle est plus clair qu'à l'opposé
+        prr.compositions[0].calques[0].rotation_y.valeur = {38};
+        prr.compositions[0].calques[0].couleur_relief = QColor(200, 200, 200);
+        Calque lu = nouveauCalque(Genre::Lumiere, cr);
+        lu.lumiere = GenreLumiere::Parallele;
+        lu.ombres = false;
+        lu.position.valeur = {-2000, 180};
+        lu.position_z.valeur = {0};
+        lu.cible.valeur = {320, 180, 0};
+        prr.compositions[0].calques.prepend(lu);
+        const QImage eclaire = rr.image(prr, prr.compositions[0], 0);
+        eclaire.save(sortie + QStringLiteral("/relief_lumiere.png"));
+        verifier(couverts(eclaire) > np, "relief : éclairé par les lumières de la composition");
+        // enregistré et relu
+        const Projet relu = Projet::depuisJson(prr.versJson());
+        const Calque &k1 = relu.compositions[0].calques[1];
+        verifier(k1.relief.valeur.value(0) == 70 && k1.couleur_relief == QColor(200, 200, 200), "relief : enregistré et relu");
+    }
+
+    // ---- suivi de caméra 3D : vidéo fabriquée par Motion (scène 3D texturée, caméra qui bouge), caméra retrouvée
+    {
+        // angles : R = Rz Ry Rx comme un calque 3D
+        {
+            QMatrix4x4 m;
+            m.rotate(25, 0, 0, 1);
+            m.rotate(-40, 0, 1, 0);
+            m.rotate(70, 1, 0, 0);
+            std::array<double, 9> R;
+            for (int i = 0; i < 3; ++i)
+                for (int j = 0; j < 3; ++j)
+                    R[size_t(i) * 3 + j] = m(i, j);
+            double ax, ay, az;
+            anglesDepuis(R, &ax, &ay, &az);
+            verifier(std::abs(ax - 70) < 1e-3 && std::abs(ay + 40) < 1e-3 && std::abs(az - 25) < 1e-3, "suivi de caméra : angles d'une rotation (Z, Y, X)");
+        }
+        // texture pleine de détails
+        QImage tex(1200, 1200, QImage::Format_RGB32);
+        {
+            std::mt19937 rng(3);
+            std::uniform_int_distribution<int> u(0, 255);
+            tex.fill(QColor(120, 110, 100));
+            QPainter q(&tex);
+            q.setPen(Qt::NoPen);
+            for (int i = 0; i < 2600; ++i) {
+                q.setBrush(QColor(u(rng), u(rng), u(rng)));
+                const int x = u(rng) * 1200 / 256, y = u(rng) * 1200 / 256, s = 6 + u(rng) % 40;
+                if (i % 2)
+                    q.drawRect(x, y, s, s * (1 + u(rng) % 3) / 2);
+                else
+                    q.drawEllipse(QPoint(x, y), s / 2, s / 2);
+            }
+        }
+        const QString ftex = sortie + QStringLiteral("/camera_texture.png");
+        tex.save(ftex);
+        Composition cs;
+        cs.id = "scene";
+        cs.largeur = 960;
+        cs.hauteur = 540;
+        cs.ips = 25;
+        cs.duree = 2.4;
+        cs.fond = QColor(70, 80, 95);
+        auto plan = [&](double x, double y, double z, double rx, double ry) {
+            Calque k = nouveauCalque(Genre::Image, cs);
+            k.fichier = ftex;
+            k.trois_d = true;
+            k.ancrage.valeur = {600, 600};
+            k.position.valeur = {x, y};
+            k.position_z.valeur = {z};
+            k.rotation_x.valeur = {rx};
+            k.rotation_y.valeur = {ry};
+            return k;
+        };
+        Calque cam = nouveauCalque(Genre::Camera, cs);
+        cam.zoom.valeur = {1100};
+        cam.position.ajouterCle(0, {380, 470});
+        cam.position.ajouterCle(2.4, {640, 420});
+        cam.position_z.ajouterCle(0, {-1300});
+        cam.position_z.ajouterCle(2.4, {-950});
+        cam.rotation_y.ajouterCle(0, {-6});
+        cam.rotation_y.ajouterCle(2.4, {8});
+        cam.rotation_x.ajouterCle(0, {3});
+        cam.rotation_x.ajouterCle(2.4, {-4});
+        cs.calques = {cam, plan(480, 270, 700, 0, 0), plan(480, 640, 100, 90, 0), plan(-120, 270, 100, 0, 90)};
+        Projet pc;
+        pc.compositions = {cs};
+        Rendu rc;
+        QElapsedTimer chrono;
+        chrono.start();
+        const CameraSuivie res = suivreCamera([&](double t) { return rc.image(pc, pc.compositions[0], t); }, 0, 2.36, 1.0 / 25);
+        std::printf("      (suivi de caméra : %.1f s, %d pistes, %d points 3D, focale %.0f (vraie 1100), écart %.2f px, %s%s)\n",
+                    chrono.elapsed() / 1000.0, res.pistes, int(res.points.size()), res.focale, res.erreur,
+                    res.rotationSeule ? "rotation seule" : "complet", res.probleme.isEmpty() ? "" : qPrintable(QStringLiteral(" ; ") + res.probleme));
+        verifier(res.probleme.isEmpty() && !res.rotationSeule && res.erreur < 0.6 && std::abs(res.focale / 1100 - 1) < 0.03,
+                 "suivi de caméra : caméra retrouvée (petit écart, bonne focale)");
+        // mouvement relatif comparé au vrai (rotation et direction du déplacement depuis la première image)
+        auto vraie = [&](double t, QMatrix4x4 *R, QVector3D *C) {
+            QMatrix4x4 m;
+            const auto p = cam.position.a(t);
+            m.translate(float(p[0]), float(p[1]), float(cam.position_z.a1(t)));
+            m.rotate(float(cam.rotation.a1(t)), 0, 0, 1);
+            m.rotate(float(cam.rotation_y.a1(t)), 0, 1, 0);
+            m.rotate(float(cam.rotation_x.a1(t)), 1, 0, 0);
+            *R = m;
+            *C = m.map(QVector3D(0, 0, 0));
+        };
+        double pireAngle = 0, pireDir = 0;
+        if (res.poses.size() > 10) {
+            QMatrix4x4 R0, Rn;
+            QVector3D C0, Cn;
+            vraie(0, &R0, &C0);
+            vraie(res.temps.last(), &Rn, &Cn);
+            const QMatrix4x4 R0i = R0.inverted();
+            const double longVraie = (R0i.mapVector(Cn - C0)).length();
+            auto mat = [](const std::array<double, 9> &a) {
+                QMatrix4x4 m;
+                for (int i = 0; i < 3; ++i)
+                    for (int j = 0; j < 3; ++j)
+                        m(i, j) = float(a[size_t(i) * 3 + j]);
+                return m;
+            };
+            const QMatrix4x4 S0i = mat(res.poses[0].R).inverted();
+            const QVector3D D0(float(res.poses[0].C[0]), float(res.poses[0].C[1]), float(res.poses[0].C[2]));
+            const QVector3D Dn(float(res.poses.last().C[0]), float(res.poses.last().C[1]), float(res.poses.last().C[2]));
+            const double longSuivie = S0i.mapVector(Dn - D0).length();
+            for (int i = 1; i < res.poses.size(); ++i) {
+                QMatrix4x4 Ri;
+                QVector3D Ci;
+                vraie(res.temps[i], &Ri, &Ci);
+                const QMatrix4x4 a = R0i * Ri, b = S0i * mat(res.poses[i].R);
+                const QMatrix4x4 d = a.transposed() * b;
+                const double tr = (d(0, 0) + d(1, 1) + d(2, 2) - 1) / 2;
+                pireAngle = std::max(pireAngle, std::acos(std::clamp(tr, -1.0, 1.0)) * 180 / M_PI);
+                const QVector3D v1 = R0i.mapVector(Ci - C0) / float(longVraie);
+                const QVector3D Di(float(res.poses[i].C[0]), float(res.poses[i].C[1]), float(res.poses[i].C[2]));
+                const QVector3D v2 = S0i.mapVector(Di - D0) / float(longSuivie);
+                pireDir = std::max(pireDir, double((v1 - v2).length()));
+            }
+        }
+        std::printf("      (suivi de caméra : écart de rotation au pire %.2f°, de trajet %.3f)\n", pireAngle, pireDir);
+        verifier(pireAngle < 0.4 && pireDir < 0.02, "suivi de caméra : rotation et trajet comme la vraie caméra");
+        // appliqué : caméra animée, nuls sur des points, sol ; un nul reste collé à son point dans l'image
+        Composition cv;
+        cv.id = "video";
+        cv.largeur = 960;
+        cv.hauteur = 540;
+        cv.ips = 25;
+        cv.duree = 2.4;
+        Calque vid = nouveauCalque(Genre::Video, cv);
+        vid.largeur = 960;
+        vid.hauteur = 540;
+        vid.ancrage.valeur = {480, 270};
+        cv.calques = {vid};
+        const QString idCam = appliquerCamera(cv, vid.id, res, 6);
+        int nuls = 0, sols = 0;
+        for (const Calque &k : cv.calques) {
+            nuls += k.genre == Genre::Nul && k.nom.startsWith(QStringLiteral("Point"));
+            sols += k.genre == Genre::Nul && k.nom.startsWith(QStringLiteral("Sol"));
+        }
+        verifier(!idCam.isEmpty() && cv.calque(idCam) && cv.calque(idCam)->position.cles.size() == res.poses.size() && nuls == 6 && sols == 1,
+                 "suivi de caméra : caméra animée, 6 points et le sol créés");
+        // chaque nul, projeté par la caméra Motion, suit le même point de la scène que dans la vidéo : on compare au
+        // point projeté par la pose retrouvée (pixels de la vidéo = de la composition ici)
+        double pire = 0;
+        for (const Calque &k : cv.calques) {
+            if (k.genre != Genre::Nul || !k.nom.startsWith(QStringLiteral("Point")))
+                continue;
+            const QVector3D pm = positionMonde(cv, k, 0);
+            QPointF e0, e1;
+            const int dern = int(res.poses.size()) - 2;          // (à 2,4 s pile, la caméra n'est plus active)
+            if (dern < 1 || !projeter3D(cv, pm, 0, &e0) || !projeter3D(cv, pm, res.temps[dern], &e1))
+                continue;
+            // le même point, avec les poses retrouvées : le nul a été mis à l'échelle ; on retrouve son point par
+            // l'image 0 (même rayon), puis on compare l'image de la fin
+            QPointF r0, r1;
+            double meilleur = 1e9;
+            for (const PointScene &ps : res.points) {
+                QPointF a;
+                if (!projeterPose(res.poses.first(), res.focale, res.taille, ps.p, &a))
+                    continue;
+                const double d = std::hypot(a.x() - e0.x(), a.y() - e0.y());
+                QPointF b;
+                if (d < meilleur && projeterPose(res.poses[dern], res.focale, res.taille, ps.p, &b)) {
+                    meilleur = d;
+                    r0 = a;
+                    r1 = b;
+                }
+            }
+            if (meilleur < 0.5)
+                pire = std::max(pire, std::hypot(r1.x() - e1.x(), r1.y() - e1.y()));
+        }
+        std::printf("      (suivi de caméra : nul et point de la scène à la fin, écart %.3f px)\n", pire);
+        verifier(pire < 0.5, "suivi de caméra : la caméra Motion voit les points comme la vidéo");
+        // image d'essai : la scène et les points 3D projetés à la fin
+        QImage fin = rc.image(pc, pc.compositions[0], 2.4).convertToFormat(QImage::Format_RGB32);
+        {
+            QPainter q(&fin);
+            q.setRenderHint(QPainter::Antialiasing);
+            q.setPen(QPen(QColor(255, 60, 200), 2));
+            for (const PointScene &ps : res.points) {
+                QPointF a;
+                if (projeterPose(res.poses.last(), res.focale, res.taille, ps.p, &a))
+                    q.drawEllipse(a, 3, 3);
+            }
+        }
+        fin.save(sortie + QStringLiteral("/camera_points.png"));
     }
 
     // ---- rendu en ligne de commande

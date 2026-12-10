@@ -257,6 +257,9 @@ struct Calque {
     // matériau d'un calque 3D, avec des lumières
     bool recoit_lumiere = true, projette_ombres = false, recoit_ombres = true;
     Propriete brillance{QStringLiteral("brillance"), {0}};                 // reflets (%)
+    // relief en volume (calque 3D) : épaisseur vers l'arrière ; couleur des côtés (invalide : celles du bord du calque)
+    Propriete relief{QStringLiteral("relief"), {0}};
+    QColor couleur_relief;
     // détourage par l'IA (calque vidéo) : fichier .masques du moteur IA, réglages du bord
     QString masque_ia;
     QString retouche_ia;                // élément enlevé par l'IA : fichier .texte (morceaux refaits)

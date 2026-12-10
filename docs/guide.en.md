@@ -548,6 +548,20 @@ not reach turns dark: add a weak **ambient** light to open up the shadows.
 - **Material** of each 3D layer: accepts lights, casts a shadow, accepts shadows, **shininess** (highlights of the
   light toward the camera).
 
+### 3D depth (extrusion)
+
+A 3D layer (text, shape, picture with transparency, composition…) can get a real **thickness**: in PROPERTIES,
+**3D depth (extrusion)** group, set **3D depth** (in pixels, towards the back). Its sides and back are drawn in
+perspective: when the camera moves around it, or when the layer turns (X, Y rotation), you see the volume like a real
+object, even from behind.
+
+- **Sides**: *Colours of the layer's edge* (the sides take the layer's colour near its edge: multicoloured text keeps
+  its colours) or *One colour* of your choice.
+- With **lights**, each side is lit according to its direction (Shininess included); without lights, a studio light
+  from the top left keeps them readable. The depth can be animated (letters rising out of the background).
+- For a thickness look on a 2D layer, without a camera, the **Thickness (extruded depth)** effect (Layer styles) is
+  simpler.
+
 ## Link diagram
 
 **View > Link diagram** (F4): a window shows each composition as a column (the open one first, then those it
@@ -630,6 +644,26 @@ in **Apply to** choose the image. It is stretched over the whole composition, th
 (perspective)** effect, animated on the 4 tracked corners. This effect also works on its own (Add an effect >
 Distortion): each corner is set in % of the picture.
 
+## Track the video's 3D camera
+
+To place a title **on the ground** in a drone shot, or a 3D object in a street filmed while walking: the software
+recovers the motion of the camera that filmed the video, in 3D.
+
+1. Select the **video** layer (it is tracked over its whole length in the composition).
+2. **Animation > Track the video's 3D camera…**: hundreds of details are tracked from frame to frame, then the camera
+   (position, rotations, field of view) and the scene points are solved in 3D. It takes from a few seconds to a few
+   minutes depending on the length.
+3. The software adds:
+   - a **Tracked camera**, animated frame by frame, that moves like the video's camera;
+   - a **Ground (scene plane)** null, lying on the main surface (the ground, the sea, a wall);
+   - **Tracked point** nulls placed on details of the scene.
+4. Make your title a **3D layer** and choose the ground or a tracked point as its **Parent**: it stays stuck to the
+   scene while the camera moves. With **3D depth**, the title even has a thickness.
+
+The final message gives the **average error** (in pixels: below 1 is very good). Tips: a sharp video, with depth and
+details (not a plain sky); if the camera only **rotates on the spot** (pan), only its rotations are recovered and the
+points are placed at the same distance.
+
 ## Masks and mattes
 
 - **Add a mask** (rectangle or ellipse) in PROPERTIES: only the part inside the mask stays visible. Settings:
@@ -657,6 +691,11 @@ Distortion): each corner is set in % of the picture.
   - **Echo (trails)**: the layer leaves paler and paler copies where it went;
   - **Cells**: cracks, stones or bubbles; **Evolution** makes the pattern move, **Blend** mode for a cracked wall,
     **Transparency** mode to cut the layer into pieces;
+  - **Shatter (cracks and pieces)**: at the **impact time**, cracks start from the **impact point** and spread during
+    the **cracking time**, then the layer breaks into pieces (smaller near the impact) that fly off, spin, **tumble**
+    in depth, fall (**gravity**; negative: they rise) and **fade out**. Set the number of pieces, the force, the crack
+    colour and thickness; **Variant** gives another break pattern. Placed after Thickness or Drop shadow, the pieces
+    keep them;
   - **Levels**, **Curves** (shadows, midtones, highlights), **Threshold** (sharp black and white, with softness): to
     adjust an image, or to make a sharp matte from a noise (put Threshold after Fractal noise);
   - **Temperature**: a warmer (orange) or cooler (blue) image, and a green / magenta tint;

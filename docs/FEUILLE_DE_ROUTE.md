@@ -84,8 +84,9 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
 
 ✅ **Refaites le 10/12/2026** (6 épreuves : projets fabriqués par `build/fabrique_epreuves.exe`, rendus et comparaisons
 dans D:\dev-pixane\epreuves\resultats, hors dépôt). Ajouté en chemin : effet **Épaisseur (relief extrudé)**, dégradé
-**arc-en-ciel**, **Lueur aux couleurs du calque**. Restent plus loin : vraie 3D (lettres en volume, modèles 3D),
-lettres qui se fissurent et tombent en morceaux, suivi de caméra 3D.
+**arc-en-ciel**, **Lueur aux couleurs du calque**. Faits ensuite le 10/12/2026 : **relief en volume** (calques 3D
+épais), **éclatement** (fissures puis morceaux), **suivi de caméra 3D** (démonstrations : `build/fabrique_demos.exe`,
+vidéos dans D:\dev-pixane\epreuves\demonstrations). Reste : modèles 3D (glTF).
 
 ## Étape 2 — animation avancée
 
@@ -119,7 +120,8 @@ lettres qui se fissurent et tombent en morceaux, suivi de caméra 3D.
 - [x] **Caméra** (zoom, profondeur de champ)
 - [ ] Caméra à deux points (point visé), vues de dessus / de côté, orientation d'un calque vers la caméra
 - [ ] **Lumières** (ponctuelle, spot, parallèle, ambiante), ombres portées
-- [ ] Texte et formes en relief (extrusion), modèles 3D simples (glTF)
+- [x] Texte et formes en **relief en volume** (calques 3D épais, côtés éclairés) (10/12/2026)
+- [ ] Modèles 3D simples (glTF)
 
 ## Étape 4 — effets
 
@@ -128,7 +130,7 @@ lettres qui se fissurent et tombent en morceaux, suivi de caméra 3D.
 - [x] Bruit fractal (doux, turbulent, crêtes ; fumée), turbulence, vagues, tourbillon, flou radial et tournoyant, bords
       rongés / brûlure, écho (09/12/2026)
 - [ ] Distorsion (marionnette à épingles : faite) : déformation par maillage, sphère, miroir, kaléidoscope, déplacement par un
-      autre calque (carte de déplacement), resserrer / élargir la transparence, fissures, désintégration
+      autre calque (carte de déplacement), resserrer / élargir la transparence, fissures, désintégration (éclatement en morceaux : fait le 10/12/2026)
 - [ ] Générer : dégradés, damier, bruit fractal, rayons, éclair, lens flare, grille, cercle, trait
 - [ ] Styles : glitch, chromatique, néon, demi-teinte, peinture, contour lumineux, échos, stroboscope
 - [ ] Temps : écho, flou de mouvement par pixels, interpolation d'images
@@ -139,7 +141,7 @@ lettres qui se fissurent et tombent en morceaux, suivi de caméra 3D.
 
 - [x] **Suivi de points** (un ou deux points : position, rotation, échelle ; stabiliser)
 - [x] Quatre coins pour remplacer un écran (suivi planaire)
-- [ ] Suivi de caméra 3D
+- [x] **Suivi de caméra 3D** (caméra, points de la scène, sol) (10/12/2026)
 - [ ] **Détourage par l'IA** (personne, objet, avec SAM 2 comme Pixane Video), masques qui suivent
 - [ ] Remplissage d'après le contenu (enlever un objet sur toute la durée, LaMa comme Video)
 - [ ] Rotoscopie assistée

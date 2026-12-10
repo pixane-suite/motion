@@ -64,6 +64,47 @@ double ombreEn(const Scene3D &s, const LumiereScene &l, const QVector3D &p, cons
     return (1 - passe) * l.obscurite;
 }
 
+void lumiereEn(const Scene3D &s, const QVector3D &p, const QVector3D &n, const QVector3D &vue, const QString &id,
+               bool recoitOmbres, double brillance, QVector3D *diffus, QVector3D *reflet)
+{
+    QVector3D d, r;
+    for (const LumiereScene &l : s.lumieres) {
+        if (l.genre == 3) {
+            d += l.couleur;
+            continue;
+        }
+        QVector3D vl;
+        double att = 1;
+        if (l.genre == 2) {
+            vl = -l.direction;
+        } else {
+            const QVector3D dl = l.position - p;
+            const double dist = dl.length();
+            if (dist < 1e-6)
+                continue;
+            vl = dl / float(dist);
+            if (l.portee > 0) {
+                const double q = std::clamp(1 - dist / l.portee, 0.0, 1.0);
+                att *= q * q;
+            }
+            if (l.genre == 1)
+                att *= lisse(l.cosExterieur, l.cosInterieur, QVector3D::dotProduct(-vl, l.direction));
+        }
+        const double ndl = QVector3D::dotProduct(n, vl);
+        if (ndl <= 0 || att <= 0)
+            continue;
+        if (recoitOmbres && l.ombres)
+            att *= 1 - ombreEn(s, l, p, id);
+        d += l.couleur * float(ndl * att);
+        if (brillance > 0) {
+            const QVector3D h = (vl + vue).normalized();
+            r += l.couleur * float(std::pow(std::max(0.0, double(QVector3D::dotProduct(n, h))), 48.0) * brillance * att);
+        }
+    }
+    *diffus = d;
+    *reflet = r;
+}
+
 void eclairer(QImage &img, const Scene3D &s, const QMatrix4x4 &monde, const QTransform &versImage, const QString &id,
               bool recoitOmbres, double brillance)
 {
@@ -103,39 +144,7 @@ void eclairer(QImage &img, const Scene3D &s, const QMatrix4x4 &monde, const QTra
             const QVector3D vue = (s.camera - p).normalized();
             const QVector3D n = QVector3D::dotProduct(avant, vue) < 0 ? -avant : avant;    // les deux faces
             QVector3D d, r;
-            for (const LumiereScene &l : s.lumieres) {
-                if (l.genre == 3) {
-                    d += l.couleur;
-                    continue;
-                }
-                QVector3D vl;
-                double att = 1;
-                if (l.genre == 2) {
-                    vl = -l.direction;
-                } else {
-                    const QVector3D dl = l.position - p;
-                    const double dist = dl.length();
-                    if (dist < 1e-6)
-                        continue;
-                    vl = dl / float(dist);
-                    if (l.portee > 0) {
-                        const double q = std::clamp(1 - dist / l.portee, 0.0, 1.0);
-                        att *= q * q;
-                    }
-                    if (l.genre == 1)
-                        att *= lisse(l.cosExterieur, l.cosInterieur, QVector3D::dotProduct(-vl, l.direction));
-                }
-                const double ndl = QVector3D::dotProduct(n, vl);
-                if (ndl <= 0 || att <= 0)
-                    continue;
-                if (recoitOmbres && l.ombres)
-                    att *= 1 - ombreEn(s, l, p, id);
-                d += l.couleur * float(ndl * att);
-                if (brillance > 0) {
-                    const QVector3D h = (vl + vue).normalized();
-                    r += l.couleur * float(std::pow(std::max(0.0, double(QVector3D::dotProduct(n, h))), 48.0) * brillance * att);
-                }
-            }
+            lumiereEn(s, p, n, vue, id, recoitOmbres, brillance, &d, &r);
             diff[j * nx + i] = d;
             refl[j * nx + i] = r;
         }
