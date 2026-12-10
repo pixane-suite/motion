@@ -697,16 +697,9 @@ void Fenetre::creerBarre()
     m_barre = new QToolBar(tr("Barre d'outils"), this);
     m_barre->setObjectName("barre_principale");
     m_barre->setMovable(false);
-    m_barre->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_barre->setToolButtonStyle(Qt::ToolButtonIconOnly); // icônes seules, le nom dans la bulle
     DialogueBarre::nommer(menuBar(), langue::francais);
-    // icônes des commandes courantes (les autres montrent leur nom)
-    const std::pair<const char *, const char *> avecIcone[] = {
-        {"Fichier/Ouvrir…", "ouvrir"},   {"Fichier/Enregistrer", "enregistrer"}, {"Édition/Annuler", "annuler"},
-        {"Édition/Rétablir", "retablir"}, {"Fichier/Importer…", "importer"},     {"Fichier/Exporter…", "exporter"},
-        {"Calque/Nouveau/Texte", "texte"}};
-    for (const auto &[id, icone] : avecIcone)
-        if (QAction *a = DialogueBarre::trouver(menuBar(), QString::fromUtf8(id)))
-            a->setIcon(icones::icone(icone));
+    icones::poserSurCommandes(this); // une icône par commande (src/icones_commandes.inc)
     const QString sep = DialogueBarre::SEPARATEUR;
     m_barreDefaut = QStringList{QStringLiteral("Fichier/Ouvrir…"),     QStringLiteral("Fichier/Enregistrer"), sep,
                                 QStringLiteral("Édition/Annuler"),     QStringLiteral("Édition/Rétablir"),    sep,
@@ -730,6 +723,7 @@ void Fenetre::remplirBarre()
 void Fenetre::personnaliserBarre()
 {
     DialogueBarre::nommer(menuBar(), langue::francais);
+    icones::poserSurCommandes(this);
     QSettings r;
     DialogueBarre d(menuBar(), r.value("barre/commandes", m_barreDefaut).toStringList(), m_barreDefaut, this);
     if (d.exec() != QDialog::Accepted)
@@ -748,6 +742,37 @@ int Fenetre::essaiBarre(const QString &image)
         std::printf("%s  %s\n", ok ? "OK    " : "ERREUR", qUtf8Printable(quoi));
         erreurs += !ok;
     };
+    if (qEnvironmentVariableIsSet("PIXANE_LISTE_IDS")) // toutes les commandes des menus, avec ou sans icône
+        for (QAction *a : findChildren<QAction *>())
+            if (!a->objectName().isEmpty() && !a->menu() && !a->property("pixane_copie").toBool())
+                std::printf("ID %s\t%s\n", a->icon().isNull() ? "sans" : "avec", qUtf8Printable(a->objectName()));
+    QStringList sansIcone; // chaque commande des menus a son icône (Christophe, 10/12/2026)
+    for (QAction *a : findChildren<QAction *>())
+        if (!a->objectName().isEmpty() && !a->objectName().startsWith(QLatin1String("_q_")) && !a->menu()
+            && !a->property("pixane_copie").toBool() && a->icon().isNull())
+            sansIcone << a->objectName();
+    verifier(sansIcone.isEmpty(), QStringLiteral("commandes sans icône : %1 %2").arg(sansIcone.size())
+                                      .arg(sansIcone.join(QStringLiteral(" ; "))));
+    if (const QString planche = qEnvironmentVariable("PIXANE_PLANCHE"); !planche.isEmpty()) {
+        // planche de toutes les icônes des commandes, pour les vérifier à l'œil
+        QList<QAction *> l;
+        for (QAction *a : findChildren<QAction *>())
+            if (a->property("pixane_icone_cmd").toBool())
+                l << a;
+        const int col = 4, lw = 330, lh = 40;
+        QImage img(col * lw, (int(l.size()) + col - 1) / col * lh, QImage::Format_RGB32);
+        img.fill(palette().color(QPalette::Window));
+        QPainter p(&img);
+        p.setPen(palette().color(QPalette::WindowText));
+        for (int i = 0; i < l.size(); ++i) {
+            const int x = i % col * lw, y = i / col * lh;
+            p.drawPixmap(x + 4, y + 4, l[i]->icon().pixmap(32, 32));
+            p.drawText(QRect(x + 42, y, lw - 44, lh), Qt::AlignVCenter | Qt::TextWordWrap,
+                       l[i]->objectName().section(QLatin1Char('/'), -1));
+        }
+        p.end();
+        img.save(planche);
+    }
     int trouves = 0, attendus = 0;
     for (const QString &id : std::as_const(m_barreDefaut))
         if (id != DialogueBarre::SEPARATEUR) {
@@ -1203,6 +1228,7 @@ void Fenetre::changerTheme(const QString &mode)
 {
     QSettings().setValue("affichage/theme", mode);
     theme::appliquer(*qApp, theme::modeDepuisNom(mode));
+    icones::poserSurCommandes(this); // icônes des commandes dans les couleurs du thème
     m_vue->update();
     m_ligne->viewport()->update();
 }

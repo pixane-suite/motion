@@ -4,6 +4,8 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Nouveautés
 
+- Barre d'outils : une icône pour chaque commande des menus (140 dessinées) ; la barre ne montre que des icônes, le nom s'affiche en passant la souris dessus.
+
 - **Barre d'outils** sous les menus, **personnalisable** (Affichage > Personnaliser la barre d'outils…, ou clic droit) : commandes les plus utilisées, ordre, séparateurs, retour par défaut ; la même que dans Pixane Video.
 - **16 effets de plus** : carte de déplacement (par un autre calque), sphère / loupe, miroir, kaléidoscope, resserrer / élargir les bords ; famille Générer (damier, rayons de soleil, cercle / anneau, grille, éclair, reflet d'objectif) ; glitch, néon, trame (demi-teinte), peinture à l'huile, stroboscope.
 - **Texte plus riche** : texte sur un tracé (masque dessiné à la plume, position animable), sélection en vague et par expression (une formule par lettre), styles **Matière** (or, argent, chrome, bronze, cuivre, or rose) et **Ombre longue**.

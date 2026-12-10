@@ -28,6 +28,7 @@ de leur place.
 nouvelle forme. **Affichage > Personnaliser la barre d'outils…** (ou clic droit sur la barre) : à gauche toutes les
 commandes des menus, à droite celles de la barre dans l'ordre ; **Ajouter →** (ou double-clic), **← Retirer**,
 **Monter / Descendre**, **Ajouter un séparateur**, **Par défaut**. Le choix est gardé, même en changeant de langue.
+Chaque commande a sa propre icône : la barre ne montre que les icônes, le nom s'affiche en passant la souris dessus.
 
 ## Projets et compositions
 

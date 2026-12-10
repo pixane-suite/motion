@@ -26,7 +26,8 @@ are.
 **Toolbar** (under the menus): open, save, undo, redo, import, export, new text, new shape. **View > Customize the
 toolbar…** (or right-click the bar): on the left all the menu commands, on the right those of the bar in order;
 **Add →** (or double-click), **← Remove**, **Move up / Move down**, **Add a separator**, **Default**. The choice is
-kept, even when changing language.
+kept, even when changing language. Each command has its own icon: the bar only shows icons, the name appears when the
+mouse goes over it.
 
 ## Projects and compositions
 
