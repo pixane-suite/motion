@@ -28,6 +28,8 @@
 #include <QComboBox>
 #include <QPushButton>
 #include <QDockWidget>
+#include <QEventLoop>
+#include <QKeyEvent>
 #include <QTimer>
 #include <QThread>
 #include <QMouseEvent>
@@ -281,6 +283,49 @@ int main(int argc, char *argv[])
                     souris(QEvent::MouseButtonRelease, c + QPointF(l - 40, -120));
                     QCoreApplication::processEvents();
                 }
+                if (qEnvironmentVariableIntValue("PIXANE_PLUME") > 0) {   // plume : une forme courbe fermée, puis un tracé ouvert (2 : un masque)
+                    Visionneuse *v = f->visionneuse();
+                    Document *d = f->document();
+                    const QPointF c(v->width() / 2.0, v->height() / 2.0);
+                    const double u = v->width() / 1000.0;
+                    auto souris = [v](QEvent::Type ty, QPointF q) {
+                        QMouseEvent e(ty, q, v->mapToGlobal(q), Qt::LeftButton,
+                                      ty == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+                        QCoreApplication::sendEvent(v, &e);
+                    };
+                    auto clic = [&](QPointF q, QPointF tire = {}) {
+                        souris(QEvent::MouseButtonPress, c + q * u);
+                        if (!tire.isNull())
+                            for (int i = 1; i <= 5; ++i)
+                                souris(QEvent::MouseMove, c + (q + tire * (i / 5.0)) * u);
+                        souris(QEvent::MouseButtonRelease, c + (q + tire) * u);
+                    };
+                    d->choisir(QString());
+                    v->setPlume(true);
+                    clic({-260, -40});
+                    clic({-60, -200}, {120, 0});
+                    clic({200, -60});
+                    clic({60, 160}, {-120, 0});
+                    clic({-260, -40});                    // premier point : fermé
+                    const QString forme = d->choisis().value(0);
+                    if (qEnvironmentVariableIntValue("PIXANE_PLUME") == 2) {   // 2 : masque à la plume sur un calque de couleur
+                        f->nouveauCalque(int(motion::Genre::Couleur));
+                        clic({120, -180});
+                        clic({420, -60}, {0, 80});
+                        clic({300, 200});
+                        clic({120, -180});
+                    } else {                                // tracé laissé ouvert (Entrée)
+                        d->choisir(QString());
+                        clic({260, -40});
+                        clic({420, 60});
+                        clic({300, 200}, {-60, 40});
+                        QKeyEvent entree(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+                        QCoreApplication::sendEvent(v, &entree);
+                    }
+                    d->choisir(forme);
+                    clic({-60, -200});                    // point courbe choisi : ses poignées
+                    QCoreApplication::processEvents();
+                }
                 if (qEnvironmentVariableIntValue("PIXANE_DESSIN") > 0) {   // calque de dessin : un trait à 0 s, un autre 2 images plus loin
                     f->nouveauCalque(int(motion::Genre::Dessin));
                     Visionneuse *v = f->visionneuse();
@@ -319,6 +364,11 @@ int main(int argc, char *argv[])
                         f->document()->allerA(f->document()->temps() + qEnvironmentVariable("PIXANE_SUIVI_APRES", QStringLiteral("2")).toDouble());
                         QCoreApplication::processEvents();
                     }
+                }
+                {   // laisser les panneaux finir leur mise en page (sinon PROPRIÉTÉS paraît écrasé sur l'image)
+                    QEventLoop attente;
+                    QTimer::singleShot(400, &attente, &QEventLoop::quit);
+                    attente.exec();
                 }
                 f->grab().save(capture);
                 if (qEnvironmentVariableIntValue("PIXANE_SCHEMA") > 0) {   // schéma des liens : <capture>_schema.png

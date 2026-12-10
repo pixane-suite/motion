@@ -15,7 +15,7 @@ QStringList cheminsAnimables(const Calque &k0)
     for (const Propriete *p : k.proprietes())
         l << p->id;
     for (int i = 0; i < k.masques.size(); ++i)
-        for (const char *q : {"contour", "opacite", "expansion"})
+        for (const char *q : {"chemin", "contour", "opacite", "expansion"})
             l << QStringLiteral("masque%1/%2").arg(i).arg(QLatin1String(q));
     for (int i = 0; i < k.animations_texte.size(); ++i)
         for (const Propriete *p : k.animations_texte[i].proprietes())

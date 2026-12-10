@@ -3,6 +3,8 @@
 #include "document.h"
 #include "effets.h"
 #include "modele3d.h"
+#include "trace.h"
+#include "rendu.h"
 #include "particules.h"
 #include "etalonnage.h"
 #include "icones.h"
@@ -719,14 +721,38 @@ void PanneauProprietes::reconstruire()
         }
         if (k.genre == Genre::Forme) {
             auto *genre = new QComboBox;
-            genre->addItems({tr("Rectangle"), tr("Ellipse"), tr("Polygone"), tr("Étoile")});
-            genre->setCurrentIndex(std::min(3, int(k.forme)));
+            genre->addItems({tr("Rectangle"), tr("Ellipse"), tr("Polygone"), tr("Étoile"), tr("Tracé libre (plume)")});
+            genre->setCurrentIndex(int(k.forme));
             connect(genre, &QComboBox::currentIndexChanged, this, [d, id](int i) {
-                surCalque(d, tr("Genre de forme"), id, [&](Calque &k) { k.forme = GenreForme(i); });
+                surCalque(d, tr("Genre de forme"), id, [&](Calque &k) {
+                    // vers le tracé libre : la forme actuelle devient un tracé modifiable à la plume
+                    if (GenreForme(i) == GenreForme::Trace && k.forme != GenreForme::Trace && k.chemin.valeur.isEmpty() &&
+                        !k.chemin.animee()) {
+                        Calque sans = k;
+                        sans.zigzag.valeur = {0};
+                        sans.zigzag.cles.clear();
+                        sans.tourbillon.valeur = {0};
+                        sans.tourbillon.cles.clear();
+                        sans.gonfler.valeur = {0};
+                        sans.gonfler.cles.clear();
+                        sans.fusion_traces = 0;
+                        const double t = d->temps();
+                        k.chemin.valeur = encoderTrace(traceDepuisChemin(cheminForme(sans, t)));
+                        if (k.forme == GenreForme::Rectangle)
+                            k.arrondi.valeur = {0};
+                    }
+                    k.forme = GenreForme(i);
+                });
             });
             f->addRow(tr("Genre"), genre);
-            f->addRow(nomPropriete("taille_forme"), ligneValeur(id, "taille_forme", {}, 2, 0, 20000, 1, QStringLiteral(" px")));
-            if (k.forme == GenreForme::Rectangle)
+            if (k.forme != GenreForme::Trace)
+                f->addRow(nomPropriete("taille_forme"), ligneValeur(id, "taille_forme", {}, 2, 0, 20000, 1, QStringLiteral(" px")));
+            else {
+                auto *aide = new QLabel(tr("Dessinez et modifiez le tracé à la plume (Animation > Plume, touche G)"));
+                aide->setWordWrap(true);
+                f->addRow(aide);
+            }
+            if (k.forme != GenreForme::Ellipse)
                 f->addRow(nomPropriete("arrondi"), ligneValeur(id, "arrondi", {}, 1, 0, 5000, 1, QStringLiteral(" px")));
             if (k.forme == GenreForme::Polygone || k.forme == GenreForme::Etoile) {
                 auto *cotes = new QSpinBox;
@@ -739,6 +765,31 @@ void PanneauProprietes::reconstruire()
             }
             if (k.forme == GenreForme::Etoile)
                 f->addRow(nomPropriete("creux"), ligneValeur(id, "creux", {}, 1, 0, 95, 1, QStringLiteral(" %")));
+            // modificateurs de forme
+            f->addRow(nomPropriete("zigzag"), ligneValeur(id, "zigzag", {}, 1, -2000, 2000, 1, QStringLiteral(" px")));
+            if (k.zigzag.animee() || std::abs(k.zigzag.valeur.value(0)) > 1e-9) {
+                f->addRow(nomPropriete("cretes"), ligneValeur(id, "cretes", {}, 1, 1, 500, 1, {}));
+                auto *lisse = new QCheckBox(tr("Zigzag arrondi (vagues)"));
+                lisse->setChecked(k.zigzag_lisse);
+                connect(lisse, &QCheckBox::toggled, this, [d, id](bool v) {
+                    surCalque(d, tr("Zigzag arrondi"), id, [&](Calque &k) { k.zigzag_lisse = v; });
+                });
+                f->addRow(lisse);
+            }
+            f->addRow(nomPropriete("tourbillon"), ligneValeur(id, "tourbillon", {}, 1, -100000, 100000, 1, QStringLiteral(" °")));
+            f->addRow(nomPropriete("gonfler"), ligneValeur(id, "gonfler", {}, 1, -200, 200, 1, QStringLiteral(" %")));
+            if (k.forme == GenreForme::Trace) {
+                auto *fu = new QComboBox;
+                fu->addItems({tr("Aucune (les tracés se superposent)"), tr("Union"), tr("Soustraire"), tr("Intersection"),
+                              tr("Exclusion")});
+                fu->setCurrentIndex(k.fusion_traces);
+                fu->setToolTip(tr("Plusieurs tracés dans la forme : les réunir, retirer les suivants du premier, garder "
+                                  "ce qu'ils ont en commun, ou ce qu'ils n'ont pas en commun"));
+                connect(fu, &QComboBox::currentIndexChanged, this, [d, id](int v) {
+                    surCalque(d, tr("Fusion des tracés"), id, [&](Calque &k) { k.fusion_traces = v; });
+                });
+                f->addRow(tr("Fusion des tracés"), fu);
+            }
             auto *remplir = new QCheckBox(tr("Remplir"));
             remplir->setChecked(k.remplir);
             connect(remplir, &QCheckBox::toggled, this, [d, id](bool v) { surCalque(d, tr("Remplir"), id, [&](Calque &k) { k.remplir = v; }); });
@@ -1546,16 +1597,11 @@ void PanneauProprietes::reconstruire()
         if (r.isEmpty())
             r = QRectF(0, 0, kk->largeur, kk->hauteur);
         r = QRectF(r.center() - QPointF(r.width() / 4, r.height() / 4), r.size() / 2);
-        QVector<QPointF> pts;
-        if (ellipse)
-            for (int a = 0; a < 48; ++a)
-                pts.append(r.center() + QPointF(std::cos(a * M_PI / 24) * r.width() / 2, std::sin(a * M_PI / 24) * r.height() / 2));
-        else
-            pts = {r.topLeft(), r.topRight(), r.bottomRight(), r.bottomLeft()};
+        const QVector<double> trace = encoderTrace(ellipse ? traceEllipse(r) : traceRectangle(r));
         surCalque(d, tr("Ajouter un masque"), id, [&](Calque &k) {
             Masque m;
             m.nom = tr("Masque %1").arg(k.masques.size() + 1);
-            m.points = pts;
+            m.chemin.valeur = trace;
             m.contour = {QStringLiteral("contour"), {0}};
             m.opacite = {QStringLiteral("opacite"), {100}};
             m.expansion = {QStringLiteral("expansion"), {0}};

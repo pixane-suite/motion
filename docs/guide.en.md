@@ -678,9 +678,35 @@ The final message gives the **average error** (in pixels: below 1 is very good).
 details (not a plain sky); if the camera only **rotates on the spot** (pan), only its rotations are recovered and the
 points are placed at the same distance.
 
+## Pen: free paths and masks
+
+**Animation > Pen: free paths and masks** (**G** key) draws Bézier paths in the picture:
+
+- **click**: a point (sharp corner); **click and drag**: a smooth point, the curve follows the mouse;
+- **click the first point**: the path closes; **Enter** (or Esc): it stays open (a line);
+- with no layer chosen, the pen creates a "Free path" **shape** (filled, with an outline); if a free shape is chosen,
+  a new click elsewhere adds **one more path** to the same shape; on another chosen layer (video, picture, text…),
+  the pen draws a **mask** of that layer.
+
+To edit: **click a point** and drag it; its **handles** appear (drag them to bend; **Alt** to make them independent);
+**Alt + click** on a point makes it smooth or a sharp corner; **click on the path**: one more point; **Delete**:
+removes the chosen point. Ctrl + click chooses another layer as usual.
+
+The **Path** can be animated like any other value (stopwatch in PROPERTIES or the timeline): move the points at another
+moment and the shape or mask changes smoothly from one to the other (same number of points in each key: a point added
+or removed is added or removed in every key).
+
+A shape (rectangle, ellipse, polygon, star) becomes a **Free path (pen)** in PROPERTIES > Type: it keeps its drawing and
+can be edited point by point.
+
+**Shape modifiers** (PROPERTIES, shape group, all animatable): **Rounded corners**, **Zig zag** (size, number of
+ridges, sharp or as waves), **Twist** (stronger in the centre), **Bloat / pucker**; for a free shape with several
+paths, **Merge paths**: union, subtract, intersect, exclusion. To repeat a shape, the **duplicator** (Copies) works as
+a repeater.
+
 ## Masks and mattes
 
-- **Add a mask** (rectangle or ellipse) in PROPERTIES: only the part inside the mask stays visible. Settings:
+- **Add a mask** (rectangle or ellipse) in PROPERTIES, or draw it with the **pen** (see above): only the part inside the mask stays visible. Settings:
   **Invert**, **Feather** (soft edge), **Opacity**, **Expand** (or shrink), and for several masks **Add / Subtract /
   Intersect**. These values can be animated too.
 - **Matte**: the layer is only visible through the layer **just above** it, which is then hidden. *Alpha*: through
@@ -809,6 +835,7 @@ pixane-motion-export "Lower third.pixmot" -o "C:\Renders\lower.mov" --csv guests
 | Ctrl+C, Ctrl+V | Copy, paste (keyframes at the playhead, or layers) |
 | Ctrl+T, Ctrl+Shift+F | New text, new shape |
 | Ctrl+Shift+B | New drawing layer |
+| G | Pen (free paths and masks); Enter: leave the path open; Delete: remove the point |
 | Ctrl+Shift+P | Puppet (pins) |
 | F4 | Link diagram |
 | Ctrl+D, Ctrl+Shift+D, Del | Duplicate, split layer, delete |

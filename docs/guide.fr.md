@@ -705,9 +705,35 @@ Le message de fin donne l'**écart moyen** (en pixels : moins de 1, c'est très 
 relief et des détails (pas un ciel uni) ; si la caméra ne fait que **tourner sur place** (panoramique), seules ses
 rotations sont retrouvées et les points sont posés à la même distance.
 
+## Plume : tracés libres et masques
+
+**Animation > Plume : tracés libres et masques** (touche **G**) dessine des tracés de Bézier dans l'image :
+
+- **clic** : un point (angle vif) ; **cliquer-glisser** : un point lisse, la courbe suit la souris ;
+- **clic sur le premier point** : le tracé se ferme ; **Entrée** (ou Échap) : il reste ouvert (un trait) ;
+- sans calque choisi, la plume crée une **forme** « Tracé libre » (remplie, avec un contour) ; si une forme libre est
+  choisie, un nouveau clic ailleurs ajoute un **tracé de plus** dans la même forme ; sur un autre calque choisi
+  (vidéo, image, texte…), la plume dessine un **masque** de ce calque.
+
+Pour modifier : **cliquez sur un point** et tirez-le ; ses **poignées** apparaissent (tirez-les pour courber ; **Alt**
+pour les rendre indépendantes) ; **Alt + clic** sur un point le rend lisse ou en angle vif ; **clic sur le tracé** :
+un point de plus ; **Suppr** : enlève le point choisi. Ctrl + clic choisit un autre calque comme d'habitude.
+
+Le **Tracé** s'anime comme une autre valeur (chronomètre dans PROPRIÉTÉS ou ligne de temps) : déplacez les points à
+un autre moment, la forme ou le masque passe en douceur de l'un à l'autre (même nombre de points dans chaque clé : un
+point ajouté ou enlevé l'est dans toutes les clés).
+
+Une forme (rectangle, ellipse, polygone, étoile) passe en **Tracé libre (plume)** dans PROPRIÉTÉS > Genre : elle garde
+son dessin et devient modifiable point par point.
+
+**Modificateurs de forme** (PROPRIÉTÉS, groupe de la forme, tous animables) : **Coins arrondis**, **Zigzag** (taille,
+nombre de crêtes, en angles ou en vagues), **Tourbillon** (plus fort au centre), **Gonfler / pincer** ; pour une forme
+libre à plusieurs tracés, **Fusion des tracés** : union, soustraire, intersection, exclusion. Pour répéter une forme,
+le **duplicateur** (Copies) fait office de répéteur.
+
 ## Masques et caches
 
-- **Ajouter un masque** (rectangle ou ellipse) dans PROPRIÉTÉS : seule la partie dans le masque reste visible.
+- **Ajouter un masque** (rectangle ou ellipse) dans PROPRIÉTÉS, ou dessinez-le à la **plume** (voir plus haut) : seule la partie dans le masque reste visible.
   Réglages : **Inverser**, **Adoucir** (bord flou), **Opacité**, **Agrandir** (ou rétrécir), et pour plusieurs
   masques **Ajouter / Soustraire / Intersection**. Ces valeurs s'animent aussi.
 - **Cache** : le calque n'est visible qu'à travers le calque **juste au-dessus** de lui, qui est alors caché.
@@ -840,6 +866,7 @@ pixane-motion-export "Bandeau.pixmot" -o "C:\Rendus\bandeau.mov" --tableau invit
 | Ctrl+C, Ctrl+V | Copier, coller (images clés à la tête de lecture, ou calques) |
 | Ctrl+T, Ctrl+Maj+F | Nouveau texte, nouvelle forme |
 | Ctrl+Maj+B | Nouveau calque de dessin |
+| G | Plume (tracés libres et masques) ; Entrée : laisser le tracé ouvert ; Suppr : enlever le point |
 | Ctrl+Maj+P | Marionnette (épingles) |
 | F4 | Schéma des liens |
 | Ctrl+D, Ctrl+Maj+D, Suppr | Dupliquer, couper le calque, supprimer |

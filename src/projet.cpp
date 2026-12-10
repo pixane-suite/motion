@@ -1,4 +1,5 @@
 #include "projet.h"
+#include "trace.h"
 
 #include <QCoreApplication>
 #include <QJsonArray>
@@ -667,10 +668,12 @@ QVector<Propriete *> Calque::proprietes()
         l << &ligne_donnees;
     if (genre == Genre::Forme) {
         l << &taille_forme << &epaisseur;
-        if (forme == GenreForme::Rectangle)
-            l << &arrondi;
+        if (forme == GenreForme::Trace)
+            l << &chemin;
+        l << &arrondi;
         if (forme == GenreForme::Etoile)
             l << &creux;
+        l << &zigzag << &cretes << &tourbillon << &gonfler;
         l << &debut_trace << &fin_trace << &decalage_trace;
         if (degrade_remplir || degrade_contour)
             l << &angle_degrade;
@@ -722,11 +725,26 @@ Propriete *AnimTexte::propriete(const QString &id)
     return nullptr;
 }
 
+QPainterPath Masque::cheminA(double t) const
+{
+    QPainterPath c;
+    if (!chemin.valeur.isEmpty() || chemin.animee()) {
+        Trace tr = decoderTrace(chemin.a(t));
+        for (SousTrace &s : tr)
+            s.ferme = true;                     // un masque est toujours fermé
+        c = cheminTrace(tr);
+    } else if (points.size() >= 3) {
+        c.addPolygon(QPolygonF(points));
+        c.closeSubpath();
+    }
+    return c;
+}
+
 QVector<Propriete *> Calque::toutesProprietes()
 {
     QVector<Propriete *> l = proprietes();
     for (Masque &m : masques)
-        l << &m.contour << &m.opacite << &m.expansion;
+        l << &m.chemin << &m.contour << &m.opacite << &m.expansion;
     for (Effet &e : effets)
         for (Propriete &p : e.params)
             l << &p;
@@ -769,6 +787,7 @@ Propriete *proprieteParChemin(Calque &k, const QString &id)
             const int i = tete.mid(6).toInt();
             if (i >= 0 && i < k.masques.size()) {
                 Masque &m = k.masques[i];
+                if (param == "chemin") return &m.chemin;
                 if (param == "contour") return &m.contour;
                 if (param == "opacite") return &m.opacite;
                 if (param == "expansion") return &m.expansion;
@@ -937,6 +956,8 @@ QString nomPropriete(const QString &id)
         {"intensite", N_("Intensité")}, {"cible", N_("Point visé")}, {"cone", N_("Angle du cône")},
         {"cone_doux", N_("Bord du cône adouci")}, {"portee", N_("Portée")}, {"ombre_obscurite", N_("Obscurité de l'ombre")},
         {"ombre_douceur", N_("Douceur de l'ombre")}, {"brillance", N_("Brillance (reflets)")}, {"relief", N_("Épaisseur en volume")},
+        {"chemin", N_("Tracé")}, {"zigzag", N_("Zigzag : taille")}, {"cretes", N_("Zigzag : crêtes")},
+        {"tourbillon", N_("Tourbillon")}, {"gonfler", N_("Gonfler / pincer")},
         {"masque_ia_marge", N_("Élargir (+) / resserrer (−) le détourage")}, {"masque_ia_doux", N_("Bord du détourage adouci")},
         {"zoom", N_("Zoom de la caméra")}, {"mise_au_point", N_("Distance nette")}, {"ouverture", N_("Flou hors de la distance nette")}, {"angle_degrade", N_("Angle du dégradé")},
         {"epaisseur_ext", N_("Épaisseur du 2e contour")},
@@ -1504,7 +1525,9 @@ QJsonObject calqueJson(const Calque &k)
     case Genre::Forme:
         o["forme"] = QJsonObject{{"genre", FORMES[int(k.forme)]}, {"taille", prop(k.taille_forme)},
                                  {"arrondi", prop(k.arrondi)}, {"cotes", k.cotes}, {"creux", prop(k.creux)},
-                                 {"trace", points(k.trace)}, {"remplir", k.remplir}, {"couleur", couleur(k.couleur)},
+                                 {"chemin", prop(k.chemin)}, {"remplir", k.remplir}, {"couleur", couleur(k.couleur)},
+                                 {"zigzag", prop(k.zigzag)}, {"cretes", prop(k.cretes)}, {"zigzag_lisse", k.zigzag_lisse},
+                                 {"tourbillon", prop(k.tourbillon)}, {"gonfler", prop(k.gonfler)}, {"fusion_traces", k.fusion_traces},
                                  {"contour", k.contourner}, {"couleur_contour", couleur(k.couleur_contour)},
                                  {"epaisseur", prop(k.epaisseur)}, {"debut_trace", prop(k.debut_trace)},
                                  {"fin_trace", prop(k.fin_trace)}, {"decalage_trace", prop(k.decalage_trace)},
@@ -1519,7 +1542,7 @@ QJsonObject calqueJson(const Calque &k)
     if (!k.masques.isEmpty()) {
         QJsonArray a;
         for (const Masque &m : k.masques)
-            a.append(QJsonObject{{"nom", m.nom}, {"points", points(m.points)}, {"inverse", m.inverse},
+            a.append(QJsonObject{{"nom", m.nom}, {"chemin", prop(m.chemin)}, {"inverse", m.inverse},
                                  {"mode", int(m.mode)}, {"contour", prop(m.contour)}, {"opacite", prop(m.opacite)},
                                  {"expansion", prop(m.expansion)}});
         o["masques"] = a;
@@ -1719,6 +1742,16 @@ Calque calqueDepuis(const QJsonObject &o)
         k.cotes = x["cotes"].toInt(5);
         prop(k.creux, x["creux"]);
         k.trace = points(x["trace"]);
+        prop(k.chemin, x["chemin"]);
+        if (k.chemin.valeur.isEmpty() && !k.chemin.animee() && k.trace.size() >= 2)   // ancienne forme « Trace »
+            k.chemin.valeur = encoderTrace(traceDepuisPolygone(k.trace, false));
+        k.trace.clear();
+        prop(k.zigzag, x["zigzag"]);
+        prop(k.cretes, x["cretes"]);
+        k.zigzag_lisse = x["zigzag_lisse"].toBool();
+        prop(k.tourbillon, x["tourbillon"]);
+        prop(k.gonfler, x["gonfler"]);
+        k.fusion_traces = std::clamp(x["fusion_traces"].toInt(), 0, 4);
         k.remplir = x["remplir"].toBool(true);
         k.couleur = QColor(x["couleur"].toString("#ffc94a"));
         k.contourner = x["contour"].toBool();
@@ -1741,6 +1774,10 @@ Calque calqueDepuis(const QJsonObject &o)
         Masque x;
         x.nom = m["nom"].toString();
         x.points = points(m["points"]);
+        prop(x.chemin, m["chemin"]);
+        if (x.chemin.valeur.isEmpty() && !x.chemin.animee() && x.points.size() >= 3)   // ancien masque : polygone
+            x.chemin.valeur = encoderTrace(traceDepuisPolygone(x.points, true));
+        x.points.clear();
         x.inverse = m["inverse"].toBool();
         x.mode = Masque::Mode(m["mode"].toInt());
         x.contour = {QStringLiteral("contour"), {0}};

@@ -1,4 +1,5 @@
 #include "lottie.h"
+#include "trace.h"
 
 #include "rendu.h"
 
@@ -564,13 +565,18 @@ private:
             if (!k.masques.isEmpty()) {
                 QJsonArray mq;
                 for (const Masque &m : k.masques) {
-                    if (m.points.size() < 3)
+                    const Trace tm = decoderTrace(m.chemin.a(k.entree));
+                    if (tm.isEmpty() || tm[0].points.size() < 2)
                         continue;
                     Contour ct;
-                    ct.v = m.points;
-                    ct.i = QVector<QPointF>(m.points.size());
-                    ct.o = QVector<QPointF>(m.points.size());
+                    for (const PointTrace &pt : tm[0].points) {
+                        ct.v << pt.p;
+                        ct.i << pt.entree;
+                        ct.o << pt.sortie;
+                    }
                     ct.ferme = true;
+                    if (m.chemin.animee() || tm.size() > 1)
+                        avertir(tr("Masques animés : forme du début dans Lottie"));
                     if (m.contour.a1(k.entree) > 0 || m.contour.animee())
                         avertir(tr("Masques adoucis : bord net dans Lottie"));
                     mq << QJsonObject{{"inv", m.inverse}, {"nm", m.nom},

@@ -5,6 +5,7 @@
 #include "effets.h"
 #include "relief.h"
 #include "modele3d.h"
+#include "trace.h"
 
 #include <QFont>
 #include <QFontMetricsF>
@@ -145,11 +146,22 @@ QPainterPath cheminForme(const Calque &k, double t)
         c = etoile(w, h, k.cotes, std::clamp(k.creux.a1(t) / 100, 0.0, 0.95));
         break;
     case GenreForme::Trace:
-        for (int i = 0; i < k.trace.size(); ++i)
-            i ? c.lineTo(k.trace[i]) : c.moveTo(k.trace[i]);
+        if (!k.chemin.valeur.isEmpty() || k.chemin.animee())
+            c = cheminTrace(decoderTrace(k.chemin.a(t)));
+        else
+            for (int i = 0; i < k.trace.size(); ++i)
+                i ? c.lineTo(k.trace[i]) : c.moveTo(k.trace[i]);
         break;
     }
-    return c;
+    ModificateursForme m;
+    m.arrondi = k.forme == GenreForme::Rectangle || k.forme == GenreForme::Ellipse ? 0 : k.arrondi.a1(t);
+    m.zigzag = k.zigzag.a1(t);
+    m.cretes = std::clamp(int(std::lround(k.cretes.a1(t))), 1, 500);
+    m.zigzagLisse = k.zigzag_lisse;
+    m.tourbillon = k.tourbillon.a1(t);
+    m.gonfler = k.gonfler.a1(t);
+    m.fusion = FusionTraces(std::clamp(k.fusion_traces, 0, 4));
+    return appliquerModificateurs(c, m);
 }
 
 QFont policeTexte(const Calque &k, double t, double graisseEnPlus)
@@ -1123,11 +1135,9 @@ QImage Rendu::calque(const Projet &p, const Composition &c, const Calque &k, dou
         QImage masque = vide(taille);
         bool premier = true;
         for (const Masque &mq : k.masques) {
-            if (mq.points.size() < 3)
+            const QPainterPath ch = mq.cheminA(t);
+            if (ch.isEmpty())
                 continue;
-            QPainterPath ch;
-            ch.addPolygon(QPolygonF(mq.points));
-            ch.closeSubpath();
             QImage un = vide(taille);
             {
                 QPainter q(&un);

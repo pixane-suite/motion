@@ -102,9 +102,9 @@ abandonnées (décision de Christophe, 10/12/2026).
       Pixane Video ou depuis la composition parente, sans l'ouvrir ; début et fin protégés quand on l'allonge
 - [x] Éditeur de **courbes** (vitesse et valeur), poignées de Bézier (09/12/2026) ; plus tard : clés « itinérantes »
 - [x] Trajectoire modifiable à la souris (poignées), orientation automatique le long du chemin (09/12/2026)
-- [ ] **Plume** : tracés libres pour les formes et les masques, points modifiables, masques animés
-- [ ] Calques de forme complets : plusieurs tracés, groupes, répéteur, décaler le tracé, arrondir, zigzag,
-      tourbillon, fusion des tracés, dégradés
+- [x] **Plume** : tracés libres pour les formes et les masques, points modifiables, masques animés (10/12/2026)
+- [x] Calques de forme : plusieurs tracés, répéteur (duplicateur), décaler le tracé, arrondir, zigzag, tourbillon,
+      gonfler / pincer, fusion des tracés, dégradés (10/12/2026) ; plus tard : groupes dans un même calque
 - [x] **Animation du texte** lettre par lettre / mot par mot / ligne par ligne (sélection début / fin / décalage,
       formes, ordre au hasard), 11 préréglages d'entrée et de sortie
 - [ ] Texte : sur un tracé, dégradé et matière (métal, or), biseau, ombre longue, sélection par expression (vagues)

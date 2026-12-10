@@ -165,10 +165,10 @@ void LigneTemps::construire()
             for (const Propriete *p : k.proprietes())
                 m_lignes.append({k.id, p->id, nomPropriete(p->id), 1});
             for (int i = 0; i < k.masques.size(); ++i)
-                for (const QString &q : {QStringLiteral("contour"), QStringLiteral("opacite"), QStringLiteral("expansion")})
+                for (const QString &q : {QStringLiteral("chemin"), QStringLiteral("contour"), QStringLiteral("opacite"), QStringLiteral("expansion")})
                     m_lignes.append({k.id, QStringLiteral("masque%1/%2").arg(i).arg(q),
                                      k.masques[i].nom + QStringLiteral(" · ") +
-                                         (q == "contour" ? tr("Adoucir") : q == "opacite" ? tr("Opacité") : tr("Agrandir")),
+                                         (q == "chemin" ? tr("Tracé") : q == "contour" ? tr("Adoucir") : q == "opacite" ? tr("Opacité") : tr("Agrandir")),
                                      1});
             for (int i = 0; i < k.animations_texte.size(); ++i)
                 for (const Propriete *p : k.animations_texte[i].proprietes())

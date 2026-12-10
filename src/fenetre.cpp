@@ -737,6 +737,16 @@ void Fenetre::creerMenus()
         surCles(tr("Étirer des images clés"), 2, [a, pc](Composition &c, const QVector<RefCle> &r) { return etirerCles(c, r, a, pc / 100); });
     });
     anim->addSeparator();
+    QAction *plume = anim->addAction(tr("Plume : tracés libres et masques"));
+    plume->setCheckable(true);
+    plume->setShortcut(QKeySequence(QStringLiteral("G")));
+    connect(plume, &QAction::toggled, this, [this](bool oui) {
+        m_vue->setPlume(oui);
+        if (oui)
+            statusBar()->showMessage(tr("Plume : cliquez pour poser des points (cliquer-glisser : une courbe), cliquez sur le "
+                                        "premier point pour fermer, Entrée pour laisser ouvert. Sans calque choisi : une "
+                                        "nouvelle forme ; sur un calque choisi : un masque."), 15000);
+    });
     QAction *epingles = anim->addAction(tr("Marionnette : planter et tirer des épingles"));
     epingles->setCheckable(true);
     epingles->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+P")));

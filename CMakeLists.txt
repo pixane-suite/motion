@@ -39,6 +39,7 @@ set(PIXANE_COEUR
     src/lumieres.cpp src/lumieres.h
     src/relief.cpp src/relief.h
     src/modele3d.cpp src/modele3d.h
+    src/trace.cpp src/trace.h
     src/eclatement.cpp src/eclatement.h
     src/suivi_camera.cpp src/suivi_camera.h
     src/detourage_ia.cpp src/detourage_ia.h
@@ -77,7 +78,7 @@ add_executable(PixaneMotion WIN32
     src/main.cpp
     src/fenetre.cpp src/fenetre.h
     src/document.cpp src/document.h
-    src/visionneuse.cpp src/visionneuse.h
+    src/visionneuse.cpp src/visionneuse.h src/visionneuse_plume.cpp
     src/ligne_temps.cpp src/ligne_temps.h
     src/editeur_courbes.cpp src/editeur_courbes.h
     src/panneau_proprietes.cpp src/panneau_proprietes.h

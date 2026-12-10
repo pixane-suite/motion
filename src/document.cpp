@@ -59,6 +59,7 @@ QVector<ValeurNommee> valeursNommees(Calque &k)
         l.append({p->id, nomPropriete(p->id), p});
     for (int i = 0; i < k.masques.size(); ++i) {
         Masque &m = k.masques[i];
+        l.append({QStringLiteral("masque%1/chemin").arg(i), m.nom + QStringLiteral(" · ") + tr("Tracé"), &m.chemin});
         l.append({QStringLiteral("masque%1/contour").arg(i), m.nom + QStringLiteral(" · ") + tr("Adoucir"), &m.contour});
         l.append({QStringLiteral("masque%1/opacite").arg(i), m.nom + QStringLiteral(" · ") + tr("Opacité"), &m.opacite});
         l.append({QStringLiteral("masque%1/expansion").arg(i), m.nom + QStringLiteral(" · ") + tr("Agrandir"), &m.expansion});

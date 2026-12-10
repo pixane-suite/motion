@@ -9,6 +9,8 @@
 #include <QImage>
 #include <QPointF>
 #include <QWidget>
+#include <functional>
+#include "trace.h"
 
 class Document;
 
@@ -33,6 +35,9 @@ public:
     // marionnette : un clic sur le calque choisi plante une épingle ; tirer une épingle la déplace
     void setEpingles(bool oui);
     bool epingles() const { return m_modeEpingles; }
+    // plume : tracés de Bézier des formes libres et des masques (visionneuse_plume.cpp)
+    void setPlume(bool oui);
+    bool plume() const { return m_modePlume; }
 
 signals:
     void zoomChange(double z);
@@ -44,6 +49,8 @@ protected:
     void mouseReleaseEvent(QMouseEvent *e) override;
     void mouseDoubleClickEvent(QMouseEvent *e) override;
     void wheelEvent(QWheelEvent *e) override;
+    void keyPressEvent(QKeyEvent *e) override;
+    bool event(QEvent *e) override;
     void resizeEvent(QResizeEvent *) override;
 
 private:
@@ -93,4 +100,23 @@ private:
     int m_epingle = -1;                  // épingle tirée
     QString m_derniereEpingle;          // Maj + clic : la nouvelle épingle s'attache à celle-ci
     int epingleSous(QPointF ecran) const;
+    // plume
+    struct CiblePlume {
+        QString calque, prop;            // « chemin » (forme libre) ou « masqueN/chemin »
+        bool ok() const { return !calque.isEmpty(); }
+    };
+    CiblePlume ciblePlume() const;
+    motion::Trace tracePlume(const CiblePlume &c) const;
+    QTransform reperePlume(const CiblePlume &c) const;   // calque -> écran
+    void ecrirePlume(const QString &nom, const std::function<void(motion::Trace &)> &f, bool structure,
+                     const QString &fusion = {});
+    bool plumeAppui(QMouseEvent *e);
+    bool plumeGlisse(QMouseEvent *e);
+    bool plumeRelache();
+    bool plumeTouche(QKeyEvent *e);
+    void dessinerPlume(QPainter &p);
+    bool m_modePlume = false, m_dessinePlume = false;
+    QString m_calquePlume;
+    int m_masquePlume = -1, m_sousPlume = -1, m_pointPlume = -1;
+    enum class PrisePlume { Aucune, Point, Entree, Sortie, Nouveau } m_prisePlume = PrisePlume::Aucune;
 };

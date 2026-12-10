@@ -23,6 +23,7 @@
 #include <QMatrix4x4>
 #include "relief.h"
 #include "modele3d.h"
+#include "trace.h"
 #include "suivi_camera.h"
 #include "suivi.h"
 #include "media.h"
@@ -2382,6 +2383,134 @@ int main(int argc, char **argv)
                      a0.portee.valeur.value(0) == 900 && !a0.ombres && a0.position_z.valeur.value(0) == lj.position_z.valeur.value(0) &&
                      a1.projette_ombres && a1.brillance.valeur.value(0) == 35 && a0.couleur == QColor(40, 120, 250),
                  "lumières : enregistrées et relues");
+    }
+
+    // ---- plume : tracés de Bézier, formes libres, masques, modificateurs
+    {
+        auto aire = [](const QPainterPath &ch) {
+            QImage im(600, 600, QImage::Format_ARGB32_Premultiplied);
+            im.fill(Qt::transparent);
+            QPainter q(&im);
+            q.translate(300, 300);
+            q.fillPath(ch, Qt::white);
+            q.end();
+            int n = 0;
+            for (int y = 0; y < 600; ++y)
+                for (int x = 0; x < 600; ++x)
+                    n += qAlpha(im.pixel(x, y)) > 127;
+            return n;
+        };
+        Trace t1 = traceEllipse(QRectF(-100, -50, 200, 100));
+        t1 << traceDepuisPolygone({{0, 0}, {10, 0}, {10, 10}}, false)[0];
+        const Trace t2 = decoderTrace(encoderTrace(t1));
+        verifier(t2.size() == 2 && t2[0].points.size() == 4 && t2[0].ferme && !t2[1].ferme && t2[1].points.size() == 3 &&
+                 t2[0].points[1].sortie == t1[0].points[1].sortie, "plume : tracé rangé en nombres et relu à l'identique");
+        QPainterPath el;
+        el.addEllipse(QRectF(-80, -60, 160, 120));
+        const Trace te = traceDepuisChemin(el);
+        verifier(te.size() == 1 && te[0].ferme && te[0].points.size() == 4 &&
+                 std::abs(aire(cheminTrace(te)) - aire(el)) < 60, "plume : chemin Qt (ellipse) repris en tracé de Bézier");
+        SousTrace sc = traceEllipse(QRectF(-100, -100, 200, 200))[0];
+        const double L0 = cheminTrace({sc}).length();
+        couperSegment(sc, 1, 0.3);
+        const double L1 = cheminTrace({sc}).length();
+        double u = 0;
+        verifier(sc.points.size() == 5 && std::abs(L1 - L0) < L0 * 0.002 &&
+                 segmentProche(sc, sc.points[2].p + QPointF(2, 0), 5, &u) >= 0,
+                 "plume : point ajouté sur une courbe sans la changer");
+        SousTrace sl = traceDepuisPolygone({{0, 0}, {100, 0}, {100, 100}}, false)[0];
+        rendreLisse(sl, 1);
+        const bool lisse = !sl.points[1].entree.isNull() && !sl.points[1].sortie.isNull();
+        rendreLisse(sl, 1);
+        verifier(lisse && sl.points[1].entree.isNull(), "plume : point lisse puis angle vif (Alt + clic)");
+
+        // forme libre animée : un carré qui devient un losange (même nombre de points)
+        Composition cf;
+        cf.id = "plume";
+        cf.largeur = 600;
+        cf.hauteur = 600;
+        cf.duree = 3;
+        cf.fond = QColor(0, 0, 0);
+        Calque fl = nouveauCalque(Genre::Forme, cf);
+        fl.forme = GenreForme::Trace;
+        fl.couleur = Qt::white;
+        fl.position.valeur = {300, 300};
+        fl.ancrage.valeur = {0, 0};
+        fl.chemin.ajouterCle(0, encoderTrace(traceDepuisPolygone({{-100, -100}, {100, -100}, {100, 100}, {-100, 100}}, true)));
+        fl.chemin.ajouterCle(2, encoderTrace(traceDepuisPolygone({{0, -150}, {150, 0}, {0, 150}, {-150, 0}}, true)));
+        cf.calques = {fl};
+        Projet pf;
+        pf.compositions = {cf};
+        Rendu rf;
+        auto blanc = [](const QImage &im, int x, int y) { return qGray(im.pixel(x, y)) > 128; };
+        const QImage f0 = rf.image(pf, pf.compositions[0], 0), f2 = rf.image(pf, pf.compositions[0], 2);
+        verifier(blanc(f0, 210, 210) && !blanc(f2, 210, 210) && blanc(f2, 300, 160) && !blanc(f0, 300, 160),
+                 "plume : forme libre animée (carré vers losange)");
+        const QImage f1 = rf.image(pf, pf.compositions[0], 1);
+        f1.save(sortie + QStringLiteral("/plume_milieu.png"));
+        verifier(blanc(f1, 300, 300) && blanc(f1, 300, 210) && !blanc(f1, 300, 175), "plume : à mi-chemin, forme entre les deux");
+
+        // modificateurs
+        const QPainterPath carre = cheminTrace(traceDepuisPolygone({{-100, -100}, {100, -100}, {100, 100}, {-100, 100}}, true));
+        ModificateursForme md;
+        md.arrondi = 40;
+        const int aCarre = aire(carre), aArr = aire(appliquerModificateurs(carre, md));
+        md = {};
+        md.zigzag = 15;
+        md.cretes = 20;
+        const QPainterPath zz = appliquerModificateurs(carre, md);
+        md = {};
+        md.gonfler = 40;
+        const int aGon = aire(appliquerModificateurs(carre, md));
+        md.gonfler = -40;
+        const int aPin = aire(appliquerModificateurs(carre, md));
+        md = {};
+        md.tourbillon = 90;
+        const QPainterPath tb = appliquerModificateurs(carre, md);
+        std::printf("      (carré %d px ; arrondi %d ; gonflé %d ; pincé %d ; zigzag %.0f px de tour pour %.0f)\n", aCarre, aArr,
+                    aGon, aPin, zz.length(), carre.length());
+        verifier(aArr < aCarre && aArr > aCarre * 0.9, "modificateurs : angles arrondis");
+        verifier(zz.length() > carre.length() * 1.3, "modificateurs : zigzag (tracé plus long, crêtes)");
+        verifier(aPin < aCarre * 0.9 && aGon > aCarre * 1.05, "modificateurs : gonfler / pincer");
+        verifier(!tb.contains(QPointF(95, 95)) || tb.boundingRect() != carre.boundingRect(), "modificateurs : tourbillon");
+        Trace deux = traceDepuisPolygone({{-100, -100}, {100, -100}, {100, 100}, {-100, 100}}, true);
+        deux << traceDepuisPolygone({{0, 0}, {200, 0}, {200, 200}, {0, 200}}, true)[0];
+        const QPainterPath dd = cheminTrace(deux);
+        auto avecFusion = [&](FusionTraces f) {
+            ModificateursForme m;
+            m.fusion = f;
+            return aire(appliquerModificateurs(dd, m));
+        };
+        const int u1 = avecFusion(FusionTraces::Union), s1 = avecFusion(FusionTraces::Soustraire),
+                  i1 = avecFusion(FusionTraces::Intersection), x1 = avecFusion(FusionTraces::Exclusion);
+        std::printf("      (fusion : union %d, soustraire %d, intersection %d, exclusion %d)\n", u1, s1, i1, x1);
+        auto pres = [](int a, int b) { return std::abs(a - b) < b * 0.03 + 50; };
+        verifier(pres(u1, 70000) && pres(s1, 30000) && pres(i1, 10000) && pres(x1, 60000),
+                 "modificateurs : fusion des tracés (union, soustraire, intersection, exclusion)");
+
+        // anciens projets : masque en polygone et forme « Trace » en points, repris en tracés
+        QJsonObject ancien = pf.versJson();
+        QJsonArray comps = ancien["compositions"].toArray();
+        QJsonObject c0 = comps[0].toObject();
+        QJsonArray cal = c0["calques"].toArray();
+        QJsonObject k0 = cal[0].toObject();
+        QJsonObject fo = k0["forme"].toObject();
+        fo.remove("chemin");
+        fo["trace"] = QJsonArray{QJsonArray{0, 0}, QJsonArray{50, 0}, QJsonArray{50, 50}};
+        k0["forme"] = fo;
+        k0["masques"] = QJsonArray{QJsonObject{{"nom", "M"}, {"points", QJsonArray{QJsonArray{0, 0}, QJsonArray{80, 0}, QJsonArray{80, 80}}},
+                                               {"mode", 0}}};
+        cal[0] = k0;
+        c0["calques"] = cal;
+        comps[0] = c0;
+        ancien["compositions"] = comps;
+        const Projet pa = Projet::depuisJson(ancien);
+        const Calque &ka = pa.compositions[0].calques[0];
+        verifier(!ka.masques.isEmpty() && decoderTrace(ka.masques[0].chemin.valeur).value(0).points.size() == 3 &&
+                     decoderTrace(ka.chemin.valeur).value(0).points.size() == 3,
+                 "plume : anciens masques et formes en points repris en tracés");
+        const Projet pr2 = Projet::depuisJson(pf.versJson());
+        verifier(pr2.compositions[0].calques[0].chemin.cles.size() == 2, "plume : tracé animé enregistré et relu");
     }
 
     // ---- objets 3D (glTF)

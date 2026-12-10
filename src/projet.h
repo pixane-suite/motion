@@ -7,6 +7,7 @@
 #include <QColor>
 #include <QJsonObject>
 #include <QPair>
+#include <QPainterPath>
 #include <QPointF>
 #include <QString>
 #include <QStringList>
@@ -137,12 +138,14 @@ struct Epingle {
 
 struct Masque {
     QString nom;
-    QVector<QPointF> points;            // tracé fermé (coordonnées du calque)
+    QVector<QPointF> points;            // anciens projets : polygone (repris dans « chemin » à l'ouverture)
+    Propriete chemin{QStringLiteral("chemin"), {}};   // tracé de Bézier animable (voir trace.h), coordonnées du calque
     bool inverse = false;
     Propriete contour;                  // adoucissement en pixels
     Propriete opacite;                  // 0..100
     Propriete expansion;                // pixels (+ agrandit)
     enum class Mode { Ajouter, Soustraire, Intersection } mode = Mode::Ajouter;
+    QPainterPath cheminA(double t) const;   // tracé fermé au temps t
 };
 
 struct Effet {
@@ -306,7 +309,15 @@ struct Calque {
     Propriete arrondi{QStringLiteral("arrondi"), {0}};
     int cotes = 5;
     Propriete creux{QStringLiteral("creux"), {50}};
-    QVector<QPointF> trace;             // forme « Trace » (plume)
+    QVector<QPointF> trace;             // anciens projets : forme « Trace » en polygone (reprise dans « chemin »)
+    Propriete chemin{QStringLiteral("chemin"), {}};   // forme « Trace » : tracés de Bézier animables (plume, trace.h)
+    // modificateurs de forme (toutes les formes)
+    Propriete zigzag{QStringLiteral("zigzag"), {0}};          // taille des crêtes (px)
+    Propriete cretes{QStringLiteral("cretes"), {10}};         // nombre de crêtes par tracé
+    bool zigzag_lisse = false;
+    Propriete tourbillon{QStringLiteral("tourbillon"), {0}};  // degrés
+    Propriete gonfler{QStringLiteral("gonfler"), {0}};        // % (+ gonfle, − pince)
+    int fusion_traces = 0;              // 0 aucune, 1 union, 2 soustraire, 3 intersection, 4 exclusion
     bool remplir = true, contourner = false;
     QColor couleur_contour{255, 255, 255};
     Propriete epaisseur{QStringLiteral("epaisseur"), {6}};

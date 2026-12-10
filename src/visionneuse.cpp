@@ -5,6 +5,7 @@
 #include "document.h"
 #include "theme.h"
 
+#include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QWheelEvent>
@@ -189,6 +190,8 @@ void Visionneuse::paintEvent(QPaintEvent *)
             p.drawLine(e + QPointF(std::cos(a), std::sin(a)) * 10, e + QPointF(std::cos(a), std::sin(a)) * 15);
         }
     }
+    if (m_modePlume)
+        dessinerPlume(p);
     // marionnette : les épingles du calque choisi
     if (const Calque *ke = m_doc->calqueChoisi(); ke && !ke->epingles.isEmpty()) {
         const QTransform m = Rendu::matrice(*c, *ke, t) * v;
@@ -262,7 +265,7 @@ void Visionneuse::paintEvent(QPaintEvent *)
             continue;
         const QTransform m = Rendu::matrice(*c, *k, t) * v;
         const QRectF r = m_doc->rendu.contenu(m_doc->projet, *k, t);
-        if (!r.isEmpty()) {
+        if (!r.isEmpty() && !m_modePlume) {         // plume : seuls les points du tracé (pas le cadre)
             p.setPen(QPen(accent, 1.5));
             p.drawPolygon(m.map(QPolygonF(r)));
             if (id == m_doc->choisi()) {
@@ -536,6 +539,8 @@ bool Visionneuse::calqueDessinChoisi(Qt::KeyboardModifiers m) const
 
 void Visionneuse::mousePressEvent(QMouseEvent *e)
 {
+    if (e->button() == Qt::LeftButton && m_modePlume && !(e->modifiers() & Qt::ControlModifier) && plumeAppui(e))
+        return;
     if (e->button() == Qt::LeftButton && m_modeEpingles && !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
         const bool attacher = e->modifiers() & Qt::ShiftModifier;
         const Composition *c = m_doc->comp();
@@ -653,6 +658,12 @@ void Visionneuse::mousePressEvent(QMouseEvent *e)
 
 void Visionneuse::mouseMoveEvent(QMouseEvent *e)
 {
+    if (m_modePlume) {
+        if (plumeGlisse(e))
+            return;
+        if (m_dessinePlume)
+            update();                            // le segment qui suit la souris
+    }
     if (m_epingle >= 0 && (e->buttons() & Qt::LeftButton)) {
         const Composition *c = m_doc->comp();
         const Calque *k = m_doc->calqueChoisi();
@@ -795,6 +806,8 @@ void Visionneuse::mouseMoveEvent(QMouseEvent *e)
 
 void Visionneuse::mouseReleaseEvent(QMouseEvent *)
 {
+    if (plumeRelache())
+        return;
     if (m_epingle >= 0) {
         m_epingle = -1;
         m_doc->finGeste();
@@ -882,6 +895,27 @@ void Visionneuse::wheelEvent(QWheelEvent *e)
     m_decalage += e->position() - apres;
     emit zoomChange(m_zoom);
     update();
+}
+
+void Visionneuse::keyPressEvent(QKeyEvent *e)
+{
+    if (plumeTouche(e))
+        return;
+    QWidget::keyPressEvent(e);
+}
+
+bool Visionneuse::event(QEvent *e)
+{
+    // plume : Entrée, Échap et Suppr restent à la visionneuse (pas aux raccourcis de la fenêtre)
+    if (e->type() == QEvent::ShortcutOverride && m_modePlume) {
+        const int k = static_cast<QKeyEvent *>(e)->key();
+        if (k == Qt::Key_Return || k == Qt::Key_Enter || k == Qt::Key_Escape ||
+            ((k == Qt::Key_Delete || k == Qt::Key_Backspace) && m_pointPlume >= 0)) {
+            e->accept();
+            return true;
+        }
+    }
+    return QWidget::event(e);
 }
 
 void Visionneuse::resizeEvent(QResizeEvent *)
