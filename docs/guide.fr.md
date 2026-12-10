@@ -199,6 +199,35 @@ Ce que le script peut faire, avec l'objet `motion` (un calque est désigné par 
 
 Exemple : `motion.cle("Titre", "opacite", 0, 0); motion.cle("Titre", "opacite", 1, 100, "douce");`
 
+## Dessins SVG et animations Lottie
+
+**Fichier > Importer…** (ou glisser le fichier) accepte aussi :
+
+- un **dessin SVG** (.svg) : Pixane Motion demande **Formes modifiables** ou **Image**. En formes, chaque élément
+  dessiné (chemins, rectangles, cercles, ellipses, lignes, polygones) devient un calque de **forme tracée à la plume**,
+  avec son remplissage, son contour, son dégradé (deux couleurs) et son opacité ; les groupes et leurs rotations sont
+  appliqués, les textes deviennent des calques de texte. Le tout arrive dans une nouvelle composition à la taille du
+  dessin (un petit dessin, une icône, est agrandi pour rester net). Chaque forme s'anime ensuite comme les autres
+  (trait qui se dessine, modificateurs, morphose…).
+- une **animation Lottie** (.json exporté de Bodymovin, d'un site d'animations ou de Pixane Motion lui-même) : chaque
+  calque devient un calque modifiable, **avec ses images clés et leurs vitesses** : formes (tracés, rectangles,
+  ellipses, étoiles, tracé partiel, coins arrondis), couleurs unies, images (même incluses dans le fichier), textes,
+  objets nuls, parents, masques, caches et compositions imbriquées. Une couleur animée devient l'effet « Remplir
+  d'une couleur » animé.
+
+Ce qui n'a pas d'équivalent est signalé à la fin de l'import (fenêtre « À savoir ») : dégradés à plus de deux couleurs
+(la première et la dernière sont gardées), répéteurs (utilisez **Copies**), fusion de tracés, inclinaison, animations du
+texte de Lottie, motifs et découpes SVG, éléments SVG réutilisés (use).
+
+## Modèle de titre pour Pixane Video
+
+**Fichier > Enregistrer comme modèle de titre pour Pixane Video…** : la composition ouverte (avec tout le projet) est
+rangée, avec une vignette, dans le dossier commun de la Suite (`%LOCALAPPDATA%\Pixane\modeles-titres`). Dans Pixane
+Video, **Montage > Titres de Pixane Motion…** la montre ; un double-clic la pose à la tête de lecture. Les **valeurs
+publiées** (bouton « Publier une valeur » d'un calque : texte, couleurs, place…) se règlent alors dans Pixane Video, sans
+ouvrir Pixane Motion : un même générique ou bandeau resservira pour chaque vidéo. Un modèle du même nom est remplacé
+(Pixane Motion le demande).
+
 ## Affiche ou PSD : calques et animation automatique
 
 **Fichier > Importer un PSD en calques…** (ou un .psd glissé, puis **Chaque calque**) : chaque calque du document

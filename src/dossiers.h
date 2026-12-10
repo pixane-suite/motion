@@ -18,6 +18,10 @@ QString sauvegardes();                // %LOCALAPPDATA%\Pixane\Pixane Motion\sau
 // « sous » : sous-dossier, créé au besoin.
 QString travail(const QString &sous = QString());
 
+// Modèles de titres partagés avec Pixane Video (%LOCALAPPDATA%\Pixane\modeles-titres : <nom>.pixmot + <nom>.png) ;
+// PIXANE_MODELES_TITRES=<dossier> pour les essais.
+QString modelesTitres();
+
 qint64 taille(const QString &chemin); // place prise par un dossier (octets)
 bool vider(const QString &chemin);    // efface le contenu d'un dossier (pas le dossier)
 

@@ -13,6 +13,8 @@
 #include "modele3d.h"
 #include "vue_schema.h"
 #include "lottie.h"
+#include "import_lottie.h"
+#include "import_svg.h"
 #include "psd.h"
 #include "animations_pretes.h"
 #include "auto_anim.h"
@@ -346,6 +348,72 @@ void Fenetre::importerPsd(const QString &fichier)
     statusBar()->showMessage(message, 12000);
 }
 
+// Composition(s) importée(s) (SVG, Lottie) : ajoutées au projet, posées en calque dans la composition active
+void Fenetre::poserCompositions(const QVector<Composition> &comps, const QStringList &medias, const QString &action,
+                                const QStringList &avertissements)
+{
+    const Composition *c = m_doc->comp();
+    if (!c || comps.isEmpty())
+        return;
+    const Composition &tete = comps.first();
+    Calque lien = motion::nouveauCalque(Genre::Composition, *c);
+    lien.fichier = tete.id;
+    lien.nom = tete.nom;
+    lien.largeur = tete.largeur;
+    lien.hauteur = tete.hauteur;
+    lien.sortie = std::min(c->duree, tete.duree);
+    lien.ancrage.valeur = {tete.largeur / 2.0, tete.hauteur / 2.0};
+    const double f = std::min(1.0, std::min(double(c->largeur) / tete.largeur, double(c->hauteur) / tete.hauteur));
+    lien.echelle.valeur = {f * 100, f * 100};
+    m_doc->modifier(action, [&](Projet &p) {
+        for (const Composition &x : comps)
+            p.compositions.append(x);
+        for (const QString &m : medias)
+            if (!p.media(m)) {
+                const QSize s = QImageReader(m).size();
+                p.medias.append({nouvelId("m"), m, QFileInfo(m).fileName(), s.width(), s.height(), 0, 0, false});
+            }
+        if (Composition *cc = p.composition(p.active))
+            cc->calques.prepend(lien);
+    });
+    m_doc->choisir(lien.id);
+    int n = 0;
+    for (const Composition &x : comps)
+        n += int(x.calques.size());
+    QString message = tr("%n calque(s) importé(s) dans la composition « %1 » (double-clic dans PROJET pour l'ouvrir).", nullptr, n)
+                          .arg(tete.nom);
+    if (!avertissements.isEmpty()) {
+        QMessageBox::information(this, action, message + QStringLiteral("\n\n") + tr("À savoir :") + QStringLiteral("\n• ") +
+                                                    avertissements.join(QStringLiteral("\n• ")));
+    } else {
+        statusBar()->showMessage(message, 12000);
+    }
+}
+
+bool Fenetre::importerSvg(const QString &fichier)
+{
+    const Composition *c = m_doc->comp();
+    if (!c)
+        return false;
+    const motion::ImportSvg r = motion::importerSvg(fichier, c->ips, c->duree);
+    if (!r.ok()) {
+        QMessageBox::warning(this, tr("Importer un dessin SVG"), tr("Impossible d'importer « %1 » : %2").arg(QFileInfo(fichier).fileName(), r.erreur));
+        return false;
+    }
+    poserCompositions({r.composition}, {}, tr("Importer un dessin SVG"), r.avertissements);
+    return true;
+}
+
+void Fenetre::importerLottie(const QString &fichier)
+{
+    const motion::ImportLottie r = motion::importerLottie(fichier, dossiers::travail(QStringLiteral("lottie")));
+    if (!r.ok()) {
+        QMessageBox::warning(this, tr("Importer une animation Lottie"), tr("Impossible d'importer « %1 » : %2").arg(QFileInfo(fichier).fileName(), r.erreur));
+        return;
+    }
+    poserCompositions(r.compositions, r.images, tr("Importer une animation Lottie"), r.avertissements);
+}
+
 namespace {
 QString dossierScripts()
 {
@@ -569,6 +637,57 @@ void Fenetre::exporterImage()
         statusBar()->showMessage(tr("Image enregistrée : %1").arg(QDir::toNativeSeparators(f)), 6000);
 }
 
+// Modèle de titre partagé : le projet (composition active) et une vignette, dans le dossier commun de la Suite ; Pixane
+// Video les montre dans « Montage > Titres de Pixane Motion ». Les valeurs publiées deviennent ses réglages.
+void Fenetre::enregistrerModeleTitre()
+{
+    const motion::Composition *c = m_doc->comp();
+    if (!c)
+        return;
+    bool ok = false;
+    QString nom = QInputDialog::getText(this, tr("Modèle de titre pour Pixane Video"),
+                                        tr("Nom du modèle (montré dans Pixane Video, Montage > Titres de Pixane Motion) :"),
+                                        QLineEdit::Normal, c->nom, &ok).trimmed();
+    if (!ok || nom.isEmpty())
+        return;
+    static const QRegularExpression interdits(QStringLiteral("[\\\\/:*?\"<>|]"));
+    nom.replace(interdits, QStringLiteral("-"));
+    const QDir dossier(dossiers::modelesTitres());
+    QDir().mkpath(dossier.path());
+    const QString f = dossier.filePath(nom + QStringLiteral(".pixmot"));
+    if (QFileInfo::exists(f) &&
+        QMessageBox::question(this, tr("Modèle de titre pour Pixane Video"), tr("Le modèle « %1 » existe déjà. Le remplacer ?").arg(nom)) !=
+            QMessageBox::Yes)
+        return;
+    motion::Projet p = m_doc->projet;
+    p.active = c->id;
+    QSaveFile sf(f);
+    if (!sf.open(QIODevice::WriteOnly) || sf.write(QJsonDocument(p.versJson()).toJson(QJsonDocument::Indented)) < 0 || !sf.commit()) {
+        QMessageBox::warning(this, tr("Modèle de titre pour Pixane Video"), tr("Impossible d'écrire « %1 ».").arg(QDir::toNativeSeparators(f)));
+        return;
+    }
+    // vignette : l'image du milieu de la composition (ou de sa zone de travail), sur un damier
+    const double t = c->aZone() ? (c->debutZone() + c->finZone()) / 2 : c->duree / 2;
+    const QImage img = m_doc->rendu.image(m_doc->projet, *c, t, std::min(1.0, 480.0 / std::max(1, c->largeur)));
+    QImage v(img.size(), QImage::Format_RGB32);
+    {
+        QPainter pt(&v);
+        const int k = 12;
+        for (int y = 0; y < v.height(); y += k)
+            for (int x = 0; x < v.width(); x += k)
+                pt.fillRect(x, y, k, k, ((x / k + y / k) % 2) ? QColor(70, 70, 78) : QColor(50, 50, 58));
+        pt.drawImage(0, 0, img);
+    }
+    v.save(dossier.filePath(nom + QStringLiteral(".png")));
+    int publiees = 0;
+    for (const motion::Composition &x : p.compositions)
+        if (x.id == c->id)
+            publiees = int(x.publiees.size());
+    statusBar()->showMessage(publiees ? tr("Modèle « %1 » enregistré (%n valeur(s) réglable(s) dans Pixane Video).", nullptr, publiees).arg(nom)
+                                      : tr("Modèle « %1 » enregistré. Astuce : publiez le texte ou les couleurs pour les régler dans Pixane Video.").arg(nom),
+                             10000);
+}
+
 void Fenetre::creerMenus()
 {
     auto action = [this](QMenu *m, const QString &texte, const QKeySequence &touche, auto f) {
@@ -600,6 +719,7 @@ void Fenetre::creerMenus()
     action(fichier, tr("Exporter l'image affichée…"), QKeySequence(QStringLiteral("Ctrl+Alt+S")), [this] { exporterImage(); });
     action(fichier, tr("Exporter en Lottie (sites, applications)…"), {}, [this] { exporterLottie(); });
     action(fichier, tr("Exporter en page web interactive…"), {}, [this] { exporterPage(); });
+    action(fichier, tr("Enregistrer comme modèle de titre pour Pixane Video…"), {}, [this] { enregistrerModeleTitre(); });
     action(fichier, tr("Importer un PSD en calques…"), {}, [this] {
         const QString f = QFileDialog::getOpenFileName(this, tr("Importer un PSD en calques"), {}, tr("Photoshop (*.psd)"));
         if (!f.isEmpty())
@@ -1153,12 +1273,18 @@ void Fenetre::nouvellesParticules(const QString &type)
 void Fenetre::importer()
 {
     const QStringList objets = {QStringLiteral("*.gltf"), QStringLiteral("*.glb")};
-    const QStringList tout = extensionsImages() + EXT_VIDEOS + EXT_SONS + objets;
+    const QStringList vecteurs = {QStringLiteral("*.svg"), QStringLiteral("*.json"), QStringLiteral("*.lottie")};
+    QStringList tout = extensionsImages() + EXT_VIDEOS + EXT_SONS + objets;
+    for (const QString &v : vecteurs)
+        if (!tout.contains(v))
+            tout << v;
     const QString filtre = tr("Tous les médias (%1)").arg(tout.join(' ')) + QStringLiteral(";;") +
                            tr("Images (%1)").arg(extensionsImages().join(' ')) + QStringLiteral(";;") +
                            tr("Vidéos (%1)").arg(EXT_VIDEOS.join(' ')) + QStringLiteral(";;") +
                            tr("Sons (%1)").arg(EXT_SONS.join(' ')) + QStringLiteral(";;") +
-                           tr("Objets 3D (%1)").arg(objets.join(' ')) + QStringLiteral(";;") + tr("Tous les fichiers (*)");
+                           tr("Objets 3D (%1)").arg(objets.join(' ')) + QStringLiteral(";;") +
+                           tr("Dessins SVG et animations Lottie (%1)").arg(vecteurs.join(' ')) + QStringLiteral(";;") +
+                           tr("Tous les fichiers (*)");
     const QStringList f = QFileDialog::getOpenFileNames(this, tr("Importer"), QSettings().value("dossier_import").toString(),
                                                         filtre);
     if (f.isEmpty())
@@ -1175,6 +1301,19 @@ void Fenetre::importerFichiers(const QStringList &fichiers)
         return;
     QString dernier;
     for (const QString &f : fichiers) {
+        if (motion::estLottie(f)) {
+            importerLottie(f);
+            continue;
+        }
+        if (f.endsWith(QLatin1String(".svg"), Qt::CaseInsensitive) || f.endsWith(QLatin1String(".svgz"), Qt::CaseInsensitive)) {
+            QMessageBox q(QMessageBox::Question, tr("Importer"), tr("« %1 » : importer le dessin en formes modifiables, ou en image ?")
+                                                                        .arg(QFileInfo(f).fileName()));
+            QPushButton *enFormes = q.addButton(tr("Formes modifiables"), QMessageBox::AcceptRole);
+            q.addButton(tr("Image"), QMessageBox::RejectRole);
+            q.exec();
+            if (q.clickedButton() == enFormes && importerSvg(f))
+                continue;
+        }
         if (f.endsWith(QLatin1String(".gltf"), Qt::CaseInsensitive) || f.endsWith(QLatin1String(".glb"), Qt::CaseInsensitive)) {
             // objet 3D : un calque 3D qui le dessine en perspective
             const auto m = motion::chargerModele(f);

@@ -99,6 +99,14 @@ QString travail(const QString &sous)
     return cree(sous.isEmpty() ? d : d + QLatin1Char('/') + sous);
 }
 
+QString modelesTitres()
+{
+    const QString essai = qEnvironmentVariable("PIXANE_MODELES_TITRES");
+    if (!essai.isEmpty())
+        return essai;
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/Pixane/modeles-titres");
+}
+
 qint64 taille(const QString &chemin)
 {
     qint64 t = 0;

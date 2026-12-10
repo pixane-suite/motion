@@ -152,8 +152,9 @@ abandonnées (décision de Christophe, 10/12/2026).
 ## Étape 6 — son et échanges
 
 - [ ] Son : forme d'onde, volume animé, audio vers images clés (faire bouger au rythme)
-- [ ] Import **Lottie** (Bodymovin) ; import SVG (export Lottie et PSD en calques : faits)
-- [ ] Modèles de titres partagés avec Pixane Video (.pixmot avec champs à remplir : logo, couleurs, textes)
+- [x] Import **Lottie** (Bodymovin : formes, images clés et vitesses, parents, masques, caches, slots) ; import **SVG** en formes modifiables (10/12/2026)
+- [x] Modèles de titres partagés avec Pixane Video (Fichier > Enregistrer comme modèle de titre ; Video : Montage > Titres de Pixane Motion ; valeurs publiées) (10/12/2026)
+- [ ] Plus tard : import Lottie des dégradés à plusieurs couleurs, répéteurs, animations du texte ; SVG « use » et motifs
 - [ ] Rendu en arrière-plan de plusieurs compositions ; rendu par la carte graphique
 
 ## Idées des autres logiciels, à notre sauce (Christophe : « oui fais tout », 09/12/2026)

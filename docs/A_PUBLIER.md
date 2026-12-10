@@ -86,6 +86,10 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 - **Lecture fluide** : images calculées d'avance pendant la lecture ; vidéos lues 4 fois plus vite (4K), flou et ombre
   bien plus rapides.
 
+- **Import Lottie** : une animation Lottie (.json) devient des calques modifiables, avec ses images clés, ses vitesses, ses parents, ses masques et ses caches.
+- **Import SVG** : un dessin SVG devient des formes modifiables (tracés à la plume, remplissages, contours, dégradés, textes).
+- **Modèles de titres pour Pixane Video** : Fichier > Enregistrer comme modèle de titre ; Pixane Video les pose et règle leurs valeurs publiées.
+
 ## Corrections
 
 - Plantage possible avec certains effets (bruit fractal, turbulence, vagues…) sur un calque d'effets.

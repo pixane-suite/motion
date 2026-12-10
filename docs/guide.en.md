@@ -192,6 +192,33 @@ are in French):
 
 Example: `motion.cle("Title", "opacite", 0, 0); motion.cle("Title", "opacite", 1, 100, "douce");`
 
+## SVG drawings and Lottie animations
+
+**File > Import…** (or drag the file) also accepts:
+
+- an **SVG drawing** (.svg): Pixane Motion asks **Editable shapes** or **Image**. As shapes, each drawn element (paths,
+  rectangles, circles, ellipses, lines, polygons) becomes a **pen-drawn shape** layer, with its fill, stroke, gradient
+  (two colours) and opacity; groups and their rotations are applied, texts become text layers. Everything arrives in
+  a new composition the size of the drawing (a small drawing, an icon, is enlarged to stay sharp). Each shape can then
+  be animated like any other (stroke that draws itself, modifiers, morphing…).
+- a **Lottie animation** (.json exported from Bodymovin, an animation website or Pixane Motion itself): each layer
+  becomes an editable layer, **with its keyframes and their speeds**: shapes (paths, rectangles, ellipses, stars, trim
+  paths, rounded corners), solid colours, images (even embedded in the file), texts, null objects, parents, masks,
+  mattes and nested compositions. An animated colour becomes an animated “Fill with a colour” effect.
+
+Whatever has no equivalent is listed at the end of the import (“Good to know” window): gradients with more than two
+colours (the first and last are kept), repeaters (use **Copies**), merge paths, skew, Lottie text animators, SVG
+patterns and clip paths, reused SVG elements (use).
+
+## Title template for Pixane Video
+
+**File > Save as title template for Pixane Video…**: the open composition (with the whole project) is stored, with a
+thumbnail, in the Suite's shared folder (`%LOCALAPPDATA%\Pixane\modeles-titres`). In Pixane Video, **Sequence >
+Pixane Motion titles…** shows it; a double-click places it at the playhead. Its **published values** (a layer's
+“Publish a value” button: text, colours, position…) are then adjusted in Pixane Video, without opening Pixane Motion:
+the same credits or lower third can be reused for each video. A template with the same name is replaced (Pixane
+Motion asks first).
+
 ## Poster or PSD: layers and automatic animation
 
 **File > Import a PSD as layers…** (or drop a .psd, then **Each layer**): each layer of the Photoshop document becomes

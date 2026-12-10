@@ -24,7 +24,7 @@ set(PIXANE_COEUR
     src/media.cpp src/media.h
     src/suivi.cpp src/suivi.h
     src/rythme.cpp src/rythme.h
-    src/lottie.cpp src/lottie.h
+    src/lottie.cpp src/lottie.h src/import_lottie.cpp src/import_lottie.h src/import_svg.cpp src/import_svg.h
     src/marionnette.cpp src/marionnette.h
     src/psd.cpp src/psd.h
     src/auto_anim.cpp src/auto_anim.h

@@ -65,6 +65,11 @@ public:
     void exporterLottie();
     void exporterPage();
     void importerPsd(const QString &fichier);
+    bool importerSvg(const QString &fichier);
+    void enregistrerModeleTitre();
+    void importerLottie(const QString &fichier);
+    void poserCompositions(const QVector<motion::Composition> &comps, const QStringList &medias, const QString &action,
+                           const QStringList &avertissements);
     void animerAuto();
     void lancerScript(const QString &fichier);
 

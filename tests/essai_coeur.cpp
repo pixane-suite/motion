@@ -27,6 +27,8 @@
 #include "trace.h"
 #include "expressions.h"
 #include "animations_pretes.h"
+#include "import_lottie.h"
+#include "import_svg.h"
 #include "suivi_camera.h"
 #include "suivi.h"
 #include "media.h"
@@ -3814,6 +3816,7 @@ int main(int argc, char **argv)
                  "Lottie : étoile au creux animé (tracé animé)");
     }
 
+    Projet pv0;
     // ---- Lottie visuel : comparaison avec un lecteur Lottie (lottie_visuel.json et lottie_visuel_motion.png à 1,5 s)
     {
         Projet pv;
@@ -3874,6 +3877,7 @@ int main(int argc, char **argv)
         c.calques = {tx, nul, rect, et, cercle, deg};
         pv.compositions = {c};
         pv.active = c.id;
+        pv0 = pv;
         QStringList av;
         QFile f(sortie + "/lottie_visuel.json");
         f.open(QIODevice::WriteOnly);
@@ -3882,6 +3886,120 @@ int main(int argc, char **argv)
         Rendu rv;
         rv.image(pv, pv.compositions[0], 1.5, 1).save(sortie + "/lottie_visuel_motion.png");
         verifier(av.isEmpty(), "Lottie visuel : rien à signaler");
+    }
+
+    // ---- import Lottie : l'animation exportée, réimportée, donne les mêmes images (formes, parents, vitesses, tracé partiel)
+    {
+        const ImportLottie im = importerLottie(sortie + "/lottie_visuel.json", sortie + "/lottie_images");
+        verifier(im.ok(), "import Lottie : fichier lu");
+        Projet pi;
+        pi.compositions = im.compositions;
+        if (!pi.compositions.isEmpty())
+            pi.active = pi.compositions[0].id;
+        // le fond exporté (couleur unie) est repris en calque
+        bool fond = false, nul = false, etoileAnimee = false;
+        int formes = 0;
+        for (const Calque &k : im.compositions.value(0).calques) {
+            fond = fond || k.genre == Genre::Couleur;
+            nul = nul || k.genre == Genre::Nul;
+            if (k.genre == Genre::Forme) {
+                ++formes;
+                etoileAnimee = etoileAnimee || k.chemin.animee();
+            }
+        }
+        verifier(fond && nul && formes >= 4 && etoileAnimee, "import Lottie : fond, objet nul, formes, tracé animé");
+        Rendu ra, rb;
+        double pire = 0;
+        for (double t : {0.0, 0.8, 1.5, 2.4}) {
+            const QImage a = ra.image(pv0, pv0.compositions[0], t, 1).convertToFormat(QImage::Format_ARGB32);
+            const QImage b = rb.image(pi, pi.compositions[0], t, 1).convertToFormat(QImage::Format_ARGB32);
+            if (t == 1.5)
+                b.save(sortie + "/lottie_reimporte.png");
+            // écart moyen hors du texte (le haut de l'image : sa ligne de base est placée à peu près)
+            double somme = 0;
+            int n = 0;
+            for (int y = 160; y < a.height(); y += 2)
+                for (int x = 0; x < a.width(); x += 2) {
+                    const QRgb u = a.pixel(x, y), v = b.pixel(x, y);
+                    somme += (std::abs(qRed(u) - qRed(v)) + std::abs(qGreen(u) - qGreen(v)) + std::abs(qBlue(u) - qBlue(v))) / 765.0;
+                    ++n;
+                }
+            pire = std::max(pire, somme / n);
+        }
+        std::printf("      (import Lottie : écart moyen %.4f)\n", pire);
+        verifier(pire < 0.01, "import Lottie : mêmes images que l'original (0 ; 0,8 ; 1,5 ; 2,4 s)");
+        verifier(importerLottieJson(QJsonObject{{"v", "5"}}, ".", ".", "x").erreur.size() > 0, "import Lottie : fichier sans calques refusé");
+    }
+
+    // ---- PIXANE_ESSAI_IMPORTS=<dossier> : chaque .json / .lot / .svg du dossier importé, image au milieu -> sortie/importes
+    if (const QString d = qEnvironmentVariable("PIXANE_ESSAI_IMPORTS"); !d.isEmpty()) {
+        QDir().mkpath(sortie + "/importes");
+        for (const QFileInfo &fi : QDir(d).entryInfoList({"*.json", "*.lot", "*.svg"}, QDir::Files, QDir::Name)) {
+            Projet px;
+            QStringList av;
+            QString err;
+            if (fi.suffix() == "svg") {
+                const ImportSvg r = importerSvg(fi.absoluteFilePath(), 30, 2);
+                px.compositions = {r.composition};
+                av = r.avertissements;
+                err = r.erreur;
+            } else {
+                const ImportLottie r = importerLottie(fi.absoluteFilePath(), sortie + "/importes/images");
+                px.compositions = r.compositions;
+                av = r.avertissements;
+                err = r.erreur;
+            }
+            std::printf("      %s : %s\n", qUtf8Printable(fi.fileName()), err.isEmpty() ? qUtf8Printable(av.join(" | ")) : qUtf8Printable("ERREUR " + err));
+            if (!err.isEmpty() || px.compositions.isEmpty())
+                continue;
+            px.active = px.compositions[0].id;
+            px.compositions[0].fond = Qt::white;
+            const double t = qEnvironmentVariable("PIXANE_ESSAI_IMPORTS_T", "0.5").toDouble() * px.compositions[0].duree;
+            Rendu rx;
+            rx.image(px, px.compositions[0], t, 1).save(sortie + "/importes/" + fi.completeBaseName() + "-" + fi.suffix() + ".png");
+        }
+    }
+
+    // ---- import SVG : chemins (arcs collés, relatifs, courbes douces), rectangle arrondi, cercle, groupe transformé, dégradé, texte
+    {
+        const QByteArray svg = R"svg(<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" viewBox="0 0 200 100">
+ <defs><linearGradient id="g"><stop offset="0" stop-color="#ff0000"/><stop offset="1" style="stop-color:#0000ff"/></linearGradient>
+ <style>.vert{fill:#00ff00}</style></defs>
+ <rect x="10" y="10" width="40" height="30" rx="5" fill="url(#g)"/>
+ <circle class="vert" cx="100" cy="25" r="15"/>
+ <g transform="translate(150 50) rotate(45)" opacity="0.5"><rect x="-10" y="-10" width="20" height="20" fill="#ffff00" stroke="black" stroke-width="2"/></g>
+ <path d="M10 70a10 10 0 011 0h20v20H10z" fill="none" stroke="#ff00ff" stroke-width="3"/>
+ <path d="M60 90c10-20 20-20 30 0s20 20 30 0" fill="#00ffff"/>
+ <text x="100" y="95" font-size="10" text-anchor="middle" fill="white">Bonjour</text>
+ <rect x="0" y="0" width="5" height="5" display="none"/>
+</svg>)svg";
+        const ImportSvg is = importerSvgTexte(svg, "essai", 30, 4);
+        verifier(is.ok() && is.composition.largeur == 1024 && is.composition.hauteur == 512, "import SVG : taille (petit dessin agrandi à 1024)");
+        int formes = 0, textes = 0;
+        bool degrade = false, contour = false, demi = false;
+        for (const Calque &k : is.composition.calques) {
+            formes += k.genre == Genre::Forme;
+            textes += k.genre == Genre::Texte;
+            degrade = degrade || (k.degrade_remplir == 1 && k.couleur == QColor(255, 0, 0) && k.couleur2 == QColor(0, 0, 255));
+            contour = contour || (k.contourner && !k.remplir && k.couleur_contour == QColor(255, 0, 255));
+            demi = demi || (k.genre == Genre::Forme && std::abs(k.opacite.valeur.value(0) - 50) < 0.1);
+        }
+        verifier(formes == 5 && textes == 1, "import SVG : 5 formes et 1 texte (élément caché écarté)");
+        verifier(degrade && contour && demi, "import SVG : dégradé, contour seul, opacité du groupe");
+        Projet ps;
+        ps.compositions = {is.composition};
+        ps.compositions[0].fond = Qt::black;
+        ps.active = is.composition.id;
+        Rendu rs;
+        const QImage im = rs.image(ps, ps.compositions[0], 0, 1);
+        im.save(sortie + "/import_svg.png");
+        // le cercle vert (100, 25) -> (512, 128) ; le carré jaune tourné (150, 50) -> (768, 256) ; la vague cyan (75, 85) -> (384, 430)
+        const QRgb vert = im.pixel(512, 128), jaune = im.pixel(768, 256), cyan = im.pixel(390, 425);
+        verifier(qGreen(vert) > 200 && qRed(vert) < 50, "import SVG : cercle (classe CSS) à sa place");
+        verifier(qRed(jaune) > 90 && qGreen(jaune) > 90 && qBlue(jaune) < 40, "import SVG : groupe tourné et à moitié transparent");
+        verifier(qGreen(cyan) > 200 && qBlue(cyan) > 200 && qRed(cyan) < 60, "import SVG : courbes « c » et « s » relatives");
+        verifier(!importerSvgTexte("<html/>", "x", 30, 4).ok(), "import SVG : autre fichier refusé");
     }
 
     // ---- projet avec des liens (pour la capture du schéma : PIXANE_SCHEMA=1 avec schema.pixmot)
