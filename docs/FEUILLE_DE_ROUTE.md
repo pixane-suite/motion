@@ -86,8 +86,8 @@ Ordre de travail décidé : d'abord finir Motion avec ce qu'elles demandent ; en
 dans D:\dev-pixane\epreuves\resultats, hors dépôt). Ajouté en chemin : effet **Épaisseur (relief extrudé)**, dégradé
 **arc-en-ciel**, **Lueur aux couleurs du calque**. Faits ensuite le 10/12/2026 : **relief en volume** (calques 3D
 épais), **éclatement** (fissures puis morceaux), **suivi de caméra 3D** (démonstrations : `build/fabrique_demos.exe`,
-vidéos dans D:\dev-pixane\epreuves\demonstrations), puis **objets 3D glTF** (même jour). Restent : les épreuves 1 et 4
-(tutoriels YouTube pas encore sur l'ordinateur).
+vidéos dans D:\dev-pixane\epreuves\demonstrations), puis **objets 3D glTF** (même jour). Épreuves 1 et 4 (tutoriels YouTube) :
+abandonnées (décision de Christophe, 10/12/2026).
 
 ## Étape 2 — animation avancée
 
