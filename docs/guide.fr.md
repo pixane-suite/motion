@@ -705,6 +705,39 @@ Le message de fin donne l'**écart moyen** (en pixels : moins de 1, c'est très 
 relief et des détails (pas un ciel uni) ; si la caméra ne fait que **tourner sur place** (panoramique), seules ses
 rotations sont retrouvées et les points sont posés à la même distance.
 
+## Expressions
+
+Une **expression** est une petite formule qui calcule une valeur à chaque image, à la place des images clés (ou en
+plus d'elles). Dans PROPRIÉTÉS, le bouton **=** à côté de chaque valeur animable ouvre un menu :
+
+- **Exemples** : trembler, boucler l'animation, aller-retour, continuer sur sa lancée, rebond à chaque clé, tourner
+  sans fin, clignoter, battre comme un cœur, suivre un autre calque avec retard, valeur au hasard chaque seconde… ;
+- **Lier à une autre valeur** : choisissez un calque puis une de ses valeurs (position, rotation, réglage d'un
+  effet…) : cette valeur la suit ;
+- **Écrire une expression…** : la fenêtre montre tout de suite la **valeur obtenue** à l'instant affiché, ou
+  l'**erreur** ;
+- **Enlever l'expression**.
+
+Le bouton **=** reste enfoncé tant qu'une expression est posée (la formule s'affiche dans sa bulle d'aide).
+
+Les formules sont écrites en **JavaScript**. Noms reconnus :
+
+| Nom | Rôle |
+|---|---|
+| `time` (`temps`) | le temps en secondes |
+| `value` (`valeur`) | la valeur sans l'expression (images clés comprises) |
+| `wiggle(fréquence, taille)` (`trembler`) | tremblement doux autour de la valeur (toujours le même) |
+| `loopOut("cycle")` (`boucle`) | répète les images clés ; aussi `"pingpong"`, `"offset"` (en avançant), `"continue"` ; `loopIn` avant la 1re clé |
+| `rebond(amplitude, fréquence, amortissement)` | rebond après chaque image clé |
+| `linear(t, t0, t1, v0, v1)`, `ease(…)` | passer de v0 à v1 entre t0 et t1, droit ou en douceur |
+| `random(a, b)`, `seedRandom(n)` | hasard reproductible ; `noise(x)` : bruit doux |
+| `comp.calque("Nom")` ou `comp.calque(1)` | un autre calque : `.position`, `.rotation`, `.echelle`, `.opacite`, `.valeur("effet0/force")`, `.valueAtTime("position", time - 0.3)` |
+| `add`, `sub`, `mul`, `div`, `length`, `clamp` | calculs sur les valeurs à plusieurs nombres |
+
+Une valeur à deux nombres (position, échelle) s'écrit `[x, y]`, par exemple `[value[0], 540 + Math.sin(time * 3) * 50]`.
+Les valeurs lues sur les autres calques le sont **sans leur propre expression**. Si une formule est fausse, la valeur
+garde ses images clés. Les expressions ne passent pas dans l'exportation **Lottie** (un avertissement le dit).
+
 ## Plume : tracés libres et masques
 
 **Animation > Plume : tracés libres et masques** (touche **G**) dessine des tracés de Bézier dans l'image :

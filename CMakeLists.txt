@@ -40,6 +40,7 @@ set(PIXANE_COEUR
     src/relief.cpp src/relief.h
     src/modele3d.cpp src/modele3d.h
     src/trace.cpp src/trace.h
+    src/expressions.cpp src/expressions.h
     src/eclatement.cpp src/eclatement.h
     src/suivi_camera.cpp src/suivi_camera.h
     src/detourage_ia.cpp src/detourage_ia.h

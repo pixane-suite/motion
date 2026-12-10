@@ -30,6 +30,7 @@ private:
                           const motion::Modulateur &m);
     void actualiser();
     QString signature() const;
+    void editerExpression(const QString &idCalque, const QString &idProp, const QString &modele);
     QWidget *ligneValeur(const QString &idCalque, const QString &idProp, const QString &nom, int dims,
                          double min, double max, double pas, const QString &unite);
     QWidget *groupe(const QString &titre, QFormLayout **form);

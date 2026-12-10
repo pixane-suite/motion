@@ -6,6 +6,7 @@
 #include "relief.h"
 #include "modele3d.h"
 #include "trace.h"
+#include "expressions.h"
 
 #include <QFont>
 #include <QFontMetricsF>
@@ -1213,6 +1214,8 @@ QImage Rendu::calque(const Projet &p, const Composition &c, const Calque &k, dou
 
 QImage Rendu::image(const Projet &p, const Composition &c, double t, double echelle)
 {
+    if (aDesExpressions(c))                  // expressions : calculées sur une copie, puis rendu sans elles
+        return image(p, avecExpressions(p, c, t), t, echelle);
     const QSize taille(std::max(1, int(std::ceil(c.largeur * echelle))), std::max(1, int(std::ceil(c.hauteur * echelle))));
     // profondeur des couleurs de cette composition (une composition imbriquée a la sienne)
     const QImage::Format formatAvant = formatTravail;

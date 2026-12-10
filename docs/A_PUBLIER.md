@@ -4,6 +4,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Nouveautés
 
+- **Expressions** (bouton = à côté de chaque valeur) : petites formules qui calculent une valeur à chaque image : trembler, boucler, rebond, hasard, lier une valeur à celle d'un autre calque ; exemples tout faits, valeur ou erreur affichée en écrivant.
 - **Plume** (touche G) : tracés de Bézier pour dessiner des formes libres et des masques, points et poignées modifiables, tracés animés ; une forme devient un tracé libre ; modificateurs : coins arrondis, zigzag, tourbillon, gonfler / pincer, fusion de plusieurs tracés.
 - **Objets 3D** (glTF : .gltf, .glb) : importés comme calques 3D, avec leurs couleurs et textures, vus par la caméra de tous les côtés et éclairés par les lumières de la composition.
 - **Relief en volume** : un calque 3D (texte, forme, image, composition) prend une vraie épaisseur ; côtés et dos en perspective, éclairés par les lumières, visibles quand la caméra tourne autour.

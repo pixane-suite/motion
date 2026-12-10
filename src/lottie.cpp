@@ -562,6 +562,11 @@ private:
                 avertir(tr("Marionnette et squelette : image exportée sans déformation"));
             if (k.flou_mouvement)
                 avertir(tr("Flou de mouvement : non exporté"));
+            for (const Propriete *pe : const_cast<Calque &>(k).toutesProprietes())
+                if (!pe->expression.isEmpty()) {
+                    avertir(tr("Expressions : non exportées (valeurs sans l'expression)"));
+                    break;
+                }
             if (!k.masques.isEmpty()) {
                 QJsonArray mq;
                 for (const Masque &m : k.masques) {

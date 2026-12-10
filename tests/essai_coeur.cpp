@@ -24,6 +24,7 @@
 #include "relief.h"
 #include "modele3d.h"
 #include "trace.h"
+#include "expressions.h"
 #include "suivi_camera.h"
 #include "suivi.h"
 #include "media.h"
@@ -2383,6 +2384,93 @@ int main(int argc, char **argv)
                      a0.portee.valeur.value(0) == 900 && !a0.ombres && a0.position_z.valeur.value(0) == lj.position_z.valeur.value(0) &&
                      a1.projette_ombres && a1.brillance.valeur.value(0) == 35 && a0.couleur == QColor(40, 120, 250),
                  "lumières : enregistrées et relues");
+    }
+
+    // ---- expressions
+    {
+        Composition ce;
+        ce.id = "expr";
+        ce.largeur = 400;
+        ce.hauteur = 300;
+        ce.duree = 5;
+        ce.fond = QColor(0, 0, 0);
+        Calque a = nouveauCalque(Genre::Forme, ce);
+        a.nom = QStringLiteral("Meneur");
+        a.rotation.ajouterCle(0, {0});
+        a.rotation.ajouterCle(1, {100});
+        for (ImageCle &k : a.rotation.cles)
+            k.interp = Interpolation::Lineaire;
+        Calque b = nouveauCalque(Genre::Forme, ce);
+        b.nom = QStringLiteral("Suiveur");
+        b.rotation.valeur = {10};
+        ce.calques = {a, b};
+        Projet pe;
+        pe.compositions = {ce};
+        auto ev = [&](int i, const char *ch, const QString &code, double t, QString *err = nullptr) {
+            const QVector<double> v = evaluerExpression(pe, pe.compositions[0], i, QString::fromLatin1(ch), code, t, err);
+            return v.value(0);
+        };
+        auto proche = [](double x, double y, double e = 1e-6) { return std::abs(x - y) < e; };
+        verifier(proche(ev(1, "rotation", "value + time * 90", 1), 100) && proche(ev(1, "rotation", "valeur + temps * 90", 2), 190),
+                 "expressions : time / value (et temps / valeur)");
+        verifier(proche(ev(0, "rotation", "loopOut(\"cycle\")", 1.5), 50) && proche(ev(0, "rotation", "loopOut(\"pingpong\")", 1.25), 75) &&
+                     proche(ev(0, "rotation", "loopOut(\"offset\")", 1.5), 150) && proche(ev(0, "rotation", "loopOut(\"continue\")", 2), 200, 0.5) &&
+                     proche(ev(0, "rotation", "boucle(\"cycle\")", 2.25), 25) && proche(ev(0, "rotation", "loopOut()", 0.5), 50),
+                 "expressions : loopOut cycle, pingpong, offset, continue (et boucle)");
+        double mini = 1e9, maxi = -1e9;
+        for (int i = 0; i < 200; ++i) {
+            const double w = ev(1, "rotation", "wiggle(3, 30)", i * 0.05);
+            mini = std::min(mini, w);
+            maxi = std::max(maxi, w);
+        }
+        std::printf("      (wiggle(3, 30) autour de 10 : de %.1f à %.1f)\n", mini, maxi);
+        verifier(mini >= 10 - 30.001 && maxi <= 10 + 30.001 && maxi - mini > 20 &&
+                     proche(ev(1, "rotation", "wiggle(3, 30)", 1.234), ev(1, "rotation", "trembler(3, 30)", 1.234)) &&
+                     proche(ev(1, "rotation", "wiggle(3, 30)", 1.234), ev(1, "rotation", "wiggle(3, 30)", 1.234)),
+                 "expressions : wiggle dans ses limites, toujours le même (trembler pareil)");
+        verifier(proche(ev(1, "rotation", "comp.calque(\"Meneur\").rotation", 0.5), 50) &&
+                     proche(ev(1, "rotation", "thisComp.layer(1).valueAtTime(\"rotation\", time - 0.25)", 0.75), 50) &&
+                     proche(ev(1, "rotation", "comp.calque(\"Meneur\").valeur(\"rotation\") * 2", 0.5), 100),
+                 "expressions : valeur liée à un autre calque (avec retard)");
+        verifier(proche(ev(1, "rotation", "ease(time, 1, 3, 0, 100)", 2), 50) && proche(ev(1, "rotation", "linear(time, 0, 4, 0, 100)", 1), 25) &&
+                     proche(ev(1, "rotation", "clamp(500, 0, 100)", 0), 100),
+                 "expressions : ease, linear, clamp");
+        const double r1 = ev(1, "rotation", "seedRandom(Math.floor(time)); random(0, 100)", 1.2),
+                     r2 = ev(1, "rotation", "seedRandom(Math.floor(time)); random(0, 100)", 1.8),
+                     r3 = ev(1, "rotation", "seedRandom(Math.floor(time)); random(0, 100)", 2.2);
+        verifier(proche(r1, r2) && !proche(r1, r3) && r1 >= 0 && r1 <= 100, "expressions : random avec seedRandom (même valeur dans la seconde)");
+        const double b1 = ev(0, "rotation", "rebond(0.05, 2.5, 6)", 1.1), b2 = ev(0, "rotation", "rebond(0.05, 2.5, 6)", 3);
+        std::printf("      (rebond : %.2f à 1,1 s, %.2f à 3 s, pour 100)\n", b1, b2);
+        verifier(b1 > 100.5 && std::abs(b2 - 100) < std::abs(b1 - 100) * 0.1, "expressions : rebond après la dernière clé, puis amorti");
+        QString err;
+        const double e1 = ev(1, "rotation", "value +* 2", 0, &err);
+        QString err2;
+        ev(1, "rotation", "comp.calque(\"Personne\").rotation", 0, &err2);
+        std::printf("      (erreurs : « %s » ; « %s »)\n", qPrintable(err), qPrintable(err2));
+        verifier(!err.isEmpty() && proche(e1, 10) && !err2.isEmpty(), "expressions : erreur signalée, valeur sans expression gardée");
+        // au rendu : la position d'un calque calculée par l'expression
+        pe.compositions[0].calques[1].forme = GenreForme::Rectangle;
+        pe.compositions[0].calques[1].taille_forme.valeur = {40, 40};
+        pe.compositions[0].calques[1].couleur = Qt::white;
+        pe.compositions[0].calques[1].rotation.valeur = {0};
+        pe.compositions[0].calques[1].position.expression = QStringLiteral("[100 + time * 100, 150]");
+        pe.compositions[0].calques[0].visible = false;
+        Rendu re;
+        const QImage i1 = re.image(pe, pe.compositions[0], 1);
+        verifier(qGray(i1.pixel(200, 150)) > 200 && qGray(i1.pixel(100, 150)) < 20 && aDesExpressions(pe.compositions[0]),
+                 "expressions : appliquées au rendu (position)");
+        const Projet relu = Projet::depuisJson(pe.versJson());
+        verifier(relu.compositions[0].calques[1].position.expression == QStringLiteral("[100 + time * 100, 150]"),
+                 "expressions : enregistrées et relues");
+        int nb = 0;
+        for (const ExempleExpression &x : exemplesExpressions()) {
+            QString e;
+            ev(0, "rotation", x.code.contains(QLatin1String("calque(1)")) ? x.code.section(QLatin1Char('"'), 0, 0) + QStringLiteral("\"rotation\", time - 0.3)") : x.code, 1.5, &e);
+            nb += e.isEmpty();
+            if (!e.isEmpty())
+                std::printf("      (exemple « %s » : %s)\n", qPrintable(x.nom), qPrintable(e));
+        }
+        verifier(nb == exemplesExpressions().size(), "expressions : tous les exemples se calculent sans erreur");
     }
 
     // ---- plume : tracés de Bézier, formes libres, masques, modificateurs

@@ -678,6 +678,39 @@ The final message gives the **average error** (in pixels: below 1 is very good).
 details (not a plain sky); if the camera only **rotates on the spot** (pan), only its rotations are recovered and the
 points are placed at the same distance.
 
+## Expressions
+
+An **expression** is a small formula that computes a value at every frame, instead of keyframes (or on top of them).
+In PROPERTIES, the **=** button next to every animatable value opens a menu:
+
+- **Examples**: wiggle, loop the animation, back and forth, keep going, bounce at every key, spin forever, blink, beat
+  like a heart, follow another layer with a delay, random value every second…;
+- **Link to another value**: pick a layer then one of its values (position, rotation, an effect setting…): this value
+  follows it;
+- **Write an expression…**: the window shows right away the **resulting value** at the displayed time, or the
+  **error**;
+- **Remove the expression**.
+
+The **=** button stays pressed while an expression is set (the formula appears in its tooltip).
+
+Formulas are written in **JavaScript**. Known names:
+
+| Name | Use |
+|---|---|
+| `time` (`temps`) | time in seconds |
+| `value` (`valeur`) | the value without the expression (keyframes included) |
+| `wiggle(frequency, size)` (`trembler`) | smooth wiggle around the value (always the same) |
+| `loopOut("cycle")` (`boucle`) | repeats the keyframes; also `"pingpong"`, `"offset"` (moving on), `"continue"`; `loopIn` before the 1st key |
+| `rebond(amplitude, frequency, damping)` | bounce after every keyframe |
+| `linear(t, t0, t1, v0, v1)`, `ease(…)` | go from v0 to v1 between t0 and t1, straight or smoothly |
+| `random(a, b)`, `seedRandom(n)` | repeatable randomness; `noise(x)`: smooth noise |
+| `comp.calque("Name")` or `comp.calque(1)` | another layer: `.position`, `.rotation`, `.echelle` (scale), `.opacite` (opacity), `.valeur("effet0/force")`, `.valueAtTime("position", time - 0.3)` |
+| `add`, `sub`, `mul`, `div`, `length`, `clamp` | maths on values with several numbers |
+
+A two-number value (position, scale) is written `[x, y]`, for example `[value[0], 540 + Math.sin(time * 3) * 50]`.
+Values read from other layers are read **without their own expression**. If a formula is wrong, the value keeps its
+keyframes. Expressions are not carried into the **Lottie** export (a warning says so).
+
 ## Pen: free paths and masks
 
 **Animation > Pen: free paths and masks** (**G** key) draws Bézier paths in the picture:

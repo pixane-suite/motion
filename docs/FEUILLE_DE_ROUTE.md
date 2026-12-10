@@ -108,7 +108,7 @@ abandonnées (décision de Christophe, 10/12/2026).
 - [x] **Animation du texte** lettre par lettre / mot par mot / ligne par ligne (sélection début / fin / décalage,
       formes, ordre au hasard), 11 préréglages d'entrée et de sortie
 - [ ] Texte : sur un tracé, dégradé et matière (métal, or), biseau, ombre longue, sélection par expression (vagues)
-- [ ] **Expressions** (langage simple : wiggle, loopOut, time, lien entre valeurs), lier une valeur à une autre
+- [x] **Expressions** (langage simple : wiggle, loopOut, time, lien entre valeurs), lier une valeur à une autre
 - [ ] Marqueurs de composition et de calque ; travail par zone (début / fin de la zone de travail)
 - [x] Remappage du temps, vitesse d'un calque, image figée, lecture inversée
 - [ ] Plus tard : son à vitesse changée sans changer la hauteur (étirement du temps), images intermédiaires (ralenti

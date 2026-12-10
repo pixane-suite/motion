@@ -4,6 +4,11 @@
 #include "effets.h"
 #include "modele3d.h"
 #include "trace.h"
+#include "expressions.h"
+#include <QDialogButtonBox>
+#include <QFontDatabase>
+#include <QPlainTextEdit>
+#include <QLocale>
 #include "rendu.h"
 #include "particules.h"
 #include "etalonnage.h"
@@ -148,6 +153,62 @@ QWidget *PanneauProprietes::groupe(const QString &titre, QFormLayout **form)
     return g;
 }
 
+void PanneauProprietes::editerExpression(const QString &idCalque, const QString &idProp, const QString &modele)
+{
+    Document *doc = m_doc;
+    Calque *k = doc->calqueChoisi();
+    const Composition *c = doc->comp();
+    const Propriete *p = k && k->id == idCalque ? trouverPropriete(*k, idProp) : nullptr;
+    if (!p || !c)
+        return;
+    QDialog dl(this);
+    dl.setWindowTitle(tr("Expression : %1").arg(nomPropriete(idProp.section('/', -1))));
+    auto *v = new QVBoxLayout(&dl);
+    auto *aide = new QLabel(tr("Une formule en JavaScript, calculée à chaque image. Raccourcis : time (temps), value "
+                               "(valeur sans l'expression), wiggle(fréquence, taille), loopOut(\"cycle\" / \"pingpong\" / "
+                               "\"offset\" / \"continue\"), rebond(), linear(), ease(), random(), "
+                               "comp.calque(\"Nom\").position, .valeur(\"rotation\")…"));
+    aide->setWordWrap(true);
+    v->addWidget(aide);
+    auto *texte = new QPlainTextEdit(modele.isEmpty() ? p->expression : modele);
+    texte->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    texte->setMinimumSize(texte->fontMetrics().averageCharWidth() * 70, texte->fontMetrics().lineSpacing() * 8);
+    v->addWidget(texte);
+    auto *resultat = new QLabel;
+    resultat->setWordWrap(true);
+    v->addWidget(resultat);
+    const int ic = c->indice(idCalque);
+    auto essayer = [doc, c, ic, idProp, texte, resultat]() {
+        QString err;
+        const QVector<double> r = evaluerExpression(doc->projet, *c, ic, idProp, texte->toPlainText(), doc->temps(), &err);
+        if (!err.isEmpty()) {
+            resultat->setText(tr("Erreur : %1").arg(err));
+            return false;
+        }
+        QStringList l;
+        for (double x : r)
+            l << QLocale().toString(x, 'f', 2);
+        resultat->setText(tr("Valeur ici : %1").arg(l.join(QStringLiteral(" ; "))));
+        return true;
+    };
+    connect(texte, &QPlainTextEdit::textChanged, &dl, [essayer] { essayer(); });
+    auto *boutons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    v->addWidget(boutons);
+    connect(boutons, &QDialogButtonBox::rejected, &dl, &QDialog::reject);
+    connect(boutons, &QDialogButtonBox::accepted, &dl, [&dl, essayer, texte] {
+        if (texte->toPlainText().trimmed().isEmpty() || essayer())
+            dl.accept();
+    });
+    essayer();
+    if (dl.exec() != QDialog::Accepted)
+        return;
+    const QString code = texte->toPlainText().trimmed();
+    surCalque(doc, tr("Expression"), idCalque, [&](Calque &x) {
+        if (Propriete *q = trouverPropriete(x, idProp))
+            q->expression = code;
+    });
+}
+
 QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &idProp, const QString &nom, int dims,
                                         double min, double max, double pas, const QString &unite)
 {
@@ -162,6 +223,58 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
     chrono->setCheckable(true);
     chrono->setToolTip(tr("Animer cette valeur (images clés) ; cliquer à nouveau arrête l'animation"));
     h->addWidget(chrono);
+    // expression : une formule calcule la valeur (au lieu des images clés)
+    auto *expr = new QToolButton;
+    expr->setText(QStringLiteral("="));
+    expr->setAutoRaise(true);
+    expr->setCheckable(true);
+    expr->setPopupMode(QToolButton::InstantPopup);
+    expr->setToolTip(tr("Expression : une formule calcule cette valeur (trembler, boucler, lier à une autre valeur…)"));
+    {
+        auto *menu = new QMenu(expr);
+        Document *doc = m_doc;
+        connect(menu, &QMenu::aboutToShow, this, [this, menu, doc, idCalque, idProp] {
+            menu->clear();
+            menu->addAction(tr("Écrire une expression…"), this, [this, idCalque, idProp] { editerExpression(idCalque, idProp, {}); });
+            auto *ex = menu->addMenu(tr("Exemples"));
+            for (const ExempleExpression &e : exemplesExpressions())
+                ex->addAction(e.nom, this, [this, idCalque, idProp, code = e.code] { editerExpression(idCalque, idProp, code); });
+            auto *lier = menu->addMenu(tr("Lier à une autre valeur"));
+            if (const Composition *c = doc->comp()) {
+                for (int i = 0; i < c->calques.size(); ++i) {
+                    Calque k = c->calques[i];
+                    bool doublon = false;
+                    for (int j = 0; j < c->calques.size(); ++j)
+                        doublon = doublon || (j != i && c->calques[j].nom == k.nom);
+                    const QString ref = doublon ? QStringLiteral("comp.calque(%1)").arg(i + 1)
+                                                : QStringLiteral("comp.calque(\"%1\")").arg(QString(k.nom).replace('"', QStringLiteral("\\\"")));
+                    auto *sm = lier->addMenu(k.nom);
+                    for (const ValeurNommee &v : valeursNommees(k)) {
+                        if (k.id == idCalque && v.chemin == idProp)
+                            continue;
+                        const QString code = QStringLiteral("%1.valeur(\"%2\")").arg(ref, v.chemin);
+                        sm->addAction(v.nom, this, [doc, idCalque, idProp, code] {
+                            surCalque(doc, tr("Lier à une autre valeur"), idCalque, [&](Calque &x) {
+                                if (Propriete *q = trouverPropriete(x, idProp))
+                                    q->expression = code;
+                            });
+                        });
+                    }
+                }
+            }
+            Calque *k = doc->calqueChoisi();
+            const Propriete *p = k && k->id == idCalque ? trouverPropriete(*k, idProp) : nullptr;
+            QAction *enl = menu->addAction(tr("Enlever l'expression"), this, [doc, idCalque, idProp] {
+                surCalque(doc, tr("Enlever l'expression"), idCalque, [&](Calque &x) {
+                    if (Propriete *q = trouverPropriete(x, idProp))
+                        q->expression.clear();
+                });
+            });
+            enl->setEnabled(p && !p->expression.isEmpty());
+        });
+        expr->setMenu(menu);
+    }
+    h->addWidget(expr);
     QVector<QDoubleSpinBox *> champs;
     for (int d = 0; d < dims; ++d) {
         auto *s = new QDoubleSpinBox;
@@ -240,10 +353,14 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
     };
     connect(prec, &QToolButton::clicked, this, [aller] { aller(-1); });
     connect(suiv, &QToolButton::clicked, this, [aller] { aller(1); });
-    m_maj.append([doc, lire, champs, chrono, cle, prec, suiv] {
+    m_maj.append([doc, lire, champs, chrono, cle, prec, suiv, expr] {
         const Propriete *p = lire();
         if (!p)
             return;
+        expr->setChecked(!p->expression.isEmpty());
+        expr->setToolTip(p->expression.isEmpty()
+                             ? tr("Expression : une formule calcule cette valeur (trembler, boucler, lier à une autre valeur…)")
+                             : tr("Expression : %1").arg(p->expression));
         const auto v = p->brut(doc->temps());
         for (int d = 0; d < champs.size(); ++d) {
             if (champs[d]->hasFocus())
