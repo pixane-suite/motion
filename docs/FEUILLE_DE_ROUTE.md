@@ -131,10 +131,10 @@ abandonnées (décision de Christophe, 10/12/2026).
 - [x] Incrustation : **fond vert** / bleu / toute couleur, nettoyage des bords, suppression du débordement (le détourage à la main se fait par les masques)
 - [x] Bruit fractal (doux, turbulent, crêtes ; fumée), turbulence, vagues, tourbillon, flou radial et tournoyant, bords
       rongés / brûlure, écho (09/12/2026)
-- [ ] Distorsion (marionnette à épingles : faite) : déformation par maillage, sphère, miroir, kaléidoscope, déplacement par un
+- [x] (10/12/2026 ; plus tard : déformation par maillage) Distorsion (marionnette à épingles : faite) : déformation par maillage, sphère, miroir, kaléidoscope, déplacement par un
       autre calque (carte de déplacement), resserrer / élargir la transparence, fissures, désintégration (éclatement en morceaux : fait le 10/12/2026)
-- [ ] Générer : dégradés, damier, bruit fractal, rayons, éclair, lens flare, grille, cercle, trait
-- [ ] Styles : glitch, chromatique, néon, demi-teinte, peinture, contour lumineux, échos, stroboscope
+- [x] (10/12/2026) Générer : dégradés, damier, bruit fractal, rayons, éclair, lens flare, grille, cercle, trait
+- [x] (10/12/2026) Styles : glitch, chromatique, néon, demi-teinte, peinture, contour lumineux, échos, stroboscope
 - [ ] Temps : écho, flou de mouvement par pixels, interpolation d'images
 - [x] **Particules** réalistes (émetteurs, gravité, vent, tourbillons, sol, textures de fumée et de flammes, 10 modèles)
 - [ ] Plugins **OpenFX** (comme Pixane Video)

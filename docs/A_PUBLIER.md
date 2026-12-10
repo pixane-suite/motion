@@ -4,6 +4,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Nouveautés
 
+- **16 effets de plus** : carte de déplacement (par un autre calque), sphère / loupe, miroir, kaléidoscope, resserrer / élargir les bords ; famille Générer (damier, rayons de soleil, cercle / anneau, grille, éclair, reflet d'objectif) ; glitch, néon, trame (demi-teinte), peinture à l'huile, stroboscope.
 - **Texte plus riche** : texte sur un tracé (masque dessiné à la plume, position animable), sélection en vague et par expression (une formule par lettre), styles **Matière** (or, argent, chrome, bronze, cuivre, or rose) et **Ombre longue**.
 - **Animations prêtes à l'emploi** (menu Animation) : 25 entrées, sorties et accents posés d'un clic sur les calques choisis (images clés modifiables), durée au choix.
 - **Marqueurs** de composition (M) et de calque (Maj+M) avec nom, durée et couleur ; **zone de travail** (B, N) : lecture en boucle et exportation de la zone, raccourcir la composition à la zone ; marqueurs gardés dans Lottie.

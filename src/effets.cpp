@@ -6,6 +6,10 @@
 #include "etalonnage.h"
 
 #include <QPainter>
+#include <functional>
+#include <QLinearGradient>
+#include <QRadialGradient>
+#include <QPainterPath>
 
 #include <algorithm>
 #include <array>
@@ -124,6 +128,70 @@ const QVector<DescriptionEffet> &catalogueEffets()
          {{"couleur", N_("Couleur"), {0, 0, 0}, 0, 255, true}, {"opacite", N_("Opacité"), {45}, 0, 100},
           {"angle", N_("Direction"), {45}, -360, 360}, {"longueur", N_("Longueur"), {600}, 0, 10000},
           {"fondu", N_("S'efface vers le bout (%)"), {100}, 0, 100}}},
+        {"deplacement", N_("Carte de déplacement (par un autre calque)"), N_("Distorsion"),
+         {{"calque", N_("Calque qui déplace (numéro)"), {1}, 1, 1000},
+          {"force_h", N_("Déplacement horizontal"), {30}, -2000, 2000}, {"canal_h", N_("Selon (horizontal)"), {0}, 0, 4, false,
+           {N_("Luminosité"), N_("Rouge"), N_("Vert"), N_("Bleu"), N_("Transparence")}},
+          {"force_v", N_("Déplacement vertical"), {30}, -2000, 2000}, {"canal_v", N_("Selon (vertical)"), {0}, 0, 4, false,
+           {N_("Luminosité"), N_("Rouge"), N_("Vert"), N_("Bleu"), N_("Transparence")}}}},
+        {"sphere", N_("Sphère, loupe"), N_("Distorsion"),
+         {{"centre_x", N_("Centre horizontal (%)"), {50}, -100, 200}, {"centre_y", N_("Centre vertical (%)"), {50}, -100, 200},
+          {"rayon", N_("Rayon"), {250}, 1, 10000}, {"force", N_("Force (− : pincer)"), {60}, -100, 100}}},
+        {"miroir", N_("Miroir"), N_("Distorsion"),
+         {{"centre_x", N_("Centre horizontal (%)"), {50}, -100, 200}, {"centre_y", N_("Centre vertical (%)"), {50}, -100, 200},
+          {"angle", N_("Angle de la ligne"), {0}, -3600, 3600}}},
+        {"kaleidoscope", N_("Kaléidoscope"), N_("Distorsion"),
+         {{"centre_x", N_("Centre horizontal (%)"), {50}, -100, 200}, {"centre_y", N_("Centre vertical (%)"), {50}, -100, 200},
+          {"parts", N_("Nombre de parts"), {6}, 2, 64}, {"angle", N_("Rotation"), {0}, -36000, 36000}}},
+        {"bords", N_("Resserrer / élargir les bords"), N_("Styles de calque"),
+         {{"taille", N_("Taille (− : resserrer)"), {-3}, -200, 200}, {"douceur", N_("Douceur"), {1}, 0, 100}}},
+        {"damier", N_("Damier"), N_("Générer"),
+         {{"taille", N_("Taille des cases"), {60}, 2, 2000}, {"angle", N_("Angle"), {0}, -3600, 3600},
+          {"couleur1", N_("Couleur 1"), {255, 255, 255}, 0, 255, true}, {"couleur2", N_("Couleur 2"), {30, 30, 36}, 0, 255, true},
+          {"decalage_x", N_("Décalage horizontal"), {0}, -100000, 100000}, {"decalage_y", N_("Décalage vertical"), {0}, -100000, 100000},
+          {"opacite", N_("Opacité"), {100}, 0, 100}}},
+        {"rayons_fond", N_("Rayons de soleil (fond)"), N_("Générer"),
+         {{"centre_x", N_("Centre horizontal (%)"), {50}, -100, 200}, {"centre_y", N_("Centre vertical (%)"), {50}, -100, 200},
+          {"nombre", N_("Nombre de rayons"), {12}, 2, 200}, {"angle", N_("Rotation"), {0}, -36000, 36000},
+          {"couleur1", N_("Couleur 1"), {255, 204, 64}, 0, 255, true}, {"couleur2", N_("Couleur 2"), {255, 150, 30}, 0, 255, true},
+          {"douceur", N_("Douceur"), {10}, 0, 100}, {"opacite", N_("Opacité"), {100}, 0, 100}}},
+        {"cercle", N_("Cercle, anneau"), N_("Générer"),
+         {{"centre_x", N_("Centre horizontal (%)"), {50}, -100, 200}, {"centre_y", N_("Centre vertical (%)"), {50}, -100, 200},
+          {"rayon", N_("Rayon"), {150}, 0, 10000}, {"epaisseur", N_("Épaisseur (0 : plein)"), {20}, 0, 10000},
+          {"couleur", N_("Couleur"), {255, 255, 255}, 0, 255, true}, {"douceur", N_("Douceur du bord"), {1}, 0, 500},
+          {"opacite", N_("Opacité"), {100}, 0, 100}}},
+        {"grille", N_("Grille"), N_("Générer"),
+         {{"taille", N_("Taille des cases"), {80}, 2, 4000}, {"epaisseur", N_("Épaisseur"), {2}, 0.2, 200},
+          {"angle", N_("Angle"), {0}, -3600, 3600}, {"couleur", N_("Couleur"), {255, 255, 255}, 0, 255, true},
+          {"decalage_x", N_("Décalage horizontal"), {0}, -100000, 100000}, {"decalage_y", N_("Décalage vertical"), {0}, -100000, 100000},
+          {"opacite", N_("Opacité"), {50}, 0, 100}}},
+        {"eclair", N_("Éclair"), N_("Générer"),
+         {{"depart_x", N_("Départ horizontal (%)"), {50}, -100, 200}, {"depart_y", N_("Départ vertical (%)"), {0}, -100, 200},
+          {"arrivee_x", N_("Arrivée horizontale (%)"), {50}, -100, 200}, {"arrivee_y", N_("Arrivée verticale (%)"), {100}, -100, 200},
+          {"couleur", N_("Couleur"), {150, 190, 255}, 0, 255, true}, {"epaisseur", N_("Épaisseur"), {3}, 0.2, 100},
+          {"branches", N_("Branches"), {3}, 0, 20}, {"chaos", N_("Zigzags"), {50}, 0, 100},
+          {"vitesse", N_("Changements par seconde"), {12}, 0, 60}, {"lueur", N_("Lueur"), {24}, 0, 400},
+          {"variante", N_("Variante"), {1}, 1, 1000}}},
+        {"lens_flare", N_("Reflet d'objectif (lens flare)"), N_("Générer"),
+         {{"source_x", N_("Source horizontale (%)"), {25}, -100, 200}, {"source_y", N_("Source verticale (%)"), {25}, -100, 200},
+          {"luminosite", N_("Luminosité"), {100}, 0, 400}, {"couleur", N_("Couleur"), {255, 220, 170}, 0, 255, true},
+          {"trainee", N_("Traînée horizontale"), {100}, 0, 400}, {"reflets", N_("Reflets dans l'objectif"), {100}, 0, 400}}},
+        {"glitch", N_("Glitch (image abîmée)"), N_("Styles"),
+         {{"force", N_("Force"), {40}, 0, 100}, {"bandes", N_("Hauteur des bandes"), {16}, 1, 500},
+          {"couleurs", N_("Couleurs séparées"), {8}, 0, 200}, {"vitesse", N_("Changements par seconde"), {10}, 0, 60},
+          {"variante", N_("Variante"), {1}, 1, 1000}}},
+        {"neon", N_("Néon"), N_("Styles"),
+         {{"couleur", N_("Couleur"), {255, 40, 200}, 0, 255, true}, {"epaisseur", N_("Épaisseur du tube"), {7}, 0.5, 100},
+          {"lueur", N_("Lueur"), {18}, 0, 400}, {"intensite", N_("Intensité"), {250}, 0, 600},
+          {"remplir", N_("Garder l'intérieur (%)"), {0}, 0, 100}, {"scintillement", N_("Scintillement"), {0}, 0, 100}}},
+        {"demi_teinte", N_("Trame (demi-teinte)"), N_("Styles"),
+         {{"taille", N_("Taille des points"), {10}, 2, 400}, {"angle", N_("Angle"), {45}, -3600, 3600},
+          {"genre", N_("Genre"), {0}, 0, 1, false, {N_("Points de couleur"), N_("Points noirs sur blanc")}}}},
+        {"peinture", N_("Peinture à l'huile"), N_("Styles"),
+         {{"rayon", N_("Taille des touches"), {5}, 1, 60}}},
+        {"stroboscope", N_("Stroboscope"), N_("Temps"),
+         {{"frequence", N_("Éclairs par seconde"), {4}, 0.1, 60}, {"duree", N_("Durée d'un éclair (%)"), {30}, 1, 100},
+          {"genre", N_("Genre"), {0}, 0, 2, false, {N_("Blanc"), N_("Disparaît"), N_("Couleurs inversées")}}}},
         {"degrade", N_("Dégradé"), N_("Styles de calque"),
          {{"couleur1", N_("Couleur de départ"), {255, 201, 74}, 0, 255, true},
           {"couleur2", N_("Couleur d'arrivée"), {240, 106, 42}, 0, 255, true},
@@ -644,6 +712,31 @@ void flouter(QImage &img, double rayonX, double rayonY)
     flouAxe(img, rayonY / 2.0, false);
 }
 
+void deplacerPar(QImage &img, const QImage &carte, double forceH, double forceV, int canalH, int canalV)
+{
+    if (img.format() != QImage::Format_ARGB32_Premultiplied)
+        img = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    const QImage m = carte.size() == img.size() ? carte.convertToFormat(QImage::Format_ARGB32_Premultiplied)
+                                                 : carte.scaled(img.size()).convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    // valeur 0..1 du canal choisi (gris moyen 0,5 : ne déplace pas ; hors de la carte : 0,5)
+    auto canal = [&](int x, int y, int c) -> double {
+        const QRgb v = reinterpret_cast<const QRgb *>(m.constScanLine(y))[x];
+        const int a = qAlpha(v);
+        if (c == 4)
+            return a / 255.0;
+        if (a == 0)
+            return 0.5;
+        const double r = qRed(v) / double(a), g = qGreen(v) / double(a), b = qBlue(v) / double(a);
+        const double x0 = c == 1 ? r : c == 2 ? g : c == 3 ? b : 0.299 * r + 0.587 * g + 0.114 * b;
+        return 0.5 + (x0 - 0.5) * a / 255.0;
+    };
+    deformer(img, [&](double x, double y, double &sx, double &sy) {
+        const int ix = std::clamp(int(x), 0, img.width() - 1), iy = std::clamp(int(y), 0, img.height() - 1);
+        sx = x + (canal(ix, iy, canalH) - 0.5) * 2 * forceH;
+        sy = y + (canal(ix, iy, canalV) - 0.5) * 2 * forceV;
+    });
+}
+
 void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
 {
     if (!e.actif)
@@ -907,6 +1000,448 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
         p.drawImage(0, 0, img);
         p.end();
         img = res;
+    } else if (ty == "sphere") {
+        const double cx = val(e, "centre_x", t, 50) / 100 * img.width(), cy = val(e, "centre_y", t, 50) / 100 * img.height();
+        const double r = std::max(1.0, val(e, "rayon", t) * echelle), f = val(e, "force", t) / 100;
+        const double ex = f >= 0 ? 1 + f * 1.5 : 1 / (1 - f * 1.5);   // > 1 : le centre grossit
+        if (std::abs(f) > 1e-4)
+            deformer(img, [&](double x, double y, double &sx, double &sy) {
+                const double dx = x - cx, dy = y - cy, d = std::hypot(dx, dy);
+                sx = x;
+                sy = y;
+                if (d < r && d > 1e-9) {
+                    const double sd = r * std::pow(d / r, ex);
+                    sx = cx + dx / d * sd;
+                    sy = cy + dy / d * sd;
+                }
+            });
+    } else if (ty == "miroir") {
+        const double cx = val(e, "centre_x", t, 50) / 100 * img.width(), cy = val(e, "centre_y", t, 50) / 100 * img.height();
+        const double a = val(e, "angle", t) * M_PI / 180, nx = std::cos(a), ny = std::sin(a);
+        deformer(img, [&](double x, double y, double &sx, double &sy) {
+            const double s = (x - cx) * nx + (y - cy) * ny;      // côté gardé : s ≥ 0, recopié de l'autre côté
+            sx = s < 0 ? x - 2 * s * nx : x;
+            sy = s < 0 ? y - 2 * s * ny : y;
+        });
+    } else if (ty == "kaleidoscope") {
+        const double cx = val(e, "centre_x", t, 50) / 100 * img.width(), cy = val(e, "centre_y", t, 50) / 100 * img.height();
+        const int n = std::clamp(int(val(e, "parts", t) + 0.5), 2, 64);
+        const double rot = val(e, "angle", t) * M_PI / 180, part = 2 * M_PI / n;
+        deformer(img, [&](double x, double y, double &sx, double &sy) {
+            const double dx = x - cx, dy = y - cy, d = std::hypot(dx, dy);
+            double a = std::fmod(std::atan2(dy, dx) - rot, part);
+            if (a < 0)
+                a += part;
+            if (a > part / 2)
+                a = part - a;                                     // chaque part est le reflet de sa voisine
+            sx = cx + d * std::cos(a + rot);
+            sy = cy + d * std::sin(a + rot);
+        });
+    } else if (ty == "bords") {
+        const int w = img.width(), h = img.height();
+        const double taille = val(e, "taille", t) * echelle, douceur = val(e, "douceur", t) * echelle;
+        const std::vector<float> a = alphas(img);
+        std::vector<float> na(a.size());
+        if (taille >= 0) {
+            const std::vector<float> dOut = distances(a, w, h, true);     // distance jusqu'au calque
+            for (size_t i = 0; i < a.size(); ++i)
+                na[i] = std::max(a[i], float(std::clamp(taille + 0.5 - dOut[i], 0.0, 1.0)));
+        } else {
+            const std::vector<float> dIn = distances(a, w, h, false);     // distance jusqu'au bord, dedans
+            for (size_t i = 0; i < a.size(); ++i)
+                na[i] = std::min(a[i], float(std::clamp(dIn[i] + taille + 0.5, 0.0, 1.0)));
+        }
+        if (douceur > 0.3) {
+            QImage m = depuisAlphas(na, w, h, Qt::white, 1);
+            flouter(m, douceur, douceur);
+            na = alphas(m);
+        }
+        // couleurs du bord élargi : prises dans l'image floutée (moyenne des couleurs proches)
+        QImage couleurs = img;
+        if (taille > 0)
+            flouter(couleurs, std::max(1.0, taille), std::max(1.0, taille));
+        for (int y = 0; y < h; ++y) {
+            QRgb *l = reinterpret_cast<QRgb *>(img.scanLine(y));
+            const QRgb *c = reinterpret_cast<const QRgb *>(couleurs.constScanLine(y));
+            for (int x = 0; x < w; ++x) {
+                const size_t i = size_t(y) * w + x;
+                const QRgb src = qAlpha(l[x]) > 8 ? l[x] : c[x];
+                const int as = qAlpha(src);
+                const int al = std::clamp(int(na[i] * 255 + 0.5), 0, 255);
+                if (as == 0 || al == 0) {
+                    l[x] = 0;
+                    continue;
+                }
+                const double k = double(al) / as;
+                l[x] = qRgba(std::min(al, int(qRed(src) * k + 0.5)), std::min(al, int(qGreen(src) * k + 0.5)),
+                             std::min(al, int(qBlue(src) * k + 0.5)), al);
+            }
+        }
+    } else if (ty == "damier" || ty == "rayons_fond") {
+        // motifs qui remplissent le calque (dans sa transparence) : damier, rayons de soleil
+        const double op = val(e, "opacite", t, 100) / 100;
+        const QColor c1 = couleurParam(e, "couleur1", t), c2 = couleurParam(e, "couleur2", t);
+        const bool damier = ty == "damier";
+        const double taille = std::max(1.0, val(e, "taille", t, 60) * echelle);
+        const double an = val(e, "angle", t) * M_PI / 180, ca = std::cos(an), sa = std::sin(an);
+        const double ox = val(e, "decalage_x", t) * echelle, oy = val(e, "decalage_y", t) * echelle;
+        const double cx = val(e, "centre_x", t, 50) / 100 * img.width(), cy = val(e, "centre_y", t, 50) / 100 * img.height();
+        const int n = std::clamp(int(val(e, "nombre", t, 12) + 0.5), 2, 200);
+        const double douceur = val(e, "douceur", t) / 100;
+        parLignes(img.height(), [&](int y) {
+            QRgb *l = reinterpret_cast<QRgb *>(img.scanLine(y));
+            for (int x = 0; x < img.width(); ++x) {
+                const int a = qAlpha(l[x]);
+                if (a == 0)
+                    continue;
+                double m;                         // 0 : couleur 1 ; 1 : couleur 2
+                if (damier) {
+                    const double u = ((x + 0.5 - ox) * ca + (y + 0.5 - oy) * sa) / taille;
+                    const double v = (-(x + 0.5 - ox) * sa + (y + 0.5 - oy) * ca) / taille;
+                    m = (int(std::floor(u)) + int(std::floor(v))) & 1;
+                } else {
+                    const double ang = std::atan2(y + 0.5 - cy, x + 0.5 - cx) - an;
+                    const double s = std::sin(ang * n);   // n rayons clairs et n sombres sur le tour
+                    m = douceur > 1e-3 ? 0.5 + 0.5 * std::clamp(s / douceur, -1.0, 1.0) : (s >= 0 ? 1 : 0);
+                }
+                const double k = a / 255.0;
+                const double r = (c1.red() + (c2.red() - c1.red()) * m) * k, g = (c1.green() + (c2.green() - c1.green()) * m) * k,
+                             b = (c1.blue() + (c2.blue() - c1.blue()) * m) * k;
+                l[x] = qRgba(std::min(a, int(qRed(l[x]) * (1 - op) + r * op + 0.5)), std::min(a, int(qGreen(l[x]) * (1 - op) + g * op + 0.5)),
+                             std::min(a, int(qBlue(l[x]) * (1 - op) + b * op + 0.5)), a);
+            }
+        });
+    } else if (ty == "cercle" || ty == "grille") {
+        // dessins posés sur le calque
+        QPainter p(&img);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setOpacity(std::clamp(val(e, "opacite", t, 100) / 100, 0.0, 1.0));
+        const QColor c = couleurParam(e, "couleur", t);
+        if (ty == "cercle") {
+            const QPointF ctr(val(e, "centre_x", t, 50) / 100 * img.width(), val(e, "centre_y", t, 50) / 100 * img.height());
+            const double r = val(e, "rayon", t) * echelle, ep = val(e, "epaisseur", t) * echelle;
+            const double dx = std::max(0.0, val(e, "douceur", t) * echelle);
+            QImage calque(img.size(), QImage::Format_ARGB32_Premultiplied);
+            calque.fill(Qt::transparent);
+            {
+                QPainter q(&calque);
+                q.setRenderHint(QPainter::Antialiasing);
+                QPainterPath ch;
+                const double ext = r + (ep > 0 ? ep / 2 : 0);
+                ch.addEllipse(ctr, ext, ext);
+                if (ep > 0 && r - ep / 2 > 0) {
+                    QPainterPath trou;
+                    trou.addEllipse(ctr, r - ep / 2, r - ep / 2);
+                    ch = ch.subtracted(trou);
+                }
+                q.fillPath(ch, c);
+            }
+            if (dx > 0.6)
+                flouter(calque, dx / 2, dx / 2);
+            p.drawImage(0, 0, calque);
+        } else {
+            const double taille = std::max(1.0, val(e, "taille", t) * echelle), ep = std::max(0.2, val(e, "epaisseur", t) * echelle);
+            p.translate(img.width() / 2.0, img.height() / 2.0);
+            p.rotate(val(e, "angle", t));
+            const double R = std::hypot(img.width(), img.height()) / 2 + taille;
+            const double ox = std::fmod(val(e, "decalage_x", t) * echelle, taille), oy = std::fmod(val(e, "decalage_y", t) * echelle, taille);
+            p.setPen(QPen(c, ep));
+            for (double v = -std::ceil(R / taille) * taille; v <= R; v += taille) {
+                p.drawLine(QPointF(v + ox, -R), QPointF(v + ox, R));
+                p.drawLine(QPointF(-R, v + oy), QPointF(R, v + oy));
+            }
+        }
+    } else if (ty == "eclair") {
+        const QPointF a(val(e, "depart_x", t, 50) / 100 * img.width(), val(e, "depart_y", t) / 100 * img.height());
+        const QPointF b(val(e, "arrivee_x", t, 50) / 100 * img.width(), val(e, "arrivee_y", t, 100) / 100 * img.height());
+        const double ep = std::max(0.2, val(e, "epaisseur", t, 3) * echelle), chaos = val(e, "chaos", t, 50) / 100;
+        const int nb = std::clamp(int(val(e, "branches", t) + 0.5), 0, 20);
+        const int tirage = int(val(e, "variante", t, 1)) * 7919 + int(std::floor(t * std::max(0.0, val(e, "vitesse", t))));
+        int n = 0;
+        auto hasard = [&] { return hasard01(hacher(n++, tirage, 31)); };
+        // un trait brisé : milieu déplacé de côté, puis chaque moitié, et ainsi de suite
+        std::function<void(QPolygonF &, QPointF, QPointF, double, int)> brisure = [&](QPolygonF &l, QPointF p, QPointF q, double amp, int prof) {
+            if (prof == 0) {
+                l << q;
+                return;
+            }
+            const QPointF d = q - p, nrm(-d.y(), d.x());
+            const QPointF m = (p + q) / 2 + nrm * ((hasard() - 0.5) * amp);
+            brisure(l, p, m, amp, prof - 1);
+            brisure(l, m, q, amp, prof - 1);
+        };
+        QVector<QPair<QPolygonF, double>> traits;     // trait et épaisseur
+        QPolygonF principal{a};
+        brisure(principal, a, b, chaos * 0.7, 8);
+        traits.append({principal, ep});
+        for (int i = 0; i < nb && principal.size() > 4; ++i) {
+            const int k = int(hasard() * (principal.size() * 0.7));
+            const QPointF p = principal[k];
+            const QPointF dir = b - a;
+            const double a0 = std::atan2(dir.y(), dir.x()) + (hasard() - 0.5) * 1.6;
+            const double longueur = (0.2 + 0.3 * hasard()) * std::hypot(dir.x(), dir.y());
+            const QPointF q = p + QPointF(std::cos(a0), std::sin(a0)) * longueur;
+            QPolygonF br{p};
+            brisure(br, p, q, chaos * 0.7, 6);
+            traits.append({br, ep * 0.5});
+        }
+        const QColor c = couleurParam(e, "couleur", t);
+        QImage lumiere(img.size(), QImage::Format_ARGB32_Premultiplied);
+        lumiere.fill(Qt::transparent);
+        {
+            QPainter q(&lumiere);
+            q.setRenderHint(QPainter::Antialiasing);
+            for (const auto &[l, ep2] : traits) {
+                q.setPen(QPen(c, ep2 * 3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                q.drawPolyline(l);
+            }
+        }
+        const double lueur = val(e, "lueur", t) * echelle;
+        QImage halo = lumiere;
+        if (lueur > 0.5)
+            flouter(halo, lueur, lueur);
+        {
+            QPainter q(&lumiere);
+            q.setRenderHint(QPainter::Antialiasing);
+            for (const auto &[l, ep2] : traits) {             // cœur blanc
+                q.setPen(QPen(QColor(255, 255, 255), ep2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                q.drawPolyline(l);
+            }
+        }
+        QPainter p(&img);
+        p.setCompositionMode(QPainter::CompositionMode_Plus);
+        if (lueur > 0.5) {
+            p.drawImage(0, 0, halo);
+            p.drawImage(0, 0, halo);
+        }
+        p.drawImage(0, 0, lumiere);
+    } else if (ty == "lens_flare") {
+        const int w = img.width(), h = img.height();
+        const QPointF s(val(e, "source_x", t, 25) / 100 * w, val(e, "source_y", t, 25) / 100 * h), centre(w / 2.0, h / 2.0);
+        const double lum = val(e, "luminosite", t, 100) / 100, tr = val(e, "trainee", t, 100) / 100, rf = val(e, "reflets", t, 100) / 100;
+        const QColor c = couleurParam(e, "couleur", t);
+        const double D = std::hypot(w, h);
+        QImage lumiere(img.size(), QImage::Format_ARGB32_Premultiplied);
+        lumiere.fill(Qt::transparent);
+        {
+            QPainter q(&lumiere);
+            q.setRenderHint(QPainter::Antialiasing);
+            q.setPen(Qt::NoPen);
+            auto rond = [&](QPointF p, double r, QColor col, double force, double coeur) {
+                QRadialGradient g(p, std::max(1.0, r));
+                QColor c0 = col, c1 = col, c2 = col;
+                c0.setAlphaF(float(std::clamp(force, 0.0, 1.0)));
+                c1.setAlphaF(float(std::clamp(force * coeur, 0.0, 1.0)));
+                c2.setAlpha(0);
+                g.setColorAt(0, c0);
+                g.setColorAt(0.25, c1);
+                g.setColorAt(1, c2);
+                q.setBrush(g);
+                q.drawEllipse(p, r, r);
+            };
+            rond(s, D * 0.25, c, 0.7 * lum, 0.35);                      // halo
+            rond(s, D * 0.04, QColor(255, 255, 255), 1.0 * lum, 0.8);   // cœur
+            if (tr > 0) {                                                // traînée horizontale
+                QLinearGradient g(s.x() - D * 0.4 * tr, 0, s.x() + D * 0.4 * tr, 0);
+                QColor t0 = c, t1 = QColor(255, 255, 255);
+                t0.setAlpha(0);
+                t1.setAlphaF(float(std::clamp(0.8 * lum, 0.0, 1.0)));
+                g.setColorAt(0, t0);
+                g.setColorAt(0.5, t1);
+                g.setColorAt(1, t0);
+                q.setBrush(g);
+                q.drawEllipse(s, D * 0.4 * tr, std::max(1.0, D * 0.004));
+            }
+            if (rf > 0) {                                                // reflets le long de la ligne vers le centre
+                struct Fantome { double k, r; QColor c; };
+                const Fantome fantomes[] = {
+                    {0.45, 0.025, QColor(120, 200, 255)}, {0.7, 0.05, QColor(160, 255, 170)}, {1.15, 0.018, QColor(255, 160, 120)},
+                    {1.35, 0.07, QColor(140, 120, 255)}, {1.6, 0.03, QColor(255, 230, 140)}, {1.9, 0.11, QColor(120, 255, 220)}};
+                for (const Fantome &f : fantomes)
+                    rond(s + (centre - s) * f.k, D * f.r, f.c, 0.28 * rf * lum, 0.8);
+                QColor anneau = c;                                       // anneau
+                anneau.setAlphaF(float(std::clamp(0.12 * rf * lum, 0.0, 1.0)));
+                q.setBrush(Qt::NoBrush);
+                q.setPen(QPen(anneau, D * 0.006));
+                q.drawEllipse(s + (centre - s) * 1.4, D * 0.09, D * 0.09);
+            }
+        }
+        QPainter p(&img);
+        p.setCompositionMode(QPainter::CompositionMode_Plus);
+        p.drawImage(0, 0, lumiere);
+    } else if (ty == "glitch") {
+        const double force = val(e, "force", t, 40) / 100;
+        const int bande = std::max(1, int(val(e, "bandes", t, 16) * echelle + 0.5));
+        const double sep = val(e, "couleurs", t) * echelle;
+        const int tirage = int(val(e, "variante", t, 1)) * 104729 + int(std::floor(t * std::max(0.0, val(e, "vitesse", t))));
+        const QImage src = img.copy();
+        const int w = img.width();
+        parLignes(img.height(), [&](int y) {
+            const int b = y / bande;
+            // certaines bandes glissent de côté (plus nombreuses avec la force)
+            const bool bouge = hasard01(hacher(b, tirage, 1)) < force * 0.6;
+            const double dec = bouge ? (hasard01(hacher(b, tirage, 2)) - 0.5) * force * w * 0.25 : 0;
+            const double s = sep * (bouge ? 2 : 1) * (0.5 + hasard01(hacher(b, tirage, 3)));
+            QRgb *l = reinterpret_cast<QRgb *>(img.scanLine(y));
+            for (int x = 0; x < w; ++x) {
+                double vr[4], vg[4], vb[4];
+                lire(src, x - dec + s, y, vr);
+                lire(src, x - dec, y, vg);
+                lire(src, x - dec - s, y, vb);
+                const double v[4] = {vr[0], vg[1], vb[2], std::max({vr[3], vg[3], vb[3]})};
+                l[x] = ecrire(v, 1);
+            }
+        });
+    } else if (ty == "neon") {
+        // tube lumineux le long du bord de la forme, avec une lueur colorée autour
+        const int w = img.width(), h = img.height();
+        const std::vector<float> a = alphas(img);
+        const std::vector<float> dOut = distances(a, w, h, true), dIn = distances(a, w, h, false);
+        const double ep = std::max(0.5, val(e, "epaisseur", t, 4) * echelle) / 2;
+        const double inten = val(e, "intensite", t, 100) / 100, garder = val(e, "remplir", t) / 100;
+        double scint = 1;
+        if (const double sc = val(e, "scintillement", t) / 100; sc > 0) {
+            const int k = int(std::floor(t * 14));
+            if (hasard01(hacher(k, 77, 5)) < 0.25 * sc)
+                scint = 0.25 + 0.5 * hasard01(hacher(k, 77, 6));
+        }
+        const QColor c = couleurParam(e, "couleur", t);
+        std::vector<float> tube(a.size());
+        for (size_t i = 0; i < a.size(); ++i) {
+            const double d = a[i] >= 0.5 ? dIn[i] : -dOut[i];   // > 0 : dedans
+            tube[i] = float(std::clamp(1.0 - std::abs(d) / ep, 0.0, 1.0));
+        }
+        QImage halo = depuisAlphas(tube, w, h, c, 1);
+        const double lueur = val(e, "lueur", t) * echelle;
+        if (lueur > 0.5)
+            flouter(halo, lueur, lueur);
+        QImage res(img.size(), QImage::Format_ARGB32_Premultiplied);
+        res.fill(Qt::transparent);
+        {
+            QPainter p(&res);
+            if (garder > 0) {
+                p.setOpacity(garder);
+                p.drawImage(0, 0, img);
+                p.setOpacity(1);
+            }
+            p.setCompositionMode(QPainter::CompositionMode_Plus);
+            double reste = inten * scint;                    // lueur ajoutée plusieurs fois au-delà de 100 %
+            while (reste > 1e-3) {
+                p.setOpacity(std::min(1.0, reste));
+                p.drawImage(0, 0, halo);
+                reste -= 1;
+            }
+            p.setOpacity(std::clamp(scint, 0.0, 1.0));
+            // tube : couleur vive sur toute l'épaisseur, cœur presque blanc au milieu
+            p.setCompositionMode(QPainter::CompositionMode_SourceOver);
+            p.drawImage(0, 0, depuisAlphas(tube, w, h, c, 1));
+            std::vector<float> milieu(tube.size());
+            for (size_t i = 0; i < tube.size(); ++i)
+                milieu[i] = std::clamp((tube[i] - 0.45f) / 0.4f, 0.f, 1.f);
+            const QColor coeur(int(255 * 0.8 + c.red() * 0.2), int(255 * 0.8 + c.green() * 0.2), int(255 * 0.8 + c.blue() * 0.2));
+            p.drawImage(0, 0, depuisAlphas(milieu, w, h, coeur, 1));
+        }
+        img = res;
+    } else if (ty == "demi_teinte") {
+        const double taille = std::max(2.0, val(e, "taille", t, 10) * echelle);
+        const double an = val(e, "angle", t) * M_PI / 180, ca = std::cos(an), sa = std::sin(an);
+        const bool noir = int(val(e, "genre", t) + 0.5) == 1;
+        const QImage src = img.copy();
+        parLignes(img.height(), [&](int y) {
+            QRgb *l = reinterpret_cast<QRgb *>(img.scanLine(y));
+            const QRgb *ls = reinterpret_cast<const QRgb *>(src.constScanLine(y));
+            for (int x = 0; x < img.width(); ++x) {
+                const double px = x + 0.5, py = y + 0.5;
+                // case de la grille tournée, et son centre
+                const double u = (px * ca + py * sa) / taille, v = (-px * sa + py * ca) / taille;
+                const double cu = std::floor(u) + 0.5, cv = std::floor(v) + 0.5;
+                const double cx = (cu * ca - cv * sa) * taille, cy = (cu * sa + cv * ca) * taille;
+                double s[4];
+                lire(src, cx - 0.5, cy - 0.5, s);
+                const double al = s[3] / 255;
+                const double lum = s[3] > 0 ? (0.299 * s[0] + 0.587 * s[1] + 0.114 * s[2]) / s[3] : 1;
+                const double d = std::hypot(px - cx, py - cy);
+                if (noir) {
+                    // encre noire : plus sombre, plus gros point ; fond blanc là où est le calque
+                    const double r = taille * 0.72 * std::sqrt(std::clamp((1 - lum) * al, 0.0, 1.0));
+                    const double encre = std::clamp(r - d + 0.5, 0.0, 1.0);
+                    const int a = qAlpha(ls[x]);
+                    const int g = int((1 - encre) * a + 0.5);
+                    l[x] = qRgba(g, g, g, a);
+                } else {
+                    // points de la couleur de l'image : plus sombre, plus gros (les couleurs claires gardent un point)
+                    const double r = taille * 0.72 * std::sqrt(std::clamp(1 - 0.7 * lum, 0.0, 1.0));
+                    const double k = std::clamp(r - d + 0.5, 0.0, 1.0) * al;
+                    const int a2 = int(255 * k + 0.5);
+                    const double kk = s[3] > 0 ? a2 / s[3] : 0;
+                    l[x] = qRgba(std::min(a2, int(s[0] * kk + 0.5)), std::min(a2, int(s[1] * kk + 0.5)), std::min(a2, int(s[2] * kk + 0.5)), a2);
+                }
+            }
+        });
+    } else if (ty == "peinture") {
+        // filtre de Kuwahara : chaque pixel prend la moyenne du quart de voisinage le plus uni (touches de pinceau)
+        const int w = img.width(), h = img.height();
+        const int r = std::clamp(int(val(e, "rayon", t, 5) * echelle + 0.5), 1, 200);
+        const size_t W = size_t(w) + 1;
+        std::vector<double> S[6];                // sommes cumulées : r, g, b, a, lum, lum²
+        for (auto &v : S)
+            v.assign(W * (size_t(h) + 1), 0.0);
+        for (int y = 0; y < h; ++y) {
+            const QRgb *l = reinterpret_cast<const QRgb *>(img.constScanLine(y));
+            double ligne[6] = {0, 0, 0, 0, 0, 0};
+            for (int x = 0; x < w; ++x) {
+                const QRgb c = l[x];
+                const double lum = 0.299 * qRed(c) + 0.587 * qGreen(c) + 0.114 * qBlue(c);
+                const double v[6] = {double(qRed(c)), double(qGreen(c)), double(qBlue(c)), double(qAlpha(c)), lum, lum * lum};
+                for (int k = 0; k < 6; ++k) {
+                    ligne[k] += v[k];
+                    S[k][(size_t(y) + 1) * W + x + 1] = S[k][size_t(y) * W + x + 1] + ligne[k];
+                }
+            }
+        }
+        auto somme = [&](int k, int x0, int y0, int x1, int y1) {   // [x0, x1) × [y0, y1)
+            return S[k][size_t(y1) * W + x1] - S[k][size_t(y0) * W + x1] - S[k][size_t(y1) * W + x0] + S[k][size_t(y0) * W + x0];
+        };
+        parLignes(h, [&](int y) {
+            QRgb *l = reinterpret_cast<QRgb *>(img.scanLine(y));
+            for (int x = 0; x < w; ++x) {
+                double meilleur = 1e300;
+                double moy[4] = {0, 0, 0, 0};
+                for (int q = 0; q < 4; ++q) {
+                    const int x0 = std::clamp(q & 1 ? x : x - r, 0, w), x1 = std::clamp(q & 1 ? x + r + 1 : x + 1, 0, w);
+                    const int y0 = std::clamp(q & 2 ? y : y - r, 0, h), y1 = std::clamp(q & 2 ? y + r + 1 : y + 1, 0, h);
+                    const double n = double(x1 - x0) * (y1 - y0);
+                    if (n <= 0)
+                        continue;
+                    const double m = somme(4, x0, y0, x1, y1) / n;
+                    const double var = somme(5, x0, y0, x1, y1) / n - m * m;
+                    if (var < meilleur) {
+                        meilleur = var;
+                        for (int k = 0; k < 4; ++k)
+                            moy[k] = somme(k, x0, y0, x1, y1) / n;
+                    }
+                }
+                l[x] = ecrire(moy, 1);
+            }
+        });
+    } else if (ty == "stroboscope") {
+        const double f = std::max(0.01, val(e, "frequence", t, 4)), d = val(e, "duree", t, 30) / 100;
+        const double phase = t * f - std::floor(t * f);
+        if (phase < d) {
+            const int genre = int(val(e, "genre", t) + 0.5);
+            if (genre == 1)
+                img.fill(Qt::transparent);
+            else
+                pixels(img, [&](double &r, double &g, double &b, int, int) {
+                    if (genre == 0) {
+                        r = g = b = 1;
+                    } else {
+                        r = 1 - r;
+                        g = 1 - g;
+                        b = 1 - b;
+                    }
+                });
+        }
     } else if (ty == "biseau") {
         // relief : la transparence floutée sert de hauteur ; chaque pixel est éclairé selon sa pente
         const int w = img.width(), h = img.height();

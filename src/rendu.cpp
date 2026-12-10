@@ -1251,6 +1251,20 @@ QImage Rendu::calque(const Projet &p, const Composition &c, const Calque &k, dou
     }
     for (int ie = 0; ie < k.effets.size(); ++ie) {
         const Effet &e = k.effets[ie];
+        if (e.type == QLatin1String("deplacement")) {
+            // carte de déplacement : un autre calque de la composition (numéro dans la liste, 1 en haut)
+            if (!e.actif || profondeur > 8)
+                continue;
+            auto v = [&](const char *id, double d) { const Propriete *q = e.param(QString::fromLatin1(id)); return q ? q->a1(t) : d; };
+            const int n = int(v("calque", 1) + 0.5) - 1;
+            if (n < 0 || n >= c.calques.size())
+                continue;
+            const Calque &kc = c.calques[n];
+            const QImage carte = kc.id == k.id ? img.copy() : calque(p, c, kc, t, echelle, profondeur + 1);
+            deplacerPar(img, carte, v("force_h", 30) * echelle, v("force_v", 30) * echelle, int(v("canal_h", 0) + 0.5),
+                        int(v("canal_v", 0) + 0.5));
+            continue;
+        }
         if (e.type == QLatin1String("echo")) {
             if (!e.actif || profondeur > 8)
                 continue;

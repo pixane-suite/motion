@@ -828,6 +828,22 @@ a repeater.
   - **Chromatic aberration**: red and blue shifted towards the edges, like a cheap lens or a glitch;
   - **Cinema grade (warm)**: orange highlights, teal shadows, S-curve contrast; **Amount** to dose it (on an
     adjustment layer, it colours the whole video).
+  - **Sphere, magnifier** (bulges the centre; negative strength: pinches it), **Mirror** (one half copied as a
+    reflection of the other, line turned by the angle), **Kaleidoscope** (mirrored parts around a centre; animate the
+    rotation);
+  - **Displacement map (by another layer)**: another layer of the composition (its **number** in the list, 1 at the
+    top; hide it with the eye) pushes the pixels: where it is light they move one way, dark the other way, mid grey
+    they stay; channel of your choice (brightness, red, green, blue, transparency) for each direction. With an
+    animated Fractal noise as the map: water, heat, frosted glass;
+  - **Choke / spread the edges**: trims or thickens the edge of a cut-out layer, with softness;
+  - **Generate** family: **Checkerboard** and **Sunburst (background)** fill the layer (a solid colour layer serves as
+    background; animate the rays' rotation); **Circle, ring** and **Grid** are drawn on top; **Lightning** between a
+    start and an end point, with branches, zigzags, glow, changing by itself several times per second; **Lens
+    flare**: halo, streak and coloured reflections towards the centre of the picture (animate the source to follow a
+    light);
+  - **Glitch (damaged picture)**: sliding bands and split colours, changing several times per second; **Neon**: the
+    outline becomes a glowing tube (flicker possible); **Halftone**: printing dots, in colour or black on white; **Oil
+    painting**: brush strokes; **Strobe**: the layer turns white, disappears or inverts in regular flashes.
   Change the **Variant** for another noise pattern.
 - **Motion blur**: a fast-moving layer becomes blurred in the direction of movement, as if filmed.
 - **Trim start / Trim end** (shapes): animate them from 0 to 100 % so that a stroke **draws itself**.

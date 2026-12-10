@@ -31,6 +31,9 @@ Effet nouvelEffet(const QString &type);
 
 // Flou gaussien (approché par 3 flous en boîte), rayon en pixels ; horizontal / vertical séparables.
 void flouter(QImage &img, double rayonX, double rayonY);
+// Carte de déplacement : chaque pixel est pris plus loin selon le canal (0 luminosité, 1 rouge, 2 vert, 3 bleu,
+// 4 transparence) de la carte (gris moyen : ne bouge pas), jusqu'à « force » pixels
+void deplacerPar(QImage &img, const QImage &carte, double forceH, double forceV, int canalH, int canalV);
 // Applique un effet au temps t ; « echelle » : taille de l'aperçu (1 = pleine taille), pour les rayons.
 void appliquerEffet(QImage &img, const Effet &e, double t, double echelle);
 

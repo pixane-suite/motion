@@ -858,6 +858,22 @@ le **duplicateur** (Copies) fait office de répéteur.
   - **Aberration chromatique** : rouge et bleu décalés vers les bords, comme un objectif bon marché ou un « glitch » ;
   - **Étalonnage cinéma (chaud)** : lumières orangées, ombres bleu-vert, contraste en S ; **Force** pour le doser
     (sur un calque d'effets, il colore toute la vidéo).
+  - **Sphère, loupe** (bombe le centre ; force négative : le pince), **Miroir** (une moitié recopiée en reflet de
+    l'autre, ligne tournée par l'angle), **Kaléidoscope** (parts en reflet autour d'un centre ; animez la rotation) ;
+  - **Carte de déplacement (par un autre calque)** : un autre calque de la composition (son **numéro** dans la liste,
+    1 en haut ; cachez-le avec l'œil) pousse les pixels : là où il est clair ils partent d'un côté, sombre de l'autre,
+    gris moyen ils ne bougent pas ; canal au choix (luminosité, rouge, vert, bleu, transparence) pour chaque sens.
+    Avec un Bruit fractal animé comme carte : eau, chaleur, verre dépoli ;
+  - **Resserrer / élargir les bords** : rogne ou épaissit le bord d'un calque détouré, avec une douceur ;
+  - famille **Générer** : **Damier** et **Rayons de soleil (fond)** remplissent le calque (un calque de couleur unie
+    sert de fond ; animez la rotation des rayons) ; **Cercle, anneau** et **Grille** se dessinent par-dessus ;
+    **Éclair** entre un point de départ et d'arrivée, avec branches, zigzags, lueur, qui change tout seul plusieurs
+    fois par seconde ; **Reflet d'objectif** : halo, traînée et reflets colorés vers le centre de l'image (animez la
+    source pour qu'il suive une lumière) ;
+  - **Glitch (image abîmée)** : bandes qui glissent et couleurs séparées, qui changent plusieurs fois par seconde ;
+    **Néon** : le contour devient un tube lumineux avec sa lueur (scintillement possible) ; **Trame (demi-teinte)** :
+    points d'imprimerie, de couleur ou noirs sur blanc ; **Peinture à l'huile** : touches de pinceau ;
+    **Stroboscope** : le calque devient blanc, disparaît ou s'inverse en éclairs réguliers.
   Changez la **Variante** pour un autre dessin du bruit.
 - **Flou de mouvement** : un calque qui bouge vite devient flou dans le sens du mouvement, comme filmé.
 - **Début du tracé / Fin du tracé** (formes) : animez-les de 0 à 100 % pour qu'un contour **se dessine**.

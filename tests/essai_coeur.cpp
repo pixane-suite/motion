@@ -384,6 +384,21 @@ int main(int argc, char **argv)
             {"flou_tournoyant", "flou tournoyant", {{"angle", 25}}, false},
             {"ronge", "bords rongés 50 %", {{"progression", 50}, {"taille", 40}}, false},
             {"echo", "écho", {{"nombre", 8}, {"delai", 0.06}}, false},
+            {"sphere", "sphère", {{"rayon", 140}}, false},
+            {"miroir", "miroir", {}, false},
+            {"kaleidoscope", "kaléidoscope", {{"parts", 8}}, false},
+            {"bords", "bords resserrés", {{"taille", -4}}, false},
+            {"damier", "damier", {{"taille", 30}}, true},
+            {"rayons_fond", "rayons de soleil", {}, true},
+            {"cercle", "anneau", {{"rayon", 90}}, true},
+            {"grille", "grille", {{"taille", 40}}, true},
+            {"eclair", "éclair", {{"branches", 4}}, true},
+            {"lens_flare", "reflet d'objectif", {}, true},
+            {"glitch", "glitch", {{"force", 70}}, false},
+            {"neon", "néon", {}, false},
+            {"demi_teinte", "trame", {{"taille", 8}}, false},
+            {"peinture", "peinture à l'huile", {{"rayon", 4}}, false},
+            {"stroboscope", "stroboscope", {}, false},
         };
         Rendu re;
         QImage planche(480 * 3, 270 * ((cas.size() + 2) / 3), QImage::Format_ARGB32_Premultiplied);
@@ -432,6 +447,37 @@ int main(int argc, char **argv)
         planche.save(sortie + "/effets_planche.png");
         std::printf("      temps en 1920x1080 : %s\n", qPrintable(temps));
         verifier(tousDifferents, "nouveaux effets : chacun change l'image");
+        {   // carte de déplacement : la moitié gauche (blanche) de la carte décale de 30 px ; la droite ne bouge pas
+            Composition cd;
+            cd.id = "depl";
+            cd.largeur = 200;
+            cd.hauteur = 100;
+            cd.fond = Qt::black;
+            Calque carte = nouveauCalque(Genre::Couleur, cd);
+            carte.couleur = Qt::white;
+            carte.largeur = 100;
+            carte.hauteur = 100;
+            carte.ancrage.valeur = {50, 50};
+            carte.position.valeur = {50, 50};
+            carte.visible = false;
+            Calque raie = nouveauCalque(Genre::Couleur, cd);
+            raie.couleur = Qt::white;
+            raie.largeur = 20;
+            raie.hauteur = 100;
+            raie.ancrage.valeur = {10, 50};
+            raie.position.valeur = {100, 50};
+            Effet ed = nouvelEffet(QStringLiteral("deplacement"));
+            ed.param(QStringLiteral("force_v"))->valeur = {0};
+            raie.effets = {ed};
+            cd.calques = {carte, raie};
+            Projet pd;
+            pd.compositions = {cd};
+            Rendu rd;
+            const QImage idp = rd.image(pd, cd, 0);
+            std::printf("      (déplacement : %d à x=70, %d à x=95, %d à x=105)\n", qGray(idp.pixel(70, 50)), qGray(idp.pixel(95, 50)), qGray(idp.pixel(105, 50)));
+            verifier(qGray(idp.pixel(70, 50)) > 200 && qGray(idp.pixel(95, 50)) < 30 && qGray(idp.pixel(105, 50)) > 200,
+                     "carte de déplacement : un autre calque (caché) déplace les pixels");
+        }
         verifier(determinste, "nouveaux effets : même image à chaque calcul");
         // bords rongés : 0 % = rien ne change ; 100 % = tout disparu
         auto avecRonge = [&](double prog) {
