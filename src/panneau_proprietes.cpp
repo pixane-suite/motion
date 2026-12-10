@@ -113,6 +113,7 @@ QString PanneauProprietes::signature() const
     s += QString::number(k->masques.size());
     s += QStringLiteral("|d%1%2").arg(k->copies.actif).arg(int(k->copies.disposition));
     s += QStringLiteral("|f%1%2%3").arg(k->degrade_remplir).arg(k->degrade_contour).arg(k->contour_ext);
+    s += QStringLiteral("|tt%1%2").arg(k->trace_texte).arg(k->trace_inverse);
     s += QStringLiteral("|3%1%2%3%4").arg(k->trois_d).arg(k->profondeur_champ).arg(k->police_variable).arg(k->couleur_relief.isValid());
     s += QStringLiteral("|ia%1%2%3").arg(k->masque_ia).arg(k->masque_ia_inverse).arg(k->retouche_ia);
     s += QStringLiteral("|l%1%2%3%4%5").arg(int(k->lumiere)).arg(k->ombres).arg(k->recoit_lumiere).arg(k->projette_ombres).arg(k->recoit_ombres);
@@ -819,6 +820,26 @@ void PanneauProprietes::reconstruire()
             f->addRow(ligne);
             f->addRow(nomPropriete("taille_texte"), ligneValeur(id, "taille_texte", {}, 1, 1, 2000, 1, QStringLiteral(" px")));
             f->addRow(nomPropriete("interlettre"), ligneValeur(id, "interlettre", {}, 1, -200, 500, 0.5, QStringLiteral(" px")));
+            {   // texte sur un tracé : un masque du calque (dessiné à la plume)
+                auto *trace = new QComboBox;
+                trace->addItem(tr("Aucun (texte droit)"));
+                for (int m = 0; m < k.masques.size(); ++m)
+                    trace->addItem(k.masques[m].nom.isEmpty() ? tr("Masque %1").arg(m + 1) : k.masques[m].nom);
+                trace->setCurrentIndex(std::clamp(k.trace_texte, 0, int(k.masques.size())));
+                trace->setToolTip(tr("Le texte suit un masque du calque (dessinez-le à la plume, touche G, le calque de "
+                                     "texte choisi) ; ce masque ne découpe plus le texte"));
+                connect(trace, &QComboBox::currentIndexChanged, this, [d, id](int v) {
+                    surCalque(d, tr("Texte sur un tracé"), id, [&](Calque &k) { k.trace_texte = v; });
+                });
+                f->addRow(tr("Sur un tracé"), trace);
+                if (k.trace_texte > 0 && k.trace_texte <= k.masques.size()) {
+                    f->addRow(nomPropriete("marge_trace"), ligneValeur(id, "marge_trace", {}, 1, -1000, 1000, 0.5, QStringLiteral(" %")));
+                    auto *inv = new QCheckBox(tr("Dans l'autre sens (de l'autre côté du tracé)"));
+                    inv->setChecked(k.trace_inverse);
+                    connect(inv, &QCheckBox::toggled, this, [d, id](bool v) { surCalque(d, tr("Texte sur un tracé"), id, [&](Calque &k) { k.trace_inverse = v; }); });
+                    f->addRow(inv);
+                }
+            }
             auto *var = new QCheckBox(tr("Police variable (graisse et largeur animables)"));
             var->setChecked(k.police_variable);
             var->setToolTip(tr("Pour les polices variables (Bahnschrift, Segoe UI Variable…) : la graisse et la largeur "
@@ -1302,7 +1323,7 @@ void PanneauProprietes::reconstruire()
         };
         choix(tr("Par"), {tr("Lettre"), tr("Mot"), tr("Ligne")}, int(a.unite), tr("Unité de l'animation du texte"),
               [](AnimTexte &x, int v) { x.unite = UniteTexte(v); });
-        choix(tr("Forme"), {tr("Nette"), tr("Rampe montante"), tr("Rampe descendante"), tr("Triangle"), tr("Arrondie")},
+        choix(tr("Forme"), {tr("Nette"), tr("Rampe montante"), tr("Rampe descendante"), tr("Triangle"), tr("Arrondie"), tr("Vague (répétée)")},
               int(a.forme), tr("Forme de la sélection"), [](AnimTexte &x, int v) { x.forme = FormeSelection(v); });
         choix(tr("Ordre"), {tr("Du début à la fin"), tr("De la fin au début"), tr("Du milieu vers les bords"), tr("Au hasard")},
               int(a.ordre), tr("Ordre de l'animation du texte"), [](AnimTexte &x, int v) { x.ordre = OrdreTexte(v); });
@@ -1334,6 +1355,30 @@ void PanneauProprietes::reconstruire()
         hc->addWidget(entier);
         hc->addStretch();
         f->addRow(cases);
+        {
+            auto *ex = new QLineEdit(a.expression);
+            ex->setPlaceholderText(tr("aucune (la forme choisie)"));
+            ex->setToolTip(tr("Expression : la part (en %) de chaque lettre, mot ou ligne. textIndex : son numéro (1, 2…), "
+                              "textTotal : leur nombre, selectorValue : la valeur de la forme, time : le temps.") +
+                           QLatin1Char('\n') + tr("Exemple, une vague qui court : %1").arg(QStringLiteral("50 + 50 * Math.sin(time * 4 - textIndex * 0.6)")));
+            ex->setClearButtonEnabled(true);
+            connect(ex, &QLineEdit::editingFinished, this, [d, id, i, ex] {
+                const QString v = ex->text().trimmed();
+                const Calque *kc = d->calqueChoisi();
+                if (!kc || kc->id != id || i >= kc->animations_texte.size() || kc->animations_texte[i].expression == v)
+                    return;
+                QString err;
+                if (!v.isEmpty())
+                    evaluerSelecteurTexte(v, 1, 3, d->temps(), 100, &err);
+                ex->setStyleSheet(err.isEmpty() ? QString() : QStringLiteral("color:#e05555"));
+                ex->setToolTip(err.isEmpty() ? ex->toolTip() : tr("Erreur : %1").arg(err));
+                surCalque(d, tr("Expression de la sélection"), id, [&](Calque &k) {
+                    if (i < k.animations_texte.size())
+                        k.animations_texte[i].expression = v;
+                });
+            });
+            f->addRow(tr("Expression"), ex);
+        }
         f->addRow(nomParamTexte("debut"), ligneValeur(id, pre + "debut", {}, 1, -1000, 1000, 1, QStringLiteral(" %")));
         f->addRow(nomParamTexte("fin"), ligneValeur(id, pre + "fin", {}, 1, -1000, 1000, 1, QStringLiteral(" %")));
         f->addRow(nomParamTexte("decalage"), ligneValeur(id, pre + "decalage", {}, 1, -1000, 1000, 1, QStringLiteral(" %")));

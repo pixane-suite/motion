@@ -19,6 +19,10 @@ Composition avecExpressions(const Projet &p, const Composition &c, double t);
 QVector<double> evaluerExpression(const Projet &p, const Composition &c, int calque, const QString &chemin,
                                   const QString &code, double t, QString *erreur = nullptr);
 
+// Sélection du texte par expression : valeur en % pour l'unité textIndex (1..textTotal) ; selectorValue : la forme
+double evaluerSelecteurTexte(const QString &code, int index, int total, double t, double valeurForme,
+                             QString *erreur = nullptr);
+
 struct ExempleExpression {
     QString nom, code;
 };

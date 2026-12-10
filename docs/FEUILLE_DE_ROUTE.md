@@ -107,7 +107,7 @@ abandonnées (décision de Christophe, 10/12/2026).
       gonfler / pincer, fusion des tracés, dégradés (10/12/2026) ; plus tard : groupes dans un même calque
 - [x] **Animation du texte** lettre par lettre / mot par mot / ligne par ligne (sélection début / fin / décalage,
       formes, ordre au hasard), 11 préréglages d'entrée et de sortie
-- [ ] Texte : sur un tracé, dégradé et matière (métal, or), biseau, ombre longue, sélection par expression (vagues)
+- [x] Texte : sur un tracé, dégradé et matière (métal, or), biseau, ombre longue, sélection par expression (vagues) (10/12/2026)
 - [x] **Expressions** (langage simple : wiggle, loopOut, time, lien entre valeurs), lier une valeur à une autre (10/12/2026)
 - [x] Marqueurs de composition et de calque ; travail par zone (début / fin de la zone de travail) (10/12/2026)
 - [x] Remappage du temps, vitesse d'un calque, image figée, lecture inversée

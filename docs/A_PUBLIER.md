@@ -4,6 +4,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Nouveautés
 
+- **Texte plus riche** : texte sur un tracé (masque dessiné à la plume, position animable), sélection en vague et par expression (une formule par lettre), styles **Matière** (or, argent, chrome, bronze, cuivre, or rose) et **Ombre longue**.
 - **Animations prêtes à l'emploi** (menu Animation) : 25 entrées, sorties et accents posés d'un clic sur les calques choisis (images clés modifiables), durée au choix.
 - **Marqueurs** de composition (M) et de calque (Maj+M) avec nom, durée et couleur ; **zone de travail** (B, N) : lecture en boucle et exportation de la zone, raccourcir la composition à la zone ; marqueurs gardés dans Lottie.
 - **Expressions** (bouton = à côté de chaque valeur) : petites formules qui calculent une valeur à chaque image : trembler, boucler, rebond, hasard, lier une valeur à celle d'un autre calque ; exemples tout faits, valeur ou erreur affichée en écrivant.

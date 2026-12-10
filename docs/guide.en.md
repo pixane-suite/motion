@@ -366,9 +366,21 @@ On a text layer, the **Animate the text** button (at the bottom of PROPERTIES) a
 Each animation has a **selection**: **Start**, **End** and **Offset** (in % of the letters, words or lines, **By**
 choice). The **Position**, **Scale**, **Rotation**, **Opacity**, **Blur**, **Colour** (and its strength) values
 apply fully to the selected units, around their centre. The selection **shape**: sharp (half on the edges), ramp up
-or down (units go one after another, overlapping), triangle, rounded. **Order**: from the start, from the end,
+or down (units go one after another, overlapping), triangle, rounded, **wave** (repeated over the whole text: the gap
+between Start and End gives the wave length; animate the **Offset** to make it run). **Order**: from the start, from the end,
 from the middle outwards, random (with a **draw** to change). **Smooth movement** eases the start and end of each
 letter; **Whole units** takes a letter entirely or not at all. Several animations add up.
+
+**Expression** (under the check boxes): a small formula gives the share of each unit, in %: `textIndex` (its number,
+1, 2…), `textTotal` (how many), `selectorValue` (the value of the shape), `time`, and everything expressions allow
+(`wiggle`, `random`…). For example `50 + 50 * Math.sin(time * 4 - textIndex * 0.6)`: an endless running wave;
+`textIndex % 2 ? 100 : 0`: every other letter. A wrong formula is written in red.
+
+**Text on a path**: draw a mask on the text layer with the **pen** (G key, with the text selected; leave it open with
+Enter, or close it for a circle), then choose it in PROPERTIES > **On a path**. The letters follow the path, turned
+along its slope (that mask no longer cuts the text). **Position on the path** (%, animatable) slides the text along
+the path; **The other way** puts it on the other side. Letter-by-letter animations, alignment and letter spacing
+still apply. On an ellipse the path starts at the top: 50 % centres the text at the top.
 
 **Fill opacity** and **Stroke opacity** set one without the other. The **Outline then fill** preset (Animate the
 text menu) first shows the text as an outline only, then fills each letter one after another (the stroke is turned
@@ -500,6 +512,11 @@ In **Add an effect > Layer styles**:
   textures and the bevel, before the drop shadow: stone or metal text, embossed logo.
 - **Gradient**: two colours, **linear**, **radial** or **conic** (full turn) on the shape; **Offset** and **Angle**
   can be animated: a scrolling or turning gradient (glowing button border).
+- **Material (gold, silver, chrome…)**: the layer becomes polished metal: **gold**, **silver**, **chrome**,
+  **bronze**, **copper**, **rose gold**; **relief** (bevel size), **light direction**, **highlights** and
+  **reflection bands**, mix with the layer colours. Ideal for a golden title.
+- **Long shadow**: a flat shadow stretching far in one **direction** ("flat" graphic style): **length**, **colour**,
+  **opacity**, and **fades towards the end**.
 
 Like all effects, they stack in order (for example Gradient, then Bevel, then Contour) and can be animated.
 

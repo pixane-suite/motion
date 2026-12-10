@@ -74,6 +74,7 @@ struct MorceauTexte {
 };
 QVector<MorceauTexte> morceauxTexte(const Calque &k, double t);
 bool texteAnime(const Calque &k);
+bool texteSurTrace(const Calque &k);   // texte posé le long d'un masque du calque
 // Part de la sélection (0..1) pour l'unité de rang r sur n (r tient compte de l'ordre).
 double partSelection(const AnimTexte &a, double r, int n, double t);
 // Partie d'un tracé entre deux pourcentages (trait qui se dessine).

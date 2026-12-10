@@ -577,7 +577,10 @@ private:
                 }
             if (!k.masques.isEmpty()) {
                 QJsonArray mq;
-                for (const Masque &m : k.masques) {
+                for (int imq = 0; imq < k.masques.size(); ++imq) {
+                    const Masque &m = k.masques[imq];
+                    if (texteSurTrace(k) && imq == k.trace_texte - 1)
+                        continue;                    // tracé du texte (le texte est exporté déjà posé dessus)
                     const Trace tm = decoderTrace(m.chemin.a(k.entree));
                     if (tm.isEmpty() || tm[0].points.size() < 2)
                         continue;

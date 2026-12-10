@@ -115,6 +115,15 @@ const QVector<DescriptionEffet> &catalogueEffets()
           {"couleur", N_("Couleur des côtés"), {60, 60, 66}, 0, 255, true},
           {"melange", N_("Couleur des côtés : mélange (%)"), {50}, 0, 100},
           {"assombrir", N_("Ombre vers le fond (%)"), {70}, 0, 100}}},
+        {"matiere", N_("Matière (or, argent, chrome…)"), N_("Styles de calque"),
+         {{"matiere", N_("Matière"), {0}, 0, 5, false, {N_("Or"), N_("Argent"), N_("Chrome"), N_("Bronze"), N_("Cuivre"), N_("Or rose")}},
+          {"taille", N_("Relief (taille du biseau)"), {10}, 0, 300}, {"angle", N_("Direction de la lumière"), {120}, -360, 360},
+          {"brillance", N_("Reflets"), {70}, 0, 100}, {"reflets", N_("Bandes de reflet"), {1.6}, 0.2, 6},
+          {"melange", N_("Mélange avec les couleurs du calque (%)"), {0}, 0, 100}}},
+        {"ombre_longue", N_("Ombre longue"), N_("Styles de calque"),
+         {{"couleur", N_("Couleur"), {0, 0, 0}, 0, 255, true}, {"opacite", N_("Opacité"), {45}, 0, 100},
+          {"angle", N_("Direction"), {45}, -360, 360}, {"longueur", N_("Longueur"), {600}, 0, 10000},
+          {"fondu", N_("S'efface vers le bout (%)"), {100}, 0, 100}}},
         {"degrade", N_("Dégradé"), N_("Styles de calque"),
          {{"couleur1", N_("Couleur de départ"), {255, 201, 74}, 0, 255, true},
           {"couleur2", N_("Couleur d'arrivée"), {240, 106, 42}, 0, 255, true},
@@ -776,6 +785,128 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
             p.end();
             img = res;
         }
+    } else if (ty == "matiere") {
+        // métal : relief du bord (transparence floutée) ; la couleur vient d'un dégradé de reflets (environnement
+        // fictif : ciel clair, horizon sombre) selon la hauteur dans l'objet et la pente ; plus un reflet de lumière
+        const int w = img.width(), h = img.height();
+        const QRect bo = boiteVisible(img);
+        if (bo.isEmpty())
+            return;
+        const double taille = val(e, "taille", t) * echelle;
+        const std::vector<float> a0 = alphas(img);
+        std::vector<float> z = a0;
+        if (taille >= 0.5) {
+            QImage haut = depuisAlphas(a0, w, h, Qt::white, 1);
+            flouter(haut, taille, taille);
+            z = alphas(haut);
+            for (size_t i = 0; i < z.size(); ++i)
+                z[i] = std::min(z[i], a0[i]);
+        }
+        static const int pal[6][4][3] = {
+            {{58, 34, 6}, {176, 122, 32}, {244, 206, 96}, {255, 247, 214}},      // or
+            {{58, 60, 66}, {148, 153, 160}, {222, 226, 232}, {255, 255, 255}},   // argent
+            {{16, 18, 24}, {84, 94, 110}, {226, 232, 242}, {255, 255, 255}},     // chrome
+            {{48, 26, 10}, {138, 84, 40}, {206, 150, 88}, {250, 222, 172}},      // bronze
+            {{66, 22, 8}, {168, 78, 44}, {236, 146, 100}, {255, 218, 190}},      // cuivre
+            {{88, 44, 40}, {188, 118, 108}, {242, 192, 178}, {255, 238, 228}}};  // or rose
+        const int mat = std::clamp(int(val(e, "matiere", t) + 0.5), 0, 5);
+        auto palette = [&](double v, double out[3]) {
+            v = std::clamp(v, 0.0, 1.0) * 3;
+            const int i = std::min(2, int(v));
+            const double f = v - i;
+            for (int c = 0; c < 3; ++c)
+                out[c] = (pal[mat][i][c] + (pal[mat][i + 1][c] - pal[mat][i][c]) * f) / 255.0;
+        };
+        const double an = val(e, "angle", t) * M_PI / 180;
+        const double lx = -std::sin(an) * 0.6, ly = std::cos(an) * 0.6, lz = 0.8;
+        const double hx = lx, hy = ly, hz = lz + 1, hn = std::sqrt(hx * hx + hy * hy + hz * hz);
+        const double brill = val(e, "brillance", t) / 100, bandes = val(e, "reflets", t), mel = val(e, "melange", t) / 100;
+        const double k = std::max(1.0, taille) * 1.5;
+        pixels(img, [&](double &r, double &g, double &b, int x, int y) {
+            auto Z = [&](int xx, int yy) { return z[size_t(std::clamp(yy, 0, h - 1)) * w + std::clamp(xx, 0, w - 1)]; };
+            const double dx = taille >= 0.5 ? (Z(x + 1, y) - Z(x - 1, y)) / 2 * k : 0;
+            const double dy = taille >= 0.5 ? (Z(x, y + 1) - Z(x, y - 1)) / 2 * k : 0;
+            const double n = std::sqrt(dx * dx + dy * dy + 1);
+            const double nx = -dx / n, ny = -dy / n, nz = 1 / n;
+            const double yn = (y + 0.5 - bo.top()) / std::max(1, bo.height());
+            // reflet de l'environnement : bandes claires / sombres le long de la hauteur, tordues par la pente
+            double v = 0.5 + 0.5 * std::cos(M_PI * (bandes * yn + 1.3 * ny - 0.5 * nx));
+            if (mat == 2)                     // chrome : horizon net
+                v = v < 0.45 ? v * 0.5 : 0.35 + (v - 0.45) * 1.18;
+            double c[3];
+            palette(v, c);
+            const double lambert = std::max(0.0, nx * lx + ny * ly + nz * lz);
+            const double spec = std::pow(std::max(0.0, (nx * hx + ny * hy + nz * hz) / hn), 40) * brill;
+            const double ombre = 0.55 + 0.45 * lambert;
+            for (double &q : c)
+                q = std::min(1.0, q * ombre + spec);
+            r = r * mel + c[0] * (1 - mel);
+            g = g * mel + c[1] * (1 - mel);
+            b = b * mel + c[2] * (1 - mel);
+        });
+    } else if (ty == "ombre_longue") {
+        // ombre qui s'étire loin dans une direction : un seul passage (chaque pixel reprend l'ombre du pixel d'avant
+        // dans la direction, avec la distance parcourue), quelle que soit la longueur
+        const int w = img.width(), h = img.height();
+        const double L = val(e, "longueur", t) * echelle;
+        const double op = val(e, "opacite", t) / 100, fondu = val(e, "fondu", t) / 100;
+        if (L < 0.5 || op <= 0)
+            return;
+        const double an = val(e, "angle", t) * M_PI / 180;
+        const double cx = std::cos(an), cy = std::sin(an);
+        const bool selonX = std::abs(cx) >= std::abs(cy);
+        const double m = std::max(std::abs(cx), std::abs(cy));
+        const double fx = cx / m, fy = cy / m;              // un pas : 1 pixel sur le grand axe
+        const double pas = 1 / m;
+        const std::vector<float> a = alphas(img);
+        std::vector<float> V(a.size(), 0.f), D(a.size(), 0.f);
+        auto attenue = [&](double v, double d) { return d > L ? 0.0 : v * (1 - fondu * d / L); };
+        const int nA = selonX ? w : h, nB = selonX ? h : w;   // A : grand axe (parcouru dans l'ordre), B : l'autre
+        const int sA = (selonX ? fx : fy) >= 0 ? 1 : -1;
+        const double gB = selonX ? fy : fx;                     // glissement sur l'autre axe à chaque pas
+        auto idx = [&](int ia, int ib) { return selonX ? size_t(ib) * w + ia : size_t(ia) * w + ib; };
+        for (int k2 = 0; k2 < nA; ++k2) {
+            const int ia = sA > 0 ? k2 : nA - 1 - k2, ip = ia - sA;
+            for (int ib = 0; ib < nB; ++ib) {
+                const size_t i = idx(ia, ib);
+                double v = 0, d = 0;
+                if (ip >= 0 && ip < nA) {
+                    const double pb = ib - gB;
+                    const int b0 = int(std::floor(pb));
+                    const double f = pb - b0;
+                    double sv = 0, sd = 0, sw = 0;
+                    for (int j = 0; j < 2; ++j) {
+                        const int bb = b0 + j;
+                        if (bb < 0 || bb >= nB)
+                            continue;
+                        const double wj = j ? f : 1 - f;
+                        const size_t q = idx(ip, bb);
+                        sv += V[q] * wj;
+                        sd += D[q] * wj * V[q];
+                        sw += wj;
+                    }
+                    if (sv > 1e-6) {
+                        d = sd / sv + pas;
+                        v = sv;
+                    }
+                }
+                if (a[i] >= attenue(v, d)) {
+                    V[i] = a[i];
+                    D[i] = 0;
+                } else {
+                    V[i] = float(v);
+                    D[i] = float(d);
+                }
+            }
+        }
+        std::vector<float> s(a.size());
+        for (size_t i = 0; i < s.size(); ++i)
+            s[i] = float(attenue(V[i], D[i]));
+        QImage res = depuisAlphas(s, w, h, couleurParam(e, "couleur", t), op);
+        QPainter p(&res);
+        p.drawImage(0, 0, img);
+        p.end();
+        img = res;
     } else if (ty == "biseau") {
         // relief : la transparence floutée sert de hauteur ; chaque pixel est éclairé selon sa pente
         const int w = img.width(), h = img.height();

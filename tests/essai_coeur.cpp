@@ -2,6 +2,7 @@
 // tracé qui se dessine), masques, effets, cache, modes de fusion, compositions imbriquées, .pixmot relu à l'identique.
 // Usage : essai_coeur.exe <dossier de sortie>  (images d'essai écrites dedans)
 #include "effets.h"
+#include <QSet>
 #include "ofx_hote.h"
 #include "projet.h"
 #include "lottie.h"
@@ -2385,6 +2386,166 @@ int main(int argc, char **argv)
                      a0.portee.valeur.value(0) == 900 && !a0.ombres && a0.position_z.valeur.value(0) == lj.position_z.valeur.value(0) &&
                      a1.projette_ombres && a1.brillance.valeur.value(0) == 35 && a0.couleur == QColor(40, 120, 250),
                  "lumières : enregistrées et relues");
+    }
+
+    // ---- texte plus riche : sur un tracé, vague, expression par lettre, matière métal, ombre longue
+    {
+        Composition ct;
+        ct.id = "texte4";
+        ct.largeur = 600;
+        ct.hauteur = 400;
+        ct.duree = 4;
+        Calque k = nouveauCalque(Genre::Texte, ct);
+        k.texte = QStringLiteral("ABCDEFGH");
+        k.taille_texte.valeur = {40};
+        k.alignement = 0;
+        // tracé : un arc de cercle ouvert (demi-cercle du haut), en coordonnées du calque
+        Trace arc = traceEllipse(QRectF(-200, -200, 400, 400));
+        Masque mq;
+        mq.chemin.valeur = encoderTrace(arc);
+        k.masques = {mq};
+        const QRectF droit = cheminTexte(k, 0).boundingRect();
+        k.trace_texte = 1;
+        const QVector<MorceauTexte> mo = morceauxTexte(k, 0);
+        // chaque lettre est près du cercle de rayon 200 (centre de la lettre à moins d'une hauteur de lettre)
+        int pres = 0;
+        for (const MorceauTexte &m : mo) {
+            const QPointF c = m.chemin.boundingRect().center();
+            pres += std::abs(std::hypot(c.x(), c.y()) - 200) < 40;
+        }
+        const QRectF surTrace = cheminTexte(k, 0).boundingRect();
+        std::printf("      (texte droit %.0f×%.0f ; sur le cercle %.0f×%.0f ; %d lettres sur 8 près du cercle)\n",
+                    droit.width(), droit.height(), surTrace.width(), surTrace.height(), pres);
+        verifier(texteSurTrace(k) && mo.size() == 8 && pres == 8 && surTrace.height() > droit.height() * 2,
+                 "texte sur un tracé : lettres posées le long du masque");
+        const QPointF a0 = morceauxTexte(k, 0)[0].chemin.boundingRect().center();
+        k.marge_trace.valeur = {25};
+        const QPointF a1 = morceauxTexte(k, 0)[0].chemin.boundingRect().center();
+        verifier(QLineF(a0, a1).length() > 100 && std::abs(std::hypot(a1.x(), a1.y()) - 200) < 40,
+                 "texte sur un tracé : la position sur le tracé fait avancer le texte");
+        // au rendu : le masque-tracé ne découpe pas le texte
+        k.position.valeur = {300, 200};
+        k.couleur = Qt::white;
+        ct.calques = {k};
+        ct.fond = Qt::black;
+        Projet pt;
+        pt.compositions = {ct};
+        Rendu rt;
+        const QImage it = rt.image(pt, ct, 0);
+        int blancs = 0;
+        for (int y = 0; y < it.height(); ++y)
+            for (int x = 0; x < it.width(); ++x)
+                blancs += qGray(it.pixel(x, y)) > 128;
+        verifier(blancs > 1500, "texte sur un tracé : visible au rendu (le masque ne découpe pas)");
+        k.trace_inverse = true;
+        Projet ptj;
+        ptj.compositions = {ct};
+        ptj.compositions[0].calques[0].trace_inverse = true;
+        ptj.compositions[0].calques[0].marge_trace.valeur = {12.5};
+        const Projet rj = Projet::depuisJson(ptj.versJson());
+        verifier(rj.compositions[0].calques[0].trace_texte == 1 && rj.compositions[0].calques[0].trace_inverse &&
+                     std::abs(rj.compositions[0].calques[0].marge_trace.valeur.value(0) - 12.5) < 1e-9,
+                 "texte sur un tracé : enregistré et relu");
+
+        // vague et expression par lettre
+        AnimTexte av;
+        av.forme = FormeSelection::Vague;
+        av.doux = false;
+        av.debut.valeur = {0};
+        av.fin.valeur = {50};                 // longueur d'onde : la moitié des lettres
+        double s0 = partSelection(av, 0, 8, 0), s2 = partSelection(av, 2, 8, 0), s4 = partSelection(av, 4, 8, 0);
+        std::printf("      (vague : %.2f %.2f %.2f)\n", s0, s2, s4);
+        verifier(s2 > 0.8 && std::abs(s0 - s4) < 1e-6 && s0 < 0.2, "sélection en vague : répétée sur le texte");
+        QString err;
+        const double e3 = evaluerSelecteurTexte(QStringLiteral("textIndex * 10 + selectorValue / 10"), 3, 8, 0, 100, &err);
+        QString err2;
+        evaluerSelecteurTexte(QStringLiteral("textIndex +"), 3, 8, 0, 100, &err2);
+        verifier(err.isEmpty() && std::abs(e3 - 40) < 1e-9 && !err2.isEmpty(), "sélection par expression : textIndex, selectorValue, erreur signalée");
+        Calque ke = nouveauCalque(Genre::Texte, ct);
+        ke.texte = QStringLiteral("ABCD");
+        AnimTexte ae;
+        ae.doux = false;
+        ae.position.valeur = {0, -100};
+        ae.expression = QStringLiteral("textIndex == 2 ? 100 : 0");
+        ke.animations_texte = {ae};
+        const QVector<MorceauTexte> me = morceauxTexte(ke, 0);
+        verifier(me.size() == 4 && me[1].chemin.boundingRect().center().y() < me[0].chemin.boundingRect().center().y() - 80 &&
+                     std::abs(me[2].chemin.boundingRect().center().y() - me[0].chemin.boundingRect().center().y()) < 5,
+                 "sélection par expression : seule la 2e lettre monte");
+        Calque kr;
+        kr.animations_texte = {ae, av};
+        Projet pa;
+        Composition ca2 = ct;
+        Calque kt = ke;
+        kt.animations_texte = {ae, av};
+        ca2.calques = {kt};
+        pa.compositions = {ca2};
+        const Projet ra = Projet::depuisJson(pa.versJson());
+        verifier(ra.compositions[0].calques[0].animations_texte[0].expression == ae.expression &&
+                     ra.compositions[0].calques[0].animations_texte[1].forme == FormeSelection::Vague,
+                 "sélection en vague et par expression : enregistrées et relues");
+
+        // matière métal (or) et ombre longue
+        QImage carre(200, 200, QImage::Format_ARGB32_Premultiplied);
+        carre.fill(Qt::transparent);
+        {
+            QPainter q(&carre);
+            q.fillRect(QRect(60, 60, 60, 60), Qt::white);
+        }
+        QImage or_ = carre;
+        Effet em = nouvelEffet(QStringLiteral("matiere"));
+        appliquerEffet(or_, em, 0, 1);
+        const QColor milieu = or_.pixelColor(90, 90);
+        int teintes = 0;
+        QSet<int> gris;
+        for (int y = 62; y < 118; y += 4)
+            gris.insert(qGray(or_.pixel(90, y)) / 16);
+        teintes = gris.size();
+        std::printf("      (or : milieu %d,%d,%d ; %d nuances de haut en bas)\n", milieu.red(), milieu.green(), milieu.blue(), teintes);
+        verifier(milieu.red() > milieu.blue() + 40 && milieu.green() > milieu.blue() && teintes >= 4 && qAlpha(or_.pixel(30, 30)) == 0,
+                 "matière : or (teinte dorée, reflets, transparence gardée)");
+        QImage lo = carre;
+        Effet el = nouvelEffet(QStringLiteral("ombre_longue"));
+        el.param(QStringLiteral("angle"))->valeur = {45};
+        el.param(QStringLiteral("longueur"))->valeur = {60};
+        el.param(QStringLiteral("fondu"))->valeur = {0};
+        el.param(QStringLiteral("opacite"))->valeur = {100};
+        appliquerEffet(lo, el, 0, 1);
+        const int dedans = qAlpha(lo.pixel(150, 150)), loin = qAlpha(lo.pixel(185, 185)), cote = qAlpha(lo.pixel(150, 70)),
+                  dessus = qGray(lo.pixel(90, 90));
+        std::printf("      (ombre longue : %d à 40 px, %d à 90 px, %d hors de la direction)\n", dedans, loin, cote);
+        verifier(dedans > 200 && loin < 10 && cote < 10 && dessus > 200, "ombre longue : dans la direction, jusqu'à sa longueur, sous le calque");
+        QImage lf = carre;
+        el.param(QStringLiteral("fondu"))->valeur = {100};
+        el.param(QStringLiteral("longueur"))->valeur = {100};
+        appliquerEffet(lf, el, 0, 1);
+        verifier(qAlpha(lf.pixel(130, 130)) > qAlpha(lf.pixel(170, 170)) + 40, "ombre longue : s'efface vers le bout");
+        {   // image d'exemple : titre doré en arc, avec une ombre longue
+            Composition cx;
+            cx.id = "exemple_or";
+            cx.largeur = 960;
+            cx.hauteur = 540;
+            cx.fond = QColor(40, 60, 110);
+            Calque kx = nouveauCalque(Genre::Texte, cx);
+            kx.texte = QStringLiteral("PIXANE MOTION");
+            kx.taille_texte.valeur = {84};
+            kx.position.valeur = {480, 380};
+            kx.couleur = Qt::white;
+            Masque mx;
+            mx.chemin.valeur = encoderTrace(traceEllipse(QRectF(-330, -300, 660, 600)));
+            kx.masques = {mx};
+            kx.trace_texte = 1;
+            kx.alignement = 1;
+            kx.marge_trace.valeur = {50};
+            Effet o2 = nouvelEffet(QStringLiteral("ombre_longue"));
+            Effet m2 = nouvelEffet(QStringLiteral("matiere"));
+            kx.effets = {m2, o2};
+            cx.calques = {kx};
+            Projet px;
+            px.compositions = {cx};
+            Rendu rx;
+            rx.image(px, cx, 0).save(sortie + QStringLiteral("/exemple_texte_or.png"));
+        }
     }
 
     // ---- animations prêtes, marqueurs, zone de travail

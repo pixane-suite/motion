@@ -185,7 +185,7 @@ QFont policeTexte(const Calque &k, double t, double graisseEnPlus)
 
 QPainterPath cheminTexte(const Calque &k, double t)
 {
-    if (texteAnime(k)) {
+    if (texteAnime(k) || texteSurTrace(k)) {
         QPainterPath c;
         c.setFillRule(Qt::WindingFill);
         for (const MorceauTexte &m : morceauxTexte(k, t))
@@ -208,6 +208,11 @@ QPainterPath cheminTexte(const Calque &k, double t)
     if (k.police_variable)               // contours qui se chevauchent (polices variables) : réunis
         c = c.simplified();
     return c;
+}
+
+bool texteSurTrace(const Calque &k)
+{
+    return k.genre == Genre::Texte && k.trace_texte > 0 && k.trace_texte <= k.masques.size();
 }
 
 bool texteAnime(const Calque &k)
@@ -235,6 +240,7 @@ double partSelection(const AnimTexte &a, double r, int n, double t)
         case FormeSelection::Descente: v = 1 - std::clamp(u, 0.0, 1.0); break;
         case FormeSelection::Triangle: v = u < 0 || u > 1 ? 0 : 1 - std::abs(2 * u - 1); break;
         case FormeSelection::Rond: v = u < 0 || u > 1 ? 0 : std::sqrt(std::max(0.0, 1 - (2 * u - 1) * (2 * u - 1))); break;
+        case FormeSelection::Vague: v = 0.5 - 0.5 * std::cos(2 * M_PI * u); break;   // répétée sur tout le texte
         default: break;
         }
         if (a.entier)
@@ -328,6 +334,64 @@ QVector<MorceauTexte> morceauxTexte(const Calque &k, double t)
             ++mot;
         y += fm.lineSpacing();
     }
+    // texte sur un tracé : chaque lettre posée sur le tracé à sa distance, tournée selon la pente ; les lignes
+    // suivantes restent parallèles (en dessous du tracé)
+    QVector<QTransform> placement(lettres.size());
+    if (texteSurTrace(k) && !lettres.isEmpty()) {
+        const Masque &mq = k.masques[k.trace_texte - 1];
+        QPainterPath ch;
+        if (!mq.chemin.valeur.isEmpty() || mq.chemin.animee())
+            ch = cheminTrace(decoderTrace(mq.chemin.a(t)));   // ouvert s'il a été laissé ouvert
+        else
+            ch = mq.cheminA(t);
+        if (k.trace_inverse)
+            ch = ch.toReversed();
+        const double L = ch.length();
+        if (L > 1e-6) {
+            const double y0 = -haut / 2 + fm.ascent();
+            const double s0 = k.marge_trace.a1(t) / 100.0 * L;
+            const bool ferme = ch.elementCount() > 1 && QPointF(ch.elementAt(0)) == ch.currentPosition();
+            QVector<double> debutLigne(lignes.size()), largeurLigne(lignes.size());
+            for (int li = 0; li < lignes.size(); ++li) {
+                largeurLigne[li] = fm.horizontalAdvance(lignes[li]);
+                debutLigne[li] = k.alignement == 0 ? 0 : k.alignement == 1 ? -largeurLigne[li] / 2 : -largeurLigne[li];
+            }
+            for (int i = 0; i < lettres.size(); ++i) {
+                Lettre &le = lettres[i];
+                const double xc = le.case_.center().x();
+                const double w = largeurLigne[le.ligne];
+                double s = s0 + (xc - debutLigne[le.ligne]);
+                if (k.alignement == 1)
+                    s += L / 2 - w / 2;
+                else if (k.alignement == 2)
+                    s += L - w;
+                QPointF P;
+                double ang;
+                if (ferme) {
+                    s = std::fmod(s, L);
+                    if (s < 0)
+                        s += L;
+                }
+                if (s < 0 || s > L) {            // au-delà d'un bout : dans le prolongement du tracé
+                    const double bout = s < 0 ? 0 : 1;
+                    ang = ch.angleAtPercent(bout);
+                    const double a = -ang * M_PI / 180, d = s < 0 ? s : s - L;
+                    P = ch.pointAtPercent(bout) + QPointF(std::cos(a), std::sin(a)) * d;
+                } else {
+                    const double pc = ch.percentAtLength(s);
+                    P = ch.pointAtPercent(pc);
+                    ang = ch.angleAtPercent(pc);
+                }
+                QTransform m;
+                m.translate(P.x(), P.y());
+                m.rotate(-ang);
+                m.translate(-xc, -y0);
+                placement[i] = m;
+                le.chemin = m.map(le.chemin);
+                le.case_ = m.mapRect(le.case_);
+            }
+        }
+    }
     // par lettre : décalage, échelle, rotation, opacité, flou, couleur (toutes les animations additionnées)
     struct Effet1 { QPointF dp; double sx = 1, sy = 1, rot = 0, op = 1, flou = 0; QColor couleur; double force = 0;
                     double opr = 1, opc = 1, graisse = 0; };
@@ -365,6 +429,9 @@ QVector<MorceauTexte> morceauxTexte(const Calque &k, double t)
         QVector<double> parts(n);
         for (int u = 0; u < n; ++u)
             parts[u] = partSelection(a, rg[u], n, t);
+        if (!a.expression.isEmpty())             // sélection par expression : une valeur (%) par unité
+            for (int u = 0; u < n; ++u)
+                parts[u] = std::clamp(evaluerSelecteurTexte(a.expression, u + 1, n, t, parts[u] * 100) / 100.0, -1.0, 2.0);
         for (int i = 0; i < lettres.size(); ++i) {
             const double v = parts[numero[i]];
             if (v <= 0)
@@ -403,7 +470,7 @@ QVector<MorceauTexte> morceauxTexte(const Calque &k, double t)
             const double dx = (lettres[i].case_.width() - fm2.horizontalAdvance(lettres[i].car)) / 2;
             QPainterPath ch;
             ch.addText(lettres[i].x + dx, lettres[i].y, f2, lettres[i].car);
-            lettres[i].chemin = ch.simplified();
+            lettres[i].chemin = placement[i].map(ch.simplified());
         }
     QVector<MorceauTexte> r;
     r.reserve(lettres.size());
@@ -1021,7 +1088,7 @@ void Rendu::dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, doub
         }
         break;
     case Genre::Texte: {
-        if (texteAnime(k)) {
+        if (texteAnime(k) || texteSurTrace(k)) {
             dessinerTexteAnime(pt, k, t);
             break;
         }
@@ -1135,7 +1202,10 @@ QImage Rendu::calque(const Projet &p, const Composition &c, const Calque &k, dou
     if (!k.masques.isEmpty()) {
         QImage masque = vide(taille);
         bool premier = true;
-        for (const Masque &mq : k.masques) {
+        for (int imq = 0; imq < k.masques.size(); ++imq) {
+            const Masque &mq = k.masques[imq];
+            if (texteSurTrace(k) && imq == k.trace_texte - 1)
+                continue;                            // tracé du texte : ne découpe pas le calque
             const QPainterPath ch = mq.cheminA(t);
             if (ch.isEmpty())
                 continue;

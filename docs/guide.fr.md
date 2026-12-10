@@ -381,9 +381,22 @@ Chaque animation a une **sélection** : **Début**, **Fin** et **Décalage** (en
 lignes, choix **Par**). Les valeurs **Position**, **Échelle**, **Rotation**, **Opacité**, **Flou**, **Couleur** (et
 sa force) s'appliquent pleinement aux unités sélectionnées, autour de leur centre. La **forme** de la sélection :
 nette (à moitié sur les bords), rampe montante ou descendante (les unités passent l'une après l'autre en se
-chevauchant), triangle, arrondie. **Ordre** : du début, de la fin, du milieu vers les bords, au hasard (avec un
+chevauchant), triangle, arrondie, **vague** (répétée sur tout le texte : l'écart entre Début et Fin donne la
+longueur de la vague ; animez le **Décalage** pour qu'elle coure). **Ordre** : du début, de la fin, du milieu vers les bords, au hasard (avec un
 **tirage** à changer). **Mouvement doux** adoucit le départ et l'arrivée de chaque lettre ; **Unités entières**
 prend une lettre entièrement ou pas du tout. Plusieurs animations s'additionnent.
+
+**Expression** (sous les cases) : une petite formule donne la part de chaque unité, en % : `textIndex` (son numéro,
+1, 2…), `textTotal` (leur nombre), `selectorValue` (la valeur de la forme), `time`, et tout ce que permettent les
+expressions (`wiggle`, `random`…). Par exemple `50 + 50 * Math.sin(time * 4 - textIndex * 0.6)` : une vague qui
+court sans fin ; `textIndex % 2 ? 100 : 0` : une lettre sur deux. Une formule fausse s'écrit en rouge.
+
+**Texte sur un tracé** : dessinez un masque sur le calque de texte avec la **plume** (touche G, le texte choisi ;
+laissez-le ouvert avec Entrée, ou fermez-le pour un cercle), puis choisissez-le dans PROPRIÉTÉS > **Sur un tracé**.
+Les lettres suivent le tracé, tournées selon sa pente (ce masque ne découpe plus le texte). **Position sur le
+tracé** (%, animable) fait glisser le texte le long du tracé ; **Dans l'autre sens** le pose de l'autre côté. Les
+animations lettre par lettre, l'alignement et l'espace entre les lettres continuent de s'appliquer. Sur une ellipse,
+le tracé part du haut : 50 % centre le texte en haut.
 
 **Opacité du remplissage** et **Opacité du contour** règlent l'un sans l'autre. Le préréglage **Contour puis
 remplissage** (menu Animer le texte) montre d'abord le texte en contour seul, puis remplit chaque lettre l'une après
@@ -522,6 +535,11 @@ Dans **Ajouter un effet > Styles de calque** :
   après les textures et le biseau, avant l'ombre portée : texte de pierre, de métal, logo en relief.
 - **Dégradé** : deux couleurs **linéaire**, **radial** ou **conique** (tour complet) sur la forme ; **Décalage** et
   **Angle** s'animent : un dégradé qui défile ou qui tourne (bordure lumineuse d'un bouton).
+- **Matière (or, argent, chrome…)** : le calque devient un métal poli : **or**, **argent**, **chrome**, **bronze**,
+  **cuivre**, **or rose** ; **relief** (taille du biseau), **direction de la lumière**, **reflets** (éclat) et
+  **bandes de reflet**, mélange avec les couleurs du calque. Idéal pour un titre doré.
+- **Ombre longue** : une ombre plate qui s'étire loin dans une **direction** (style graphique « flat ») :
+  **longueur**, **couleur**, **opacité**, et **s'efface vers le bout**.
 
 Comme tous les effets, ils s'empilent dans l'ordre (par exemple Dégradé, puis Biseau, puis Contour) et s'animent.
 

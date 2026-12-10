@@ -722,6 +722,8 @@ QVector<Propriete *> Calque::proprietes()
     }
     if (genre == Genre::Texte)
         l << &taille_texte << &interlettre;
+    if (genre == Genre::Texte && trace_texte > 0)
+        l << &marge_trace;
     if (genre == Genre::Texte && police_variable)
         l << &graisse << &largeur_police;
     if (genre == Genre::Texte && !colonnes.isEmpty())
@@ -1009,7 +1011,7 @@ QString nomPropriete(const QString &id)
     static const QHash<QString, const char *> noms = {
         {"ancrage", N_("Point d'ancrage")}, {"position", N_("Position")}, {"echelle", N_("Échelle")},
         {"rotation", N_("Rotation")}, {"opacite", N_("Opacité")}, {"taille_texte", N_("Taille du texte")},
-        {"interlettre", N_("Espace entre les lettres")}, {"graisse", N_("Graisse")}, {"ligne_donnees", N_("Ligne des données")}, {"largeur_police", N_("Largeur des lettres")}, {"taille_forme", N_("Taille")}, {"arrondi", N_("Coins arrondis")},
+        {"interlettre", N_("Espace entre les lettres")}, {"marge_trace", N_("Position sur le tracé")}, {"graisse", N_("Graisse")}, {"ligne_donnees", N_("Ligne des données")}, {"largeur_police", N_("Largeur des lettres")}, {"taille_forme", N_("Taille")}, {"arrondi", N_("Coins arrondis")},
         {"creux", N_("Creux de l'étoile")}, {"epaisseur", N_("Épaisseur du contour")}, {"debut_trace", N_("Début du tracé")},
         {"decalage_trace", N_("Décalage du tracé")},
         {"position_z", N_("Profondeur (Z)")}, {"rotation_x", N_("Rotation X")}, {"rotation_y", N_("Rotation Y")},
@@ -1556,6 +1558,13 @@ QJsonObject calqueJson(const Calque &k)
                                  {"interlettre", prop(k.interlettre)}, {"couleur", couleur(k.couleur)},
                                  {"contour", k.contourner}, {"couleur_contour", couleur(k.couleur_contour)},
                                  {"epaisseur", prop(k.epaisseur)}};
+        if (k.trace_texte > 0) {
+            QJsonObject x = o["texte"].toObject();
+            x["trace"] = k.trace_texte;
+            x["trace_inverse"] = k.trace_inverse;
+            x["marge_trace"] = prop(k.marge_trace);
+            o["texte"] = x;
+        }
         if (!k.colonnes.isEmpty()) {
             QJsonObject x = o["texte"].toObject();
             QJsonArray lignes;
@@ -1621,6 +1630,8 @@ QJsonObject calqueJson(const Calque &k)
         for (const AnimTexte &x : k.animations_texte) {
             QJsonObject o2{{"nom", x.nom}, {"actif", x.actif}, {"unite", int(x.unite)}, {"forme", int(x.forme)},
                            {"ordre", int(x.ordre)}, {"graine", x.graine}, {"doux", x.doux}, {"entier", x.entier}};
+            if (!x.expression.isEmpty())
+                o2["expression"] = x.expression;
             for (const Propriete *p : x.proprietes())
                 o2[p->id] = prop(*p);
             a.append(o2);
@@ -1739,6 +1750,9 @@ Calque calqueDepuis(const QJsonObject &o)
         k.italique = x["italique"].toBool();
         k.alignement = x["alignement"].toInt(1);
         prop(k.interlettre, x["interlettre"]);
+        k.trace_texte = std::max(0, x["trace"].toInt());
+        k.trace_inverse = x["trace_inverse"].toBool();
+        prop(k.marge_trace, x["marge_trace"]);
         k.police_variable = x["variable"].toBool();
         if (x.contains("donnees")) {
             const QJsonObject dn = x["donnees"].toObject();
@@ -1867,7 +1881,8 @@ Calque calqueDepuis(const QJsonObject &o)
         x.nom = a["nom"].toString();
         x.actif = a["actif"].toBool(true);
         x.unite = UniteTexte(std::clamp(a["unite"].toInt(), 0, 2));
-        x.forme = FormeSelection(std::clamp(a["forme"].toInt(), 0, 4));
+        x.forme = FormeSelection(std::clamp(a["forme"].toInt(), 0, 5));
+        x.expression = a["expression"].toString();
         x.ordre = OrdreTexte(std::clamp(a["ordre"].toInt(), 0, 3));
         x.graine = a["graine"].toInt(1);
         x.doux = a["doux"].toBool(true);

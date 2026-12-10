@@ -240,6 +240,12 @@ function rebond(amplitude, frequence, amortissement) {
     return __v(r);
 }
 var inertialBounce = rebond;
+var textIndex = 1, textTotal = 1, selectorValue = 0, indexTexte = 1, totalTexte = 1;
+function __selecteur(__code, __ix, __tot, __t, __sv) {
+    time = temps = __t; textIndex = indexTexte = __ix; textTotal = totalTexte = __tot; selectorValue = __sv;
+    value = valeur = __sv; __graine = __ix * 13; __n = 0; __hg = null; __i = -1; __chemin = '';
+    return eval(__code);
+}
 function __evaluer(__code, __t, __val, __ic, __ch, __g) {
     time = temps = __t; value = valeur = __v(__val); __i = __ic; __chemin = __ch; __graine = __g; __n = 0; __hg = null;
     thisLayer = calque = new Calque(__ic); index = __ic + 1;
@@ -250,13 +256,14 @@ function __evaluer(__code, __t, __val, __ic, __ch, __g) {
 struct Moteur {
     QJSEngine js;
     PontExpr pont;
-    QJSValue evaluer;
+    QJSValue evaluer, selecteur;
     Moteur()
     {
         QJSEngine::setObjectOwnership(&pont, QJSEngine::CppOwnership);
         js.globalObject().setProperty(QStringLiteral("__p"), js.newQObject(&pont));
         js.evaluate(QString::fromUtf8(PRELUDE));
         evaluer = js.globalObject().property(QStringLiteral("__evaluer"));
+        selecteur = js.globalObject().property(QStringLiteral("__selecteur"));
     }
 };
 
@@ -367,6 +374,21 @@ QVector<double> evaluerExpression(const Projet &p, const Composition &c, int cal
     const Propriete *pr = trouver(c, calque, chemin);
     const QVector<double> base = pr ? pr->a(t) : QVector<double>{0};
     return calculer(p, c, calque, chemin, code, t, base, erreur);
+}
+
+double evaluerSelecteurTexte(const QString &code, int index, int total, double t, double valeurForme, QString *erreur)
+{
+    Moteur &m = moteur();
+    const QJSValue r = m.selecteur.call({QJSValue(code), QJSValue(index), QJSValue(total), QJSValue(t), QJSValue(valeurForme)});
+    if (r.isError() || !(r.isNumber() || r.isBool()) || !std::isfinite(r.toNumber())) {
+        if (erreur)
+            *erreur = r.isError() ? r.property(QStringLiteral("message")).toString()
+                                  : tr(N_("Le résultat n'est pas un nombre (ni une liste de nombres)."));
+        return valeurForme;
+    }
+    if (erreur)
+        erreur->clear();
+    return r.toNumber();
 }
 
 QVector<ExempleExpression> exemplesExpressions()

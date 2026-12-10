@@ -179,7 +179,7 @@ struct Effet {
 // des mots ou des lignes ; les valeurs (position, échelle, rotation, opacité, flou, couleur) s'y appliquent pleinement,
 // à moitié sur les bords de la sélection. Plusieurs animations s'additionnent.
 enum class UniteTexte { Lettre, Mot, Ligne };
-enum class FormeSelection { Carre, Montee, Descente, Triangle, Rond };
+enum class FormeSelection { Carre, Montee, Descente, Triangle, Rond, Vague };   // Vague : répétée (longueur = fin − début)
 enum class OrdreTexte { Normal, Inverse, Centre, Aleatoire };
 
 struct AnimTexte {
@@ -191,6 +191,8 @@ struct AnimTexte {
     int graine = 1;                     // ordre au hasard : toujours le même pour une graine
     bool doux = true;                   // mouvement adouci de chaque unité (départ et arrivée en douceur)
     bool entier = false;                // une unité est prise entièrement ou pas du tout (machine à écrire)
+    // expression par unité (JavaScript, en %) : textIndex, textTotal, selectorValue (la forme), time… ; vide : la forme
+    QString expression;
     Propriete debut{QStringLiteral("debut"), {0}};          // %
     Propriete fin{QStringLiteral("fin"), {100}};            // %
     Propriete decalage{QStringLiteral("decalage"), {0}};    // %
@@ -299,6 +301,11 @@ struct Calque {
     bool gras = true, italique = false;
     int alignement = 1;                 // 0 gauche, 1 centre, 2 droite
     Propriete interlettre{QStringLiteral("interlettre"), {0}};
+    // texte sur un tracé : masque n (1, 2…) du calque suivi par la ligne de base (0 : aucun) ; ce masque ne découpe
+    // plus le calque. Position sur le tracé en % de sa longueur (animable : le texte avance le long du tracé).
+    int trace_texte = 0;
+    bool trace_inverse = false;
+    Propriete marge_trace{QStringLiteral("marge_trace"), {0}};
     // données (fichier CSV) : {colonne} dans le texte est remplacé par la valeur de la ligne choisie ; entre deux
     // lignes (ligne animée), les nombres comptent de l'une à l'autre
     QStringList colonnes;
