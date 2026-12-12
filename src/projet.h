@@ -10,6 +10,7 @@
 #include <QPair>
 #include <QPainterPath>
 #include <QPointF>
+#include <QSizeF>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -294,12 +295,15 @@ struct Calque {
     QString fichier;                    // image, vidéo, son, composition (id)
     QColor couleur{240, 106, 42};       // couleur unie, remplissage d'une forme, couleur du texte
     int largeur = 1920, hauteur = 1080; // couleur unie, taille de la source
+    // image mise à la place d'une autre (valeur publiée) : ramenée, sans être déformée, dans la place de l'ancienne
+    QSizeF place_image;
     // texte
     QString texte;
     QString police = QStringLiteral("Segoe UI");
     Propriete taille_texte{QStringLiteral("taille_texte"), {120}};
     bool gras = true, italique = false;
     int alignement = 1;                 // 0 gauche, 1 centre, 2 droite
+    double largeur_max = 0;             // un texte plus long est réduit pour y tenir (pixels ; 0 : jamais)
     Propriete interlettre{QStringLiteral("interlettre"), {0}};
     // texte sur un tracé : masque n (1, 2…) du calque suivi par la ligne de base (0 : aucun) ; ce masque ne découpe
     // plus le calque. Position sur le tracé en % de sa longueur (animable : le texte avance le long du tracé).
@@ -391,7 +395,9 @@ struct Calque {
 struct Publiee {
     QString nom;                        // nom montré (unique dans la composition)
     QString calque;                     // id du calque
-    QString chemin;                     // « texte », « couleur » ou une valeur animable (« position », « effet0/force »…)
+    // « texte », « champ:Nom » (le champ {Nom} d'un texte), « couleur », « couleur2 », « couleur_contour », « police », « image », ou une valeur animable
+    // (« position », « effet0/force »…)
+    QString chemin;
 };
 
 struct Composition {
@@ -456,6 +462,10 @@ QString nouvelId(const QString &prefixe);
 Composition graphiqueBarres(const Composition &modele, const QStringList &noms, const QVector<double> &valeurs, double t0);
 // Valeur animable d'un calque par son chemin (« position », « effet0/force », « masque1/opacite », « anim0/debut »)
 Propriete *proprieteParChemin(Calque &k, const QString &chemin);
+// Valeurs publiées qui ne sont pas des nombres : couleurs, texte, police, image (le fichier, ou une image écrite
+// directement ; vide : pas d'image)
+bool publieeCouleur(const QString &chemin);
+bool publieeTexte(const QString &chemin);   // texte, police, image ou couleur : une chaîne, pas un tableau de nombres
 // Valeur actuelle d'une valeur publiée : texte, couleur « #rrggbb » ou tableau de nombres (1re image clé si animée)
 QJsonValue valeurPubliee(const Composition &c, const Publiee &p);
 // La composition avec les valeurs choisies (par nom) : une valeur animée garde son animation, décalée

@@ -32,7 +32,7 @@ const Composition *trouverComposition(const Projet &p, const QString &nom)
 QJsonValue valeurPubliee(const Composition &c, const QString &nom, const QString &texte)
 {
     for (const Publiee &pb : c.publiees)
-        if (pb.nom == nom && pb.chemin != QLatin1String("texte") && pb.chemin != QLatin1String("couleur")) {
+        if (pb.nom == nom && !publieeTexte(pb.chemin)) {
             QJsonArray a;
             for (const QString &x : texte.split(QRegularExpression(QStringLiteral("[;\\s]+|,(?=\\s*-?\\d)")), Qt::SkipEmptyParts)) {
                 bool ok = false;

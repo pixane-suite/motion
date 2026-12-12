@@ -79,6 +79,7 @@ public:
         return -1;
     }
     Q_INVOKABLE QString nomCalque(int i) const { return i >= 0 && i < c->calques.size() ? c->calques[i].nom : QString(); }
+    Q_INVOKABLE bool visible(int i) const { return i >= 0 && i < c->calques.size() && c->calques[i].visible; }
     Q_INVOKABLE double entree(int i) const { return i >= 0 && i < c->calques.size() ? c->calques[i].entree : 0; }
     Q_INVOKABLE double sortie(int i) const { return i >= 0 && i < c->calques.size() ? c->calques[i].sortie : 0; }
     Q_INVOKABLE QString cheminEffet(int i, const QString &nom, const QString &param) const
@@ -135,6 +136,7 @@ Calque.prototype.effect = function (nom) { var c = this; return function (param)
     })(k, n[k]);
     Object.defineProperty(Calque.prototype, 'nom', { get: function () { return __p.nomCalque(this.__i); } });
     Object.defineProperty(Calque.prototype, 'name', { get: function () { return __p.nomCalque(this.__i); } });
+    Object.defineProperty(Calque.prototype, 'visible', { get: function () { return __p.visible(this.__i); } });
     Object.defineProperty(Calque.prototype, 'inPoint', { get: function () { return __p.entree(this.__i); } });
     Object.defineProperty(Calque.prototype, 'outPoint', { get: function () { return __p.sortie(this.__i); } });
 })();

@@ -1,4 +1,8 @@
 #include "rendu.h"
+#include "integres.h"
+
+#include <vector>
+#include <QBuffer>
 #include "detourage_ia.h"
 #include "marionnette.h"
 
@@ -179,6 +183,17 @@ QFont policeTexte(const Calque &k, double t, double graisseEnPlus)
             f.setVariableAxis(QFont::Tag("wdth"), float(std::clamp(k.largeur_police.a1(t), 1.0, 1000.0)));
     } else {
         f.setBold(k.gras);
+    }
+    if (k.largeur_max > 0 && !texteSurTrace(k)) {   // texte trop long : réduit pour tenir dans la largeur
+        const QFontMetricsF fm(f);
+        double large = 0;
+        for (const QString &l : k.texteA(t).split('\n'))
+            large = std::max(large, fm.horizontalAdvance(l));
+        if (large > k.largeur_max) {
+            const double q = k.largeur_max / large;
+            f.setPixelSize(std::max(1, int(f.pixelSize() * q)));
+            f.setLetterSpacing(QFont::AbsoluteSpacing, k.interlettre.a1(t) * q);
+        }
     }
     return f;
 }
@@ -800,6 +815,12 @@ QImage Rendu::source(const QString &fichier)
     if (i != m_images.constEnd())
         return i.value();
     QImageReader r(fichier);
+    QBuffer direct;                                 // image écrite directement dans la valeur publiée
+    if (const QByteArray o = imageDirecte(fichier); !o.isEmpty()) {
+        direct.setData(o);
+        direct.open(QIODevice::ReadOnly);
+        r.setDevice(&direct);
+    }
     r.setAutoTransform(true);
     QImage img = r.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
     m_images.insert(fichier, img);
@@ -913,6 +934,8 @@ QRectF Rendu::contenu(const Projet &p, const Calque &k, double t)
     case Genre::Dessin:
         return QRectF(0, 0, k.largeur, k.hauteur);
     case Genre::Image: {
+        if (!k.place_image.isEmpty())
+            return QRectF(QPointF(0, 0), k.place_image);
         const QImage s = source(k.fichier);
         return QRectF(0, 0, s.width(), s.height());
     }
@@ -1038,7 +1061,14 @@ void Rendu::dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, doub
         }
         break;
     case Genre::Image:
-        if (const int i = k.dessinA(t); i >= 0 && !k.dessins[i].traits.isEmpty()) {   // peinture sur l'image
+        if (!k.place_image.isEmpty()) {     // image mise à la place d'une autre : ramenée dans sa place, au milieu
+            const QImage s = source(k.fichier);
+            const QSizeF d = QSizeF(s.size()).scaled(k.place_image, Qt::KeepAspectRatio);
+            if (!s.isNull()) {
+                pt.setRenderHint(QPainter::SmoothPixmapTransform);
+                pt.drawImage(QRectF(QPointF((k.place_image.width() - d.width()) / 2, (k.place_image.height() - d.height()) / 2), d), s);
+            }
+        } else if (const int i = k.dessinA(t); i >= 0 && !k.dessins[i].traits.isEmpty()) {   // peinture sur l'image
             const QImage s = source(k.fichier);
             QImage img = s;
             peindreTraits(img, 1, k.dessins[i].traits, [&s](double) { return s; });
@@ -1296,6 +1326,49 @@ QImage Rendu::calque(const Projet &p, const Composition &c, const Calque &k, dou
     return img;
 }
 
+// Le calque donne-t-il la même image entre ces deux instants ? (le flou de mouvement est alors inutile) Dans le doute : non.
+static bool immobile(const Composition &c, const Calque &k, double t0, double t1)
+{
+    if (k.genre != Genre::Texte && k.genre != Genre::Forme && k.genre != Genre::Couleur && k.genre != Genre::Image)
+        return false;
+    if (k.copies.actif || !k.animations_texte.isEmpty() || !k.dessins.isEmpty() || !k.epingles.isEmpty() || !k.masque_ia.isEmpty())
+        return false;
+    for (const Effet &e : k.effets) // les autres peuvent changer avec le temps
+        if (e.actif && e.type != QLatin1String("contour"))
+            return false;
+    auto fixe = [&](const Calque &x) {
+        for (const Propriete *q : x.proprietes())
+            if (q->animee() || !q->modulateurs.isEmpty())
+                for (const double f : {0.25, 0.5, 0.75, 1.0})
+                    if (q->a(t0 + (t1 - t0) * f) != q->a(t0))
+                        return false;
+        for (const Effet &e : x.effets)
+            for (const Propriete &q : e.params)
+                if (q.animee() && q.a(t1) != q.a(t0))
+                    return false;
+        for (const Masque &m : x.masques)
+            if (m.chemin.animee())
+                return false;
+        return true;
+    };
+    if (!fixe(k))
+        return false;
+    QString parent = k.parent;
+    for (int n = 0; !parent.isEmpty() && n < 64; ++n) {
+        const Calque *x = c.calque(parent);
+        if (!x)
+            break;
+        if (!fixe(*x))
+            return false;
+        parent = x->parent;
+    }
+    if (k.trois_d)
+        for (const Calque &x : c.calques)
+            if (x.genre == Genre::Camera && (!x.parent.isEmpty() || !fixe(x)))
+                return false;
+    return true;
+}
+
 QImage Rendu::image(const Projet &p, const Composition &c, double t, double echelle)
 {
     if (aDesExpressions(c))                  // expressions : calculées sur une copie, puis rendu sans elles
@@ -1358,15 +1431,40 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
             continue;
         }
         QImage img;
-        if (k.flou_mouvement) {                    // flou de mouvement : 8 instants sur une demi-image
+        if (k.flou_mouvement && !immobile(c, k, t, t - 0.5 / c.ips)) { // flou de mouvement : 8 instants sur une demi-image
+            // vraie moyenne (les bords à demi transparents gardent leur épaisseur) : en 16 bits pour une image de 8 bits
             const int n = 8;
-            QImage somme = vide(taille);
-            QPainter q(&somme);
+            std::vector<quint16> total;
+            QImage somme;
             for (int s = 0; s < n; ++s) {
-                q.setOpacity(1.0 / (s + 1));
-                q.drawImage(0, 0, calque(p, c, k, t - 0.5 / c.ips * s / n, echelle, profondeur));
+                const QImage un = calque(p, c, k, t - 0.5 / c.ips * s / n, echelle, profondeur);
+                if (un.format() == QImage::Format_ARGB32_Premultiplied) {
+                    const size_t l = size_t(un.width()) * 4;
+                    total.resize(l * size_t(un.height()));
+                    for (int y = 0; y < un.height(); ++y) {
+                        const uchar *src = un.constScanLine(y);
+                        quint16 *dst = total.data() + size_t(y) * l;
+                        for (size_t x = 0; x < l; ++x)
+                            dst[x] = quint16(dst[x] + src[x]);
+                    }
+                    if (s == n - 1) {
+                        somme = QImage(un.size(), un.format());
+                        for (int y = 0; y < un.height(); ++y) {
+                            uchar *dst = somme.scanLine(y);
+                            const quint16 *src = total.data() + size_t(y) * l;
+                            for (size_t x = 0; x < l; ++x)
+                                dst[x] = uchar((src[x] + n / 2) / n);
+                        }
+                    }
+                } else { // couleurs sur 16 ou 32 bits
+                    if (somme.isNull())
+                        somme = vide(taille);
+                    QPainter q(&somme);
+                    q.setCompositionMode(QPainter::CompositionMode_Plus);
+                    q.setOpacity(1.0 / n);
+                    q.drawImage(0, 0, un);
+                }
             }
-            q.end();
             img = somme;
         } else {
             img = calque(p, c, k, t, echelle, profondeur);

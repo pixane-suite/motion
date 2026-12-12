@@ -1583,5 +1583,16 @@
  "⚠ Les calculs prennent environ deux fois plus de temps, parfois plus. Le processeur et la carte graphique sont limités : le PC reste utilisable, chauffe moins et fait moins de bruit.": "⚠ Calculations take about twice as long, sometimes more. The processor and graphics card are limited: the PC stays usable, runs cooler and quieter.",
  "⚠ Le plus rapide, mais les autres logiciels peuvent ramer pendant un calcul. Le PC chauffe et ses ventilateurs s'entendent.": "⚠ The fastest, but other programs may slow down during a calculation. The PC gets hot and its fans are audible.",
  "Les calculs vont à pleine vitesse, mais laissent passer les autres logiciels d'abord.": "Calculations run at full speed, but let other programs go first.",
- "Le même choix vaut pour toute la Suite Pixane. Il change tout de suite, même pendant un calcul. La mémoire vive utilisée reste presque la même.": "The same choice applies to the whole Pixane Suite. It changes at once, even during a calculation. Memory use stays almost the same."
+ "Le même choix vaut pour toute la Suite Pixane. Il change tout de suite, même pendant un calcul. La mémoire vive utilisée reste presque la même.": "The same choice applies to the whole Pixane Suite. It changes at once, even during a calculation. Memory use stays almost the same.",
+  "Choisir une image": "Choose an image",
+  "Choisir une image…": "Choose an image…",
+  "Deuxième couleur": "Second colour",
+  "Image (logo, photo)": "Image (logo, photo)",
+  "Images (*.png *.jpg *.jpeg *.webp *.svg *.bmp *.gif *.tif *.tiff)": "Images (*.png *.jpg *.jpeg *.webp *.svg *.bmp *.gif *.tif *.tiff)",
+  "Le modèle est enregistré, mais ces fichiers sont absents ou trop gros pour être rangés dedans (100 Mo en tout) : le modèle ne marchera que sur cet ordinateur.": "The template is saved, but these files are missing or too large to be stored inside it (100 MB in total): the template will only work on this computer.",
+  "Logo": "Logo",
+  "libre": "free",
+  "Largeur maximale": "Maximum width",
+  "Champ « %1 »": "Field “%1”",
+  "Un texte plus long est réduit pour tenir dans cette largeur : utile pour un modèle dont le texte change (0 : libre)": "A longer text is made smaller to fit this width: useful for a template whose text changes (0: free)"
 }

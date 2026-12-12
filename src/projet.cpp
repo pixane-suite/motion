@@ -1,4 +1,7 @@
 #include "projet.h"
+#include "integres.h"
+
+#include <QImageReader>
 #include "trace.h"
 
 #include <QCoreApplication>
@@ -365,6 +368,14 @@ ImageDessin &Calque::dessinIci(double t, double ips)
     return dessins[i];
 }
 
+// Un champ vide ne laisse pas de parenthèses vides, ni de tiret ou d'espace en trop au bord de la ligne
+static QString sansChampVide(const QString &s)
+{
+    static const QRegularExpression vides(QStringLiteral("[ \\t]*(\\([ \\t]*\\)|\\[[ \\t]*\\])"));
+    static const QRegularExpression bords(QStringLiteral("^[ \\t–—|·-]+|[ \\t–—|·-]+$"), QRegularExpression::MultilineOption);
+    return QString(s).remove(vides).remove(bords);
+}
+
 QString Calque::texteA(double t) const
 {
     if (colonnes.isEmpty() || donnees.isEmpty() || !texte.contains('{'))
@@ -374,6 +385,7 @@ QString Calque::texteA(double t) const
     const int i1 = std::min(i0 + 1, int(donnees.size()) - 1);
     const double f = l - std::floor(l);
     QString r;
+    bool vide = false;
     for (int i = 0; i < texte.size(); ++i) {
         if (texte[i] != '{') {
             r += texte[i];
@@ -407,11 +419,13 @@ QString Calque::texteA(double t) const
                 n.replace('.', ',');
             r += av + n + ap;
         } else {
-            r += f < 0.5 || f <= 1e-9 ? a : b;
+            const QString &choisi = f < 0.5 || f <= 1e-9 ? a : b;
+            vide = vide || choisi.isEmpty();
+            r += choisi;
         }
         i = fin;
     }
-    return r;
+    return vide ? sansChampVide(r) : r;
 }
 
 bool lireCsv(const QString &chemin, QStringList &colonnes, QVector<QStringList> &lignes, QString *erreur)
@@ -859,6 +873,26 @@ Propriete *proprieteParChemin(Calque &k, const QString &id)
     return nullptr;
 }
 
+static QColor *couleurPubliee(Calque &k, const QString &chemin)
+{
+    return chemin == QLatin1String("couleur")           ? &k.couleur
+           : chemin == QLatin1String("couleur2")        ? &k.couleur2
+           : chemin == QLatin1String("couleur_contour") ? &k.couleur_contour
+                                                        : nullptr;
+}
+
+bool publieeCouleur(const QString &chemin)
+{
+    Calque k;
+    return couleurPubliee(k, chemin) != nullptr;
+}
+
+bool publieeTexte(const QString &chemin)
+{
+    return publieeCouleur(chemin) || chemin == QLatin1String("texte") || chemin == QLatin1String("police")
+           || chemin == QLatin1String("image") || chemin.startsWith(QLatin1String("champ:"));
+}
+
 QJsonValue valeurPubliee(const Composition &c, const Publiee &p)
 {
     const Calque *k = c.calque(p.calque);
@@ -866,9 +900,15 @@ QJsonValue valeurPubliee(const Composition &c, const Publiee &p)
         return {};
     if (p.chemin == QLatin1String("texte"))
         return k->texte;
-    if (p.chemin == QLatin1String("couleur"))
-        return k->couleur.name();
+    if (p.chemin == QLatin1String("police"))
+        return k->police;
+    if (p.chemin.startsWith(QLatin1String("champ:")))
+        return k->donnees.value(0).value(k->colonnes.indexOf(p.chemin.mid(6)));
+    if (p.chemin == QLatin1String("image"))
+        return k->fichier;
     Calque copie = *k;
+    if (const QColor *col = couleurPubliee(copie, p.chemin))
+        return col->name();
     const Propriete *pr = proprieteParChemin(copie, p.chemin);
     if (!pr)
         return {};
@@ -894,10 +934,36 @@ Composition avecReglages(const Composition &c, const QJsonObject &reglages)
         if (p.chemin == QLatin1String("texte")) {
             if (v.isString())
                 k.texte = v.toString();
-        } else if (p.chemin == QLatin1String("couleur")) {
+        } else if (p.chemin.startsWith(QLatin1String("champ:"))) {
+            const int col = int(k.colonnes.indexOf(p.chemin.mid(6)));
+            if (col >= 0 && v.isString()) {
+                if (k.donnees.isEmpty())
+                    k.donnees.append(QStringList());
+                while (k.donnees[0].size() <= col)
+                    k.donnees[0].append(QString());
+                k.donnees[0][col] = v.toString();
+            }
+        } else if (p.chemin == QLatin1String("police")) {
+            if (!v.toString().isEmpty())
+                k.police = v.toString();
+        } else if (p.chemin == QLatin1String("image")) {
+            if (v.isString() && v.toString() != k.fichier) {
+                if (k.place_image.isEmpty()) {
+                    QImageReader lecteur(k.fichier);
+                    QSize avant = lecteur.size();
+                    if (lecteur.transformation() & QImageIOHandler::TransformationRotate90)
+                        avant.transpose();
+                    k.place_image = avant.isValid() ? avant : QSize(k.largeur, k.hauteur);
+                }
+                k.fichier = v.toString();
+                k.dessins.clear();
+                if (k.fichier.isEmpty())            // image retirée
+                    k.visible = false;
+            }
+        } else if (QColor *cible = couleurPubliee(k, p.chemin)) {
             const QColor col(v.toString());
             if (col.isValid())
-                k.couleur = col;
+                *cible = col;
         } else if (Propriete *pr = proprieteParChemin(k, p.chemin); pr && v.isArray()) {
             const QJsonArray a = v.toArray();
             const QVector<double> ref = pr->cles.isEmpty() ? pr->valeur : pr->cles.first().valeur;
@@ -1558,6 +1624,11 @@ QJsonObject calqueJson(const Calque &k)
                                  {"interlettre", prop(k.interlettre)}, {"couleur", couleur(k.couleur)},
                                  {"contour", k.contourner}, {"couleur_contour", couleur(k.couleur_contour)},
                                  {"epaisseur", prop(k.epaisseur)}};
+        if (k.largeur_max > 0) {
+            QJsonObject x = o["texte"].toObject();
+            x["largeur_max"] = k.largeur_max;
+            o["texte"] = x;
+        }
         if (k.trace_texte > 0) {
             QJsonObject x = o["texte"].toObject();
             x["trace"] = k.trace_texte;
@@ -1749,6 +1820,7 @@ Calque calqueDepuis(const QJsonObject &o)
         k.gras = x["gras"].toBool(true);
         k.italique = x["italique"].toBool();
         k.alignement = x["alignement"].toInt(1);
+        k.largeur_max = std::max(0.0, x["largeur_max"].toDouble());
         prop(k.interlettre, x["interlettre"]);
         k.trace_texte = std::max(0, x["trace"].toInt());
         k.trace_inverse = x["trace_inverse"].toBool();
@@ -1945,8 +2017,9 @@ QJsonObject Projet::versJson() const
                        {"compositions", comps}, {"medias", meds}};
 }
 
-Projet Projet::depuisJson(const QJsonObject &o, QString *erreur)
+Projet Projet::depuisJson(const QJsonObject &recu, QString *erreur)
 {
+    const QJsonObject o = deposerFichiers(recu);    // modèle : ses images, vidéos et sons sont dedans
     Projet p;
     if (o["format"].toInt() > VERSION_FORMAT && erreur)
         *erreur = tr("Ce projet vient d'une version plus récente de Pixane Motion : certaines parties peuvent "

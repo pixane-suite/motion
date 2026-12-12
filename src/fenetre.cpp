@@ -49,6 +49,8 @@
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include "integres.h"
+#include <QBuffer>
 #include <QDir>
 #include <QDockWidget>
 #include <QDoubleSpinBox>
@@ -666,11 +668,6 @@ void Fenetre::enregistrerModeleTitre()
         return;
     motion::Projet p = m_doc->projet;
     p.active = c->id;
-    QSaveFile sf(f);
-    if (!sf.open(QIODevice::WriteOnly) || sf.write(QJsonDocument(p.versJson()).toJson(QJsonDocument::Indented)) < 0 || !sf.commit()) {
-        QMessageBox::warning(this, tr("Modèle de titre pour Pixane Video"), tr("Impossible d'écrire « %1 ».").arg(QDir::toNativeSeparators(f)));
-        return;
-    }
     // vignette : l'image du milieu de la composition (ou de sa zone de travail), sur un damier
     const double t = c->aZone() ? (c->debutZone() + c->finZone()) / 2 : c->duree / 2;
     const QImage img = m_doc->rendu.image(m_doc->projet, *c, t, std::min(1.0, 480.0 / std::max(1, c->largeur)));
@@ -684,6 +681,25 @@ void Fenetre::enregistrerModeleTitre()
         pt.drawImage(0, 0, img);
     }
     v.save(dossier.filePath(nom + QStringLiteral(".png")));
+    // un seul fichier à donner : les images, vidéos et sons du projet et la vignette sont dedans
+    QStringList restes;
+    QJsonObject o = motion::integrerFichiers(p.versJson(), &restes);
+    {
+        QBuffer b;
+        b.open(QIODevice::WriteOnly);
+        v.save(&b, "PNG");
+        o["vignette"] = QString::fromLatin1(b.data().toBase64());
+    }
+    QSaveFile sf(f);
+    if (!sf.open(QIODevice::WriteOnly) || sf.write(QJsonDocument(o).toJson(QJsonDocument::Indented)) < 0 || !sf.commit()) {
+        QMessageBox::warning(this, tr("Modèle de titre pour Pixane Video"), tr("Impossible d'écrire « %1 ».").arg(QDir::toNativeSeparators(f)));
+        return;
+    }
+    if (!restes.isEmpty())
+        QMessageBox::information(this, tr("Modèle de titre pour Pixane Video"),
+                                 tr("Le modèle est enregistré, mais ces fichiers sont absents ou trop gros pour être rangés dedans "
+                                    "(100 Mo en tout) : le modèle ne marchera que sur cet ordinateur.")
+                                     + QStringLiteral("\n\n• ") + restes.mid(0, 8).join(QStringLiteral("\n• ")));
     int publiees = 0;
     for (const motion::Composition &x : p.compositions)
         if (x.id == c->id)

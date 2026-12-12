@@ -225,6 +225,10 @@ Pixane Motion titles…** shows it; a double-click places it at the playhead. It
 the same credits or lower third can be reused for each video. A template with the same name is replaced (Pixane
 Motion asks first).
 
+The template is **a single file**: its pictures, sounds and videos are stored inside (100 MB in all), so you can give it to
+someone, who adds it in Pixane Video with **Add a template…**. For a lower third that is easy to fill in, publish the
+**logo**, the **font**, the **colours** and the text **fields** (see “Published values”).
+
 ## Poster or PSD: layers and automatic animation
 
 **File > Import a PSD as layers…** (or drop a .psd, then **Each layer**): each layer of the Photoshop document becomes
@@ -565,6 +569,10 @@ A composition (a title, credits, a lower third) can show a few settings outside,
 
 1. In the composition, choose a layer, **Publish a value** button: its **text**, its **colour** or any value
    (position, size, an effect's value…), then give it a name (“Title”, “Banner colour”).
+   You can also publish the **font**, the **outline colour**, the **second colour** of a gradient, a layer's **picture** (a logo
+   to replace: the new one takes the same place, undistorted) and each **field** of a text: with “{Title} ({Year})”, the
+   title and the year are set separately; an empty year also removes the brackets. **Maximum width** (text PROPERTIES): a
+   longer text is shrunk to fit.
 2. Place this composition in another one: the layer shows a **Composition settings** box with these values. Each
    placed copy can have its own text and colours. **Original values** goes back to the composition's own. An
    animated value keeps its animation, simply shifted.
@@ -794,7 +802,7 @@ Formulas are written in **JavaScript**. Known names:
 | `rebond(amplitude, frequency, damping)` | bounce after every keyframe |
 | `linear(t, t0, t1, v0, v1)`, `ease(…)` | go from v0 to v1 between t0 and t1, straight or smoothly |
 | `random(a, b)`, `seedRandom(n)` | repeatable randomness; `noise(x)`: smooth noise |
-| `comp.calque("Name")` or `comp.calque(1)` | another layer: `.position`, `.rotation`, `.echelle` (scale), `.opacite` (opacity), `.valeur("effet0/force")`, `.valueAtTime("position", time - 0.3)` |
+| `comp.calque("Name")` or `comp.calque(1)` | another layer: `.position`, `.rotation`, `.echelle` (scale), `.opacite` (opacity), `.valeur("effet0/force")`, `.visible` (true or false), `.valueAtTime("position", time - 0.3)` |
 | `add`, `sub`, `mul`, `div`, `length`, `clamp` | maths on values with several numbers |
 
 A two-number value (position, scale) is written `[x, y]`, for example `[value[0], 540 + Math.sin(time * 3) * 50]`.

@@ -737,6 +737,28 @@ void deplacerPar(QImage &img, const QImage &carte, double forceH, double forceV,
     });
 }
 
+// Rectangle qui contient tout ce qui n'est pas transparent (vide : rien)
+static QRect partieDessinee(const QImage &img)
+{
+    int haut = -1, bas = -1, gauche = img.width(), droite = -1;
+    for (int y = 0; y < img.height(); ++y) {
+        const QRgb *l = reinterpret_cast<const QRgb *>(img.constScanLine(y));
+        int x = 0;
+        while (x < img.width() && !qAlpha(l[x]))
+            ++x;
+        if (x == img.width())
+            continue;
+        int f = img.width() - 1;
+        while (!qAlpha(l[f]))
+            --f;
+        haut = haut < 0 ? y : haut;
+        bas = y;
+        gauche = std::min(gauche, x);
+        droite = std::max(droite, f);
+    }
+    return haut < 0 ? QRect() : QRect(QPoint(gauche, haut), QPoint(droite, bas));
+}
+
 void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
 {
     if (!e.actif)
@@ -788,8 +810,20 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
         p.end();
         img = res;
     } else if (ty == "contour") {
-        const int w = img.width(), h = img.height();
         const double ep = val(e, "taille", t) * echelle, op = val(e, "opacite", t) / 100;
+        // seulement autour de ce qui est dessiné : le reste de l'image est vide
+        const QRect utile = partieDessinee(img).adjusted(-int(ep) - 3, -int(ep) - 3, int(ep) + 3, int(ep) + 3).intersected(img.rect());
+        if (utile.isEmpty())
+            return;
+        if (utile != img.rect()) {
+            QImage morceau = img.copy(utile);
+            appliquerEffet(morceau, e, t, echelle);
+            QPainter q(&img);
+            q.setCompositionMode(QPainter::CompositionMode_Source);
+            q.drawImage(utile.topLeft(), morceau);
+            return;
+        }
+        const int w = img.width(), h = img.height();
         const int pos = int(val(e, "position", t) + 0.5);
         const QColor k = couleurParam(e, "couleur", t);
         const std::vector<float> a = alphas(img);

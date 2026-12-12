@@ -234,6 +234,10 @@ publiées** (bouton « Publier une valeur » d'un calque : texte, couleurs, plac
 ouvrir Pixane Motion : un même générique ou bandeau resservira pour chaque vidéo. Un modèle du même nom est remplacé
 (Pixane Motion le demande).
 
+Le modèle est **un seul fichier** : ses images, sons et vidéos sont rangés dedans (100 Mo en tout), on peut donc le donner
+à quelqu'un, qui l'ajoute dans Pixane Video par **Ajouter un modèle…**. Pour un bandeau facile à remplir, publiez le
+**logo**, la **police**, les **couleurs** et les **champs** du texte (voir « Valeurs publiées »).
+
 ## Affiche ou PSD : calques et animation automatique
 
 **Fichier > Importer un PSD en calques…** (ou un .psd glissé, puis **Chaque calque**) : chaque calque du document
@@ -592,6 +596,10 @@ sans l'ouvrir :
 
 1. Dans la composition, choisir un calque, bouton **Publier une valeur** : son **texte**, sa **couleur** ou n'importe
    quelle valeur (position, taille, valeur d'un effet…), puis lui donner un nom (« Titre », « Couleur du bandeau »).
+   Se publient aussi : la **police**, la **couleur du contour**, la **deuxième couleur** d'un dégradé, l'**image** d'un calque
+   (un logo à remplacer : le nouveau prend la même place sans être déformé) et chaque **champ** d'un texte : avec
+   « {Titre} ({Année}) », le titre et l'année se règlent à part ; une année vide enlève aussi les parenthèses.
+   **Largeur maximale** (PROPRIÉTÉS du texte) : un texte plus long est réduit pour tenir.
 2. Poser cette composition dans une autre : le calque montre un cadre **Réglages de la composition** avec ces valeurs.
    Chaque copie posée peut avoir son propre texte et ses couleurs. **Valeurs d'origine** reprend celles de la
    composition. Une valeur animée garde son animation, simplement décalée.
@@ -827,7 +835,7 @@ Les formules sont écrites en **JavaScript**. Noms reconnus :
 | `rebond(amplitude, fréquence, amortissement)` | rebond après chaque image clé |
 | `linear(t, t0, t1, v0, v1)`, `ease(…)` | passer de v0 à v1 entre t0 et t1, droit ou en douceur |
 | `random(a, b)`, `seedRandom(n)` | hasard reproductible ; `noise(x)` : bruit doux |
-| `comp.calque("Nom")` ou `comp.calque(1)` | un autre calque : `.position`, `.rotation`, `.echelle`, `.opacite`, `.valeur("effet0/force")`, `.valueAtTime("position", time - 0.3)` |
+| `comp.calque("Nom")` ou `comp.calque(1)` | un autre calque : `.position`, `.rotation`, `.echelle`, `.opacite`, `.valeur("effet0/force")`, `.visible` (vrai ou faux), `.valueAtTime("position", time - 0.3)` |
 | `add`, `sub`, `mul`, `div`, `length`, `clamp` | calculs sur les valeurs à plusieurs nombres |
 
 Une valeur à deux nombres (position, échelle) s'écrit `[x, y]`, par exemple `[value[0], 540 + Math.sin(time * 3) * 50]`.

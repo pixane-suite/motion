@@ -1,6 +1,8 @@
 // Essai du cœur de Pixane Motion (sans fenêtre) : images clés et vitesses, parents, rendu (couleur, texte, forme,
 // tracé qui se dessine), masques, effets, cache, modes de fusion, compositions imbriquées, .pixmot relu à l'identique.
 // Usage : essai_coeur.exe <dossier de sortie>  (images d'essai écrites dedans)
+#include "integres.h"
+#include <QBuffer>
 #include "effets.h"
 #include <QSet>
 #include "ofx_hote.h"
@@ -1004,6 +1006,109 @@ int main(int argc, char **argv)
                  "valeurs publiées et réglages : projet relu");
         verifier(pp.versJson()["compositions"].toArray()[1].toObject()["publiees"].toArray()[0].toObject()["valeur"].toString() == "Bonjour",
                  "valeurs publiées : valeur écrite dans le fichier (pour Pixane Video)");
+
+        // image (logo) et police publiées ; modèle en un seul fichier
+        const QString carre = sortie + "/logo-carre.png";
+        QImage lc(40, 40, QImage::Format_ARGB32);
+        lc.fill(Qt::red);
+        lc.save(carre);
+        Composition cl;
+        cl.id = "logo";
+        cl.largeur = 200;
+        cl.hauteur = 100;
+        cl.duree = 2;
+        cl.fond = Qt::transparent;
+        Calque kl = nouveauCalque(Genre::Image, cl);
+        kl.id = "kl";
+        kl.fichier = carre;
+        kl.largeur = kl.hauteur = 40;
+        kl.ancrage.valeur = {20, 20};
+        kl.position.valeur = {100, 50};
+        kl.echelle.valeur = {200, 200};
+        kl.sortie = 2;
+        Calque tp = nouveauCalque(Genre::Texte, cl);
+        tp.id = "tp";
+        tp.texte.clear();
+        tp.sortie = 2;
+        cl.calques = {kl, tp};
+        cl.publiees = {{"Logo", "kl", "image"}, {"Police", "tp", "police"}};
+        Projet pl;
+        pl.compositions = {cl};
+        pl.active = "logo";
+        auto opaque = [&](const Composition &c) {
+            Rendu r;
+            const QImage i = r.image(pl, c, 1, 1).convertToFormat(QImage::Format_ARGB32);
+            QRect z;
+            for (int y = 0; y < i.height(); ++y)
+                for (int x = 0; x < i.width(); ++x)
+                    if (qAlpha(i.pixel(x, y)) > 128)
+                        z |= QRect(x, y, 1, 1);
+            return z;
+        };
+        verifier(opaque(cl) == QRect(60, 10, 80, 80), "logo publié : image d'origine à sa place");
+        QImage large(900, 300, QImage::Format_ARGB32);
+        large.fill(Qt::blue);
+        QByteArray o;
+        QBuffer tampon(&o);
+        tampon.open(QIODevice::WriteOnly);
+        large.save(&tampon, "PNG");
+        const QString direct = "data:image/png;base64," + QString::fromLatin1(o.toBase64());
+        const QRect z = opaque(avecReglages(cl, {{"Logo", direct}}));
+        verifier(std::abs(z.width() - 80) <= 1 && std::abs(z.height() - 27) <= 2 && std::abs(z.center().x() - 99) <= 1 &&
+                     std::abs(z.center().y() - 49) <= 1,
+                 "logo publié : une autre image est ramenée dans la place, sans être déformée");
+        {
+            Calque ch = nouveauCalque(Genre::Texte, cl);
+            ch.id = "ch";
+            ch.texte = "{Titre} ({Année})";
+            ch.colonnes = {"Titre", "Année"};
+            ch.donnees = {{"Baby Baby", "1995"}};
+            Composition cc = cl;
+            cc.calques = {ch};
+            cc.publiees = {{"Titre", "ch", "champ:Titre"}, {"Année", "ch", "champ:Année"}};
+            verifier(valeurPubliee(cc, cc.publiees[1]).toString() == "1995" && cc.calques[0].texteA(0) == "Baby Baby (1995)",
+                     "champs publiés : valeur lue");
+            verifier(avecReglages(cc, {{"Titre", "Autre"}, {"Année", ""}}).calques[0].texteA(0) == "Autre" &&
+                         avecReglages(cc, {{"Titre", ""}, {"Année", "2001"}}).calques[0].texteA(0) == "(2001)",
+                     "champs publiés : remplacés, sans parenthèses vides");
+            Calque lo = ch;
+            lo.donnees = {{"Un titre vraiment très long pour ce petit bandeau", "1995"}};
+            const double libre = cheminTexte(lo, 0).boundingRect().width();
+            lo.largeur_max = 600;
+            const double tenu = cheminTexte(lo, 0).boundingRect().width();
+            verifier(libre > 1500 && tenu <= 600 && tenu > 540, "texte trop long : réduit à la largeur maximale");
+            Projet pj;
+            pj.compositions = {cc};
+            pj.compositions[0].calques[0] = lo;
+            verifier(Projet::depuisJson(pj.versJson()).compositions[0].calques[0].largeur_max == 600, "largeur maximale : relue");
+        }
+        verifier(opaque(avecReglages(cl, {{"Logo", ""}})).isEmpty(), "logo publié : retiré");
+        verifier(avecReglages(cl, {{"Police", "Arial"}}).calques[1].police == "Arial", "police publiée : remplacée");
+        {
+            const QByteArray avant = qgetenv("PIXANE_MODELES_TITRES");
+            qputenv("PIXANE_MODELES_TITRES", (sortie + "/modeles").toUtf8());
+            pl.medias.append({"m1", carre, "logo.png", 40, 40, 0, 0, false});
+            QStringList restes;
+            const QJsonObject un = integrerFichiers(pl.versJson(), &restes);
+            verifier(restes.isEmpty() && un["integres"].toObject().size() == 1 &&
+                         !QJsonDocument(un).toJson().contains("logo-carre"),
+                     "modèle en un seul fichier : image rangée une fois, plus de chemin");
+            QFile::remove(carre);
+            pl = Projet::depuisJson(un);
+            verifier(pl.medias[0].fichier == pl.compositions[0].calques[0].fichier && opaque(pl.compositions[0]) == QRect(60, 10, 80, 80),
+                     "modèle en un seul fichier : relu sans l'image d'origine");
+            QJsonObject piege = un;
+            piege["integres"] = QJsonObject{{"../../x.exe", "AAAA"}};
+            QJsonArray pm = piege["medias"].toArray();
+            QJsonObject m0 = pm[0].toObject();
+            m0["fichier"] = "integre:../../x.exe";
+            pm[0] = m0;
+            piege["medias"] = pm;
+            deposerFichiers(piege);
+            verifier(!QFileInfo::exists(sortie + "/x.exe") && !QFileInfo::exists(sortie + "/../x.exe"),
+                     "modèle piégé : rien n'est écrit hors du dossier");
+            avant.isEmpty() ? (void)qunsetenv("PIXANE_MODELES_TITRES") : (void)qputenv("PIXANE_MODELES_TITRES", avant);
+        }
     }
 
     // ---- formes : décalage du tracé, dégradés, deuxième contour

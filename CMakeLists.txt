@@ -18,6 +18,7 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets Svg Network Multimedia Qml)
 
 set(PIXANE_COEUR
     src/projet.cpp src/projet.h
+    src/integres.cpp src/integres.h
     src/effets.cpp src/effets.h
     src/rendu.cpp src/rendu.h
     src/exportation.cpp src/exportation.h

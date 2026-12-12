@@ -46,6 +46,7 @@ struct ReglagesExport {
     bool alpha = true;             // garder la transparence si le format le permet
     bool son = true;
     QJsonObject reglages;          // valeurs publiées choisies (par nom)
+    bool rapide = false;           // aperçu : dessiné directement à la taille de sortie (plus vite, un peu moins fin)
     double duree = 0;              // > 0 : durée voulue (début et fin protégés gardés, le milieu s'étire)
 
     QJsonObject versJson() const;

@@ -272,7 +272,7 @@ QJsonObject ReglagesExport::versJson() const
 {
     return {{"format", format}, {"fichier", fichier}, {"composition", composition}, {"debut", debut}, {"fin", fin},
             {"echelle", echelle}, {"qualite", qualite}, {"alpha", alpha}, {"son", son}, {"reglages", reglages},
-            {"duree", duree}};
+            {"duree", duree}, {"rapide", rapide}};
 }
 
 ReglagesExport ReglagesExport::depuisJson(const QJsonObject &o)
@@ -289,6 +289,7 @@ ReglagesExport ReglagesExport::depuisJson(const QJsonObject &o)
     r.son = o["son"].toBool(true);
     r.reglages = o["reglages"].toObject();
     r.duree = o["duree"].toDouble();
+    r.rapide = o["rapide"].toBool();
     return r;
 }
 
@@ -583,7 +584,7 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
             t = ref.tempsAjuste(t, r.duree);
             t = std::min(t, dureeOrigine - 0.5 / comp.ips);   // plus longue sans fin protégée : dernière image gardée
         }
-        QImage img = rendu.image(p, comp, t, 1.0);
+        QImage img = rendu.image(p, comp, t, r.rapide ? std::min(echelle, 1.0) : 1.0);
         if (img.width() != w || img.height() != h)
             img = img.scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         if (!alpha) {                               // sans transparence : posé sur du noir

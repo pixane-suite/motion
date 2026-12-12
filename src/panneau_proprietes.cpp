@@ -119,6 +119,7 @@ QString PanneauProprietes::signature() const
     s += QStringLiteral("|l%1%2%3%4%5").arg(int(k->lumiere)).arg(k->ombres).arg(k->recoit_lumiere).arg(k->projette_ombres).arg(k->recoit_ombres);
     if (k->genre == Genre::Lumiere)
         s += k->couleur.name();
+    s += QStringLiteral("|lm%1").arg(k->largeur_max);
     s += QStringLiteral("|d%1|%2").arg(k->colonnes.join('|')).arg(k->donnees.size());
     for (const Epingle &e : k->epingles)
         s += QLatin1Char('|') + e.position.id + QLatin1Char('>') + e.parent;
@@ -819,6 +820,21 @@ void PanneauProprietes::reconstruire()
             });
             f->addRow(ligne);
             f->addRow(nomPropriete("taille_texte"), ligneValeur(id, "taille_texte", {}, 1, 1, 2000, 1, QStringLiteral(" px")));
+            {
+                auto *large = new QSpinBox;
+                large->setRange(0, 100000);
+                large->setSingleStep(10);
+                large->setSuffix(QStringLiteral(" px"));
+                large->setSpecialValueText(tr("libre"));
+                large->setKeyboardTracking(false);
+                large->setValue(int(std::lround(k.largeur_max)));
+                large->setToolTip(tr("Un texte plus long est réduit pour tenir dans cette largeur : utile pour un modèle dont le "
+                                     "texte change (0 : libre)"));
+                connect(large, &QSpinBox::valueChanged, this, [d, id](int v) {
+                    surCalque(d, tr("Largeur maximale"), id, [&](Calque &k) { k.largeur_max = v; }, QStringLiteral("largeur_max"));
+                });
+                f->addRow(tr("Largeur maximale"), large);
+            }
             f->addRow(nomPropriete("interlettre"), ligneValeur(id, "interlettre", {}, 1, -200, 500, 0.5, QStringLiteral(" px")));
             {   // texte sur un tracé : un masque du calque (dessiné à la plume)
                 auto *trace = new QComboBox;
@@ -1607,7 +1623,7 @@ void PanneauProprietes::reconstruire()
                 auto poser = [d, id, nom](const QJsonValue &nv) {
                     surCalque(d, tr("Réglage de la composition"), id, [&](Calque &kk) { kk.reglages[nom] = nv; });
                 };
-                if (pu.chemin == QLatin1String("texte")) {
+                if (pu.chemin == QLatin1String("texte") || pu.chemin.startsWith(QLatin1String("champ:"))) {
                     auto *e = new QLineEdit(v.toString());
                     const QString avant = v.toString();
                     connect(e, &QLineEdit::editingFinished, this, [e, poser, avant] {
@@ -1615,7 +1631,33 @@ void PanneauProprietes::reconstruire()
                             poser(e->text());
                     });
                     f->addRow(nom, e);
-                } else if (pu.chemin == QLatin1String("couleur")) {
+                } else if (pu.chemin == QLatin1String("police")) {
+                    auto *e = new QFontComboBox;
+                    e->setCurrentFont(QFont(v.toString()));
+                    e->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+                    connect(e, &QComboBox::activated, this, [e, poser] { poser(e->currentFont().family()); });
+                    f->addRow(nom, e);
+                } else if (pu.chemin == QLatin1String("image")) {
+                    auto *w = new QWidget;
+                    auto *h = new QHBoxLayout(w);
+                    h->setContentsMargins(0, 0, 0, 0);
+                    auto *choisir = new QPushButton(tr("Choisir une image…"));
+                    auto *enlever = new QPushButton(tr("Enlever"));
+                    const QString actuel = v.toString();
+                    choisir->setToolTip(actuel.startsWith(QLatin1String("data:")) ? QString() : QDir::toNativeSeparators(actuel));
+                    enlever->setEnabled(!actuel.isEmpty());
+                    h->addWidget(choisir, 1);
+                    h->addWidget(enlever);
+                    connect(choisir, &QPushButton::clicked, this, [this, poser, actuel] {
+                        const QString f = QFileDialog::getOpenFileName(
+                            this, tr("Choisir une image"), QFileInfo::exists(actuel) ? actuel : QString(),
+                            tr("Images (*.png *.jpg *.jpeg *.webp *.svg *.bmp *.gif *.tif *.tiff)"));
+                        if (!f.isEmpty())
+                            poser(f);
+                    });
+                    connect(enlever, &QPushButton::clicked, this, [poser] { poser(QString()); });
+                    f->addRow(nom, w);
+                } else if (motion::publieeCouleur(pu.chemin)) {
                     const QColor c0(v.toString());
                     auto *b = boutonCouleur(c0);
                     connect(b, &QPushButton::clicked, this, [this, c0, poser] {
@@ -1862,9 +1904,11 @@ void PanneauProprietes::reconstruire()
             if (!kk)
                 return;
             bool ok = false;
+            const bool champ = nomValeur.startsWith(QLatin1Char('\n'));   // champ d'un texte : son nom suffit
             const QString nom = QInputDialog::getText(this, tr("Publier une valeur"),
                                                       tr("Nom montré dans la composition parente et dans Pixane Video :"),
-                                                      QLineEdit::Normal, kk->nom + QStringLiteral(" · ") + nomValeur, &ok)
+                                                      QLineEdit::Normal,
+                                                      champ ? nomValeur.mid(1) : kk->nom + QStringLiteral(" · ") + nomValeur, &ok)
                                     .trimmed();
             if (!ok || nom.isEmpty())
                 return;
@@ -1875,13 +1919,41 @@ void PanneauProprietes::reconstruire()
                 QString n = nom;
                 for (int i = 2; std::any_of(c->publiees.begin(), c->publiees.end(), [&](const Publiee &x) { return x.nom == n; }); ++i)
                     n = nom + QStringLiteral(" %1").arg(i);
+                if (Calque *cible = c->indice(id) >= 0 ? &c->calques[c->indice(id)] : nullptr;
+                    cible && chemin.startsWith(QLatin1String("champ:")) && !cible->colonnes.contains(chemin.mid(6))) {
+                    cible->colonnes << chemin.mid(6);       // champ sans données : sa valeur de départ est son nom
+                    if (cible->donnees.isEmpty())
+                        cible->donnees.append(QStringList());
+                    while (cible->donnees[0].size() < cible->colonnes.size() - 1)
+                        cible->donnees[0].append(QString());
+                    cible->donnees[0].append(chemin.mid(6));
+                }
                 c->publiees.append({n, id, chemin});
             });
         };
         if (k.genre == Genre::Texte)
             mp->addAction(tr("Texte"), this, [publier] { publier(QStringLiteral("texte"), tr("Texte")); });
+        if (k.genre == Genre::Texte) {      // champs {Nom} du texte : chacun réglable à part
+            static const QRegularExpression champ(QStringLiteral("\\{([^{}\\n]{1,60})\\}"));
+            QStringList noms;
+            for (auto it = champ.globalMatch(k.texte); it.hasNext();)
+                if (const QString n = it.next().captured(1).trimmed(); !n.isEmpty() && !noms.contains(n))
+                    noms << n;
+            for (const QString &n : std::as_const(noms))
+                mp->addAction(tr("Champ « %1 »").arg(n), this, [publier, n, d, id] {
+                    publier(QStringLiteral("champ:") + n, QStringLiteral("\n") + n);
+                });
+        }
         if (k.genre == Genre::Texte || k.genre == Genre::Couleur || k.genre == Genre::Forme)
             mp->addAction(tr("Couleur"), this, [publier] { publier(QStringLiteral("couleur"), tr("Couleur")); });
+        if (k.genre == Genre::Forme && k.degrade_remplir)
+            mp->addAction(tr("Deuxième couleur"), this, [publier] { publier(QStringLiteral("couleur2"), tr("Deuxième couleur")); });
+        if ((k.genre == Genre::Texte || k.genre == Genre::Forme) && k.contourner)
+            mp->addAction(tr("Couleur du contour"), this, [publier] { publier(QStringLiteral("couleur_contour"), tr("Couleur du contour")); });
+        if (k.genre == Genre::Texte)
+            mp->addAction(tr("Police"), this, [publier] { publier(QStringLiteral("police"), tr("Police")); });
+        if (k.genre == Genre::Image)
+            mp->addAction(tr("Image (logo, photo)"), this, [publier] { publier(QStringLiteral("image"), tr("Logo")); });
         mp->addSeparator();
         Calque copie = k;
         for (const ValeurNommee &v : valeursNommees(copie)) {
