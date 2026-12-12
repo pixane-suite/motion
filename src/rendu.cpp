@@ -1,6 +1,7 @@
 #include "rendu.h"
 #include "integres.h"
 
+#include <map>
 #include <vector>
 #include <QBuffer>
 #include "detourage_ia.h"
@@ -1326,9 +1327,32 @@ QImage Rendu::calque(const Projet &p, const Composition &c, const Calque &k, dou
     return img;
 }
 
+// Composition dont des valeurs viennent d'expressions : calculée à d'autres instants pour le flou de mouvement
+struct Instants {
+    const Composition *origine = nullptr, *rendue = nullptr;
+    const Projet *projet = nullptr;
+    Instants *avant = nullptr;
+    std::map<double, Composition> faites;
+    const Composition &a(double t)
+    {
+        auto it = faites.find(t);
+        if (it == faites.end())
+            it = faites.emplace(t, avecExpressions(*projet, *origine, t)).first;
+        return it->second;
+    }
+};
+static thread_local Instants *instants = nullptr;
+
+// La composition en cours de rendu à un autre instant (elle-même si elle n'a pas d'expressions)
+static const Composition &compositionA(const Composition &c, double t)
+{
+    return instants && instants->rendue == &c ? instants->a(t) : c;
+}
+
 // Le calque donne-t-il la même image entre ces deux instants ? (le flou de mouvement est alors inutile) Dans le doute : non.
 static bool immobile(const Composition &c, const Calque &k, double t0, double t1)
 {
+    const Composition &c1 = compositionA(c, t1);
     if (k.genre != Genre::Texte && k.genre != Genre::Forme && k.genre != Genre::Couleur && k.genre != Genre::Image)
         return false;
     if (k.copies.actif || !k.animations_texte.isEmpty() || !k.dessins.isEmpty() || !k.epingles.isEmpty() || !k.masque_ia.isEmpty())
@@ -1337,6 +1361,17 @@ static bool immobile(const Composition &c, const Calque &k, double t0, double t1
         if (e.actif && e.type != QLatin1String("contour"))
             return false;
     auto fixe = [&](const Calque &x) {
+        if (&c1 != &c) {                       // valeurs calculées par des expressions
+            const int i = c.indice(x.id);
+            if (i < 0 || i >= c1.calques.size())
+                return false;
+            const QVector<const Propriete *> l0 = x.proprietes(), l1 = c1.calques[i].proprietes();
+            if (l0.size() != l1.size())
+                return false;
+            for (int j = 0; j < l0.size(); ++j)
+                if (l0[j]->a(t0) != l1[j]->a(t1))
+                    return false;
+        }
         for (const Propriete *q : x.proprietes())
             if (q->animee() || !q->modulateurs.isEmpty())
                 for (const double f : {0.25, 0.5, 0.75, 1.0})
@@ -1371,8 +1406,19 @@ static bool immobile(const Composition &c, const Calque &k, double t0, double t1
 
 QImage Rendu::image(const Projet &p, const Composition &c, double t, double echelle)
 {
-    if (aDesExpressions(c))                  // expressions : calculées sur une copie, puis rendu sans elles
-        return image(p, avecExpressions(p, c, t), t, echelle);
+    if (aDesExpressions(c)) {                // expressions : calculées sur une copie, puis rendu sans elles
+        const Composition ici = avecExpressions(p, c, t);
+        Instants n;
+        n.origine = &c;
+        n.projet = &p;
+        n.rendue = &ici;
+        n.avant = instants;
+        instants = &n;                       // le flou de mouvement les recalcule aux instants d'avant
+        struct Remettre {
+            ~Remettre() { instants = instants->avant; }
+        } remettre;
+        return image(p, ici, t, echelle);
+    }
     const QSize taille(std::max(1, int(std::ceil(c.largeur * echelle))), std::max(1, int(std::ceil(c.hauteur * echelle))));
     // profondeur des couleurs de cette composition (une composition imbriquée a la sienne)
     const QImage::Format formatAvant = formatTravail;
@@ -1437,7 +1483,9 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
             std::vector<quint16> total;
             QImage somme;
             for (int s = 0; s < n; ++s) {
-                const QImage un = calque(p, c, k, t - 0.5 / c.ips * s / n, echelle, profondeur);
+                const double ts = t - 0.5 / c.ips * s / n;
+                const Composition &cs = s ? compositionA(c, ts) : c;
+                const QImage un = calque(p, cs, cs.calques[i], ts, echelle, profondeur);
                 if (un.format() == QImage::Format_ARGB32_Premultiplied) {
                     const size_t l = size_t(un.width()) * 4;
                     total.resize(l * size_t(un.height()));

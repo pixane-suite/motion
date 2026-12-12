@@ -99,7 +99,8 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Corrections
 
-- **Flou de mouvement** : les bords des textes et des formes gardent leur épaisseur (ils étaient trop pâles).
+- **Flou de mouvement** : les bords des textes et des formes gardent leur épaisseur (ils étaient trop pâles). Il marche aussi quand le
+  mouvement vient d'une expression.
 - Plantage possible avec certains effets (bruit fractal, turbulence, vagues…) sur un calque d'effets.
 - L'arrivée d'une vitesse « Rebond » ou « Élastique » sur la dernière image clé était perdue en rouvrant le projet.
 - Champs du panneau PROPRIÉTÉS (Échelle…) assez larges pour lire la valeur et son unité.
