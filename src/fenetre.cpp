@@ -3,6 +3,7 @@
 #include "aide.h"
 #include "dossiers.h"
 #include "editeur_courbes.h"
+#include "fenetres_travail.h"
 #include "preferences.h"
 #include "journal_bord.h"
 #include "journal_bord_qt.h"
@@ -1115,6 +1116,10 @@ void Fenetre::creerMenus()
     }
     action(affichage, tr("Taille réelle (100 %)"), QKeySequence(QStringLiteral("Ctrl+1")), [this] { m_vue->setZoom(1); });
     action(affichage, tr("Schéma des liens (parents, caches, compositions)"), QKeySequence(QStringLiteral("F4")), [this] { vueSchema(); });
+    for (QAction *x : affichage->actions())  // permis aussi pendant un calcul : zoom avant, arrière, ajuster, 100 %
+        if (const QString t = x->shortcut().toString(QKeySequence::PortableText);
+            t == QLatin1String("Ctrl+=") || t == QLatin1String("Ctrl+-") || t == QLatin1String("Ctrl+0") || t == QLatin1String("Ctrl+1"))
+            x->setProperty(FenetresTravail::LIBRE, true);
     affichage->addSeparator();
     action(affichage, tr("Ligne de temps : tout voir"), QKeySequence(QStringLiteral("Shift+Z")), [this] { m_ligne->toutVoir(); });
     affichage->addSeparator();
@@ -2484,6 +2489,7 @@ void Fenetre::suivreCamera3D()
         [&](int fait, int total) {
             avance.setMaximum(total);
             avance.setValue(fait);
+            QCoreApplication::processEvents(); // la composition reste consultable
             return !avance.wasCanceled();
         });
     avance.close();

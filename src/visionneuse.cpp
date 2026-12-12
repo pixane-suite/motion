@@ -537,8 +537,23 @@ bool Visionneuse::calqueDessinChoisi(Qt::KeyboardModifiers m) const
            m_doc->choisis().size() == 1;
 }
 
+void Visionneuse::setConsultation(bool oui)
+{
+    m_consultation = oui;
+    if (m_prise == Prise::Vue)
+        unsetCursor();
+    m_prise = Prise::Aucune;
+}
+
 void Visionneuse::mousePressEvent(QMouseEvent *e)
 {
+    if (m_consultation) {
+        m_depart = e->position();
+        m_decalageDepart = m_decalage;
+        m_prise = Prise::Vue;
+        setCursor(Qt::ClosedHandCursor);
+        return;
+    }
     if (e->button() == Qt::LeftButton && m_modePlume && !(e->modifiers() & Qt::ControlModifier) && plumeAppui(e))
         return;
     if (e->button() == Qt::LeftButton && m_modeEpingles && !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
@@ -658,6 +673,13 @@ void Visionneuse::mousePressEvent(QMouseEvent *e)
 
 void Visionneuse::mouseMoveEvent(QMouseEvent *e)
 {
+    if (m_consultation) {
+        if (m_prise == Prise::Vue) {
+            m_decalage = m_decalageDepart + (e->position() - m_depart);
+            update();
+        }
+        return;
+    }
     if (m_modePlume) {
         if (plumeGlisse(e))
             return;
@@ -806,6 +828,11 @@ void Visionneuse::mouseMoveEvent(QMouseEvent *e)
 
 void Visionneuse::mouseReleaseEvent(QMouseEvent *)
 {
+    if (m_consultation) {
+        unsetCursor();
+        m_prise = Prise::Aucune;
+        return;
+    }
     if (plumeRelache())
         return;
     if (m_epingle >= 0) {

@@ -282,8 +282,14 @@ Applies to videos opened afterwards, and to exports.
   - **Display**: theme, language, **interface size** (75 to 200 %; language and size change at the next start);
   - **Preview**: starting preview quality, decoding videos with the graphics card;
   - **Folders**: projects, exports, automatic saves, work (with its size and **Empty**);
+  - **Artificial intelligence**: **AI power**. *Minimum*: processor and graphics card limited, about twice as slow, the
+    computer stays usable; *Normal*: full speed, other programs go first; *Maximum*: the fastest, other programs may slow
+    down. This choice applies to the whole Suite and changes at once, even during a calculation;
   - **Saving**: every 1, 2, 5 or 10 minutes, or never; clear the recent projects list;
   - **Updates**: check at start-up.
+- **During a calculation** (music beat, 3D camera) you can still look at the composition: wheel to zoom, drag to move it,
+  scroll the timeline. Anything that changes the project waits until the end.
+- Working windows have **minimize / maximize / close** buttons; minimizing one minimizes all of Pixane Motion.
 
 ## Help
 

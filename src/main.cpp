@@ -8,6 +8,8 @@
 #include "document.h"
 #include "dialogue_export.h"
 #include "fenetre.h"
+#include "fenetres_travail.h"
+#include "puissance.h"
 #include "ligne_temps.h"
 #include "effets.h"
 #include "dialogue_detourage.h"
@@ -103,6 +105,8 @@ int main(int argc, char *argv[])
             return 0;
         }
     }
+    FenetresTravail::installer();
+    puissance::demarrer(); // niveau choisi dans les Préférences, pour pixane-ia
     auto fenetre = std::make_unique<Fenetre>();
     fenetre->show();
     jb::suivreActions(fenetre.get());
@@ -117,6 +121,9 @@ int main(int argc, char *argv[])
         });
     QObject::connect(&unique, &InstanceUnique::demande, fenetre.get(), &Fenetre::ouvrirDemande, Qt::QueuedConnection);
     fenetre->demarrerAvec(demandes);
+    // essais : PIXANE_ESSAI_FENETRES=<fichier> : attente consultable, boutons des fenêtres, puis quitte
+    if (const QString e = qEnvironmentVariable("PIXANE_ESSAI_FENETRES"); !e.isEmpty())
+        QTimer::singleShot(2500, fenetre.get(), [f = fenetre.get(), e] { FenetresTravail::essayer(f, e); });
     // essais : PIXANE_ESSAI_BARRE=<png> : barre d'outils personnalisable, puis quitte
     if (qEnvironmentVariableIsSet("PIXANE_ESSAI_BARRE")) {
         QApplication::processEvents();

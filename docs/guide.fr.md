@@ -296,8 +296,15 @@ la case décochée (réglage de départ). S'applique aux vidéos ouvertes ensuit
     prochain démarrage) ;
   - **Aperçu** : qualité de départ de l'aperçu, décodage des vidéos par la carte graphique ;
   - **Dossiers** : projets, exportations, sauvegardes automatiques, travail (avec sa taille et **Vider**) ;
+  - **Intelligence artificielle** : **puissance de l'IA**. *Minimum* : processeur et carte graphique limités, environ deux
+    fois plus lent, l'ordinateur reste utilisable ; *Normal* : pleine vitesse, les autres logiciels passent d'abord ;
+    *Maximum* : le plus rapide, les autres logiciels peuvent ramer. Ce choix vaut pour toute la Suite et change tout de
+    suite, même pendant un calcul ;
   - **Sauvegarde** : toutes les 1, 2, 5 ou 10 minutes, ou jamais ; vider la liste des projets récents ;
   - **Mises à jour** : vérifier au démarrage.
+- **Pendant un calcul** (rythme de la musique, caméra 3D) : la composition reste consultable, roulette pour zoomer, glisser
+  pour la déplacer, défiler dans la ligne de temps. Ce qui modifie le projet attend la fin.
+- Les fenêtres de travail ont des boutons **réduire / agrandir / fermer** ; réduire l'une d'elles réduit tout Pixane Motion.
 
 ## Aide
 

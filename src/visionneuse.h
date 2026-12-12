@@ -37,6 +37,8 @@ public:
     bool epingles() const { return m_modeEpingles; }
     // plume : tracés de Bézier des formes libres et des masques (visionneuse_plume.cpp)
     void setPlume(bool oui);
+    // pendant un calcul : la souris ne fait que déplacer la vue (voir fenetres_travail.*)
+    void setConsultation(bool oui);
     bool plume() const { return m_modePlume; }
 
 signals:
@@ -76,6 +78,7 @@ private:
     QVector<double> m_valeurDepart;      // position / échelle / rotation au départ
     double m_angleDepart = 0;
     QPointF m_decalageDepart;
+    bool m_consultation = false;
     int m_cleTrajet = -1, m_sens = 0;    // clé de la trajectoire tirée ; poignée : 1 sortie, -1 entrée
     QTransform repereTrajet() const;     // repère de la position du calque choisi -> écran
     // enregistrement d'un mouvement à la souris

@@ -4,6 +4,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Nouveautés
 
+- **Regarder la composition pendant un calcul** (zoom, déplacement) ; boutons **réduire / agrandir / fermer** sur les fenêtres de travail ; **puissance de l'IA** au choix (minimum, normal, maximum), commune à la Suite.
 - Barre d'outils : une icône pour chaque commande des menus (140 dessinées) ; la barre ne montre que des icônes, le nom s'affiche en passant la souris dessus.
 
 - **Barre d'outils** sous les menus, **personnalisable** (Affichage > Personnaliser la barre d'outils…, ou clic droit) : commandes les plus utilisées, ordre, séparateurs, retour par défaut ; la même que dans Pixane Video.

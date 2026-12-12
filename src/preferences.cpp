@@ -3,6 +3,7 @@
 #include "dossiers.h"
 #include "langue.h"
 #include "media.h"
+#include "puissance.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -125,6 +126,37 @@ DialoguePreferences::DialoguePreferences(QWidget *parent) : QDialog(parent)
         f->addRow(ligne);
     }
 
+    // ---- intelligence artificielle : un seul choix pour toute la Suite
+    f = page(tr("Intelligence artificielle"));
+    m_puissance = new QComboBox;
+    const QString minimum = tr("Minimum"), normal = tr("Normal"), maximum = tr("Maximum");
+    m_puissance->addItem(tr("Automatique (ce PC → %1)").arg(puissance::conseille() == QLatin1String("minimum") ? minimum : normal),
+                         QStringLiteral("auto"));
+    m_puissance->addItem(minimum, QStringLiteral("minimum"));
+    m_puissance->addItem(normal, QStringLiteral("normal"));
+    m_puissance->addItem(maximum, QStringLiteral("maximum"));
+    m_puissance->setCurrentIndex(std::max(0, m_puissance->findData(puissance::choix())));
+    m_puissance->setToolTip(tr("Le même choix vaut pour toute la Suite Pixane. Il change tout de suite, même pendant un "
+                               "calcul. La mémoire vive utilisée reste presque la même."));
+    f->addRow(tr("Puissance de l'IA"), m_puissance);
+    auto *notePuissance = note(QString());
+    auto expliquer = [this, notePuissance] {
+        QString n = m_puissance->currentData().toString();
+        if (n == QLatin1String("auto"))
+            n = puissance::conseille();
+        notePuissance->setText(
+            n == QLatin1String("minimum")
+                ? tr("⚠ Les calculs prennent environ deux fois plus de temps, parfois plus. Le processeur et la carte "
+                     "graphique sont limités : le PC reste utilisable, chauffe moins et fait moins de bruit.")
+            : n == QLatin1String("maximum")
+                ? tr("⚠ Le plus rapide, mais les autres logiciels peuvent ramer pendant un calcul. Le PC chauffe et ses "
+                     "ventilateurs s'entendent.")
+                : tr("Les calculs vont à pleine vitesse, mais laissent passer les autres logiciels d'abord."));
+    };
+    connect(m_puissance, &QComboBox::currentIndexChanged, this, expliquer);
+    expliquer();
+    f->addRow(QString(), notePuissance);
+
     // ---- sauvegarde
     f = page(tr("Sauvegarde"));
     m_sauvegarde = new QComboBox;
@@ -169,6 +201,7 @@ DialoguePreferences::DialoguePreferences(QWidget *parent) : QDialog(parent)
 
 void DialoguePreferences::enregistrer()
 {
+    puissance::regler(m_puissance->currentData().toString());
     QSettings r;
     r.setValue("affichage/theme", m_theme->currentData());
     if (r.value("langue", langue::AUTO).toString() != m_langue->currentData().toString()) {
