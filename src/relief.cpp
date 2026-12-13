@@ -163,11 +163,14 @@ QVector<QPolygonF> contoursAlpha(const QImage &source, double tolerance)
         }
     QVector<QPolygonF> res;
     QSet<qint64> vus;
-    for (auto it = noeuds.cbegin(); it != noeuds.cend(); ++it) {
-        if (vus.contains(it.key()))
+    // toujours dans le même ordre (celui d'un QHash change à chaque lancement) : la même image à chaque calcul
+    QVector<qint64> cles(noeuds.keyBegin(), noeuds.keyEnd());
+    std::sort(cles.begin(), cles.end());
+    for (const qint64 cle : std::as_const(cles)) {
+        if (vus.contains(cle))
             continue;
         QPolygonF c;
-        qint64 avant = -1, k = it.key();
+        qint64 avant = -1, k = cle;
         while (k >= 0 && !vus.contains(k)) {
             vus.insert(k);
             const Noeud &n = noeuds[k];

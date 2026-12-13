@@ -9,6 +9,7 @@
 #include <QFileInfo>
 #include <QPainter>
 #include <QRegularExpression>
+#include <QThread>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -27,7 +28,17 @@ extern "C" {
 
 #include <algorithm>
 #include <cmath>
+#include <condition_variable>
+#include <deque>
+#include <functional>
+#include <map>
 #include <memory>
+#include <mutex>
+#include <new>
+#include <thread>
+#include <vector>
+
+#include <windows.h>
 
 namespace motion {
 
@@ -416,6 +427,12 @@ struct Sortie {
     AVFilterGraph *graphe = nullptr;
     AVFilterContext *source = nullptr, *sourcePalette = nullptr, *puits = nullptr;
     bool entete = false;
+    // ProRes : chaque image est compressée à part ; une image qui se répète est compressée une seule fois et écrite
+    // autant de fois qu'il faut
+    bool repeter = false;
+    std::vector<int> debuts;                       // numéro de chaque image envoyée à l'encodeur
+    std::deque<AVPacket *> gardes;                 // compressées, en attente de savoir combien de fois les écrire
+    size_t ecrites = 0;
     // son
     AVCodecContext *ca = nullptr;
     AVStream *sa = nullptr;
@@ -428,6 +445,8 @@ struct Sortie {
 
     ~Sortie()
     {
+        for (AVPacket *&x : gardes)
+            av_packet_free(&x);
         swr_free(&swr);
         if (fifo)
             av_audio_fifo_free(fifo);
@@ -465,8 +484,41 @@ int ecrirePaquets(AVFormatContext *fc, AVCodecContext *cc, AVStream *st, AVPacke
     }
 }
 
-int ecrirePaquets(Sortie &s)
+// fin : nombre d'images en tout une fois l'exportation finie (-1 : pas encore)
+int ecrirePaquets(Sortie &s, int fin = -1)
 {
+    if (s.repeter) {
+        for (;;) {
+            AVPacket *x = av_packet_alloc();
+            const int e = x ? avcodec_receive_packet(s.cc, x) : AVERROR(ENOMEM);
+            if (e < 0) {
+                av_packet_free(&x);
+                if (e == AVERROR(EAGAIN) || e == AVERROR_EOF)
+                    break;
+                return e;
+            }
+            s.gardes.push_back(x);
+        }
+        while (!s.gardes.empty() && (s.ecrites + 1 < s.debuts.size() || fin >= 0)) {
+            const int n1 = s.ecrites + 1 < s.debuts.size() ? s.debuts[s.ecrites + 1] : fin;
+            for (int n = s.debuts[s.ecrites]; n < n1; ++n) {
+                int e = av_packet_ref(s.pkt, s.gardes.front());
+                if (e < 0)
+                    return e;
+                s.pkt->pts = s.pkt->dts = n;
+                s.pkt->duration = 1;
+                av_packet_rescale_ts(s.pkt, s.cc->time_base, s.st->time_base);
+                s.pkt->stream_index = s.st->index;
+                e = av_interleaved_write_frame(s.fc, s.pkt);
+                if (e < 0)
+                    return e;
+            }
+            av_packet_free(&s.gardes.front());
+            s.gardes.pop_front();
+            ++s.ecrites;
+        }
+        return 0;
+    }
     return ecrirePaquets(s.fc, s.cc, s.st, s.pkt);
 }
 
@@ -532,6 +584,166 @@ AVFrame *paletteGif(const QVector<QImage> &images, bool alpha, AVRational tb, QS
 
 } // namespace
 
+namespace {
+
+// Les images de cette composition peuvent-elles être calculées dans le désordre et plusieurs à la fois ? Pas les vidéos
+// (lues dans l'ordre), les objets 3D, les retouches de l'IA ni les modules OpenFX (faits par d'autres).
+bool parallelisable(const Projet &p, const Composition &c, int niveau = 0)
+{
+    if (niveau > 16)
+        return false;
+    for (const Calque &k : c.calques) {
+        if (k.genre == Genre::Video || k.genre == Genre::Modele || !k.masque_ia.isEmpty() || !k.retouche_ia.isEmpty())
+            return false;
+        for (const Effet &e : k.effets)
+            if (e.type.startsWith(QLatin1String("ofx:")))
+                return false;
+        if (k.genre == Genre::Composition)
+            if (const Composition *d = p.composition(k.fichier); d && !parallelisable(p, *d, niveau + 1))
+                return false;
+    }
+    return true;
+}
+
+// Nombre d'images calculées à la fois : selon le processeur et la mémoire libre de l'ordinateur.
+int filsDeRendu(const Composition &c, int total)
+{
+    if (const int n = qEnvironmentVariableIntValue("PIXANE_MOTION_FILS"); n > 0) // essais
+        return std::min(n, 64);
+    MEMORYSTATUSEX m{};
+    m.dwLength = sizeof m;
+    if (!GlobalMemoryStatusEx(&m))
+        return 1;
+    // une douzaine d'images de travail par calcul ; la moitié de la mémoire libre au plus
+    const double une = double(c.largeur) * c.hauteur * (c.profondeur > 16 ? 16 : c.profondeur > 8 ? 8 : 4) * 12 + 48e6;
+    const int memoire = int(std::min(64.0, double(m.ullAvailPhys) / 2 / une));
+    const int coeurs = int(std::thread::hardware_concurrency());
+    return std::clamp(std::min({coeurs - 2, memoire, total, 24}), 1, 24); // deux fils laissés au reste de l'ordinateur
+}
+
+// Un projet et sa composition à soi : calculer les expressions détache des listes partagées (toutesProprietes), ce que
+// deux fils ne peuvent pas faire sur le même objet.
+struct CopieAPart {
+    Projet projet;
+    Composition comp;
+    CopieAPart(const Projet &p, const Composition &c) : projet(p), comp(c)
+    {
+        comp.calques.detach();
+        projet.compositions.detach();
+        for (Composition &x : projet.compositions)
+            x.calques.detach();
+    }
+};
+
+// Conversion vers le format de l'encodeur, répartie sur plusieurs fils (sws_getContext n'en prend qu'un).
+SwsContext *conversionCouleurs(int w, int h, AVPixelFormat de, AVPixelFormat vers)
+{
+    SwsContext *x = sws_alloc_context();
+    if (!x)
+        return nullptr;
+    x->src_w = x->dst_w = w;
+    x->src_h = x->dst_h = h;
+    x->src_format = de;
+    x->dst_format = vers;
+    x->flags = SWS_BICUBIC | SWS_ACCURATE_RND | SWS_FULL_CHR_H_INT;
+    x->threads = std::clamp(int(std::thread::hardware_concurrency()) / 2, 1, 8);
+    if (sws_init_context(x, nullptr, nullptr) < 0) {
+        sws_freeContext(x);
+        return nullptr;
+    }
+    return x;
+}
+
+// Calcule les images d'avance sur plusieurs fils et les rend dans l'ordre.
+class ImagesDAvance
+{
+public:
+    struct Faite {
+        QImage image;
+        bool pareille = false;                    // la même que celle d'avant
+    };
+    ImagesDAvance(int total, int fils, std::function<Faite(int, int)> faire) : m_total(total), m_avance(fils + 2), m_faire(std::move(faire))
+    {
+        for (int i = 0; i < fils && fils > 1; ++i) {
+            QThread *f = QThread::create([this, i] { travailler(i + 1); });
+            f->setStackSize(8 * 1024 * 1024);     // expressions (JavaScript) et compositions imbriquées
+            f->start(QThread::LowPriority);       // l'ordinateur reste utilisable
+            m_fils.emplace_back(f);
+        }
+    }
+    ~ImagesDAvance()
+    {
+        {
+            std::lock_guard v(m_verrou);
+            m_fin = true;
+        }
+        m_signal.notify_all();
+        for (auto &f : m_fils)
+            (void)f->wait();
+    }
+    // n : 0, 1, 2… dans l'ordre ; pareille : l'image n'a pas changé depuis la précédente
+    QImage image(int n, bool *pareille = nullptr)
+    {
+        if (m_fils.empty())
+            return rendre(m_faire(0, n), pareille);
+        Faite img;
+        {
+            std::unique_lock v(m_verrou);
+            m_demandee = n;
+            m_signal.notify_all();
+            m_signal.wait(v, [&] { return m_pretes.count(n) > 0; });
+            img = m_pretes[n];
+            m_pretes.erase(n);
+        }
+        return rendre(img.image.isNull() && !img.pareille ? m_faire(0, n) : img, pareille);   // mémoire trop juste pour plusieurs à la fois : refaite ici
+    }
+
+private:
+    QImage rendre(const Faite &f, bool *pareille)
+    {
+        if (!f.pareille)
+            m_derniere = f.image;
+        if (pareille)
+            *pareille = f.pareille;
+        return m_derniere;
+    }
+    void travailler(int fil)
+    {
+        for (;;) {
+            int n;
+            {
+                std::unique_lock v(m_verrou);
+                m_signal.wait(v, [&] { return m_fin || m_suivante >= m_total || m_suivante < m_demandee + m_avance; });
+                if (m_fin || m_suivante >= m_total)
+                    return;
+                n = m_suivante++;
+            }
+            Faite img;
+            try {
+                img = m_faire(fil, n);
+            } catch (const std::bad_alloc &) {
+                img = {};
+            }
+            {
+                std::lock_guard v(m_verrou);
+                m_pretes[n] = img;
+            }
+            m_signal.notify_all();
+        }
+    }
+    const int m_total, m_avance;
+    QImage m_derniere;
+    std::function<Faite(int, int)> m_faire;   // (fil, image) ; fil 0 : celui qui demande
+    std::mutex m_verrou;
+    std::condition_variable m_signal;
+    std::map<int, Faite> m_pretes;
+    int m_suivante = 0, m_demandee = 0;
+    bool m_fin = false;
+    std::vector<std::unique_ptr<QThread>> m_fils;
+};
+
+} // namespace
+
 ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExport &suivi)
 {
     ResultatExport res;
@@ -576,7 +788,12 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
 
     // image n de l'exportation, à la taille de sortie, ARGB non prémultiplié (BGRA en mémoire) ; « format » : un autre
     // format non prémultiplié (16 bits RGBA64, flottant RGBA32FPx4) pour les couleurs profondes
-    auto image = [&](int n, QImage::Format format = QImage::Format_ARGB32) {
+    const bool simple = parallelisable(p, comp);
+    const int fils = simple ? filsDeRendu(comp, total) : 1;
+    std::vector<std::unique_ptr<CopieAPart>> copies; // une par fil, faites avant de les lancer
+    for (int i = 0; i <= (fils > 1 ? fils : 0); ++i)
+        copies.push_back(std::make_unique<CopieAPart>(p, comp));
+    auto instant = [&](const Composition &comp, int n) {
         double t = (premiere + n) / comp.ips;
         if (r.duree > 0) {                          // durée voulue : début et fin protégés, milieu étiré
             Composition ref = comp;
@@ -584,6 +801,14 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
             t = ref.tempsAjuste(t, r.duree);
             t = std::min(t, dureeOrigine - 0.5 / comp.ips);   // plus longue sans fin protégée : dernière image gardée
         }
+        return t;
+    };
+    auto image = [&](int fil, int n, QImage::Format format = QImage::Format_ARGB32) -> ImagesDAvance::Faite {
+        const Projet &p = copies[size_t(fil)]->projet;
+        const Composition &comp = copies[size_t(fil)]->comp;
+        const double t = instant(comp, n);
+        if (simple && n > 0 && Rendu::memeImage(p, comp, t, instant(comp, n - 1)))
+            return {{}, true};                      // plus rien ne bouge : l'image d'avant
         QImage img = rendu.image(p, comp, t, r.rapide ? std::min(echelle, 1.0) : 1.0);
         if (img.width() != w || img.height() != h)
             img = img.scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
@@ -596,7 +821,7 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
             pt.end();
             img = plein;
         }
-        return img.convertToFormat(format);
+        return {img.convertToFormat(format), false};
     };
     // composition en 16 ou 32 bits : les sorties de plus de 8 bits reçoivent les vraies valeurs (RGBA 16 bits)
     const bool profond = comp.profondeur > 8;
@@ -650,10 +875,13 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
             av_dict_set(&opts, "auto-alt-ref", "0", 0);
         if (etiquette.size() == 4)
             cc->codec_tag = MKTAG(etiquette[0], etiquette[1], etiquette[2], etiquette[3]);
+        if (nomEnc == QLatin1String("prores_ks"))     // très lent sur un seul fil ; même fichier à plusieurs
+            cc->thread_count = std::clamp(int(std::thread::hardware_concurrency()) / 2, 1, 16);
         e = avcodec_open2(cc, codec, &opts);
         av_dict_free(&opts);
         if (e >= 0) {
             s->cc = cc;
+            s->repeter = nomEnc == QLatin1String("prores_ks");
             res.encodeur = nomEnc;
             break;
         }
@@ -853,7 +1081,7 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
             res.erreur = tr("Erreur d'encodage : %1").arg(erreurAv(x));
             return false;
         }
-        x = ecrirePaquets(*s);
+        x = ecrirePaquets(*s, fr2 ? -1 : total);
         if (x < 0) {
             res.erreur = tr("Erreur d'écriture : %1").arg(erreurAv(x));
             return false;
@@ -877,8 +1105,9 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
         // 1er passage : toutes les images (pour la palette) ; GIF : animations courtes, gardées en mémoire
         QVector<QImage> images;
         images.reserve(total);
+        ImagesDAvance avance(total, fils, [&](int fil, int n) { return image(fil, n); });
         for (int n = 0; n < total; ++n) {
-            images.append(image(n));
+            images.append(avance.image(n));
             if (suivi && !suivi(n / 2, total)) {
                 annule = true;
                 break;
@@ -953,8 +1182,7 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
         const AVPixFmtDescriptor *dsc = av_pix_fmt_desc_get(s->cc->pix_fmt);
         const bool seize = profond && dsc && dsc->comp[0].depth > 8;   // sortie de plus de 8 bits : source 16 bits
         if (!flottant)
-            s->sws = sws_getContext(w, h, seize ? AV_PIX_FMT_RGBA64LE : AV_PIX_FMT_BGRA, w, h, s->cc->pix_fmt,
-                                    SWS_BICUBIC | SWS_ACCURATE_RND | SWS_FULL_CHR_H_INT, nullptr, nullptr, nullptr);
+            s->sws = conversionCouleurs(w, h, seize ? AV_PIX_FMT_RGBA64LE : AV_PIX_FMT_BGRA, s->cc->pix_fmt);
         if (!flottant && !s->sws) {
             res.erreur = tr("Conversion des couleurs impossible vers %1.").arg(av_get_pix_fmt_name(s->cc->pix_fmt));
             return res;
@@ -964,10 +1192,16 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
             const int plageSortie = s->cc->color_range == AVCOL_RANGE_JPEG || s->cc->color_range == AVCOL_RANGE_UNSPECIFIED;
             sws_setColorspaceDetails(s->sws, coefs, 1, coefs, plageSortie, 0, 1 << 16, 1 << 16);
         }
+        const QImage::Format voulu = flottant ? QImage::Format_RGBA32FPx4 : seize ? QImage::Format_RGBA64 : QImage::Format_ARGB32;
+        ImagesDAvance avance(total, fils, [&, voulu](int fil, int n) { return image(fil, n, voulu); });
         for (int n = 0; n < total; ++n) {
-            const QImage img = image(n, flottant ? QImage::Format_RGBA32FPx4 : seize ? QImage::Format_RGBA64 : QImage::Format_ARGB32);
-            av_frame_make_writable(s->frame);
-            if (flottant) {
+            bool pareille = false;
+            const QImage img = avance.image(n, &pareille);
+            if (!pareille)
+                av_frame_make_writable(s->frame);
+            if (pareille) {
+                // déjà convertie : la même image encore une fois
+            } else if (flottant) {
                 // plans G, B, R (, A), couleurs linéaires ; en 32 bits, les valeurs au-delà du blanc sont gardées
                 const bool a = s->cc->pix_fmt == AV_PIX_FMT_GBRAPF32LE;
                 for (int y = 0; y < h; ++y) {
@@ -988,12 +1222,24 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
                     }
                 }
             } else {
-                const uint8_t *src[1] = {img.constBits()};
-                const int pas[1] = {int(img.bytesPerLine())};
-                sws_scale(s->sws, src, pas, 0, h, s->frame->data, s->frame->linesize);
+                // l'image est prêtée (pas copiée) à la conversion
+                std::unique_ptr<AVFrame, void (*)(AVFrame *)> src(av_frame_alloc(), [](AVFrame *x) { av_frame_free(&x); });
+                src->format = seize ? AV_PIX_FMT_RGBA64LE : AV_PIX_FMT_BGRA;
+                src->width = w;
+                src->height = h;
+                src->data[0] = const_cast<uint8_t *>(img.constBits());
+                src->linesize[0] = int(img.bytesPerLine());
+                src->buf[0] = av_buffer_create(src->data[0], size_t(img.sizeInBytes()), [](void *, uint8_t *) {}, nullptr, AV_BUFFER_FLAG_READONLY);
+                if (const int x = sws_scale_frame(s->sws, s->frame, src.get()); x < 0) {
+                    res.erreur = tr("Erreur d'encodage : %1").arg(erreurAv(x));
+                    break;
+                }
             }
             s->frame->pts = n;
-            if (!encoder(s->frame) || !ecrireSon((n + 1) / comp.ips, false))
+            const bool envoyer = !s->repeter || !pareille;
+            if (envoyer && s->repeter)
+                s->debuts.push_back(n);
+            if ((envoyer && !encoder(s->frame)) || !ecrireSon((n + 1) / comp.ips, false))
                 break;
             ++res.images;
             if (suivi && !suivi(n + 1, total)) {

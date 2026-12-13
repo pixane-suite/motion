@@ -4517,6 +4517,25 @@ int main(int argc, char **argv)
     const QImage a = r.image(pr, c, 1.3), b = r.image(relu, *relu.composition("comp1"), 1.3);
     verifier(a == b, "même image après relecture");
 
+    {   // exportation : image d'avant réutilisée quand rien ne bouge, jamais quand quelque chose change
+        Projet pm;
+        Composition cm;
+        cm.id = "fixe";
+        cm.duree = 4;
+        Calque f = nouveauCalque(Genre::Forme, cm);
+        f.position.ajouterCle(0, {300, 300});
+        f.position.ajouterCle(1, {900, 600});
+        f.flou_mouvement = true;
+        cm.calques = {f};
+        verifier(!Rendu::memeImage(pm, cm, 0.5, 0.54) && !Rendu::memeImage(pm, cm, 1.0, 0.96) && Rendu::memeImage(pm, cm, 2.0, 1.96),
+                 "même image : pas pendant le mouvement, oui une fois arrêté");
+        cm.calques[0].orienter_trajet = true;
+        verifier(!Rendu::memeImage(pm, cm, 1.02, 0.98), "même image : jamais pour un calque tourné selon sa trajectoire");
+        cm.calques[0] = f;
+        cm.calques[0].opacite.expression = "time < 3 ? 100 : 50";
+        verifier(Rendu::memeImage(pm, cm, 2.0, 1.96) && !Rendu::memeImage(pm, cm, 3.0, 2.96), "même image : valeurs des expressions comparées");
+    }
+
     std::printf("ERREURS : %s\n", erreurs ? QByteArray::number(erreurs).constData() : "aucune");
     return erreurs ? 1 : 0;
 }

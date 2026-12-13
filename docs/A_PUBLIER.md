@@ -7,6 +7,9 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 - **Modèles de titres complets** : un seul fichier avec ses images ; police, logo, couleurs de contour et de dégradé et
   champs d'un texte publiables ; largeur maximale d'un texte ; `.visible` dans les expressions.
 - **Rendu plus rapide** : contour calculé seulement autour du calque, flou de mouvement sauté sur ce qui ne bouge pas.
+- **Exportation bien plus rapide** : plusieurs images calculées à la fois (selon le processeur et la mémoire libre), seule la
+  partie utile de chaque calque est calculée, images qui ne changent pas réutilisées ; ProRes sur plusieurs cœurs.
+- Relief en volume : toujours exactement la même image d'un calcul à l'autre.
 - **Regarder la composition pendant un calcul** (zoom, déplacement) ; boutons **réduire / agrandir / fermer** sur les fenêtres de travail ; **puissance de l'IA** au choix (minimum, normal, maximum), commune à la Suite.
 - Barre d'outils : une icône pour chaque commande des menus (140 dessinées) ; la barre ne montre que des icônes, le nom s'affiche en passant la souris dessus.
 

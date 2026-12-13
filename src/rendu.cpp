@@ -1208,11 +1208,44 @@ void Rendu::dessinerCopies(QPainter &pt, const Projet &p, const Composition &c, 
     }
 }
 
-QImage Rendu::calque(const Projet &p, const Composition &c, const Calque &k, double t, double echelle, int profondeur)
+// Calque dont on connaît d'avance la place dans l'image : à plat, sans masque ni déformation, au plus un contour
+static bool zoneConnue(const Calque &k)
 {
-    const QSize taille(std::max(1, int(std::ceil(c.largeur * echelle))), std::max(1, int(std::ceil(c.hauteur * echelle))));
+    if (k.genre != Genre::Texte && k.genre != Genre::Forme && k.genre != Genre::Image && k.genre != Genre::Couleur)
+        return false;
+    if (k.trois_d || k.copies.actif || !k.masques.isEmpty() || !k.dessins.isEmpty() || !k.epingles.isEmpty())
+        return false;
+    if (k.genre == Genre::Texte && (texteAnime(k) || texteSurTrace(k)))
+        return false;
+    for (const Effet &e : k.effets)
+        if (e.actif && e.type != QLatin1String("contour"))
+            return false;
+    return true;
+}
+
+// Partie de l'image (pixels) qui contient tout ce que dessine un calque « zoneConnue », avec de la marge
+QRectF Rendu::zoneCalque(const Projet &p, const Composition &c, const Calque &k, double t, double echelle)
+{
+    const QRectF r = contenu(p, k, t);
+    if (r.isEmpty())
+        return {};
+    const double trait = 2 + (k.contourner ? k.epaisseur.a1(t) : 0) + (k.contour_ext ? 2 * k.epaisseur_ext.a1(t) : 0);
+    double autour = 6;
+    for (const Effet &e : k.effets)
+        if (const Propriete *q = e.actif ? e.param(QStringLiteral("taille")) : nullptr)
+            autour += q->a1(t) * echelle + 4;
+    return (matrice(c, k, t) * QTransform::fromScale(echelle, echelle))
+        .mapRect(r.adjusted(-trait, -trait, trait, trait)).adjusted(-autour, -autour, autour, autour);
+}
+
+QImage Rendu::calque(const Projet &p, const Composition &c, const Calque &k, double t, double echelle, int profondeur, const QRect *zone)
+{
+    const QSize taille = zone ? zone->size()
+                              : QSize(std::max(1, int(std::ceil(c.largeur * echelle))), std::max(1, int(std::ceil(c.hauteur * echelle))));
     QImage img = vide(taille);
-    const QTransform m = matrice(c, k, t) * QTransform::fromScale(echelle, echelle);
+    QTransform m = matrice(c, k, t) * QTransform::fromScale(echelle, echelle);
+    if (zone)
+        m *= QTransform::fromTranslate(-zone->x(), -zone->y());
     {
         QPainter pt(&img);
         pt.setRenderHint(QPainter::SmoothPixmapTransform);
@@ -1349,11 +1382,24 @@ static const Composition &compositionA(const Composition &c, double t)
     return instants && instants->rendue == &c ? instants->a(t) : c;
 }
 
+// Toutes les valeurs d'un calque qui comptent pour son image
+static QVector<const Propriete *> valeursDe(const Calque &k)
+{
+    QVector<const Propriete *> l = k.proprietes();
+    for (const Masque &m : k.masques)
+        l << &m.chemin << &m.contour << &m.opacite << &m.expansion;
+    for (const Effet &e : k.effets)
+        for (const Propriete &q : e.params)
+            l << &q;
+    return l;
+}
+
 // Le calque donne-t-il la même image entre ces deux instants ? (le flou de mouvement est alors inutile) Dans le doute : non.
 static bool immobile(const Composition &c, const Calque &k, double t0, double t1)
 {
     const Composition &c1 = compositionA(c, t1);
-    if (k.genre != Genre::Texte && k.genre != Genre::Forme && k.genre != Genre::Couleur && k.genre != Genre::Image)
+    if (k.genre != Genre::Texte && k.genre != Genre::Forme && k.genre != Genre::Couleur && k.genre != Genre::Image &&
+        k.genre != Genre::Lumiere)
         return false;
     if (k.copies.actif || !k.animations_texte.isEmpty() || !k.dessins.isEmpty() || !k.epingles.isEmpty() || !k.masque_ia.isEmpty())
         return false;
@@ -1361,29 +1407,24 @@ static bool immobile(const Composition &c, const Calque &k, double t0, double t1
         if (e.actif && e.type != QLatin1String("contour"))
             return false;
     auto fixe = [&](const Calque &x) {
+        if (x.orienter_trajet)                 // tourné selon son mouvement juste avant et juste après
+            return false;
         if (&c1 != &c) {                       // valeurs calculées par des expressions
             const int i = c.indice(x.id);
             if (i < 0 || i >= c1.calques.size())
                 return false;
-            const QVector<const Propriete *> l0 = x.proprietes(), l1 = c1.calques[i].proprietes();
+            const QVector<const Propriete *> l0 = valeursDe(x), l1 = valeursDe(c1.calques[i]);
             if (l0.size() != l1.size())
                 return false;
             for (int j = 0; j < l0.size(); ++j)
                 if (l0[j]->a(t0) != l1[j]->a(t1))
                     return false;
         }
-        for (const Propriete *q : x.proprietes())
+        for (const Propriete *q : valeursDe(x))
             if (q->animee() || !q->modulateurs.isEmpty())
                 for (const double f : {0.25, 0.5, 0.75, 1.0})
                     if (q->a(t0 + (t1 - t0) * f) != q->a(t0))
                         return false;
-        for (const Effet &e : x.effets)
-            for (const Propriete &q : e.params)
-                if (q.animee() && q.a(t1) != q.a(t0))
-                    return false;
-        for (const Masque &m : x.masques)
-            if (m.chemin.animee())
-                return false;
         return true;
     };
     if (!fixe(k))
@@ -1401,6 +1442,41 @@ static bool immobile(const Composition &c, const Calque &k, double t0, double t1
         for (const Calque &x : c.calques)
             if (x.genre == Genre::Camera && (!x.parent.isEmpty() || !fixe(x)))
                 return false;
+    return true;
+}
+
+bool Rendu::memeImage(const Projet &p, const Composition &c, double t0, double t1)
+{
+    if (aDesExpressions(c)) {
+        const Composition ici = avecExpressions(p, c, t0);
+        Instants n;
+        n.origine = &c;
+        n.projet = &p;
+        n.rendue = &ici;
+        n.avant = instants;
+        instants = &n;
+        struct Remettre {
+            ~Remettre() { instants = instants->avant; }
+        } remettre;
+        return memeImage(p, ici, t0, t1);
+    }
+    const Composition &c1 = compositionA(c, t1);
+    if (c1.calques.size() != c.calques.size())
+        return false;
+    for (int i = 0; i < c.calques.size(); ++i) {
+        const Calque &k = c.calques[i];
+        if (k.actifA(t0) != k.actifA(t1))
+            return false;
+        if (!k.visible || !k.actifA(t0) || k.genre == Genre::Son || k.genre == Genre::Nul || k.genre == Genre::Camera)
+            continue;                        // objet nul, caméra : regardés avec les calques qui les suivent
+        const bool cache = i + 1 < c.calques.size() && c.calques[i + 1].cache != Cache::Aucun;
+        if (!cache && k.genre != Genre::Lumiere && k.opacite.a1(t0) <= 0 && c1.calques[i].opacite.a1(t1) <= 0)
+            continue;                        // invisible aux deux instants
+        if (!immobile(c, k, t0, t1))
+            return false;
+        if (k.flou_mouvement && (!immobile(c, k, t0, t0 - 0.5 / c.ips) || !immobile(c, k, t0, t1 - 0.5 / c.ips)))
+            return false;
+    }
     return true;
 }
 
@@ -1477,7 +1553,23 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
             continue;
         }
         QImage img;
-        if (k.flou_mouvement && !immobile(c, k, t, t - 0.5 / c.ips)) { // flou de mouvement : 8 instants sur une demi-image
+        const bool flou = k.flou_mouvement && !immobile(c, k, t, t - 0.5 / c.ips);
+        // un petit calque n'occupe qu'une partie de l'image : le reste n'est ni calculé ni posé
+        QRect partie;
+        const QRect *zone = nullptr;
+        if (zoneConnue(k) && (k.cache == Cache::Aucun || i == 0 || zoneConnue(c.calques[i - 1]))) {
+            QRectF z;
+            for (int s = 0; s < (flou ? 8 : 1); ++s) {
+                const double ts = t - 0.5 / c.ips * s / 8;
+                const Composition &cs = s ? compositionA(c, ts) : c;
+                z |= zoneCalque(p, cs, cs.calques[i], ts, echelle);
+            }
+            partie = z.intersected(QRectF(QPointF(0, 0), QSizeF(taille))).toAlignedRect().intersected(QRect(QPoint(0, 0), taille));
+            if (partie.isEmpty())
+                continue;                    // rien à voir dans l'image
+            zone = &partie;
+        }
+        if (flou) { // flou de mouvement : 8 instants sur une demi-image
             // vraie moyenne (les bords à demi transparents gardent leur épaisseur) : en 16 bits pour une image de 8 bits
             const int n = 8;
             std::vector<quint16> total;
@@ -1485,7 +1577,7 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
             for (int s = 0; s < n; ++s) {
                 const double ts = t - 0.5 / c.ips * s / n;
                 const Composition &cs = s ? compositionA(c, ts) : c;
-                const QImage un = calque(p, cs, cs.calques[i], ts, echelle, profondeur);
+                const QImage un = calque(p, cs, cs.calques[i], ts, echelle, profondeur, zone);
                 if (un.format() == QImage::Format_ARGB32_Premultiplied) {
                     const size_t l = size_t(un.width()) * 4;
                     total.resize(l * size_t(un.height()));
@@ -1506,7 +1598,7 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
                     }
                 } else { // couleurs sur 16 ou 32 bits
                     if (somme.isNull())
-                        somme = vide(taille);
+                        somme = vide(un.size());
                     QPainter q(&somme);
                     q.setCompositionMode(QPainter::CompositionMode_Plus);
                     q.setOpacity(1.0 / n);
@@ -1515,7 +1607,7 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
             }
             img = somme;
         } else {
-            img = calque(p, c, k, t, echelle, profondeur);
+            img = calque(p, c, k, t, echelle, profondeur, zone);
         }
         if (k.genre == Genre::Modele)            // objet 3D : dessiné par la caméra, éclairé par la scène
             ajouterModele(img, c, k, t, echelle, scene);
@@ -1531,7 +1623,7 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
                 flouter(img, rf, rf);
         }
         if (k.cache != Cache::Aucun && i > 0) {
-            const QImage m = calque(p, c, c.calques[i - 1], t, echelle, profondeur);
+            const QImage m = calque(p, c, c.calques[i - 1], t, echelle, profondeur, zone);
             const bool lum = k.cache == Cache::Luminance || k.cache == Cache::LuminanceInverse;
             const bool inv = k.cache == Cache::AlphaInverse || k.cache == Cache::LuminanceInverse;
             multiplierAlpha(img, m, lum, inv);
@@ -1539,7 +1631,7 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
         QPainter q(&res);
         q.setCompositionMode(modeQt(k.fusion));
         q.setOpacity(op);
-        q.drawImage(0, 0, img);
+        q.drawImage(partie.isEmpty() ? QPoint(0, 0) : partie.topLeft(), img);
     }
     --profondeur;
     return res;

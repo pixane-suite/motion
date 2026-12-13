@@ -32,6 +32,9 @@ public:
     // « echelle » : 1 = pleine taille, 0.5 = moitié (aperçu plus rapide).
     QImage image(const Projet &p, const Composition &c, double t, double echelle = 1.0);
 
+    // La composition donne-t-elle exactement la même image à ces deux instants ? Dans le doute : non.
+    static bool memeImage(const Projet &p, const Composition &c, double t0, double t1);
+
     // Matrice du calque (coordonnées du calque -> composition), parents compris.
     static QTransform matrice(const Composition &c, const Calque &k, double t);
     // Rectangle du contenu en coordonnées du calque (pour le cadre de sélection) ; vide pour un objet nul.
@@ -43,7 +46,10 @@ public:
     SourceVideo video;
 
 private:
-    QImage calque(const Projet &p, const Composition &c, const Calque &k, double t, double echelle, int profondeur);
+    // zone : seule cette partie de l'image (pixels) est calculée, l'image rendue a sa taille
+    QImage calque(const Projet &p, const Composition &c, const Calque &k, double t, double echelle, int profondeur,
+                  const QRect *zone = nullptr);
+    QRectF zoneCalque(const Projet &p, const Composition &c, const Calque &k, double t, double echelle);
     void dessinerCopies(QPainter &pt, const Projet &p, const Composition &c, const Calque &k, double t, double echelle,
                         int profondeur);
     void dessinerTexteAnime(QPainter &pt, const Calque &k, double t);
