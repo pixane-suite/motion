@@ -22,6 +22,7 @@
 #include "instance_unique.h"
 #include "langue.h"
 #include "theme.h"
+#include "tutos_captures.h"
 
 #include <QApplication>
 #include <QMessageBox>
@@ -108,7 +109,11 @@ int main(int argc, char *argv[])
     FenetresTravail::installer();
     puissance::demarrer(); // niveau choisi dans les Préférences, pour pixane-ia
     auto fenetre = std::make_unique<Fenetre>();
+    if (tutoscaptures::demande())   // fabrication des tutoriels : hors de l'écran, se photographie puis se ferme
+        tutoscaptures::preparer(fenetre.get());
     fenetre->show();
+    if (tutoscaptures::demande())
+        tutoscaptures::jouer(fenetre.get());
     jb::suivreActions(fenetre.get());
     jb::chienDeGarde(10);
     // essais du journal : PIXANE_ESSAI_JOURNAL=fige (fenêtre bloquée 13 s) ou plante (accès interdit)

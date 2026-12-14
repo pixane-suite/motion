@@ -109,10 +109,18 @@ QString PanneauProprietes::signature() const
                 if (!dp.choix.isEmpty())
                     if (const Propriete *pr = e.param(dp.id))
                         s += QString::number(pr->valeur.value(0)) + QLatin1Char(';');
+        if (const DescriptionEffet *de = descriptionEffet(e.type))   // couleurs : leur case se redessine
+            for (const DescriptionParam &dp : de->params)
+                if (dp.couleur)
+                    if (const Propriete *pr = e.param(dp.id))
+                        for (double v : pr->valeur)
+                            s += QString::number(v) + QLatin1Char(',');
     }
     s += QString::number(k->masques.size());
     s += QStringLiteral("|d%1%2").arg(k->copies.actif).arg(int(k->copies.disposition));
     s += QStringLiteral("|f%1%2%3").arg(k->degrade_remplir).arg(k->degrade_contour).arg(k->contour_ext);
+    for (const QColor &c : {k->couleur2, k->couleur_contour, k->couleur_contour2, k->couleur_ext, k->couleur_relief})
+        s += c.name(QColor::HexArgb);
     s += QStringLiteral("|tt%1%2").arg(k->trace_texte).arg(k->trace_inverse);
     s += QStringLiteral("|3%1%2%3%4").arg(k->trois_d).arg(k->profondeur_champ).arg(k->police_variable).arg(k->couleur_relief.isValid());
     s += QStringLiteral("|ia%1%2%3").arg(k->masque_ia).arg(k->masque_ia_inverse).arg(k->retouche_ia);
@@ -511,6 +519,14 @@ void PanneauProprietes::reconstruire()
 {
     m_signature = signature();
     m_maj.clear();
+    // l'ancien panneau est détruit plus tard : on est peut-être dans le signal d'une de ses listes ou de ses cases
+    // (la détruire tout de suite pouvait fermer le logiciel : « Ordre » d'une animation du texte, 14/12/2026)
+    if (QWidget *ancien = takeWidget()) {
+        for (QObject *o : ancien->findChildren<QObject *>())
+            o->blockSignals(true);
+        ancien->hide();
+        ancien->deleteLater();
+    }
     m_contenu = new QWidget;
     m_pile = new QVBoxLayout(m_contenu);
     m_pile->setContentsMargins(6, 6, 6, 6);
@@ -1076,6 +1092,12 @@ void PanneauProprietes::reconstruire()
             f->addRow(td);
         }
     }
+    // (juste après la transformation : le relief et les lumières 3D ont leurs propres cadres)
+    if (k.genre != Genre::Son && k.genre != Genre::Camera && k.genre != Genre::Lumiere) {
+        if (k.genre == Genre::Ajustement)
+            groupe(tr("Calque"), &f);
+        f->addRow(nomPropriete("opacite"), ligneValeur(id, "opacite", {}, 1, 0, 100, 1, QStringLiteral(" %")));
+    }
     if (k.genre == Genre::Modele) {
         groupe(tr("Objet 3D"), &f);
         const auto m = chargerModele(k.fichier);
@@ -1178,12 +1200,6 @@ void PanneauProprietes::reconstruire()
             f->addRow(nomPropriete("ouverture"), ligneValeur(id, "ouverture", {}, 1, 0, 1000, 0.5, QStringLiteral(" px")));
         }
     }
-    if (k.genre != Genre::Son && k.genre != Genre::Camera && k.genre != Genre::Lumiere) {
-        if (!f || k.genre == Genre::Ajustement)
-            groupe(tr("Calque"), &f);
-        f->addRow(nomPropriete("opacite"), ligneValeur(id, "opacite", {}, 1, 0, 100, 1, QStringLiteral(" %")));
-    }
-
     // ---- détourage par l'IA (vidéo)
     if (k.genre == Genre::Video) {
         groupe(tr("Détourage (IA)"), &f);

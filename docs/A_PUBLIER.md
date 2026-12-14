@@ -102,6 +102,9 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Corrections
 
+- Plantage possible en changeant « Ordre » (ou une autre liste) d'une animation du texte.
+- La case de couleur d'un effet ou d'un contour se met à jour dès que la couleur change.
+- « Opacité » d'un calque 3D : dans le cadre « Transformation », comme pour les autres calques.
 - **Flou de mouvement** : les bords des textes et des formes gardent leur épaisseur (ils étaient trop pâles). Il marche aussi quand le
   mouvement vient d'une expression.
 - Plantage possible avec certains effets (bruit fractal, turbulence, vagues…) sur un calque d'effets.

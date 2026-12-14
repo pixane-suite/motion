@@ -122,6 +122,15 @@ void LigneTemps::dessinerOnde(QPainter &p, const motion::Calque &k, const QRectF
     }
 }
 
+QRectF LigneTemps::rectCalque(const QString &id) const
+{
+    for (int i = 0; i < m_lignes.size(); ++i)
+        if (m_lignes[i].calque == id && m_lignes[i].prop.isEmpty())
+            return QRectF(0, hauteurRegle() + i * hauteurLigne() - verticalScrollBar()->value(), viewport()->width(),
+                          hauteurLigne());
+    return {};
+}
+
 double LigneTemps::xDe(double t) const
 {
     return largeurNoms() + (t - m_debutVue) * m_pxSeconde;

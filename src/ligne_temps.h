@@ -29,6 +29,9 @@ public:
     void toutVoir();
     void setSeulementAnimees(bool oui);
     bool seulementAnimees() const { return m_seulementAnimees; }
+    // places à l'image (captures des tutoriels) : ligne d'un calque, abscisse d'un temps
+    QRectF rectCalque(const QString &id) const;
+    double xTemps(double t) const { return xDe(t); }
 
 signals:
     void proprieteChoisie(const QString &idCalque, const QString &idProp);

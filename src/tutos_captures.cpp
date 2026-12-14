@@ -1,0 +1,727 @@
+#include "tutos_captures.h"
+
+#include "cles.h"
+#include "document.h"
+#include "effets.h"
+#include "fenetre.h"
+#include "ligne_temps.h"
+#include "panneau_proprietes.h"
+#include "particules.h"
+#include "rendu.h"
+#include "visionneuse.h"
+
+#include <QAbstractButton>
+#include <QAction>
+#include <QApplication>
+#include <QCheckBox>
+#include <QColorDialog>
+#include <QComboBox>
+#include <QDialog>
+#include <QDir>
+#include <QDockWidget>
+#include <QDoubleSpinBox>
+#include <QFile>
+#include <QFontComboBox>
+#include <QFormLayout>
+#include <QGroupBox>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QMenu>
+#include <QMenuBar>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPlainTextEdit>
+#include <QPointer>
+#include <QPushButton>
+#include <QSpinBox>
+#include <QTimer>
+#include <QToolButton>
+
+#include <cmath>
+#include <cstdio>
+
+using namespace motion;
+
+namespace tutoscaptures {
+namespace {
+
+const QColor REPERE(0xE9, 0x1E, 0x8C); // rose vif : se voit sur le clair, le sombre et les images
+
+QString sansEt(QString t) { return t.remove(QLatin1Char('&')); }
+
+struct Menu {
+    QMenu *menu;
+    QPoint place;       // dans l'image de la fenêtre
+    QAction *choisi;    // ligne encadrée
+};
+
+class Joueur : public QObject
+{
+public:
+    Joueur(Fenetre *f, const QString &scenario, const QString &sortie)
+        : QObject(f), m_f(f), m_doc(f->document()), m_ligne(f->findChild<LigneTemps *>()),
+          m_panneau(f->findChild<PanneauProprietes *>()), m_sortie(sortie)
+    {
+        QDir().mkpath(sortie);
+        QFile fichier(scenario);
+        if (!fichier.open(QIODevice::ReadOnly)) {
+            erreur(QStringLiteral("scénario illisible : ") + scenario);
+            return;
+        }
+        QJsonParseError e;
+        m_etapes = QJsonDocument::fromJson(fichier.readAll(), &e).array();
+        if (e.error != QJsonParseError::NoError)
+            erreur(QStringLiteral("json : %1 (position %2)").arg(e.errorString()).arg(e.offset));
+    }
+
+    void suivante()
+    {
+        if (m_i >= m_etapes.size() || m_erreurs > 0) {
+            std::printf("%s : %lld etape(s), %d erreur(s)\n", m_erreurs ? "ECHEC" : "OK", qlonglong(m_i), m_erreurs);
+            std::fflush(stdout);
+            for (QWidget *w : QApplication::topLevelWidgets())
+                if (auto *d = qobject_cast<QDialog *>(w); d && d->isVisible())
+                    d->reject();
+            m_doc->historique.setClean();
+            const int code = m_erreurs ? 1 : 0;
+            QTimer::singleShot(300, qApp, [f = m_f, code] {
+                f->close();
+                QTimer::singleShot(200, qApp, [code] { QCoreApplication::exit(code); });
+            });
+            return;
+        }
+        if (qEnvironmentVariableIsSet("PIXANE_TUTO_DETAIL")) {
+            std::printf("%lld %s\n", qlonglong(m_i), QJsonDocument(m_etapes[m_i].toObject()).toJson(QJsonDocument::Compact).constData());
+            std::fflush(stdout);
+        }
+        const int attente = jouer(m_etapes[m_i++].toObject());
+        QTimer::singleShot(attente, this, [this] { suivante(); });
+    }
+
+private:
+    void erreur(const QString &t)
+    {
+        ++m_erreurs;
+        std::fprintf(stderr, "etape %lld : %s\n", qlonglong(m_i), t.toUtf8().constData());
+        std::fflush(stderr);
+    }
+
+    QDialog *dialogue() const { return qobject_cast<QDialog *>(QApplication::activeModalWidget()); }
+
+    Calque *calque(const QString &nom)
+    {
+        if (Composition *c = m_doc->projet.composition(m_doc->projet.active))
+            for (Calque &k : c->calques)
+                if (k.nom == nom)
+                    return &k;
+        erreur(QStringLiteral("calque inconnu : ") + nom);
+        return nullptr;
+    }
+
+    // --- un réglage : "groupe" (titre du cadre, vide : fenêtre ouverte), "champ" (nom de la ligne, ou texte de la case),
+    // "rang" : parmi les cadres de ce titre qui ont ce réglage (0 : le premier ; -1 : le dernier)
+    struct Reglage {
+        QWidget *cadre = nullptr, *etiquette = nullptr, *champ = nullptr;
+    };
+    static Reglage chercher(QWidget *cadre, const QString &nom)
+    {
+        for (auto *f : cadre->findChildren<QFormLayout *>()) {
+            for (int i = 0; i < f->rowCount(); ++i) {
+                QLayoutItem *le = f->itemAt(i, QFormLayout::LabelRole), *ch = f->itemAt(i, QFormLayout::FieldRole);
+                if (!ch)
+                    ch = f->itemAt(i, QFormLayout::SpanningRole);
+                QWidget *w = ch ? ch->widget() : nullptr;
+                if (!w)
+                    continue;
+                if (auto *l = le ? qobject_cast<QLabel *>(le->widget()) : nullptr; l && l->text() == nom)
+                    return {cadre, l, w};
+                if (auto *b = qobject_cast<QAbstractButton *>(w); b && b->text() == nom)
+                    return {cadre, nullptr, w};
+                if (qobject_cast<QPlainTextEdit *>(w) && nom == QLatin1String("(texte)"))
+                    return {cadre, nullptr, w};
+                for (auto *b : w->findChildren<QAbstractButton *>())
+                    if (b->text() == nom)
+                        return {cadre, nullptr, b};
+            }
+        }
+        return {};
+    }
+    Reglage reglage(const QJsonObject &o)
+    {
+        const QString g = o["groupe"].toString(), n = o["champ"].toString();
+        if (g.isEmpty()) {
+            if (QWidget *d = dialogue())
+                if (const Reglage r = chercher(d, n); r.champ)
+                    return r;
+        } else {
+            QVector<Reglage> l;
+            for (auto *cadre : m_panneau->widget()->findChildren<QGroupBox *>())
+                if (cadre->title() == g)
+                    if (const Reglage r = chercher(cadre, n); r.champ)
+                        l << r;
+            const int rang = o["rang"].toInt(0);
+            if (const int i = rang < 0 ? int(l.size()) + rang : rang; i >= 0 && i < l.size())
+                return l[i];
+        }
+        erreur(QStringLiteral("réglage introuvable : %1 / %2").arg(g, n));
+        return {};
+    }
+
+    void poser(const QJsonObject &o)
+    {
+        const QJsonArray v = o["valeurs"].toArray();
+        const Reglage r0 = reglage(o);
+        if (!r0.champ)
+            return;
+        if (auto *b = qobject_cast<QCheckBox *>(r0.champ)) {
+            b->setChecked(v.at(0).toBool());
+            return;
+        }
+        if (auto *c = qobject_cast<QFontComboBox *>(r0.champ)) {
+            c->setCurrentFont(QFont(v.at(0).toString()));
+            return;
+        }
+        QComboBox *c = qobject_cast<QComboBox *>(r0.champ);
+        if (!c && v.at(0).isString())
+            c = r0.champ->findChild<QComboBox *>();
+        if (c && v.at(0).isString()) {
+            if (const int i = c->findText(v.at(0).toString()); i >= 0)
+                c->setCurrentIndex(i);
+            else
+                erreur(QStringLiteral("choix absent : ") + v.at(0).toString());
+            return;
+        }
+        if (auto *t = qobject_cast<QPlainTextEdit *>(r0.champ)) {
+            t->setPlainText(v.at(0).toString());
+            return;
+        }
+        if (auto *t = qobject_cast<QLineEdit *>(r0.champ)) {
+            t->setText(v.at(0).toString());
+            return;
+        }
+        if (auto *s = qobject_cast<QSpinBox *>(r0.champ)) {
+            s->setValue(v.at(0).toInt());
+            return;
+        }
+        if (auto *s = qobject_cast<QDoubleSpinBox *>(r0.champ)) {
+            s->setValue(v.at(0).toDouble());
+            return;
+        }
+        // une valeur animable : un ou plusieurs nombres (le panneau peut être refait entre deux : cherché à nouveau)
+        for (int i = 0; i < v.size(); ++i) {
+            const Reglage r = reglage(o);
+            const auto l = r.champ ? r.champ->findChildren<QDoubleSpinBox *>() : QList<QDoubleSpinBox *>();
+            if (i >= l.size()) {
+                erreur(QStringLiteral("pas un nombre, ou trop de valeurs : ") + o["champ"].toString());
+                return;
+            }
+            l[i]->setValue(v.at(i).toDouble());
+            const Reglage apres = reglage(o);
+            const auto l2 = apres.champ ? apres.champ->findChildren<QDoubleSpinBox *>() : QList<QDoubleSpinBox *>();
+            if (i >= l2.size() || std::abs(l2[i]->value() - v.at(i).toDouble()) > 0.051)
+                erreur(QStringLiteral("valeur refusée : %1 = %2").arg(o["champ"].toString()).arg(v.at(i).toDouble()));
+        }
+        m_doc->finGeste();
+    }
+
+    QAction *elementMenu(QMenu *m, const QString &nom)
+    {
+        QMetaObject::invokeMethod(m, "aboutToShow");
+        for (QAction *a : m->actions())
+            if (sansEt(a->text()) == nom)
+                return a;
+        erreur(QStringLiteral("menu : « %1 » introuvable").arg(nom));
+        return nullptr;
+    }
+
+    // chemin dans un menu : ["Calque", "Nouveau", "Texte"], ou un bouton du panneau : ["[Ajouter un effet]", …]
+    QVector<Menu> ouvrirMenu(const QJsonArray &chemin, QAction **dernier)
+    {
+        QVector<Menu> l;
+        const QString premier = chemin.at(0).toString();
+        QMenu *m = nullptr;
+        QPoint p;
+        if (premier.startsWith('[')) {
+            for (auto *b : m_panneau->widget()->findChildren<QPushButton *>())
+                if (b->text() == premier.mid(1, premier.size() - 2) && b->menu()) {
+                    m_panneau->ensureWidgetVisible(b, 0, 60);
+                    m = b->menu();
+                    p = b->mapTo(m_f, QPoint(0, b->height()));
+                }
+        } else {
+            for (QAction *a : m_f->menuBar()->actions())
+                if (sansEt(a->text()) == premier) {
+                    m = a->menu();
+                    p = m_f->menuBar()->mapTo(m_f, m_f->menuBar()->actionGeometry(a).bottomLeft());
+                }
+        }
+        if (!m) {
+            erreur(QStringLiteral("menu inconnu : ") + premier);
+            return l;
+        }
+        for (int i = 1; i < chemin.size(); ++i) {
+            QAction *a = elementMenu(m, chemin.at(i).toString());
+            if (!a)
+                return l;
+            m->ensurePolished();
+            m->resize(m->sizeHint());
+            p.setX(std::max(4, std::min(p.x(), m_f->width() - m->width() - 4)));
+            p.setY(std::max(4, std::min(p.y(), m_f->height() - m->height() - 4)));
+            l.append({m, p, a});
+            if (QMenu *s = a->menu()) {
+                const QRect g = m->actionGeometry(a);
+                s->ensurePolished();
+                const int w = s->sizeHint().width();
+                const QPoint droite = p + g.topRight();
+                p = droite.x() + w < m_f->width() ? droite : p + QPoint(-w, g.top());
+                m = s;
+            }
+            *dernier = a;
+        }
+        return l;
+    }
+
+    QPointF surLigne(const Calque &k, double t) const
+    {
+        return {m_ligne->xTemps(t), m_ligne->rectCalque(k.id).center().y()};
+    }
+
+    int jouer(const QJsonObject &o)
+    {
+        const QString q = o["faire"].toString();
+        if (q == QLatin1String("pause"))
+            return o["ms"].toInt(500);
+        if (q == QLatin1String("taille")) {
+            m_f->resize(o["l"].toInt(), o["h"].toInt());
+            m_f->resizeDocks({m_f->findChild<QDockWidget *>("projet"), m_f->findChild<QDockWidget *>("proprietes")},
+                             {o["projet"].toInt(190), o["proprietes"].toInt(440)}, Qt::Horizontal);
+            m_f->resizeDocks({m_f->findChild<QDockWidget *>("ligne_temps")}, {o["ligne"].toInt(250)}, Qt::Vertical);
+            return 800;
+        }
+        if (q == QLatin1String("temps")) {
+            m_doc->allerA(o["t"].toDouble());
+            return 60;
+        }
+        if (q == QLatin1String("choisir")) {
+            if (const Calque *k = calque(o["calque"].toString()))
+                m_doc->choisir(k->id);
+            return 80;
+        }
+        if (q == QLatin1String("choisir_tout")) { // Maj / Ctrl + clic sur chaque calque
+            m_doc->choisir({});
+            for (const Calque &k : QVector<Calque>(m_doc->comp()->calques))
+                m_doc->choisir(k.id, true);
+            return 100;
+        }
+        if (q == QLatin1String("ouvrir")) { // triangle d'un calque : ses valeurs dans la ligne de temps
+            if (Calque *k = calque(o["calque"].toString())) {
+                k->ouvert = o["oui"].toBool(true);
+                emit m_doc->change();
+            }
+            return 100;
+        }
+        if (q == QLatin1String("animees")) { // feuille d'exposition : seulement ce qui est animé
+            m_ligne->setSeulementAnimees(o["oui"].toBool(true));
+            return 100;
+        }
+        if (q == QLatin1String("menu")) { // joue la commande
+            QAction *a = nullptr;
+            ouvrirMenu(o["chemin"].toArray(), &a);
+            if (a)
+                QTimer::singleShot(0, a, [a] { a->trigger(); });
+            return 350;
+        }
+        if (q == QLatin1String("poser")) {
+            poser(o);
+            return 40;
+        }
+        if (q == QLatin1String("chrono")) {
+            const Reglage r = reglage(o);
+            const auto b = r.champ ? r.champ->findChildren<QToolButton *>() : QList<QToolButton *>();
+            if (b.isEmpty() || b[0]->isChecked())
+                erreur(QStringLiteral("chronomètre absent ou déjà allumé : ") + o["champ"].toString());
+            else
+                b[0]->click();
+            return 40;
+        }
+        if (q == QLatin1String("losange")) { // image clé ici
+            const Reglage r = reglage(o);
+            const auto b = r.champ ? r.champ->findChildren<QToolButton *>() : QList<QToolButton *>();
+            if (b.size() < 5 || b[3]->isChecked())
+                erreur(QStringLiteral("losange absent ou déjà posé : ") + o["champ"].toString());
+            else
+                b[3]->click();
+            return 40;
+        }
+        if (q == QLatin1String("couleur")) { // ouvre la palette, y met la couleur, valide
+            const Reglage r = reglage(o);
+            QPointer<QAbstractButton> b = qobject_cast<QAbstractButton *>(r.champ);
+            if (o["voisin"].toBool() && r.champ) { // bouton à côté de la case (« Contour »)
+                b = nullptr;
+                for (auto *x : r.champ->parentWidget()->findChildren<QPushButton *>())
+                    b = x;
+            }
+            if (!b) {
+                erreur(QStringLiteral("bouton de couleur absent : ") + o["champ"].toString());
+                return 0;
+            }
+            QTimer::singleShot(0, b, [b] { b->click(); });
+            const QJsonObject photo = o["photo"].toObject();
+            QTimer::singleShot(350, this, [this, c = QColor(o["valeur"].toString()), photo] {
+                auto *d = qobject_cast<QColorDialog *>(QApplication::activeModalWidget());
+                if (!d) {
+                    erreur(QStringLiteral("palette non ouverte"));
+                    return;
+                }
+                d->setCurrentColor(c);
+                QCoreApplication::processEvents();
+                if (!photo.isEmpty())
+                    capturer(photo);
+                d->accept();
+            });
+            return 700;
+        }
+        if (q == QLatin1String("valider")) {
+            if (QDialog *d = dialogue())
+                d->accept();
+            else
+                erreur(QStringLiteral("pas de fenêtre ouverte"));
+            return 500;
+        }
+        if (q == QLatin1String("bord")) { // bord d'un calque tiré à la souris jusqu'au temps « a »
+            const Calque *k = calque(o["calque"].toString());
+            if (!k)
+                return 0;
+            const bool debut = o["cote"].toString() == QLatin1String("debut");
+            const QPointF a = surLigne(*k, debut ? k->entree : k->sortie), b = surLigne(*k, o["a"].toDouble());
+            const QString id = k->id;
+            tirer(a, b);
+            const Calque *n = m_doc->comp()->calque(id);
+            if (!n || std::abs((debut ? n->entree : n->sortie) - o["a"].toDouble()) > 0.6 / m_doc->comp()->ips)
+                erreur(QStringLiteral("bord mal placé : %1").arg(n ? (debut ? n->entree : n->sortie) : -1));
+            return 80;
+        }
+        if (q == QLatin1String("glisser_barre")) { // la barre entière, décalée jusqu'à commencer en « a »
+            const Calque *k = calque(o["calque"].toString());
+            if (!k)
+                return 0;
+            const double m = std::max(k->entree, 0.0) + 0.5;
+            const QString id = k->id;
+            tirer(surLigne(*k, m), surLigne(*k, m + o["a"].toDouble() - k->entree));
+            const Calque *n = m_doc->comp()->calque(id);
+            if (!n || std::abs(n->entree - o["a"].toDouble()) > 0.6 / m_doc->comp()->ips)
+                erreur(QStringLiteral("barre mal placée : %1").arg(n ? n->entree : -1));
+            return 80;
+        }
+        if (q == QLatin1String("descendre")) { // calque glissé (par son nom) jusqu'en bas de la pile
+            const Calque *k = calque(o["calque"].toString());
+            if (!k)
+                return 0;
+            const QString id = k->id;
+            const QPointF a(140, m_ligne->rectCalque(id).center().y());
+            const QPointF b(140, m_ligne->rectCalque(m_doc->comp()->calques.last().id).bottom() + 4);
+            tirer(a, b);
+            if (m_doc->comp()->calques.last().id != id)
+                erreur(QStringLiteral("calque pas descendu"));
+            return 80;
+        }
+        if (q == QLatin1String("monter")) { // calque glissé (par son nom) en haut de la pile
+            const Calque *k = calque(o["calque"].toString());
+            if (!k)
+                return 0;
+            const QString id = k->id;
+            tirer({140, m_ligne->rectCalque(id).center().y()}, {140, m_ligne->rectCalque(m_doc->comp()->calques.first().id).top() + 2});
+            if (m_doc->comp()->calques.first().id != id)
+                erreur(QStringLiteral("calque pas monté"));
+            return 80;
+        }
+        if (q == QLatin1String("vitesse")) { // clés d'une valeur choisies, puis menu Vitesse
+            Calque *k = calque(o["calque"].toString());
+            if (!k)
+                return 0;
+            const Propriete *p = trouverPropriete(*k, o["prop"].toString());
+            if (!p || p->cles.isEmpty()) {
+                erreur(QStringLiteral("pas d'images clés : ") + o["prop"].toString());
+                return 0;
+            }
+            m_doc->clesChoisies.clear();
+            const QJsonArray l = o["indices"].toArray();
+            for (int i = 0; i < p->cles.size(); ++i)
+                if (l.isEmpty() || l.contains(i))
+                    m_doc->clesChoisies.append({k->id, o["prop"].toString(), i});
+            emit m_doc->selectionChange();
+            if (!o["montrer"].toBool()) {
+                QAction *a = nullptr;
+                ouvrirMenu({QStringLiteral("Animation"), QStringLiteral("Vitesse des images clés choisies"), o["nom"].toString()}, &a);
+                if (a)
+                    a->trigger();
+            }
+            return 80;
+        }
+        if (q == QLatin1String("importer")) {
+            m_f->importerFichiers({o["fichier"].toString()});
+            return 900;
+        }
+        if (q == QLatin1String("projet")) { // double-clic sur une ligne du panneau PROJET
+            for (auto *l : m_f->findChildren<QListWidget *>())
+                for (int i = 0; i < l->count(); ++i)
+                    if (l->item(i)->text().contains(o["nom"].toString())) {
+                        emit l->itemDoubleClicked(l->item(i));
+                        m_ligne->toutVoir();
+                        return 500;
+                    }
+            erreur(QStringLiteral("absent de PROJET : ") + o["nom"].toString());
+            return 0;
+        }
+        if (q == QLatin1String("tout_voir")) {
+            m_ligne->toutVoir();
+            return 150;
+        }
+        if (q == QLatin1String("enregistrer")) {
+            if (!m_f->enregistrerSous(o["fichier"].toString()))
+                erreur(QStringLiteral("projet non enregistré"));
+            return 300;
+        }
+        if (q == QLatin1String("image")) { // image finale, en pleine qualité
+            Rendu r;
+            const QImage i = r.image(m_doc->projet, *m_doc->comp(), o["t"].toDouble(), o["echelle"].toDouble(0.5));
+            QImage fond(i.size(), QImage::Format_RGB32);
+            fond.fill(m_doc->comp()->fond.alpha() ? m_doc->comp()->fond : QColor(Qt::black));
+            QPainter p(&fond);
+            p.drawImage(0, 0, i);
+            p.end();
+            fond.save(m_sortie + '/' + o["nom"].toString() + ".jpg", "JPG", 90);
+            return 10;
+        }
+        if (q == QLatin1String("capture")) {
+            capturer(o);
+            return 60;
+        }
+        erreur(QStringLiteral("commande inconnue : ") + q);
+        return 0;
+    }
+
+    void tirer(const QPointF &a, const QPointF &b)
+    {
+        QWidget *w = m_ligne->viewport();
+        for (int i = 0; i <= 11; ++i) {
+            const QPointF p = i > 10 ? b : a + (b - a) * (i / 10.0);
+            const QEvent::Type ty = i == 0 ? QEvent::MouseButtonPress : i > 10 ? QEvent::MouseButtonRelease : QEvent::MouseMove;
+            QMouseEvent e(ty, p, w->mapToGlobal(p), ty == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                          ty == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+            QApplication::sendEvent(w, &e);
+        }
+    }
+
+    // --- images
+    static void pastille(QPainter &p, QPointF c, const QString &n)
+    {
+        p.setPen(QPen(Qt::white, 1.5));
+        p.setBrush(REPERE);
+        p.drawEllipse(c, 10, 10);
+        QFont f = p.font();
+        f.setPixelSize(n.size() > 1 ? 11 : 13);
+        f.setBold(true);
+        p.setFont(f);
+        p.drawText(QRectF(c.x() - 10, c.y() - 10, 20, 20), Qt::AlignCenter, n);
+    }
+
+    // où se trouve une marque dans l'image de « base »
+    QRectF place(const QJsonObject &m, QWidget *base)
+    {
+        auto de = [base](QWidget *w) { return QRectF(QPointF(w->mapTo(base, QPoint(0, 0))), QSizeF(w->size())); };
+        const QString q = m["quoi"].toString(QStringLiteral("reglage"));
+        if (q == QLatin1String("reglage")) {
+            const Reglage r = reglage(m);
+            if (!r.champ)
+                return {};
+            if (m["chrono"].toBool())
+                if (const auto b = r.champ->findChildren<QToolButton *>(); !b.isEmpty())
+                    return de(b[0]);
+            QRectF z = de(r.champ);
+            if (r.etiquette)
+                z |= de(r.etiquette);
+            return z;
+        }
+        if (q == QLatin1String("dock")) {
+            if (auto *d = m_f->findChild<QDockWidget *>(m["nom"].toString()))
+                return de(d);
+        } else if (q == QLatin1String("vue")) {
+            return de(m_f->visionneuse());
+        } else if (q == QLatin1String("code_temps")) {
+            return de(m_f->findChild<QLabel *>(QStringLiteral("code_temps")));
+        } else if (q == QLatin1String("tete")) {
+            const QPoint o = m_ligne->viewport()->mapTo(base, QPoint(0, 0));
+            return QRectF(o.x() + m_ligne->xTemps(m_doc->temps()) - 9, o.y() + 2, 18, 24);
+        } else if (q == QLatin1String("calque") || q == QLatin1String("barre")) {
+            if (const Calque *k = calque(m["nom"].toString())) {
+                QRectF r = m_ligne->rectCalque(k->id);
+                if (q == QLatin1String("barre")) {
+                    r.setLeft(m_ligne->xTemps(k->entree));
+                    r.setRight(std::min(m_ligne->xTemps(k->sortie), double(m_ligne->viewport()->width() - 4)));
+                }
+                return r.translated(m_ligne->viewport()->mapTo(base, QPoint(0, 0)));
+            }
+        } else if (q == QLatin1String("bouton")) {
+            for (auto *b : m_panneau->widget()->findChildren<QPushButton *>())
+                if (b->text() == m["nom"].toString())
+                    return de(b);
+        }
+        erreur(QStringLiteral("marque introuvable : ") + q + ' ' + m["nom"].toString());
+        return {};
+    }
+
+    // "sujet" : "fenetre", "groupe" (un cadre du panneau, entier), "dialogue", "vue", "ligne" ; "menu" : chemin montré ;
+    // "marques" : [{quoi…, "n"}] ; "zone" : marques à garder (rognage) ; "marge"
+    void capturer(const QJsonObject &o)
+    {
+        const QString s = o["sujet"].toString(QStringLiteral("fenetre"));
+        QVector<Menu> menus;
+        QAction *fin = nullptr;
+        if (o.contains("menu")) {
+            menus = ouvrirMenu(o["menu"].toArray(), &fin); // fait défiler le panneau
+            QCoreApplication::processEvents();
+            menus = ouvrirMenu(o["menu"].toArray(), &fin); // à la bonne place
+        }
+        QWidget *base = m_f;
+        if (s == QLatin1String("groupe"))
+            base = reglage(o).cadre;
+        else if (s == QLatin1String("dialogue"))
+            base = dialogue();
+        else if (s == QLatin1String("vue"))
+            base = m_f->visionneuse();
+        else if (s == QLatin1String("ligne"))
+            base = m_ligne;
+        if (!base) {
+            erreur(QStringLiteral("rien à photographier : ") + s);
+            return;
+        }
+        if (o["voir"].isObject()) // faire défiler le panneau jusqu'à ce réglage
+            if (const Reglage r = reglage(o["voir"].toObject()); r.champ)
+                m_panneau->ensureWidgetVisible(r.champ, 0, 120);
+        QCoreApplication::processEvents();
+        QPixmap pm = base->grab();
+        // cadre de réglages numérotés : une marge à gauche reçoit les numéros (ils ne cachent pas les noms)
+        bool numeros = false;
+        for (const QJsonValue &v : o["marques"].toArray())
+            numeros |= !v.toObject()["n"].toString().isEmpty();
+        const int marge = numeros && !o.contains("zone") && (s == QLatin1String("groupe") || s == QLatin1String("dialogue")) ? 28 : 0;
+        if (marge) {
+            const double e = pm.devicePixelRatio();
+            QPixmap large(pm.width() + qRound(marge * e), pm.height());
+            large.setDevicePixelRatio(e);
+            large.fill(base->palette().color(QPalette::Window));
+            QPainter q(&large);
+            q.drawPixmap(marge, 0, pm);
+            q.end();
+            pm = large;
+        }
+        QPainter p(&pm);
+        p.translate(marge, 0);
+        p.setRenderHint(QPainter::Antialiasing);
+        auto cadre = [&p](const QRectF &r) {
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(QColor(255, 255, 255, 170), 3.6));
+            p.drawRoundedRect(r, 5, 5);
+            p.setPen(QPen(REPERE, 2.2));
+            p.drawRoundedRect(r, 5, 5);
+        };
+        QRectF zoneMenus;
+        for (const Menu &m : menus) {
+            p.drawPixmap(m.place, m.menu->grab());
+            p.setPen(QPen(QColor(120, 120, 120), 1));
+            p.setBrush(Qt::NoBrush);
+            p.drawRect(QRect(m.place, m.menu->size()));
+            zoneMenus |= QRectF(QRect(m.place, m.menu->size()));
+        }
+        for (const Menu &m : menus)
+            cadre(QRectF(m.menu->actionGeometry(m.choisi)).translated(m.place).adjusted(2, 0, -2, 0));
+        const QRectF tout = QRectF(base->rect()).adjusted(2, 2, -2, -2);
+        QVector<QPair<QRectF, QString>> l;
+        for (const QJsonValue &v : o["marques"].toArray()) {
+            const QRectF r = place(v.toObject(), base).adjusted(-3, -2, 3, 2) & tout;
+            cadre(r);
+            l.append({r, v.toObject()["n"].toString()});
+        }
+        for (const auto &[r, n] : l)
+            if (!n.isEmpty())
+                pastille(p, {marge ? -marge / 2.0 : std::max(11.0, r.left()),
+                             std::clamp(r.top() + std::min(10.0, r.height() / 2), 11.0, base->height() - 11.0)}, n);
+        p.end();
+        QRectF z;
+        for (const QJsonValue &v : o["zone"].toArray())
+            z |= place(v.toObject(), base);
+        if (o["zone_menu"].toBool())
+            z |= zoneMenus | (o["menu"].toArray().at(0).toString().startsWith('[')
+                                  ? zoneMenus : QRectF(0, 0, zoneMenus.right(), m_f->menuBar()->height()));
+        if (!z.isEmpty()) {
+            const double mg = o["marge"].toDouble(12), e = pm.devicePixelRatio();
+            const QRectF k = z.adjusted(-mg, -mg, mg, mg) & QRectF(base->rect());
+            pm = pm.copy(QRectF(k.topLeft() * e, k.size() * e).toAlignedRect());
+        }
+        const QString f = m_sortie + '/' + o["nom"].toString() + ".png";
+        if (!pm.save(f))
+            erreur(QStringLiteral("image non écrite : ") + f);
+    }
+
+    Fenetre *m_f;
+    Document *m_doc;
+    LigneTemps *m_ligne;
+    PanneauProprietes *m_panneau;
+    QString m_sortie;
+    QJsonArray m_etapes;
+    qsizetype m_i = 0;
+    int m_erreurs = 0;
+};
+
+// noms affichés des effets et de leurs réglages, pour le texte des tutoriels
+void catalogue(const QString &fichier)
+{
+    auto tr = [](const char *s) { return QCoreApplication::translate("motion", s); };
+    QJsonObject tout;
+    for (const QVector<DescriptionEffet> &liste : {QVector<DescriptionEffet>(catalogueEffets()), QVector<DescriptionEffet>(effetsParticules())})
+        for (const DescriptionEffet &e : liste) {
+            QJsonArray params;
+            for (const DescriptionParam &p : e.params) {
+                QJsonArray d, ch;
+                for (double x : p.defaut)
+                    d.append(x);
+                for (const char *c : p.choix)
+                    ch.append(tr(c));
+                params.append(QJsonObject{{"id", p.id}, {"nom", tr(p.nom)}, {"defaut", d}, {"couleur", p.couleur},
+                                          {"choix", ch}, {"min", p.min}, {"max", p.max}});
+            }
+            tout[e.type] = QJsonObject{{"nom", tr(e.nom)}, {"famille", tr(e.famille)}, {"params", params}};
+        }
+    QFile f(fichier);
+    if (f.open(QIODevice::WriteOnly))
+        f.write(QJsonDocument(tout).toJson());
+}
+
+} // namespace
+
+bool demande()
+{
+    return qEnvironmentVariableIsSet("PIXANE_TUTO") && qEnvironmentVariableIsSet("PIXANE_TUTO_SORTIE")
+           && !qEnvironmentVariableIsEmpty("PIXANE_REGLAGES");
+}
+
+void preparer(Fenetre *f)
+{
+    f->setAttribute(Qt::WA_ShowWithoutActivating);
+    f->move(-9000, 0);
+}
+
+void jouer(Fenetre *f)
+{
+    if (const QString c = qEnvironmentVariable("PIXANE_TUTO_CATALOGUE"); !c.isEmpty())
+        catalogue(c);
+    auto *j = new Joueur(f, qEnvironmentVariable("PIXANE_TUTO"), qEnvironmentVariable("PIXANE_TUTO_SORTIE"));
+    QTimer::singleShot(1500, j, [j] { j->suivante(); });
+}
+
+} // namespace tutoscaptures
