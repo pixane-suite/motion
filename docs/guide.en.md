@@ -309,6 +309,12 @@ exports (duration, success or failure), video reading errors. If Pixane Motion *
 responding** for 10 seconds, it writes there what each of its threads was doing (and a `.dmp` file for deeper
 analysis). If you have a problem, attach this file to your message. Kept 14 days; **nothing is sent** anywhere.
 
+**Help > Prepare a report for the author…**: a .zip file on the **Desktop**, with what you write (what happened, your
+opinion), the PC description (Windows, processor, memory, graphics cards and drivers, screens, installed Pixane
+programs) and the logs of the last 7 days: programs of the Suite, installers, AI engine. No video or project; your Windows
+account name and the PC name are replaced. **Nothing is sent**: open it to read it, then send it yourself (e-mail,
+messaging, or attached to an Issue on GitHub).
+
 ## Placing with the mouse
 
 In the viewer, a click chooses the layer under the mouse (Ctrl+click: several).

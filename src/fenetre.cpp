@@ -1,4 +1,5 @@
 #include "fenetre.h"
+#include "rapport.h"
 #include "ofx_hote.h"
 #include "aide.h"
 #include "dossiers.h"
@@ -1241,6 +1242,9 @@ void Fenetre::creerMenus()
     QAction *journaux = action(aide, tr("Ouvrir le dossier des journaux"), {}, [] { jb::ouvrirDossier(); });
     journaux->setToolTip(tr("Journal de bord de la Suite Pixane : ce que fait le logiciel, ses erreurs et ses plantages, "
                             "jour par jour (gardé 14 jours, rien n'est envoyé). Utile pour trouver la cause d'un problème."));
+    QAction *aRapport = action(aide, tr("Préparer un rapport pour l'auteur…"), {},
+                               [this] { rapport::preparer(this, QStringLiteral("Pixane Motion"), QStringLiteral(PIXANE_VERSION)); });
+    aRapport->setToolTip(tr("Un fichier .zip sur le Bureau, avec votre avis, la description du PC et les journaux : à envoyer vous-même si vous le voulez (rien n'est envoyé tout seul)."));
     aide->setToolTipsVisible(true);
     action(aide, tr("À propos de Pixane Motion"), {}, [this] { aPropos(); });
 }

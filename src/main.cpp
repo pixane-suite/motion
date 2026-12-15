@@ -1,3 +1,4 @@
+#include "rapport.h"
 #include <cstdlib>
 #include <cstdio>
 // Pixane Motion — logiciel d'animation et d'effets de la Suite Pixane (Licence Pixane 1.3).
@@ -90,6 +91,12 @@ int main(int argc, char *argv[])
     QSettings::setDefaultFormat(QSettings::NativeFormat);
     std::setlocale(LC_NUMERIC, "C");
     langue::installer(app, QSettings().value("langue", langue::AUTO).toString());
+    // essais : PIXANE_ESSAI_RAPPORT=<fichier.zip> écrit le rapport pour l'auteur (Aide) sans fenêtre, puis s'arrête
+    if (const QString zip = qEnvironmentVariable("PIXANE_ESSAI_RAPPORT"); !zip.isEmpty()) {
+        const QString erreur = rapport::fabriquer(zip, QStringLiteral("Pixane Motion"), QStringLiteral(PIXANE_VERSION), QStringLiteral("essai"));
+        std::fprintf(stderr, "rapport : %s\n", erreur.isEmpty() ? "ok" : erreur.toUtf8().constData());
+        return erreur.isEmpty() ? 0 : 1;
+    }
     motion::Videos::utiliserMateriel(QSettings().value("decodage_materiel", false).toBool());
     theme::appliquer(app, theme::modeDepuisNom(QSettings().value("affichage/theme", "auto").toString()));
 

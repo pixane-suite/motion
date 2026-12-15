@@ -4,6 +4,8 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Nouveautés
 
+- **Aide > Préparer un rapport pour l'auteur** : un .zip sur le Bureau avec votre avis, la description du PC et les journaux (logiciels, installateurs, moteur IA) ; rien n'est envoyé, vous l'envoyez vous-même.
+
 - **Modèles de titres complets** : un seul fichier avec ses images ; police, logo, couleurs de contour et de dégradé et
   champs d'un texte publiables ; largeur maximale d'un texte ; `.visible` dans les expressions.
 - **Rendu plus rapide** : contour calculé seulement autour du calque, flou de mouvement sauté sur ce qui ne bouge pas.
