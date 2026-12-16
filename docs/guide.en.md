@@ -284,6 +284,7 @@ Applies to videos opened afterwards, and to exports.
   saved.
 - **Edit > Preferences** (Ctrl+,):
   - **Display**: theme, language, **interface size** (75 to 200 %; language and size change at the next start);
+    **Translate into another language…** (see below);
   - **Preview**: starting preview quality, decoding videos with the graphics card;
   - **Folders**: projects, exports, automatic saves, work (with its size and **Empty**);
   - **Artificial intelligence**: **AI power**. *Minimum*: processor and graphics card limited, about twice as slow, the
@@ -294,6 +295,28 @@ Applies to videos opened afterwards, and to exports.
 - **During a calculation** (music beat, 3D camera) you can still look at the composition: wheel to zoom, drag to move it,
   scroll the timeline. Anything that changes the project waits until the end.
 - Working windows have **minimize / maximize / close** buttons; minimizing one minimizes all of Pixane Motion.
+
+## Languages and translations
+
+French and English are complete; other languages, translated by users, are added to the list on their own (**View >
+Language** or Preferences > Display) with their translated share ("Nederlands — 87 %"): a text they do not have yet is
+shown in English. At the first start, Pixane Motion uses the language of Windows if it has it, English otherwise. The
+guide and the licence stay in French or English (English for the other languages).
+
+**Translating Pixane Motion into your language**, no programming needed: **Preferences > Display > Translate into
+another language…**
+1. Choose your language, then **Create the translation file…**: an Excel workbook (.xlsx) with three columns,
+   Français, English and Translation (on a yellow background), which also opens in LibreOffice or Google Sheets. A
+   language already started is taken up again: you complete it instead of starting from scratch.
+2. Fill in the **Translation** column. Keep the markers **%1**, **%2**… and the **&** that underlines a menu letter as
+   they are; leave the first row as it is (it keeps the language code).
+3. **Load a translation to try it…**: damaged texts are left out (it tells you); at the next start, your language is
+   shown with "(trial translation)", **on this PC only**. **Remove the trial translations** goes back to the languages
+   supplied.
+4. Send the workbook as an attachment to an **Issue** on the GitHub page of Pixane Motion: it will be added in a future
+   version, and you will automatically be listed among the **helpers** ("About" and GitHub page), under the name or
+   nickname you choose (never your e-mail address). A half-filled file is useful too. Only the author adds translations
+   to the software.
 
 ## Help
 

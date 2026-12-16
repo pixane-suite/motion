@@ -1155,9 +1155,13 @@ void Fenetre::creerMenus()
     auto *gl = new QActionGroup(this);
     const QString lc = QSettings().value("langue", langue::AUTO).toString();
     QStringList codes = {langue::AUTO};
-    codes << langue::codes();
+    QHash<QString, QString> libelles;
+    for (const langue::Info &info : langue::disponibles()) {
+        codes << info.code;
+        libelles.insert(info.code, langue::libelle(info));
+    }
     for (const QString &code : codes) {
-        QAction *a = langues->addAction(code == langue::AUTO ? tr("Comme Windows") : langue::nom(code), this, [this, code] {
+        QAction *a = langues->addAction(code == langue::AUTO ? tr("Comme Windows") : libelles.value(code), this, [this, code] {
             QSettings().setValue("langue", code);
             QMessageBox::information(this, QStringLiteral("Pixane Motion"),
                                      tr("La nouvelle langue sera utilisée au prochain démarrage de Pixane Motion."));

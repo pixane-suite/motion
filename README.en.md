@@ -72,6 +72,15 @@ Windows, Visual Studio Build Tools 2022, CMake, Qt 6.10 (msvc2022_64). Tool path
 | `outils` | Logo, translation check |
 | `tests` | Automatic tests |
 
+## Helpers
+
+Thanks to the people who help Pixane Motion. Everyone whose translation is added is listed here automatically.
+
+<!-- aidants -->
+*Nobody yet: would you like to translate Pixane Motion into your language? In the software: Preferences > Display >
+Translate into another language… (details in the guide, "Languages and translations").*
+<!-- /aidants -->
+
 ## Licence
 
 ![Pixane Licence: free, non-commercial, modifiable](ressources/licence-pixane-en.png)

@@ -72,6 +72,15 @@ Windows, Visual Studio Build Tools 2022, CMake, Qt 6.10 (msvc2022_64). Les chemi
 | `outils` | Logo, vérification des traductions |
 | `tests` | Essais automatiques |
 
+## Aidants
+
+Merci aux personnes qui aident Pixane Motion. Chaque personne dont la traduction est ajoutée y figure d'office.
+
+<!-- aidants -->
+*Personne pour l'instant : envie de traduire Pixane Motion dans votre langue ? Dans le logiciel : Préférences >
+Affichage > Traduire dans une autre langue… (détails dans le guide, partie « Langues et traductions »).*
+<!-- /aidants -->
+
 ## Licence
 
 ![Licence Pixane : gratuit, non commercial, modifiable](ressources/licence-pixane.png)

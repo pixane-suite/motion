@@ -297,7 +297,7 @@ la case décochée (réglage de départ). S'applique aux vidéos ouvertes ensuit
   le projet récupéré est à enregistrer.
 - **Édition > Préférences** (Ctrl+,) :
   - **Affichage** : thème, langue, **taille de l'interface** (75 à 200 % ; la langue et la taille changent au
-    prochain démarrage) ;
+    prochain démarrage) ; **Traduire dans une autre langue…** (voir plus bas) ;
   - **Aperçu** : qualité de départ de l'aperçu, décodage des vidéos par la carte graphique ;
   - **Dossiers** : projets, exportations, sauvegardes automatiques, travail (avec sa taille et **Vider**) ;
   - **Intelligence artificielle** : **puissance de l'IA**. *Minimum* : processeur et carte graphique limités, environ deux
@@ -309,6 +309,28 @@ la case décochée (réglage de départ). S'applique aux vidéos ouvertes ensuit
 - **Pendant un calcul** (rythme de la musique, caméra 3D) : la composition reste consultable, roulette pour zoomer, glisser
   pour la déplacer, défiler dans la ligne de temps. Ce qui modifie le projet attend la fin.
 - Les fenêtres de travail ont des boutons **réduire / agrandir / fermer** ; réduire l'une d'elles réduit tout Pixane Motion.
+
+## Langues et traductions
+
+Le français et l'anglais sont complets ; d'autres langues, traduites par des utilisateurs, s'ajoutent d'elles-mêmes à la
+liste (**Affichage > Langue** ou Préférences > Affichage) avec leur part traduite (« Nederlands — 87 % ») : un texte
+qu'elles n'ont pas encore s'affiche en anglais. Au premier démarrage, Pixane Motion prend la langue de Windows s'il l'a,
+sinon l'anglais. Le guide et la licence restent en français ou en anglais (en anglais pour les autres langues).
+
+**Traduire Pixane Motion dans votre langue**, sans savoir programmer : **Préférences > Affichage > Traduire dans une
+autre langue…**
+1. Choisissez votre langue, puis **Créer le fichier de traduction…** : un classeur Excel (.xlsx) à trois colonnes,
+   Français, English et Traduction (sur fond jaune), qui s'ouvre aussi dans LibreOffice ou Google Sheets. Une langue déjà
+   commencée est reprise : vous complétez au lieu de repartir de zéro.
+2. Remplissez la colonne **Traduction**. Gardez tels quels les repères **%1**, **%2**… et le **&** qui souligne la
+   lettre d'un menu ; laissez la première ligne comme elle est (elle garde le code de la langue).
+3. **Charger une traduction pour l'essayer…** : les textes abîmés sont écartés (il le dit) ; au prochain démarrage, votre
+   langue s'affiche avec « (traduction en essai) », **sur ce PC seulement**. **Retirer les traductions en essai**
+   revient aux langues livrées.
+4. Envoyez le classeur en pièce jointe d'une **Issue** sur la page GitHub de Pixane Motion : il sera ajouté dans une
+   prochaine version, et vous figurerez d'office parmi les **aidants** (« À propos » et page GitHub), sous le nom ou le
+   pseudo de votre choix (jamais votre adresse e-mail). Un fichier à moitié rempli est utile aussi. Seul l'auteur
+   ajoute les traductions au logiciel.
 
 ## Aide
 

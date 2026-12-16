@@ -14,7 +14,7 @@ set(PIXANE_QT "${PIXANE_DEV}/Qt/6.10.3/msvc2022_64")
 set(PIXANE_VCPKG "${PIXANE_DEV}/deps/vcpkg_installed/x64-windows")
 list(APPEND CMAKE_PREFIX_PATH "${PIXANE_QT}")
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets Svg Network Multimedia Qml)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Svg Network Multimedia Qml CorePrivate)
 
 set(PIXANE_COEUR
     src/projet.cpp src/projet.h
@@ -87,7 +87,7 @@ add_executable(PixaneMotion WIN32
     src/panneau_proprietes.cpp src/panneau_proprietes.h
     src/theme.cpp src/theme.h
     src/puissance.cpp src/puissance.h src/fenetres_travail.cpp src/fenetres_travail.h
-    src/langue.cpp src/langue.h
+    src/langue.cpp src/langue.h src/classeur_traduction.cpp src/classeur_traduction.h src/aidants.cpp src/aidants.h src/dialogue_traduire.cpp src/dialogue_traduire.h
     src/barre_perso.cpp src/barre_perso.h
     src/icones.cpp src/icones.h
     src/instance_unique.cpp src/instance_unique.h
@@ -106,7 +106,7 @@ add_executable(PixaneMotion WIN32
 set_target_properties(PixaneMotion PROPERTIES OUTPUT_NAME "Pixane Motion")
 target_compile_definitions(PixaneMotion PRIVATE PIXANE_VERSION="${PROJECT_VERSION}" PIXANE_RACINE="${CMAKE_SOURCE_DIR}")
 target_include_directories(PixaneMotion PRIVATE "${CMAKE_BINARY_DIR}")
-target_link_libraries(PixaneMotion PRIVATE pixane_motion_coeur Qt6::Widgets Qt6::Svg Qt6::Network Qt6::Multimedia dwmapi advapi32 bcrypt crypt32)
+target_link_libraries(PixaneMotion PRIVATE pixane_motion_coeur Qt6::Widgets Qt6::CorePrivate Qt6::Svg Qt6::Network Qt6::Multimedia dwmapi advapi32 bcrypt crypt32)
 if(MSVC)
     add_compile_options(/utf-8)
     target_compile_options(PixaneMotion PRIVATE /utf-8 /W3)

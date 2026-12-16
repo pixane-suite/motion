@@ -105,6 +105,11 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   personnel, mode dépannage, fiche de bug vers GitHub (rien n'est envoyé tout seul) ; plus de fichiers .dmp.
   EN : *Activity log and “Report a bug”*.
 
+- **Traduire Pixane Motion dans une autre langue** (Préférences > Affichage > Traduire dans une autre langue…) :
+  même système que Pixane Video (classeur Excel, essai sur son PC, textes abîmés écartés, texte absent en anglais,
+  aidants dans « À propos » et le README). EN : *Translating Pixane Motion into another language*. Tant que le dépôt
+  est privé, l'envoi par une Issue ne marche pas pour les autres : à revoir au moment de rendre le dépôt public.
+
 ## Corrections
 
 - Plantage possible en changeant « Ordre » (ou une autre liste) d'une animation du texte.
