@@ -27,6 +27,7 @@
 
 #include <QApplication>
 #include <QMessageBox>
+#include <QToolButton>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSettings>
@@ -101,6 +102,34 @@ int main(int argc, char *argv[])
     motion::Videos::utiliserMateriel(QSettings().value("decodage_materiel", false).toBool());
     theme::appliquer(app, theme::modeDepuisNom(QSettings().value("affichage/theme", "auto").toString()));
 
+    // essais : PIXANE_CAPTURE_PREFERENCES=<png> : une image par rubrique des Préférences (<png>-0.png…), la rubrique
+    // Affichage avec « Traduire… » déplié (-deplie.png), puis arrêt immédiat, sans fenêtre principale ni question
+    if (const QString cp = qEnvironmentVariable("PIXANE_CAPTURE_PREFERENCES"); !cp.isEmpty()) {
+        puissance::demarrer();
+        DialoguePreferences d;
+        d.show();
+        QCoreApplication::processEvents();
+        if (auto *pages = d.findChild<QTabWidget *>()) {
+            for (int i = 0; i < pages->count(); ++i) {
+                pages->setCurrentIndex(i);
+                for (int n = 0; n < 5; ++n) {   // laisser la page prendre sa place avant la photo
+                    QCoreApplication::processEvents();
+                    QThread::msleep(30);
+                }
+                d.grab().save(QString(cp).replace(QStringLiteral(".png"), QStringLiteral("-%1.png").arg(i)));
+            }
+            pages->setCurrentIndex(0);
+            for (auto *b : d.findChildren<QToolButton *>(QStringLiteral("depliable")))
+                b->setChecked(true);
+            for (int n = 0; n < 5; ++n) {
+                QCoreApplication::processEvents();
+                QThread::msleep(30);
+            }
+            d.grab().save(QString(cp).replace(QStringLiteral(".png"), QStringLiteral("-deplie.png")));
+        }
+        std::fflush(nullptr);
+        std::_Exit(0);
+    }
     InstanceUnique unique;
     QStringList demandes = QApplication::arguments().mid(1);
     const bool relance = demandes.removeAll(QStringLiteral("/relance")) > 0;

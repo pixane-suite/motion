@@ -105,10 +105,13 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   personnel, mode dépannage, fiche de bug vers GitHub (rien n'est envoyé tout seul) ; plus de fichiers .dmp.
   EN : *Activity log and “Report a bug”*.
 
-- **Traduire Pixane Motion dans une autre langue** (Préférences > Affichage > Traduire dans une autre langue…) :
+- **Traduire Pixane Motion dans une autre langue** (Préférences > Affichage > Traduire Pixane Motion dans une autre langue, partie qui se déplie) :
   même système que Pixane Video (classeur Excel, essai sur son PC, textes abîmés écartés, texte absent en anglais,
   aidants dans « À propos » et le README). EN : *Translating Pixane Motion into another language*. Tant que le dépôt
   est privé, l'envoi par une Issue ne marche pas pour les autres : à revoir au moment de rendre le dépôt public.
+- **Préférences à la façon de TwinPanel** : rubriques en liste à gauche, page à droite (titre, libellés au-dessus
+  des champs), « Traduire Pixane Motion dans une autre langue » qui se déplie dans Affichage ; **police** et **taille du
+  texte** réglables (9 à 28 points), appliquées tout de suite dans toutes les fenêtres.
 
 ## Corrections
 

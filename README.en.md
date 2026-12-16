@@ -78,7 +78,7 @@ Thanks to the people who help Pixane Motion. Everyone whose translation is added
 
 <!-- aidants -->
 *Nobody yet: would you like to translate Pixane Motion into your language? In the software: Preferences > Display >
-Translate into another language… (details in the guide, "Languages and translations").*
+Translate Pixane Motion into another language (details in the guide, "Languages and translations").*
 <!-- /aidants -->
 
 ## Licence

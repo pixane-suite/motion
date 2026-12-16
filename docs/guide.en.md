@@ -282,9 +282,12 @@ Applies to videos opened afterwards, and to exports.
 - **Automatic saving**: every minute (adjustable), a copy of the changed project is kept. If Pixane Motion does not
   close normally (crash, power cut), it offers to **recover** it at the next start; the recovered project must be
   saved.
-- **Edit > Preferences** (Ctrl+,):
-  - **Display**: theme, language, **interface size** (75 to 200 %; language and size change at the next start);
-    **Translate into another language…** (see below);
+- **Edit > Preferences** (Ctrl+,): the sections are on the left, the chosen page on the right (the window opens
+  again on the last section seen):
+  - **Display**: language, with **Translate Pixane Motion into another language** unfolding below it (see below);
+    theme; **font** and **text size** (9 to 28 points; empty font: Segoe UI, the Pixane one), applied right away in
+    every window; **interface size** (75 to 200 %, it enlarges everything; language and interface size change at
+    the next start);
   - **Preview**: starting preview quality, decoding videos with the graphics card;
   - **Folders**: projects, exports, automatic saves, work (with its size and **Empty**);
   - **Artificial intelligence**: **AI power**. *Minimum*: processor and graphics card limited, about twice as slow, the
@@ -303,8 +306,8 @@ Language** or Preferences > Display) with their translated share ("Nederlands �
 shown in English. At the first start, Pixane Motion uses the language of Windows if it has it, English otherwise. The
 guide and the licence stay in French or English (English for the other languages).
 
-**Translating Pixane Motion into your language**, no programming needed: **Preferences > Display > Translate into
-another language…**
+**Translating Pixane Motion into your language**, no programming needed: **Preferences > Display > Translate Pixane
+Motion into another language** (click this title to unfold it)
 1. Choose your language, then **Create the translation file…**: an Excel workbook (.xlsx) with three columns,
    Français, English and Translation (on a yellow background), which also opens in LibreOffice or Google Sheets. A
    language already started is taken up again: you complete it instead of starting from scratch.

@@ -87,7 +87,7 @@ add_executable(PixaneMotion WIN32
     src/panneau_proprietes.cpp src/panneau_proprietes.h
     src/theme.cpp src/theme.h
     src/puissance.cpp src/puissance.h src/fenetres_travail.cpp src/fenetres_travail.h
-    src/langue.cpp src/langue.h src/classeur_traduction.cpp src/classeur_traduction.h src/aidants.cpp src/aidants.h src/dialogue_traduire.cpp src/dialogue_traduire.h
+    src/langue.cpp src/langue.h src/classeur_traduction.cpp src/classeur_traduction.h src/aidants.cpp src/aidants.h src/dialogue_traduire.cpp src/pages_options.cpp src/dialogue_traduire.h
     src/barre_perso.cpp src/barre_perso.h
     src/icones.cpp src/icones.h
     src/instance_unique.cpp src/instance_unique.h

@@ -593,7 +593,6 @@
  "Effacer les fichiers de travail ? Les projets et les exportations finies ne sont pas touchés.": "Delete the work files? Projects and finished exports are not touched.",
  "Exportations": "Exports",
  "Jamais": "Never",
- "La langue et la taille de l'interface changent au prochain démarrage de Pixane Motion.": "The language and the interface size change the next time Pixane Motion starts.",
  "La langue et la taille de l'interface changeront au prochain démarrage de Pixane Motion.": "The language and the interface size will change the next time Pixane Motion starts.",
  "Le dossier de travail occupe %1 Mo.": "The work folder takes %1 MB.",
  "Mises à jour": "Updates",
@@ -1696,7 +1695,6 @@
  "Fichier créé : %1. Remplissez la colonne « Traduction », puis « Charger une traduction pour l'essayer… ».": "File created: %1. Fill in the “Translation” column, then “Load a translation to try it…”.",
  "Impossible d'écrire ce fichier.": "This file cannot be written.",
  "La langue de ce fichier est introuvable. Dans un classeur créé par %1, l'en-tête de la troisième colonne doit garder son code entre parenthèses, par exemple « (nl — Nederlands) ».": "The language of this file cannot be found. In a workbook created by %1, the header of the third column must keep its code in brackets, for example “(nl — Nederlands)”.",
- "Langue à traduire": "Language to translate",
  "Retirer de ce PC les traductions chargées pour essai ? Les langues livrées avec %1 restent.": "Remove from this PC the translations loaded for trial? The languages supplied with %1 stay.",
  "Retirer les traductions en essai": "Remove the trial translations",
  "Traduction": "Translation",
@@ -1704,7 +1702,10 @@
  "Traduction « %1 » chargée : %2 % des textes. %3 texte(s) écarté(s), car leurs repères numérotés ne correspondent pas au français. Fermez cette fenêtre, cliquez sur OK, puis redémarrez %4 pour la voir.": "Translation “%1” loaded: %2 % of the texts. %3 text(s) left out, because their numbered markers do not match the French. Close this window, click OK, then restart %4 to see it.",
  "Traduction « %1 » chargée : %2 % des textes. Fermez cette fenêtre, cliquez sur OK, puis redémarrez %3 pour la voir.": "Translation “%1” loaded: %2 % of the texts. Close this window, click OK, then restart %3 to see it.",
  "Traductions en essai retirées.": "Trial translations removed.",
- "Traduire %1 dans votre langue, sans savoir programmer : un classeur à remplir, à essayer tout de suite, puis à envoyer pour une prochaine version.": "Translate %1 into your language, without knowing how to program: a workbook to fill in, to try straight away, then to send for a future version.",
  "Traduire dans une autre langue": "Translate into another language",
- "Traduire dans une autre langue…": "Translate into another language…"
+ "La langue et la taille de l'interface changent au prochain démarrage de Pixane Motion ; le reste, police et taille du texte comprises, tout de suite.": "The language and the interface size change the next time Pixane Motion starts; everything else, font and text size included, right away.",
+ "Police (vide : Segoe UI, celle de Pixane)": "Font (empty: Segoe UI, the Pixane one)",
+ "Segoe UI, celle de Pixane": "Segoe UI, the Pixane one",
+ "Taille de l'interface (en plus de celle de Windows)": "Interface size (on top of the Windows one)",
+ "Traduire %1 dans une autre langue": "Translate %1 into another language"
 }

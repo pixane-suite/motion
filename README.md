@@ -78,7 +78,7 @@ Merci aux personnes qui aident Pixane Motion. Chaque personne dont la traduction
 
 <!-- aidants -->
 *Personne pour l'instant : envie de traduire Pixane Motion dans votre langue ? Dans le logiciel : Préférences >
-Affichage > Traduire dans une autre langue… (détails dans le guide, partie « Langues et traductions »).*
+Affichage > Traduire Pixane Motion dans une autre langue (détails dans le guide, partie « Langues et traductions »).*
 <!-- /aidants -->
 
 ## Licence

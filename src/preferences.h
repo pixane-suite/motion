@@ -25,5 +25,7 @@ private:
     QCheckBox *m_materiel, *m_majAuto;
     QLineEdit *m_dossiers[4];
     QLabel *m_tailleTravail;
+    class QFontComboBox *m_police = nullptr;
+    class QSpinBox *m_tailleTexte = nullptr;
     bool m_redemarrage = false;
 };

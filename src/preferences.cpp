@@ -3,10 +3,18 @@
 #include "dossiers.h"
 #include "langue.h"
 #include "dialogue_traduire.h"
+#include "pages_options.h"
+#include "theme.h"
 #include "media.h"
 #include "puissance.h"
 
 #include <QCheckBox>
+#include <QCompleter>
+#include <QFontComboBox>
+#include <QGridLayout>
+#include <QGuiApplication>
+#include <QScreen>
+#include <QSpinBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -26,52 +34,60 @@ DialoguePreferences::DialoguePreferences(QWidget *parent) : QDialog(parent)
 {
     setWindowTitle(tr("Préférences"));
     QSettings r;
-    auto *onglets = new QTabWidget;
-    auto page = [&](const QString &nom) {
-        auto *w = new QWidget;
-        auto *f = new QFormLayout(w);
-        f->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-        onglets->addTab(w, nom);
-        return f;
-    };
-    auto note = [](const QString &t) {
-        auto *l = new QLabel(t);
-        l->setWordWrap(true);
-        l->setEnabled(false);
-        return l;
-    };
+    auto *lay = new QVBoxLayout(this);
+    // comme TwinPanel : les rubriques en liste à gauche, la page à droite
+    QTabWidget *onglets = options::rubriques(this, lay);
+    auto page = [onglets](const QString &nom) { return options::page(onglets, nom); };
+    auto note = [this](const QString &t) { return options::note(t, this); };
 
     // ---- affichage
     QFormLayout *f = page(tr("Affichage"));
+    m_langue = new QComboBox;
+    remplirLangues(r.value("langue", langue::AUTO).toString());
+    f->addRow(tr("Langue"), m_langue);
+    f->addRow(options::depliable(tr("Traduire %1 dans une autre langue").arg(QStringLiteral("Pixane Motion")),
+                                 traduire::panneau(this, QStringLiteral("Pixane Motion"),
+                                                   [this](const QString &code) {
+                                                       m_traductionChargee = true;
+                                                       remplirLangues(code.isEmpty() ? m_langue->currentData().toString() : code);
+                                                   }),
+                                 this));
     m_theme = new QComboBox;
     m_theme->addItem(tr("Comme Windows"), "auto");
     m_theme->addItem(tr("Clair"), "clair");
     m_theme->addItem(tr("Sombre"), "sombre");
     m_theme->setCurrentIndex(std::max(0, m_theme->findData(r.value("affichage/theme", "auto").toString())));
     f->addRow(tr("Thème"), m_theme);
-    m_langue = new QComboBox;
-    remplirLangues(r.value("langue", langue::AUTO).toString());
-    auto *traduire = new QPushButton(tr("Traduire dans une autre langue…"));
-    traduire->setToolTip(tr("Traduire %1 dans votre langue, sans savoir programmer : un classeur à remplir, "
-                            "à essayer tout de suite, puis à envoyer pour une prochaine version.")
-                             .arg(QStringLiteral("Pixane Motion")));
-    connect(traduire, &QPushButton::clicked, this, [this] {
-        QString code;
-        if (!traduire::ouvrir(this, QStringLiteral("Pixane Motion"), &code))
-            return;
-        m_traductionChargee = true;
-        remplirLangues(code.isEmpty() ? m_langue->currentData().toString() : code);
-    });
-    auto *ligneLangue = new QHBoxLayout;
-    ligneLangue->addWidget(m_langue, 1);
-    ligneLangue->addWidget(traduire);
-    f->addRow(tr("Langue"), ligneLangue);
+    // police et taille du texte, côte à côte (comme TwinPanel), appliquées tout de suite
+    m_police = new QFontComboBox;
+    m_police->setEditable(true);
+    m_police->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    m_police->setMinimumContentsLength(12);
+    m_police->setCurrentIndex(-1);
+    m_police->lineEdit()->setPlaceholderText(tr("Segoe UI, celle de Pixane"));
+    m_police->setEditText(theme::police());
+    m_police->completer()->setFilterMode(Qt::MatchContains);
+    m_police->completer()->setCompletionMode(QCompleter::PopupCompletion);
+    m_tailleTexte = new QSpinBox;
+    m_tailleTexte->setRange(9, 28);
+    m_tailleTexte->setValue(theme::tailleTexte());
+    auto *ligneTexte = new QGridLayout;
+    auto *lp = new QLabel(tr("Police (vide : Segoe UI, celle de Pixane)"));
+    lp->setWordWrap(true); // grand texte : passe à la ligne plutôt que de toucher « Taille »
+    ligneTexte->addWidget(lp, 0, 0, Qt::AlignBottom);
+    ligneTexte->addWidget(new QLabel(tr("Taille")), 0, 1, Qt::AlignBottom);
+    ligneTexte->addWidget(m_police, 1, 0);
+    ligneTexte->addWidget(m_tailleTexte, 1, 1);
+    ligneTexte->setColumnStretch(0, 1);
+    ligneTexte->setColumnMinimumWidth(1, fontMetrics().horizontalAdvance(QLatin1Char('M')) * 8);
+    f->addRow(ligneTexte);
     m_echelle = new QComboBox;
     for (int pc : {75, 85, 100, 115, 125, 150, 175, 200})
         m_echelle->addItem(QStringLiteral("%1 %").arg(pc), pc);
     m_echelle->setCurrentIndex(std::max(0, m_echelle->findData(r.value("echelle_interface", 100).toInt())));
-    f->addRow(tr("Taille de l'interface"), m_echelle);
-    f->addRow(note(tr("La langue et la taille de l'interface changent au prochain démarrage de Pixane Motion.")));
+    f->addRow(tr("Taille de l'interface (en plus de celle de Windows)"), m_echelle);
+    f->addRow(note(tr("La langue et la taille de l'interface changent au prochain démarrage de Pixane Motion ; le "
+                      "reste, police et taille du texte comprises, tout de suite.")));
 
     // ---- aperçu
     f = page(tr("Aperçu"));
@@ -204,11 +220,16 @@ DialoguePreferences::DialoguePreferences(QWidget *parent) : QDialog(parent)
         accept();
     });
     connect(boutons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    auto *lay = new QVBoxLayout(this);
-    lay->addWidget(onglets, 1);
     lay->addWidget(boutons);
-    const int m = fontMetrics().horizontalAdvance(QLatin1Char('M'));
-    resize(m * 72, m * 30);
+    // taille de TwinPanel (1060 × 720 en points de texte), sans dépasser l'écran ; les pages défilent
+    const QFontMetrics fm = fontMetrics();
+    const QRect ecran = (parent ? parent->screen() : QGuiApplication::primaryScreen())->availableGeometry();
+    setMinimumSize(std::min(fm.horizontalAdvance(QLatin1Char('M')) * 64, ecran.width()), std::min(fm.height() * 30, ecran.height()));
+    resize(std::min(fm.horizontalAdvance(QLatin1Char('M')) * 84, ecran.width() - fm.height() * 2),
+           std::min(fm.height() * 44, ecran.height() - fm.height() * 3));
+    options::ajusterLargeur(this, onglets);
+    onglets->setCurrentIndex(std::clamp(r.value("preferences/onglet", 0).toInt(), 0, onglets->count() - 1));
+    connect(onglets, &QTabWidget::currentChanged, this, [](int i) { QSettings().setValue("preferences/onglet", i); });
 }
 
 void DialoguePreferences::remplirLangues(const QString &choix)
@@ -225,6 +246,8 @@ void DialoguePreferences::enregistrer()
     puissance::regler(m_puissance->currentData().toString());
     QSettings r;
     r.setValue("affichage/theme", m_theme->currentData());
+    r.setValue("affichage/police", m_police->currentText().trimmed());
+    r.setValue("affichage/taille_texte", m_tailleTexte->value());
     if (r.value("langue", langue::AUTO).toString() != m_langue->currentData().toString() || m_traductionChargee) {
         r.setValue("langue", m_langue->currentData());
         m_redemarrage = true;

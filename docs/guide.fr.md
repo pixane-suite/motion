@@ -295,9 +295,12 @@ la case décochée (réglage de départ). S'applique aux vidéos ouvertes ensuit
 - **Sauvegarde automatique** : chaque minute (réglable), une copie du projet modifié est gardée. Si Pixane Motion
   ne se ferme pas normalement (plantage, coupure de courant), il propose de la **récupérer** au démarrage suivant ;
   le projet récupéré est à enregistrer.
-- **Édition > Préférences** (Ctrl+,) :
-  - **Affichage** : thème, langue, **taille de l'interface** (75 à 200 % ; la langue et la taille changent au
-    prochain démarrage) ; **Traduire dans une autre langue…** (voir plus bas) ;
+- **Édition > Préférences** (Ctrl+,) : les rubriques sont à gauche, la page choisie à droite (la fenêtre rouvre sur
+  la dernière rubrique vue) :
+  - **Affichage** : langue, avec **Traduire Pixane Motion dans une autre langue** qui se déplie en dessous (voir plus
+    bas) ; thème ; **police** et **taille du texte** (9 à 28 points ; police vide : Segoe UI, celle de Pixane),
+    appliquées tout de suite dans toutes les fenêtres ; **taille de l'interface** (75 à 200 %, elle agrandit tout ; la
+    langue et la taille de l'interface changent au prochain démarrage) ;
   - **Aperçu** : qualité de départ de l'aperçu, décodage des vidéos par la carte graphique ;
   - **Dossiers** : projets, exportations, sauvegardes automatiques, travail (avec sa taille et **Vider**) ;
   - **Intelligence artificielle** : **puissance de l'IA**. *Minimum* : processeur et carte graphique limités, environ deux
@@ -317,8 +320,8 @@ liste (**Affichage > Langue** ou Préférences > Affichage) avec leur part tradu
 qu'elles n'ont pas encore s'affiche en anglais. Au premier démarrage, Pixane Motion prend la langue de Windows s'il l'a,
 sinon l'anglais. Le guide et la licence restent en français ou en anglais (en anglais pour les autres langues).
 
-**Traduire Pixane Motion dans votre langue**, sans savoir programmer : **Préférences > Affichage > Traduire dans une
-autre langue…**
+**Traduire Pixane Motion dans votre langue**, sans savoir programmer : **Préférences > Affichage > Traduire Pixane
+Motion dans une autre langue** (cliquez sur ce titre pour le déplier)
 1. Choisissez votre langue, puis **Créer le fichier de traduction…** : un classeur Excel (.xlsx) à trois colonnes,
    Français, English et Traduction (sur fond jaune), qui s'ouvre aussi dans LibreOffice ou Google Sheets. Une langue déjà
    commencée est reprise : vous complétez au lieu de repartir de zéro.
