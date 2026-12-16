@@ -316,14 +316,32 @@ Menu **Aide** : ce **guide** (chapitres à gauche, recherche en haut), **Raccour
 jour** (sur demande, ou au démarrage si la case est cochée : la nouvelle version est téléchargée, sa signature
 vérifiée, puis installée à la fermeture), **À propos** (licence, éléments tiers, page du projet).
 
-## Journal de bord
+## Journal de fonctionnement
 
-**Aide > Ouvrir le dossier des journaux** : le journal de bord de la Suite Pixane (`%LOCALAPPDATA%\Pixane\logs`),
-un fichier par logiciel et par jour. Démarrage (version, Windows, processeur, mémoire, carte graphique), projets
-ouverts et enregistrés, imports, actions des menus, exportations (durée, réussite ou échec), erreurs de lecture des
-vidéos. Si Pixane Motion **plante**, ou si sa fenêtre **ne répond plus** pendant 10 secondes, il y écrit où en était
-chacun de ses fils de calcul (et un fichier `.dmp` pour une analyse poussée). En cas de problème, c'est ce fichier
-qu'il faut joindre à votre message. Gardé 14 jours ; **rien n'est envoyé** nulle part.
+**Aide > Journal de fonctionnement…** : ce que fait Pixane Motion, jour par jour (avec son exportation), dans
+`%LOCALAPPDATA%\Pixane\logs`. Toujours actif, il note l'essentiel : démarrage et fermeture (version, Windows, langue,
+processeur, mémoire, carte graphique), projets ouverts et enregistrés, imports, exportations (durée, réussite ou
+échec), mises à jour, chaque message d'erreur affiché et les erreurs de lecture des vidéos. Si Pixane Motion
+**plante**, ou si sa fenêtre **ne répond plus** pendant 10 secondes, il y écrit où en était chacun de ses fils de
+calcul. Gardé **60 jours et 50 Mo** au plus. **Rien de personnel**, même dans le fichier : chemins, adresses, noms entre
+guillemets, noms de fichiers, nom de votre compte et du PC sont remplacés par `<chemin>`, `<adresse>`, `<nom>` ; un
+projet est désigné par un repère anonyme (« projet #3fa2 »). **Rien n'est envoyé** tout seul.
+
+La fenêtre montre les lignes, la plus récente en haut, les **erreurs en rouge** et le détail en gris, avec des cases
+par partie du logiciel, **Détail technique**, **Erreurs seulement**, une période (aujourd'hui, 7, 30 ou 60 jours) et une
+recherche (Ctrl+F) ; elle suit les nouvelles lignes en direct, et une ligne choisie s'affiche en entier en bas.
+
+- **Mode dépannage** (case en bas, jusqu'à la fermeture de Pixane Motion) : note aussi chaque commande avec sa touche,
+  son menu ou son bouton, la réponse donnée aux questions, chaque fichier importé avec sa sorte et sa taille (jamais son
+  nom), les blocages de la fenêtre de plus d'1,5 seconde, la mémoire toutes les 5 minutes, les messages de FFmpeg et, à
+  l'activation, l'environnement et les réglages enregistrés. Sur une journée, le détail s'arrête à 25 Mo.
+- **Signaler un bug…** : prépare une fiche (résumé, étapes pour reproduire, résultat obtenu et attendu, fréquence,
+  environnement, réglages, journal replié), la copie dans le presse-papiers et ouvre la page « New issue » de GitHub
+  avec la fiche dedans (si elle est trop longue, collez la fiche complète avec Ctrl+V). Vous relisez et cliquez
+  vous-même sur « Create » : rien n'est envoyé sans vous.
+
+**Où voir ce qui s'est passé ?** Aide > Journal de fonctionnement, case **Erreurs seulement**. **J'ai trouvé un bug** :
+allumez le mode dépannage, refaites ce qui provoque le problème, puis **Signaler un bug…**.
 
 **Aide > Préparer un rapport pour l'auteur…** : un fichier .zip sur le **Bureau**, avec ce que vous écrivez (ce qui s'est
 passé, votre avis), la description du PC (Windows, processeur, mémoire, cartes graphiques et pilotes, écrans,

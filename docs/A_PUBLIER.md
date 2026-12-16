@@ -101,6 +101,9 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 - **Import Lottie** : une animation Lottie (.json) devient des calques modifiables, avec ses images clés, ses vitesses, ses parents, ses masques et ses caches.
 - **Import SVG** : un dessin SVG devient des formes modifiables (tracés à la plume, remplissages, contours, dégradés, textes).
 - **Modèles de titres pour Pixane Video** : Fichier > Enregistrer comme modèle de titre ; Pixane Video les pose et règle leurs valeurs publiées.
+- **Journal de fonctionnement et « Signaler un bug »** (Aide > Journal de fonctionnement…) : 60 jours / 50 Mo, rien de
+  personnel, mode dépannage, fiche de bug vers GitHub (rien n'est envoyé tout seul) ; plus de fichiers .dmp.
+  EN : *Activity log and “Report a bug”*.
 
 ## Corrections
 

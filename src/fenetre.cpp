@@ -451,7 +451,7 @@ void Fenetre::lancerScript(const QString &fichier)
     }
     const QString code = QString::fromUtf8(f.readAll());
     const QString nom = nomScript(fichier);
-    JB_INFO("script : %s", qUtf8Printable(fichier));
+    JB_INFO("script : %s", jb::pseudonyme("script", fichier.toLower().toStdString()).c_str());
     motion::Projet copie = m_doc->projet;
     QApplication::setOverrideCursor(Qt::WaitCursor);
     const motion::ResultatScript r = motion::lancerScript(copie, code, m_doc->temps(), m_doc->choisis());
@@ -1239,9 +1239,22 @@ void Fenetre::creerMenus()
         connect(a, &QAction::toggled, this, [](bool v) { QSettings().setValue("maj_auto", v); });
     }
     aide->addSeparator();
-    QAction *journaux = action(aide, tr("Ouvrir le dossier des journaux"), {}, [] { jb::ouvrirDossier(); });
-    journaux->setToolTip(tr("Journal de bord de la Suite Pixane : ce que fait le logiciel, ses erreurs et ses plantages, "
-                            "jour par jour (gardé 14 jours, rien n'est envoyé). Utile pour trouver la cause d'un problème."));
+    QAction *journaux = action(aide, tr("&Journal de fonctionnement…"), {}, [this] {
+        jb::Logiciel lg;
+        lg.nom = QStringLiteral("Pixane Motion");
+        lg.version = QStringLiteral(PIXANE_VERSION);
+        lg.depot = QStringLiteral("pixane-suite/motion");
+        lg.fichiers = {QStringLiteral("Pixane Motion"), QStringLiteral("pixane-motion-export")};
+        lg.environnement = [] {
+            QList<QPair<QString, QString>> e;
+            e.append({tr("Langue"), QLocale().name()});
+            e.append({tr("Taille de l'interface"), QStringLiteral("%1 %").arg(QSettings().value("echelle_interface", 100).toInt())});
+            return e;
+        };
+        lg.reglages = [] { return jb::reglagesSimples(); };
+        jb::ouvrirFenetre(this, lg);
+    });
+    journaux->setToolTip(tr("Ce que fait le logiciel, ses erreurs et ses plantages, jour par jour (gardé 60 jours, rien de personnel, rien n'est envoyé) ; mode dépannage et « Signaler un bug »."));
     QAction *aRapport = action(aide, tr("Préparer un rapport pour l'auteur…"), {},
                                [this] { rapport::preparer(this, QStringLiteral("Pixane Motion"), QStringLiteral(PIXANE_VERSION)); });
     aRapport->setToolTip(tr("Un fichier .zip sur le Bureau, avec votre avis, la description du PC et les journaux : à envoyer vous-même si vous le voulez (rien n'est envoyé tout seul)."));
@@ -1441,7 +1454,10 @@ void Fenetre::importer()
 
 void Fenetre::importerFichiers(const QStringList &fichiers)
 {
-    JB_INFO("importer : %s", qUtf8Printable(fichiers.join(QStringLiteral(" | ")).left(1500)));
+    jb::ecrire(jb::Partie::Projet, jb::Niveau::Info, "importer %d fichier(s)", int(fichiers.size()));
+    if (jb::detail())
+        for (const QString &c : fichiers) // détail : la sorte et la taille, jamais le nom
+            JB_DETAIL("fichier importé : .%s, %.1f Mo", QFileInfo(c).suffix().toLower().toUtf8().constData(), QFileInfo(c).size() / 1048576.0);
     const Composition *c = m_doc->comp();
     if (!c)
         return;
@@ -2217,7 +2233,7 @@ void Fenetre::enregistrer()
 
 bool Fenetre::enregistrerSous(const QString &chemin)
 {
-    JB_INFO("enregistrer %s", qUtf8Printable(chemin));
+    jb::ecrire(jb::Partie::Projet, jb::Niveau::Info, "enregistrer le %s", jb::pseudonyme("projet", chemin.toLower().toStdString()).c_str());
     QString erreur;
     if (!m_doc->enregistrer(chemin, &erreur)) {
         QMessageBox::warning(this, QStringLiteral("Pixane Motion"), erreur);
@@ -2244,7 +2260,7 @@ void Fenetre::ouvrir()
 
 bool Fenetre::ouvrirFichier(const QString &chemin)
 {
-    JB_INFO("ouvrir %s", qUtf8Printable(chemin));
+    jb::ecrire(jb::Partie::Projet, jb::Niveau::Info, "ouvrir le %s", jb::pseudonyme("projet", chemin.toLower().toStdString()).c_str());
     QString erreur;
     if (!m_doc->ouvrir(chemin, &erreur)) {
         QMessageBox::warning(this, QStringLiteral("Pixane Motion"), erreur);
@@ -2316,7 +2332,7 @@ void Fenetre::sauvegardeAuto()
     o.insert("date", QDateTime::currentDateTime().toString(Qt::ISODate));
     QSaveFile f(fichierAuto());
     if (f.open(QIODevice::WriteOnly) && f.write(QJsonDocument(o).toJson(QJsonDocument::Compact)) > 0 && f.commit()) {
-        JB_INFO("sauvegarde automatique");
+        jb::ecrire(jb::Partie::Projet, jb::Niveau::Info, "sauvegarde automatique");
         statusBar()->showMessage(tr("Sauvegarde automatique faite."), 2000);
     }
 }
@@ -2329,7 +2345,7 @@ bool Fenetre::recuperer(const QString &fichier)
         if (f.open(QIODevice::ReadOnly))
             origine = QJsonDocument::fromJson(f.readAll()).object().value("projet_origine").toString();
     }
-    JB_INFO("récupérer la sauvegarde automatique (projet %s)", qUtf8Printable(origine));
+    jb::ecrire(jb::Partie::Projet, jb::Niveau::Info, "récupérer la sauvegarde automatique (%s)", jb::pseudonyme("projet", origine.toLower().toStdString()).c_str());
     QString erreur;
     if (!m_doc->ouvrir(fichier, &erreur)) {
         QMessageBox::warning(this, QStringLiteral("Pixane Motion"), erreur);

@@ -79,6 +79,7 @@ int main(int argc, char *argv[])
 {
     // journal de bord : %LOCALAPPDATA%\Pixane\logs (plantages, fenêtre figée, actions ; rien n'est envoyé)
     jb::demarrer(L"Pixane Motion", PIXANE_VERSION);
+    jb::detail(false);   // le mode dépannage repart éteint à chaque démarrage (et après une relance)
     echelleInterface();
     QApplication app(argc, argv);
     jb::installerQt();

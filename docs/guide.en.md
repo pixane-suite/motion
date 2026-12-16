@@ -301,13 +301,31 @@ Applies to videos opened afterwards, and to exports.
 (on request, or at start-up if the box is ticked: the new version is downloaded, its signature checked, then it is
 installed when you close the program), **About** (licence, third-party components, project page).
 
-## Log
+## Activity log
 
-**Help > Open the logs folder**: the Pixane Suite log (`%LOCALAPPDATA%\Pixane\logs`), one file per program and per
-day. Startup (version, Windows, processor, memory, graphics card), projects opened and saved, imports, menu actions,
-exports (duration, success or failure), video reading errors. If Pixane Motion **crashes**, or if its window **stops
-responding** for 10 seconds, it writes there what each of its threads was doing (and a `.dmp` file for deeper
-analysis). If you have a problem, attach this file to your message. Kept 14 days; **nothing is sent** anywhere.
+**Help > Activity log…**: what Pixane Motion does, day by day (with its export), in `%LOCALAPPDATA%\Pixane\logs`.
+Always on, it records the essentials: startup and closing (version, Windows, language, processor, memory, graphics
+card), projects opened and saved, imports, exports (duration, success or failure), updates, each error message shown
+and video reading errors. If Pixane Motion **crashes**, or if its window **stops responding** for 10 seconds, it writes
+there what each of its threads was doing. Kept **60 days and 50 MB** at most. **Nothing personal**, even in the file:
+paths, addresses, names between quotes, file names, your account name and the PC name are replaced by `<chemin>`,
+`<adresse>`, `<nom>`; a project is shown by an anonymous mark ("projet #3fa2"). **Nothing is sent** on its own.
+
+The window shows the lines, the most recent at the top, **errors in red** and detail in grey, with boxes for each part
+of the software, **Technical detail**, **Errors only**, a period (today, 7, 30 or 60 days) and a search (Ctrl+F); it
+follows new lines live, and a chosen line is shown in full at the bottom.
+
+- **Troubleshooting mode** (box at the bottom, until Pixane Motion is closed): also records each command with its key,
+  menu or button, the answer given to questions, each imported file with its type and size (never its name), window
+  freezes longer than 1.5 seconds, the memory every 5 minutes, FFmpeg messages and, when turned on, the environment and
+  the saved settings. Over one day, detail stops at 25 MB.
+- **Report a bug…**: prepares a report (summary, steps to reproduce, actual and expected result, frequency, environment,
+  settings, folded log), copies it to the clipboard and opens GitHub's "New issue" page with the report in it (if it is
+  too long, paste the full report with Ctrl+V). You read it again and click "Create" yourself: nothing is sent without
+  you.
+
+**Where can I see what happened?** Help > Activity log, box **Errors only**. **I found a bug**: turn on troubleshooting
+mode, do again what causes the problem, then **Report a bug…**.
 
 **Help > Prepare a report for the author…**: a .zip file on the **Desktop**, with what you write (what happened, your
 opinion), the PC description (Windows, processor, memory, graphics cards and drivers, screens, installed Pixane

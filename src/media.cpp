@@ -775,7 +775,8 @@ void mixerSon(const Projet &p, const Composition &c, double t0, int n, float *so
 void journalFFmpeg()
 {
     av_log_set_callback([](void *avcl, int niveau, const char *format, va_list args) {
-        if (niveau > AV_LOG_ERROR)
+        // en mode dépannage : aussi les avertissements et messages ordinaires de FFmpeg
+        if (niveau > AV_LOG_ERROR && (niveau > AV_LOG_INFO || !jb::detail()))
             return;
         char texte[2048];
         std::vsnprintf(texte, sizeof texte, format, args);
@@ -785,7 +786,8 @@ void journalFFmpeg()
         if (n == 0)
             return;
         const AVClass *c = avcl ? *static_cast<AVClass **>(avcl) : nullptr;
-        jb::ecrire(jb::Niveau::Erreur, "FFmpeg %s : %s", c ? c->class_name : "", texte);
+        jb::ecrire(jb::Partie::Medias, niveau <= AV_LOG_ERROR ? jb::Niveau::Erreur : jb::Niveau::Detail, "FFmpeg %s : %s",
+                   c ? c->class_name : "", texte);
     });
 }
 

@@ -74,7 +74,7 @@ static int rendreEnLigneDeCommande(const QStringList &args)
         QDir().mkpath(QFileInfo(r.fichier).path());
         if (!o.silencieux)
             ecrire(QStringLiteral("[%1/%2] %3\n").arg(n + 1).arg(rendus.size()).arg(QDir::toNativeSeparators(r.fichier)));
-        JB_INFO("rendu en ligne de commande : %s (format %s)", qUtf8Printable(r.fichier), qUtf8Printable(r.format));
+        JB_INFO("rendu en ligne de commande : .%s (format %s)", qUtf8Printable(QFileInfo(r.fichier).suffix().toLower()), qUtf8Printable(r.format));
         int dernier = -1;
         const ResultatExport res = exporter(p, r, [&](int fait, int total) {
             const int pc = total > 0 ? fait * 100 / total : 0;
@@ -99,7 +99,7 @@ static int rendreEnLigneDeCommande(const QStringList &args)
 
 int main(int argc, char **argv)
 {
-    jb::demarrer(L"pixane-motion-export", PIXANE_VERSION);
+    jb::demarrer(L"pixane-motion-export", PIXANE_VERSION, jb::Partie::Exportation);
     QGuiApplication app(argc, argv);
     motion::journalFFmpeg();
     QGuiApplication::setOrganizationName(QStringLiteral("Pixane"));
@@ -123,7 +123,7 @@ int main(int argc, char **argv)
     };
     const Projet p = Projet::depuisJson(lire(args[1]));
     const ReglagesExport r = ReglagesExport::depuisJson(lire(args[2]));
-    JB_INFO("exportation : %s (format %s)", qUtf8Printable(r.fichier), qUtf8Printable(r.format));
+    JB_INFO("exportation : .%s (format %s)", qUtf8Printable(QFileInfo(r.fichier).suffix().toLower()), qUtf8Printable(r.format));
     jb::Chrono chrono("exportation", 0);
     const QString stop = args[2] + QStringLiteral(".stop");
     const ResultatExport res = exporter(p, r, [&](int fait, int total) {

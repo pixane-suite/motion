@@ -202,7 +202,7 @@ void DialogueDetourage::lancer()
         args = {QStringLiteral("suivre"), QDir::toNativeSeparators(m_fichier), dossierModelesIA(), QDir::toNativeSeparators(m_sortie),
                 QString::number(m_debut, 'f', 4), QString::number(m_fin, 'f', 4), QString::number(m_seconde, 'f', 4), zone};
     }
-    JB_INFO("détourage IA : %s %s", qUtf8Printable(programme), qUtf8Printable(args.join(QLatin1Char(' '))));
+    jb::ecrire(jb::Partie::IA, jb::Niveau::Info, "détourage IA : %d argument(s)", int(args.size()));
     m_bouton->setEnabled(false);
     m_vue->setEnabled(false);
     m_barre->setValue(0);
@@ -221,7 +221,7 @@ void DialogueDetourage::fini(int code)
     FichierRetouches fr;
     if (code != 0 || !(m_enlever ? fr.ouvrir(m_sortie) : f.ouvrir(m_sortie))) {
         const QString sortie = QString::fromUtf8(m_processus->readAll()).trimmed();
-        JB_ERREUR("détourage IA en échec (code %d) : %s", code, qUtf8Printable(sortie));
+        jb::ecrire(jb::Partie::IA, jb::Niveau::Erreur, "détourage IA en échec (code %d) : %s", code, qUtf8Printable(sortie));
         m_etat->setText(tr("Le détourage n'a pas abouti (code %1). %2").arg(code).arg(sortie.right(200)));
         return;
     }
