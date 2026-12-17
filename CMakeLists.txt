@@ -99,6 +99,7 @@ add_executable(PixaneMotion WIN32
     src/journal_bord_qt.cpp src/journal_bord_qt.h
     src/rapport.cpp src/rapport.h
     src/avance_rendu.cpp src/avance_rendu.h
+    src/occupation.cpp src/occupation.h src/carte_ia.h
     src/tutos_captures.cpp src/tutos_captures.h
     ressources/ressources.qrc
     ressources/pixane-motion.rc
@@ -106,7 +107,7 @@ add_executable(PixaneMotion WIN32
 set_target_properties(PixaneMotion PROPERTIES OUTPUT_NAME "Pixane Motion")
 target_compile_definitions(PixaneMotion PRIVATE PIXANE_VERSION="${PROJECT_VERSION}" PIXANE_RACINE="${CMAKE_SOURCE_DIR}")
 target_include_directories(PixaneMotion PRIVATE "${CMAKE_BINARY_DIR}")
-target_link_libraries(PixaneMotion PRIVATE pixane_motion_coeur Qt6::Widgets Qt6::CorePrivate Qt6::Svg Qt6::Network Qt6::Multimedia dwmapi advapi32 bcrypt crypt32)
+target_link_libraries(PixaneMotion PRIVATE pixane_motion_coeur Qt6::Widgets Qt6::CorePrivate Qt6::Svg Qt6::Network Qt6::Multimedia dwmapi advapi32 bcrypt crypt32 pdh)
 if(MSVC)
     add_compile_options(/utf-8)
     target_compile_options(PixaneMotion PRIVATE /utf-8 /W3)

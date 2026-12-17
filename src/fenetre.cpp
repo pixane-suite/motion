@@ -1,4 +1,5 @@
 #include "fenetre.h"
+#include "occupation.h"
 #include "rapport.h"
 #include "ofx_hote.h"
 #include "aide.h"
@@ -134,6 +135,10 @@ Fenetre::Fenetre()
     m_doc = new Document(this);
     setWindowIcon(QIcon(QStringLiteral(":/pixane-motion.svg")));
     setDockNestingEnabled(true);
+    // occupation du PC au milieu de la barre du bas (masquable dans Affichage)
+    m_occupation = new Occupation(this);
+    statusBar()->addWidget(m_occupation, 1);
+    m_occupation->montrer(occupation::affichee());
 
     // centre : visionneuse et sa barre de lecture
     auto *centre = new QWidget;
@@ -1127,6 +1132,14 @@ void Fenetre::creerMenus()
         connect(a, &QAction::toggled, this, [](bool oui) {
             motion::Videos::utiliserMateriel(oui);
             QSettings().setValue("decodage_materiel", oui);
+        });
+        QAction *aOccupation = affichage->addAction(tr("Afficher l'occupation du PC"));
+        aOccupation->setCheckable(true);
+        aOccupation->setChecked(occupation::affichee());
+        aOccupation->setToolTip(tr("Jauges du processeur, de la carte graphique et de la mémoire, en bas de la fenêtre"));
+        connect(aOccupation, &QAction::toggled, this, [this](bool oui) {
+            occupation::setAffichee(oui);
+            m_occupation->montrer(oui);
         });
         affichage->setToolTipsVisible(true);
         affichage->addSeparator();

@@ -4,6 +4,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Nouveautés
 
+- **Occupation du PC** au milieu de la barre du bas : jauges en couleur CPU, GPU, VRAM, RAM (Affichage > Afficher l'occupation du PC).
 - **Aide > Préparer un rapport pour l'auteur** : un .zip sur le Bureau avec votre avis, la description du PC et les journaux (logiciels, installateurs, moteur IA) ; rien n'est envoyé, vous l'envoyez vous-même.
 
 - **Modèles de titres complets** : un seul fichier avec ses images ; police, logo, couleurs de contour et de dégradé et

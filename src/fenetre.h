@@ -111,6 +111,7 @@ private:
     void changerTheme(const QString &mode);
 
     Document *m_doc;
+    class Occupation *m_occupation = nullptr; // jauges CPU / GPU / mémoire (au milieu, en bas)
     Visionneuse *m_vue;
     QPointer<aide::FenetreGuide> m_guide;
     aide::MisesAJour *m_misesAJour = nullptr;

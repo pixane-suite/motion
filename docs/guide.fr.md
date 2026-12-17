@@ -20,6 +20,9 @@ de travail ne sont supprimés que si vous le demandez ; vos projets et vos expor
   (double-clic pour en refaire un calque).
 - **PROPRIÉTÉS** (à droite) : tout ce qui se règle sur le calque choisi.
 - **LIGNE DE TEMPS** (en bas) : une ligne par calque, avec sa barre de durée.
+- **Occupation du PC** (au milieu de la barre du bas) : jauges du processeur (CPU), de la carte graphique (GPU), de sa
+  mémoire (VRAM) et de la mémoire du PC (RAM), une mesure par seconde ; verte jusqu'à 60 %, orange jusqu'à 85 %, rouge
+  au-delà. Détail dans la bulle d'aide ; masquable dans **Affichage > Afficher l'occupation du PC**.
 
 Chaque panneau peut être déplacé, détaché ou fermé ; **Affichage > Panneaux** les remet. Pixane Motion se souvient
 de leur place.

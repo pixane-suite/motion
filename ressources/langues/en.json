@@ -1707,5 +1707,16 @@
  "Police (vide : Segoe UI, celle de Pixane)": "Font (empty: Segoe UI, the Pixane one)",
  "Segoe UI, celle de Pixane": "Segoe UI, the Pixane one",
  "Taille de l'interface (en plus de celle de Windows)": "Interface size (on top of the Windows one)",
- "Traduire %1 dans une autre langue": "Translate %1 into another language"
+ "Traduire %1 dans une autre langue": "Translate %1 into another language",
+ "CPU": "CPU",
+ "GPU": "GPU",
+ "RAM": "RAM",
+ "VRAM": "VRAM",
+ "Carte graphique : %1 % (%2)": "Graphics card: %1 % (%2)",
+ "Jauges du processeur, de la carte graphique et de la mémoire, en bas de la fenêtre": "Processor, graphics card and memory gauges, at the bottom of the window",
+ "Masquer : Affichage > Afficher l'occupation du PC": "Hide: View > Show PC usage",
+ "Mémoire : %1 Go sur %2 Go": "Memory: %1 GB of %2 GB",
+ "Mémoire vidéo : %1 Go sur %2 Go": "Video memory: %1 GB of %2 GB",
+ "Processeur : %1 %": "Processor: %1 %",
+ "Afficher l'occupation du PC": "Show PC usage"
 }

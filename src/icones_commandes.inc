@@ -149,6 +149,7 @@ const QHash<QString, QString> &commandes()
         {"Affichage/Zoom arrière", "=zoom_moins"},
         {"Affichage/Toute la composition", "=ajuster"},
         {"Affichage/Taille réelle (100 %)", R"(<rect x="2.5" y="5" width="19" height="14" rx="2"/>)" TEXTE_DANS("1:1", "8.5")},
+        {"Affichage/Afficher l'occupation du PC", R"(<path d="M4 17.5a8.5 8.5 0 1 1 16 0"/><path d="M6.5 13h.01M8.5 9.5h.01M12 8h.01M17.5 13h.01"/><path stroke="A" d="M12 16l4-5.5"/>)"},
         {"Affichage/Décoder les vidéos par la carte graphique", PUCE R"(<path stroke="A" d="M10.5 9.5v5l4-2.5z"/>)"},
         {"Affichage/Schéma des liens (parents, caches, compositions)", R"(<rect x="3" y="3" width="7" height="5" rx="1"/><rect x="14" y="9.5" width="7" height="5" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/><path stroke="A" d="M10 5.5h2v13h-2M12 12h2"/>)"},
         {"Affichage/Ligne de temps : tout voir", R"(<path d="M3.5 7h17M3.5 17h17"/><rect stroke="A" x="6" y="9.5" width="12" height="5" rx="1"/><path d="M3 12h1.5M19.5 12H21"/>)"},
@@ -164,6 +165,8 @@ const QHash<QString, QString> &commandes()
         {"Aide/Modules OpenFX…", R"(<path d="M4 8h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4H4v-4.5a2 2 0 1 0 0-3z"/><path stroke="A" d="M18.5 3.5v4M16.5 5.5h4"/>)"},
         {"Aide/Rechercher une mise à jour…", FLECHES_TOUR},
         {"Aide/Vérifier les mises à jour au démarrage", FLECHES_TOUR R"(<path d="M9 12l2 2 4-4"/>)"},
+        {"Aide/Journal de fonctionnement…", DOC R"(<path stroke="A" d="M8.5 13h7M8.5 16.5h7"/>)"},
+        {"Aide/Préparer un rapport pour l'auteur…", DOC R"(<path stroke="A" d="M8.5 13h7M8.5 16.5h4.5"/>)"},
         {"Aide/Ouvrir le dossier des journaux", R"(<path d="M3.5 18.5V6a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 8.5v10A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5z"/><path stroke="A" d="M8 12h8M8 15.5h5"/>)"},
         {"Aide/À propos de Pixane Motion", "=info"},
     };

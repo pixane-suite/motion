@@ -19,6 +19,9 @@ projects and exports are never touched.
   make a layer from it again).
 - **PROPERTIES** (right): everything you can set on the chosen layer.
 - **TIMELINE** (bottom): one row per layer, with its duration bar.
+- **PC usage** (in the middle of the bottom bar): gauges for the processor (CPU), the graphics card (GPU), its memory
+  (VRAM) and the PC memory (RAM), measured every second; green up to 60 %, orange up to 85 %, red above. Details in the
+  tooltip; can be hidden in **View > Show PC usage**.
 
 Each panel can be moved, detached or closed; **View > Panels** brings them back. Pixane Motion remembers where they
 are.
