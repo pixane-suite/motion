@@ -116,6 +116,9 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Corrections
 
+- Contour d'un texte ou d'un calque : bords lisses (avant, en escalier) ; une exportation plus grande que la composition
+  est dessinée en grand, plus étirée.
+
 - Plantage possible en changeant « Ordre » (ou une autre liste) d'une animation du texte.
 - La case de couleur d'un effet ou d'un contour se met à jour dès que la couleur change.
 - « Opacité » d'un calque 3D : dans le cadre « Transformation », comme pour les autres calques.

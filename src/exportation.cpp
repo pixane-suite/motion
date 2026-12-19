@@ -809,7 +809,7 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
         const double t = instant(comp, n);
         if (simple && n > 0 && Rendu::memeImage(p, comp, t, instant(comp, n - 1)))
             return {{}, true};                      // plus rien ne bouge : l'image d'avant
-        QImage img = rendu.image(p, comp, t, r.rapide ? std::min(echelle, 1.0) : 1.0);
+        QImage img = rendu.image(p, comp, t, r.rapide ? std::min(echelle, 1.0) : std::max(echelle, 1.0)); // plus grand : dessiné en grand, pas étiré
         if (img.width() != w || img.height() != h)
             img = img.scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         if (!alpha) {                               // sans transparence : posé sur du noir

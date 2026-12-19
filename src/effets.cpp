@@ -671,6 +671,44 @@ std::vector<float> distances(const std::vector<float> &a, int w, int h, bool ver
     return g;
 }
 
+// part de chaque pixel (0..1) à moins de « rayon » de la forme (ou de son dehors). Les bords à moitié couverts sont
+// relus plus finement (image agrandie) : sans cela, un contour fin autour d'un texte était en escalier.
+std::vector<float> bande(const std::vector<float> &a, int w, int h, bool versOpaque, double rayon)
+{
+    const qsizetype n = qsizetype(w) * h;
+    const int z = n <= 250000 ? 4 : n <= 1000000 ? 2 : 1;
+    const int W = w * z, H = h * z;
+    std::vector<float> g;
+    if (z == 1) {
+        g = distances(a, w, h, versOpaque);
+    } else {
+        g.resize(size_t(W) * H);
+        parLignes(H, [&](int y) {
+            const float v = std::clamp((y + 0.5f) / z - 0.5f, 0.f, float(h - 1));
+            const int y0 = int(v), y1 = std::min(y0 + 1, h - 1);
+            for (int x = 0; x < W; ++x) {
+                const float u = std::clamp((x + 0.5f) / z - 0.5f, 0.f, float(w - 1));
+                const int x0 = int(u), x1 = std::min(x0 + 1, w - 1);
+                const float fx = u - x0, fy = v - y0;
+                g[size_t(y) * W + x] = (a[size_t(y0) * w + x0] * (1 - fx) + a[size_t(y0) * w + x1] * fx) * (1 - fy)
+                                     + (a[size_t(y1) * w + x0] * (1 - fx) + a[size_t(y1) * w + x1] * fx) * fy;
+            }
+        });
+        g = distances(g, W, H, versOpaque);
+    }
+    std::vector<float> s(static_cast<size_t>(n));
+    parLignes(h, [&](int y) {
+        for (int x = 0; x < w; ++x) {
+            float t = 0;
+            for (int j = 0; j < z; ++j)
+                for (int i = 0; i < z; ++i)
+                    t += std::clamp(float(rayon * z) + 0.5f - g[size_t(y * z + j) * W + x * z + i], 0.f, 1.f);
+            s[size_t(y) * w + x] = t / (z * z);
+        }
+    });
+    return s;
+}
+
 // image d'une couleur unie dont la transparence est donnée (0..1 par pixel)
 QImage depuisAlphas(const std::vector<float> &a, int w, int h, const QColor &c, double opacite)
 {
@@ -832,19 +870,13 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
         QPainter p(&res);
         if (pos != 2) {                         // extérieur (ou moitié dehors) : sous le calque
             const double e2 = pos == 1 ? ep / 2 : ep;
-            std::vector<float> d = distances(a, w, h, true);
-            for (float &v : d)
-                v = float(std::clamp(e2 + 0.5 - v, 0.0, 1.0));
-            p.drawImage(0, 0, depuisAlphas(d, w, h, k, op));
+            p.drawImage(0, 0, depuisAlphas(bande(a, w, h, true, e2), w, h, k, op));
         }
         p.drawImage(0, 0, img);
         if (pos != 0) {                         // intérieur (ou moitié dedans) : sur le calque, dans sa forme
             const double e2 = pos == 1 ? ep / 2 : ep;
-            std::vector<float> d = distances(a, w, h, false);
-            for (size_t i = 0; i < d.size(); ++i)
-                d[i] = float(std::clamp(e2 + 0.5 - d[i], 0.0, 1.0));
             p.setCompositionMode(QPainter::CompositionMode_SourceAtop);
-            p.drawImage(0, 0, depuisAlphas(d, w, h, k, op));
+            p.drawImage(0, 0, depuisAlphas(bande(a, w, h, false, e2), w, h, k, op));
         }
         p.end();
         img = res;
