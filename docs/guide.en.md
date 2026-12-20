@@ -371,7 +371,7 @@ In the viewer, a click chooses the layer under the mouse (Ctrl+click: several).
 - **drag** the layer to move it (**Shift**: horizontally or vertically only);
 - **drag a corner** to make it bigger or smaller;
 - **drag the circle above** to rotate it (**Shift**: by 15°);
-- the **wheel** zooms where the mouse is; the **middle button** (or **Alt** + drag) moves the view.
+- the **wheel**, **Ctrl+=** and **Ctrl+-** zoom where the mouse is; the **middle button** (or **Alt** + drag) moves the view.
 
 The small crossed circle is the **anchor point**: the layer rotates and scales around it.
 
@@ -1050,5 +1050,5 @@ pixane-motion-export "Lower third.pixmot" -o "C:\Renders\lower.mov" --csv guests
 | Ctrl+Z, Ctrl+Y | Undo, redo |
 | Ctrl+M, Ctrl+Alt+S | Export, export the displayed frame |
 | Ctrl+0, Ctrl+1 | Whole composition, actual size |
-| Ctrl+wheel (timeline), Shift+Z | Time zoom, see everything |
+| Ctrl+wheel (timeline), Shift+Z | Time zoom where the mouse is, see everything |
 | F, Delete (CURVES) | See everything, delete the chosen key |

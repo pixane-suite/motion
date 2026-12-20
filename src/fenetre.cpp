@@ -1123,10 +1123,10 @@ void Fenetre::creerMenus()
         connect(seul, &QAction::toggled, this, [this](bool oui) { m_ligne->setSeulementAnimees(oui); });
     }
     action(affichage, tr("Zoom avant"), QKeySequence(QStringLiteral("Ctrl+=")), [this] {
-        m_vue->setZoom((m_vue->zoom() > 0 ? m_vue->zoom() : 0.5) * 1.25);
+        m_vue->zoomer(1.25);
     });
     action(affichage, tr("Zoom arrière"), QKeySequence(QStringLiteral("Ctrl+-")), [this] {
-        m_vue->setZoom((m_vue->zoom() > 0 ? m_vue->zoom() : 0.5) / 1.25);
+        m_vue->zoomer(1 / 1.25);
     });
     action(affichage, tr("Toute la composition"), QKeySequence(QStringLiteral("Ctrl+0")), [this] { m_vue->ajuster(); });
     {

@@ -25,7 +25,9 @@ public:
     double qualite() const { return m_qualite; }
     void ajuster();                      // la composition entière dans la fenêtre
     void setZoom(double z);
+    void zoomer(double facteur);         // autour de la souris si elle est dessus, sinon du milieu
     double zoom() const { return m_zoom; }
+    double ecartZoom(QPointF souris);    // essais : déplacement du point sous la souris après « zoomer »
     void oublier();                      // vider le cache des images (projet changé)
     void lecture(bool oui);              // lecture : images calculées d'avance dans un fil à part
     QImage imageCourante();
@@ -64,6 +66,8 @@ private:
     Document *m_doc;
     double m_qualite = 0.5;
     double m_zoom = 0;                   // 0 : ajusté à la fenêtre
+    void zoomerEn(double facteur, QPointF ecran);
+    QPointF m_souris = {-1, -1};         // souris au-dessus de la vue, sinon négatif
     QPointF m_decalage;                  // décalage de la vue (pixels écran)
     QHash<qint64, QImage> m_cache;       // image n° -> rendu
     AvanceRendu m_avance;                // pendant la lecture

@@ -214,14 +214,16 @@ void LigneTemps::toutVoir()
     viewport()->update();
 }
 
-void LigneTemps::zoomer(double f)
+void LigneTemps::zoomer(double f, double ancreX)
 {
-    const double t = m_doc->temps();
-    const double xt = xDe(t);
+    // le temps sous la souris (sinon la tête de lecture) reste au même endroit à l'écran
+    const double t = ancreX >= 0 ? tDe(ancreX) : m_doc->temps();
+    const double xt = ancreX >= 0 ? ancreX : xDe(t);
     m_pxSeconde = std::clamp(m_pxSeconde * f, 2.0, 4000.0);
-    m_debutVue = std::max(0.0, t - (xt - largeurNoms()) / m_pxSeconde);
-    construire();
-    horizontalScrollBar()->setValue(int(m_debutVue * 100));
+    const double debut = t - (xt - largeurNoms()) / m_pxSeconde;
+    construire(); // peut changer m_debutVue (barre de défilement)
+    horizontalScrollBar()->setValue(int(std::lround(debut * 100)));
+    m_debutVue = std::clamp(debut, 0.0, horizontalScrollBar()->maximum() / 100.0); // la barre arrondit au 1/100 s
     viewport()->update();
 }
 
@@ -874,7 +876,8 @@ void LigneTemps::mouseDoubleClickEvent(QMouseEvent *e)
 void LigneTemps::wheelEvent(QWheelEvent *e)
 {
     if (e->modifiers() & Qt::ControlModifier) {
-        zoomer(e->angleDelta().y() > 0 ? 1.25 : 0.8);
+        if (e->angleDelta().y())
+            zoomer(e->angleDelta().y() > 0 ? 1.25 : 0.8, std::max<double>(largeurNoms(), e->position().x()));
         return;
     }
     if (e->modifiers() & Qt::ShiftModifier) {

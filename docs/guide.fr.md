@@ -386,7 +386,7 @@ Dans la visionneuse, un clic choisit le calque sous la souris (Ctrl+clic : plusi
 - **glisser** le calque le déplace (**Maj** : seulement horizontalement ou verticalement) ;
 - **glisser un coin** l'agrandit ou le réduit ;
 - **glisser le rond au-dessus** le fait tourner (**Maj** : par 15°) ;
-- la **roulette** zoome à l'endroit de la souris ; **bouton du milieu** (ou **Alt** + glisser) déplace la vue.
+- la **roulette**, **Ctrl+=** et **Ctrl+-** zooment à l'endroit de la souris ; **bouton du milieu** (ou **Alt** + glisser) déplace la vue.
 
 Le petit rond barré d'une croix est le **point d'ancrage** : le calque tourne et grandit autour de lui.
 
@@ -1086,5 +1086,5 @@ pixane-motion-export "Bandeau.pixmot" -o "C:\Rendus\bandeau.mov" --tableau invit
 | Ctrl+Z, Ctrl+Y | Annuler, rétablir |
 | Ctrl+M, Ctrl+Alt+S | Exporter, exporter l'image affichée |
 | Ctrl+0, Ctrl+1 | Toute la composition, taille réelle |
-| Ctrl+roulette (ligne de temps), Maj+Z | Zoom du temps, tout voir |
+| Ctrl+roulette (ligne de temps), Maj+Z | Zoom du temps à l'endroit de la souris, tout voir |
 | F, Suppr (COURBES) | Tout voir, supprimer la clé choisie |

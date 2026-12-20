@@ -40,6 +40,7 @@
 #include <QTimer>
 #include <QThread>
 #include <QMouseEvent>
+#include <QWheelEvent>
 
 #include <clocale>
 #include <memory>
@@ -170,6 +171,43 @@ int main(int argc, char *argv[])
     if (qEnvironmentVariableIsSet("PIXANE_ESSAI_BARRE")) {
         QApplication::processEvents();
         const int e = fenetre->essaiBarre(qEnvironmentVariable("PIXANE_ESSAI_BARRE"));
+        std::printf("\n%s (%d erreur(s))\n", e ? "ÉCHEC" : "TOUT EST JUSTE", e);
+        std::fflush(stdout);
+        std::_Exit(e ? 1 : 0);
+    }
+    // essais : PIXANE_ESSAI_ZOOM=1 (avec un projet) : Ctrl + roulette, le temps sous la souris ne bouge pas, puis quitte
+    if (qEnvironmentVariableIsSet("PIXANE_ESSAI_ZOOM")) {
+        QApplication::processEvents();
+        int e = 1;
+        if (auto *l = fenetre->findChild<LigneTemps *>()) {
+            e = 0;
+            QWidget *v = l->viewport();
+            auto temps = [l](double x) { return (x - l->xTemps(0)) / (l->xTemps(1) - l->xTemps(0)); };
+            for (const double f : {0.5, 0.7, 0.9}) {
+                l->toutVoir();
+                const QPointF s(v->width() * f, v->height() / 2.0);
+                const double t = temps(s.x());
+                double ecart = 0;
+                for (int k = 0; k < 20; ++k) { // 10 crans pour agrandir, 10 pour revenir
+                    QWheelEvent w(s, v->mapToGlobal(s), {}, {0, k < 10 ? 120 : -120}, Qt::NoButton, Qt::ControlModifier,
+                                  Qt::NoScrollPhase, false);
+                    QApplication::sendEvent(v, &w);
+                    ecart = std::max(ecart, std::abs(l->xTemps(t) - s.x()));
+                }
+                const bool bon = ecart < 1 && v->width() > 300;
+                e += bon ? 0 : 1;
+                std::printf("%s  souris à %.0f %% (%.2f s) : écart %.3f pixel\n", bon ? "ok    " : "ERREUR", f * 100, t, ecart);
+            }
+            if (auto *vis = fenetre->findChild<Visionneuse *>()) { // Ctrl+= / Ctrl+- : le dessin sous la souris reste en place
+                vis->ajuster();
+                const QPointF s(vis->width() * 0.3, vis->height() * 0.35);
+                QMouseEvent m(QEvent::MouseMove, s, vis->mapToGlobal(s), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+                QApplication::sendEvent(vis, &m);
+                const double ecart = vis->ecartZoom(s);
+                e += ecart < 0.01 ? 0 : 1;
+                std::printf("%s  composition, Ctrl+= : écart %.4f pixel\n", ecart < 0.01 ? "ok    " : "ERREUR", ecart);
+            }
+        }
         std::printf("\n%s (%d erreur(s))\n", e ? "ÉCHEC" : "TOUT EST JUSTE", e);
         std::fflush(stdout);
         std::_Exit(e ? 1 : 0);

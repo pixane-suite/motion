@@ -25,7 +25,7 @@ class LigneTemps : public QAbstractScrollArea
 public:
     explicit LigneTemps(Document *doc, QWidget *parent = nullptr);
 
-    void zoomer(double facteur);
+    void zoomer(double facteur, double ancreX = -1); // ancreX : position (pixels) qui reste en place ; sinon la tête
     void toutVoir();
     void setSeulementAnimees(bool oui);
     bool seulementAnimees() const { return m_seulementAnimees; }

@@ -910,16 +910,37 @@ void Visionneuse::mouseDoubleClickEvent(QMouseEvent *e)
 
 void Visionneuse::wheelEvent(QWheelEvent *e)
 {
+    if (e->angleDelta().y())
+        zoomerEn(e->angleDelta().y() > 0 ? 1.15 : 1 / 1.15, e->position());
+}
+
+void Visionneuse::zoomer(double facteur)
+{
+    zoomerEn(facteur, m_souris.x() >= 0 ? m_souris : QPointF(width() / 2.0, height() / 2.0));
+}
+
+double Visionneuse::ecartZoom(QPointF souris)
+{
+    const QPointF avant = vue().inverted().map(souris);
+    double ecart = 0;
+    for (const double f : {1.25, 1.25, 1 / 1.25}) {
+        zoomer(f);
+        ecart = std::max(ecart, QLineF(vue().map(avant), souris).length());
+    }
+    return ecart;
+}
+
+void Visionneuse::zoomerEn(double f, QPointF ecran)
+{
     const Composition *c = m_doc->comp();
     if (!c)
         return;
-    double z = m_zoom > 0 ? m_zoom : vue().m11();
-    const double f = e->angleDelta().y() > 0 ? 1.15 : 1 / 1.15;
+    const double z = m_zoom > 0 ? m_zoom : vue().m11();
     // garder sous la souris le même point de la composition
-    const QPointF avant = vue().inverted().map(e->position());
+    const QPointF avant = vue().inverted().map(ecran);
     m_zoom = std::clamp(z * f, 0.02, 32.0);
     const QPointF apres = vue().map(avant);
-    m_decalage += e->position() - apres;
+    m_decalage += ecran - apres;
     emit zoomChange(m_zoom);
     update();
 }
@@ -933,6 +954,10 @@ void Visionneuse::keyPressEvent(QKeyEvent *e)
 
 bool Visionneuse::event(QEvent *e)
 {
+    if (e->type() == QEvent::MouseMove)
+        m_souris = static_cast<QMouseEvent *>(e)->position();
+    else if (e->type() == QEvent::Leave)
+        m_souris = {-1, -1};
     // plume : Entrée, Échap et Suppr restent à la visionneuse (pas aux raccourcis de la fenêtre)
     if (e->type() == QEvent::ShortcutOverride && m_modePlume) {
         const int k = static_cast<QKeyEvent *>(e)->key();
