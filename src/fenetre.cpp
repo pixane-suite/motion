@@ -1,4 +1,7 @@
 #include "fenetre.h"
+
+#include "installation_polices.h"
+#include "polices_chaud.h"
 #include "occupation.h"
 #include "rapport.h"
 #include "ofx_hote.h"
@@ -864,6 +867,14 @@ void Fenetre::creerMenus()
         const QString f = QFileDialog::getOpenFileName(this, tr("Importer un PSD en calques"), {}, tr("Photoshop (*.psd)"));
         if (!f.isEmpty())
             importerPsd(f);
+    });
+    action(fichier, tr("Ajouter une police…"), {}, [this] {
+        if (const QString t = installpolices::demander(this); !t.isEmpty())
+            statusBar()->showMessage(t, 12000);
+    });
+    // polices installées pendant que Pixane Motion tourne : chargées tout de suite (listes « Police »)
+    connect(new SurveillancePolices(this), &SurveillancePolices::nouvelles, this, [this](const QStringList &f) {
+        statusBar()->showMessage(tr("Nouvelle police disponible : %1").arg(f.join(QStringLiteral(", "))), 8000);
     });
     fichier->addSeparator();
     action(fichier, tr("Quitter"), QKeySequence::Quit, [this] { close(); });

@@ -4,6 +4,8 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Nouveautés
 
+- **Ajouter une police…** (Fichier, et bouton + des propriétés d'un texte) : .ttf, .otf, .ttc ou directement le .zip téléchargé ;
+  une police installée pendant que Pixane Motion est ouvert apparaît tout de suite.
 - **Occupation du PC** au milieu de la barre du bas : jauges en couleur CPU, GPU, VRAM, RAM (Affichage > Afficher l'occupation du PC).
 - **Aide > Préparer un rapport pour l'auteur** : un .zip sur le Bureau avec votre avis, la description du PC et les journaux (logiciels, installateurs, moteur IA) ; rien n'est envoyé, vous l'envoyez vous-même.
 

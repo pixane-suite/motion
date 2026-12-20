@@ -1,5 +1,7 @@
 #include "panneau_proprietes.h"
 
+#include "installation_polices.h"
+
 #include "document.h"
 #include "effets.h"
 #include "modele3d.h"
@@ -23,6 +25,10 @@
 #include <QCoreApplication>
 #include <QDoubleSpinBox>
 #include <QFontComboBox>
+#include <QCursor>
+#include <QPointer>
+#include <QToolButton>
+#include <QToolTip>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHash>
@@ -815,7 +821,21 @@ void PanneauProprietes::reconstruire()
             connect(police, &QFontComboBox::currentFontChanged, this, [d, id](const QFont &p) {
                 surCalque(d, tr("Police"), id, [&](Calque &k) { k.police = p.family(); });
             });
-            f->addRow(tr("Police"), police);
+            auto *lignePolice = new QHBoxLayout;
+            auto *ajouterPolice = new QToolButton;
+            ajouterPolice->setText(QStringLiteral("+"));
+            ajouterPolice->setToolTip(tr("Ajouter une police…"));
+            lignePolice->addWidget(police, 1);
+            lignePolice->addWidget(ajouterPolice);
+            connect(ajouterPolice, &QToolButton::clicked, this, [this, police = QPointer<QFontComboBox>(police)] {
+                QStringList familles;
+                const QString t = installpolices::demander(this, &familles);
+                if (police && !familles.isEmpty())
+                    police->setCurrentFont(QFont(familles.first()));
+                if (!t.isEmpty())
+                    QToolTip::showText(QCursor::pos(), t, this, {}, 8000);
+            });
+            f->addRow(tr("Police"), lignePolice);
             auto *ligne = new QWidget;
             auto *h = new QHBoxLayout(ligne);
             h->setContentsMargins(0, 0, 0, 0);

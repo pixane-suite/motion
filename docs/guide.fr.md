@@ -53,6 +53,9 @@ Chaque commande a sa propre icône : la barre ne montre que les icônes, le nom 
 ## Calques
 
 **Calque > Nouveau** :
+- **Ajouter une police** : **Fichier > Ajouter une police…**, ou le bouton **+** à côté de la liste **Police**. Choisissez un ou
+  plusieurs fichiers .ttf, .otf ou .ttc, ou directement le **.zip** téléchargé. La police est installée pour votre compte Windows :
+  elle sert aussi dans les autres logiciels, et se retire dans **Paramètres de Windows > Personnalisation > Polices**.
 - **Texte** (Ctrl+T) : le texte s'écrit dans PROPRIÉTÉS (plusieurs lignes possibles), avec la police, gras,
   italique, l'alignement, la taille, l'espace entre les lettres, la couleur et un contour.
 - **Forme** (Ctrl+Maj+F) : rectangle (coins arrondis), ellipse, polygone, étoile (nombre de branches, creux) ;

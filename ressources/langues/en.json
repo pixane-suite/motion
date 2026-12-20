@@ -1,4 +1,10 @@
 {
+ "Ajouter une police…": "Add a font…",
+ "Ajouter une police": "Add a font",
+ "Polices (*.ttf *.otf *.ttc *.otc *.zip)": "Fonts (*.ttf *.otf *.ttc *.otc *.zip)",
+ "Polices prêtes : %1.": "Fonts ready: %1.",
+ "Fichiers qui ne sont pas une police TrueType ou OpenType : %1.": "Files that are not a TrueType or OpenType font: %1.",
+ "Nouvelle police disponible : %1": "New font available: %1",
  " (copie)": " (copy)",
  " s": " s",
  "&Composition": "&Composition",

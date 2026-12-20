@@ -49,6 +49,9 @@ mouse goes over it.
 ## Layers
 
 **Layer > New**:
+- **Add a font**: **File > Add a font…**, or the **+** button next to the **Font** list. Choose one or more .ttf, .otf or .ttc
+  files, or the downloaded **.zip** as it is. The font is installed for your Windows account: it can be used in other
+  applications too, and is removed in **Windows Settings > Personalisation > Fonts**.
 - **Text** (Ctrl+T): type the text in PROPERTIES (several lines allowed), with the font, bold, italic, alignment,
   size, letter spacing, colour and a stroke.
 - **Shape** (Ctrl+Shift+F): rectangle (rounded corners), ellipse, polygon, star (number of points, inner depth);
