@@ -58,6 +58,8 @@ After **Pixane Photo** and **Pixane Video**, the Suite was missing a program to 
 
 I want to be 100 % honest with everyone: **I am not a programmer and I speak no language other than French**.
 
+> **"I am not a developer: an AI typed most of the code, I came up with the ideas. If that does not suit you, go ahead and vibe code your own!"**
+
 To build **Pixane Motion**, I am getting help from the artificial intelligence **Claude Code**: it accompanies me throughout the project, to turn my ideas into a program and to prepare the English version, so that the software is accessible to as many people as possible.
 
 ## Building

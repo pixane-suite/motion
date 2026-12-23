@@ -58,6 +58,8 @@ Après **Pixane Photo** et **Pixane Video**, il manquait à la Suite un logiciel
 
 Je tiens à être 100 % honnête avec tout le monde : **je ne suis pas programmeur et je ne parle pas d'autre langue que le français**.
 
+> **« Je ne suis pas développeur : c'est une IA qui a tapé l'essentiel du code, moi j'ai donné les idées. Si ça ne vous convient pas, à vous de vibe coder la vôtre ! »**
+
 Pour mener à bien **Pixane Motion**, je me fais aider par l'intelligence artificielle **Claude Code** : elle m'accompagne tout au long du projet, pour transformer mes idées en programme et pour préparer la version anglaise, afin que le logiciel soit accessible au plus grand nombre.
 
 ## Compiler
