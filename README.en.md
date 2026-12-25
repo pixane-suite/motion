@@ -9,6 +9,8 @@ Part of the **[Pixane Suite](https://github.com/pixane-suite)**: free programs t
 
 Free **animation and effects** software for Windows: animated titles, lower thirds, music covers and music videos, social media videos, video branding, visual effects. Interface in French and English. Animations made in Pixane Motion will be usable in [Pixane Video](https://github.com/pixane-suite/video).
 
+> **The AI in Pixane Motion works on your computer, not online in the cloud.** A paid service, computing on large servers, will often be faster: a little waiting is the trade-off Pixane offers you. In return, it is free and your videos stay with you. The more powerful your computer, above all the **graphics card**, the less you wait.
+
 ## What Pixane Motion can already do
 
 **Projects and compositions**

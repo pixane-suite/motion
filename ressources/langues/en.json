@@ -1725,5 +1725,6 @@
  "Mémoire vidéo : %1 Go sur %2 Go": "Video memory: %1 GB of %2 GB",
  "Processeur : %1 %": "Processor: %1 %",
  "Afficher l'occupation du PC": "Show PC usage",
+ "L'IA de Pixane travaille sur votre ordinateur, pas en ligne. Un service payant sur de gros serveurs sera souvent plus rapide : un peu d'attente, c'est le compromis que Pixane vous propose. En échange, c'est gratuit et vos vidéos restent chez vous. Plus votre ordinateur est puissant, plus c'est rapide.": "Pixane's AI works on your computer, not online. A paid service on large servers will often be faster: a little waiting is the trade-off Pixane offers you. In return, it is free and your videos stay with you. The more powerful your computer, the faster it is.",
  "« Je ne suis pas développeur : c'est une IA qui a tapé l'essentiel du code, moi j'ai donné les idées. Si ça ne vous convient pas, à vous de vibe coder la vôtre ! »": "\"I am not a developer: an AI typed most of the code, I came up with the ideas. If that does not suit you, go ahead and vibe code your own!\""
 }

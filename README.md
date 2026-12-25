@@ -9,6 +9,8 @@ Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logi
 
 Logiciel **d'animation et d'effets** gratuit pour Windows : titres animés, bandeaux, pochettes et clips musicaux, vidéos pour les réseaux sociaux, habillage de vidéos, effets visuels. Interface en français et en anglais. Les animations faites dans Pixane Motion pourront être posées dans [Pixane Video](https://github.com/pixane-suite/video).
 
+> **L'IA de Pixane Motion travaille sur votre ordinateur, pas en ligne dans le cloud.** Un service payant, qui calcule sur de gros serveurs, sera souvent plus rapide : un peu d'attente, c'est le compromis que Pixane vous propose. En échange, c'est gratuit et vos vidéos restent chez vous. Plus votre ordinateur est puissant, surtout la **carte graphique**, moins il faut attendre.
+
 ## Ce que Pixane Motion sait déjà faire
 
 **Projets et compositions**

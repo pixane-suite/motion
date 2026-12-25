@@ -4,6 +4,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Nouveautés
 
+- README, guide, À propos : l'IA travaille sur l'ordinateur, pas en ligne ; plus lent qu'un service payant, mais gratuit et privé.
 - **Zoom de la ligne de temps** (Ctrl + roulette) à l'endroit de la souris (avant : autour de la tête de lecture) ; **Ctrl+= / Ctrl+-** aussi, dans la composition.
 - **Ajouter une police…** (Fichier, et bouton + des propriétés d'un texte) : .ttf, .otf, .ttc ou directement le .zip téléchargé ;
   une police installée pendant que Pixane Motion est ouvert apparaît tout de suite.

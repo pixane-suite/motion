@@ -760,6 +760,8 @@ s'affiche à côté du calque dans la ligne de temps (↳).
 
 ## Détourer un élément de la vidéo (IA)
 
+**L'IA de Pixane Motion travaille sur votre ordinateur, pas en ligne dans le cloud.** Un service payant, qui calcule sur de gros serveurs, sera souvent plus rapide : un peu d'attente, c'est le compromis que Pixane vous propose. En échange, c'est gratuit et vos vidéos restent chez vous. Plus votre ordinateur est puissant, surtout la **carte graphique**, moins il faut attendre.
+
 Pour garder une personne ou un objet d'une vidéo sans fond vert (rotoscopie) :
 
 1. Choisissez le calque vidéo et placez la tête de lecture sur une image où l'élément se voit bien.

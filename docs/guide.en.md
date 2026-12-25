@@ -732,6 +732,8 @@ the layer in the timeline (↳).
 
 ## Cut out an object from the video (AI)
 
+**The AI in Pixane Motion works on your computer, not online in the cloud.** A paid service, computing on large servers, will often be faster: a little waiting is the trade-off Pixane offers you. In return, it is free and your videos stay with you. The more powerful your computer, above all the **graphics card**, the less you wait.
+
 To keep a person or an object from a video without a green screen (rotoscoping):
 
 1. Choose the video layer and put the playhead on a frame where the object is clearly visible.
