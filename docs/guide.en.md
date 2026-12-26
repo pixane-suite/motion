@@ -1034,11 +1034,22 @@ a repeater.
 
 **File > Export…** (Ctrl+M): choose the **format**, the **file**, the **duration** (the whole composition or a part),
 the **size** (5 to 400 %), the **quality**, and whether to **keep transparency** and **export sound**. The **Add to the export queue** button
-starts the work in the background: you can keep working, and even ask for other exports, which run one after another.
+puts the export in the queue; it runs when you click **Start**. The work is done in the background: you can keep working
+and add other exports, which run one after another.
 
-The **EXPORT QUEUE** panel shows each export: waiting, in progress (blue, with the percentage), finished (green),
-failed (red, with the reason). **Stop** interrupts the chosen export (the incomplete file is deleted), **Open folder**
-shows the result, **Remove finished** clears the list. A line's tooltip gives the file path and the encoder used.
+The **EXPORT QUEUE** panel (a tab next to PROPERTIES) shows one line per file, with its color: gray waiting, accent color
+running, green finished, red failed (with the reason). A running export shows its **bar**, the percentage, the current
+frame, the elapsed time and the time left; a finished one, its rendering time and the file size. Buttons on a line:
+
+- **pause / resume**: rendering stops where it is and resumes at the same point;
+- **Redo**: the same export, with the project as it was when it was added;
+- **Edit**: name, format, quality… (the running one starts over);
+- **folder**: shows the file in File Explorer;
+- **square** (stop, the partial file is deleted) or **cross** (remove from the list).
+
+At the top: **Start / Pause all**, **Stop** (the queue waits for “Start” again), **save the queue** to a .pixmotfile file
+and **open** it again. At the bottom: **Shut down the computer when done** (one minute to cancel). After a power cut, or if
+you quit and choose to finish them later, unfinished exports are offered at the next start.
 
 The formats, grouped by family:
 

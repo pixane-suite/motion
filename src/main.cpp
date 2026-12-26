@@ -269,6 +269,15 @@ int main(int argc, char *argv[])
         std::fflush(stdout);
         std::_Exit(e ? 1 : 0);
     }
+    // essais : PIXANE_ESSAI_FILE=<dossier> : la file d'exportation dans tous ses états
+    if (const QString df = qEnvironmentVariable("PIXANE_ESSAI_FILE"); !df.isEmpty())
+        QTimer::singleShot(1500, fenetre.get(), [f = fenetre.get(), df] {
+            if (auto *dk = f->findChild<QDockWidget *>(QStringLiteral("file_export"))) {
+                dk->show();
+                dk->raise();
+            }
+            f->fileExport()->essayer(df, f->document()->projet);
+        });
     // essais : PIXANE_CAPTURE=<png> : image de la fenêtre (calque « carre » choisi, temps 1 s), puis fermeture
     if (const QString capture = qEnvironmentVariable("PIXANE_CAPTURE"); !capture.isEmpty()) {
         // PIXANE_IMPORTER=<fichier> : importé (calque choisi) ; PIXANE_LIRE=1 : lecture (avec le son) pendant 1 s
@@ -330,7 +339,7 @@ int main(int argc, char *argv[])
                 r.fichier = exp;
                 r.format = qEnvironmentVariable("PIXANE_EXPORT_FORMAT", QStringLiteral("mp4_h264"));
                 d.close();
-                f->fileExport()->ajouter(f->document()->projet, r);
+                f->fileExport()->demarrer(f->fileExport()->ajouter(f->document()->projet, r));
                 f->findChild<QDockWidget *>(QStringLiteral("file_export"))->show();
                 auto *attente = new QTimer(f);
                 QObject::connect(attente, &QTimer::timeout, f, [f, capture, attente] {

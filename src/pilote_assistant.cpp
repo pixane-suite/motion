@@ -619,7 +619,7 @@ Reponse PiloteAssistant::outil(const QString &nom, const QJsonObject &a)
         r.debut = std::max(0.0, a["start"].toDouble(0));
         r.fin = a.contains("end") ? a["end"].toDouble() : -1;
         r.qualite = std::clamp(a["quality"].toInt(80), 0, 100);
-        m_f->fileExport()->ajouter(d->projet, r);
+        m_f->fileExport()->demarrer(m_f->fileExport()->ajouter(d->projet, r));
         return Reponse::ok("Export started: " + r.fichier + ". Call export_status.");
     }
     if (nom == "set_composition") {

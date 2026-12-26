@@ -222,9 +222,32 @@ void DialogueExport::parcourir()
     m_fichier->setText(QDir::toNativeSeparators(c));
 }
 
+void DialogueExport::charger(const ReglagesExport &r)
+{
+    m_base = r;
+    setWindowTitle(tr("Modifier l'exportation"));
+    if (const int i = m_format->findData(r.format); i >= 0)
+        m_format->setCurrentIndex(i);
+    m_fichier->setText(QDir::toNativeSeparators(r.fichier));
+    if (r.debut > 0 || r.fin >= 0) {
+        m_plage->setCurrentIndex(1);
+        m_debut->setValue(r.debut);
+        m_fin->setValue(r.fin < 0 ? m_comp.duree : r.fin);
+    } else {
+        m_plage->setCurrentIndex(0);
+    }
+    m_taille->setValue(int(std::lround(r.echelle * 100)));
+    m_qualite->setValue(r.qualite);
+    m_alpha->setChecked(r.alpha);
+    m_son->setChecked(r.son);
+    majInfos();
+}
+
 ReglagesExport DialogueExport::reglages() const
 {
-    ReglagesExport r;
+    ReglagesExport r = m_base;
+    r.debut = 0;
+    r.fin = -1;
     r.format = m_format->currentData().toString();
     r.fichier = QDir::fromNativeSeparators(m_fichier->text().trimmed());
     r.composition = m_comp.id;

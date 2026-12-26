@@ -21,6 +21,7 @@ public:
     DialogueExport(const motion::Projet &p, const motion::Composition &c, const QString &cheminProjet,
                    QWidget *parent = nullptr);
     motion::ReglagesExport reglages() const;
+    void charger(const motion::ReglagesExport &r);   // « Modifier » une exportation de la file
 
 private:
     void formatChange();
@@ -28,6 +29,7 @@ private:
     void parcourir();
 
     const motion::Composition m_comp;
+    motion::ReglagesExport m_base;     // ce que la fenêtre ne montre pas (valeurs publiées…)
     QComboBox *m_format;
     QLabel *m_description;
     QLineEdit *m_fichier;

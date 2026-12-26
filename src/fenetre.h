@@ -144,6 +144,10 @@ private:
     QString fichierAuto() const;
     void reglerSauvegardeAuto();
     void sauvegardeAuto();
+    void montrerFile();                 // panneau FILE D'EXPORTATION devant
+    void modifierExport(int id);        // « Modifier » une exportation de la file
+    void eteindreOrdinateur();          // fin de la file, case cochée : une minute pour changer d'avis
+    bool m_extinction = false;
     bool recuperer(const QString &fichier);
     void ajouterRecent(const QString &chemin);
     void majRecents();
@@ -169,7 +173,7 @@ private:
     PanneauProprietes *m_props;
     PanneauProjet *m_projet;
     FileExport *m_file;
-    class QDockWidget *m_dockFile;
+    class QDockWidget *m_dockFile, *m_dockProps = nullptr;
     QLabel *m_temps;
     QToolButton *m_lecture;
     QComboBox *m_qualite;

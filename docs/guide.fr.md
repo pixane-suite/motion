@@ -1069,13 +1069,24 @@ le **duplicateur** (Copies) fait office de répéteur.
 
 **Fichier > Exporter…** (Ctrl+M) : choisissez le **format**, le **fichier**, la **durée** (toute la composition ou une
 partie), la **taille** (de 5 à 400 %), la **qualité**, s'il faut **garder la transparence** et **exporter le son**. Le bouton **Ajouter à
-la file d'exportation** lance le calcul en arrière-plan : vous pouvez continuer à travailler, et même demander
-d'autres exportations, qui se feront l'une après l'autre.
+la file d'exportation** met l'exportation dans la file ; elle part quand vous cliquez sur **Démarrer**. Le calcul se fait
+en arrière-plan : vous pouvez continuer à travailler et ajouter d'autres exportations, qui se feront l'une après l'autre.
 
-Le panneau **FILE D'EXPORTATION** montre chaque exportation : en attente, en cours (en bleu, avec le pourcentage),
-finie (en vert), en échec (en rouge, avec la raison). **Arrêter** interrompt l'exportation choisie (le fichier
-incomplet est effacé), **Ouvrir le dossier** montre le résultat, **Retirer les finies** vide la liste. La bulle d'aide
-d'une ligne donne le chemin du fichier et l'encodeur utilisé.
+Le panneau **FILE D'EXPORTATION** (onglet à côté de PROPRIÉTÉS) montre une ligne par fichier, avec sa couleur : grise en
+attente, couleur d'accent en cours, verte finie, rouge en échec (avec la raison). Une exportation en cours montre sa
+**barre**, le pourcentage, l'image calculée, le temps écoulé et le temps restant ; une exportation finie, sa durée de
+calcul et la taille du fichier. Boutons d'une ligne :
+
+- **pause / reprendre** : le calcul s'arrête là où il en est et repart au même endroit ;
+- **Refaire** : la même exportation, avec le projet tel qu'il était au moment de l'ajout ;
+- **Modifier** : nom, format, qualité… (celle en cours repart de zéro) ;
+- **dossier** : montre le fichier dans l'Explorateur ;
+- **carré** (arrêter, le fichier commencé est effacé) ou **croix** (retirer de la liste).
+
+En haut : **Démarrer / Tout en pause**, **Arrêter** (la file attend de nouveau « Démarrer »), **enregistrer la file** dans
+un fichier .pixmotfile et la **rouvrir**. En bas : **Éteindre l'ordinateur à la fin** (une minute pour annuler). Après une
+coupure, ou si vous quittez en choisissant de les finir plus tard, les exportations pas finies sont proposées au
+démarrage suivant.
 
 Les formats, rangés par famille :
 

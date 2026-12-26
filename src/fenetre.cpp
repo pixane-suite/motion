@@ -274,7 +274,7 @@ void Fenetre::creerPanneaux()
     connect(m_props, &PanneauProprietes::reinitialisationDemandee, this, &Fenetre::reinitialiser);
     connect(m_props, &PanneauProprietes::effacementDemande, this, [this](const QString &id) { detourer(id, true); });
     m_props->setMinimumWidth(fontMetrics().horizontalAdvance(QLatin1Char('M')) * 26);
-    dock(tr("PROPRIÉTÉS"), "proprietes", m_props, Qt::RightDockWidgetArea);
+    m_dockProps = dock(tr("PROPRIÉTÉS"), "proprietes", m_props, Qt::RightDockWidgetArea);
     m_ligne = new LigneTemps(m_doc);
     m_ligne->setMinimumHeight(fontMetrics().height() * 12);
     QDockWidget *dLigne = dock(tr("LIGNE DE TEMPS"), "ligne_temps", m_ligne, Qt::BottomDockWidgetArea);
@@ -287,11 +287,64 @@ void Fenetre::creerPanneaux()
     connect(m_ligne, &LigneTemps::menuCalqueDemande, this, &Fenetre::menuCalque);
     m_file = new FileExport;
     m_dockFile = dock(tr("FILE D'EXPORTATION"), "file_export", m_file, Qt::RightDockWidgetArea);
+    tabifyDockWidget(m_dockProps, m_dockFile);     // en onglet : toute la hauteur pour les lignes et leurs barres
     m_dockFile->hide();
+    m_dockProps->raise();
     connect(m_file, &FileExport::finie, this, [this](const QString &fichier, bool ok) {
         statusBar()->showMessage(ok ? tr("Exportation finie : %1").arg(QDir::toNativeSeparators(fichier))
                                     : tr("Exportation non terminée : %1").arg(QFileInfo(fichier).fileName()), 8000);
     });
+    connect(m_file, &FileExport::fileFinie, this, [this](int, int) { QApplication::alert(this); });   // clignote dans la barre des tâches
+    connect(m_file, &FileExport::modifierDemande, this, &Fenetre::modifierExport);
+    connect(m_file, &FileExport::eteindreDemande, this, &Fenetre::eteindreOrdinateur, Qt::QueuedConnection);
+}
+
+void Fenetre::modifierExport(int id)
+{
+    const FileExport::Tache *t = m_file->tache(id);
+    if (!t)
+        return;
+    const motion::Projet p = m_file->projetDe(id);  // tel qu'il était au moment de l'ajout
+    const motion::Composition *c = p.composition(t->reglages.composition.isEmpty() ? p.active : t->reglages.composition);
+    if (!c)
+        return;
+    DialogueExport d(p, *c, m_doc->chemin, this);
+    d.charger(t->reglages);
+    if (d.exec() == QDialog::Accepted)
+        m_file->modifier(id, d.reglages());
+}
+
+void Fenetre::eteindreOrdinateur()
+{
+    const bool essai = qEnvironmentVariableIsSet("PIXANE_ESSAI_EXTINCTION");   // essais : plus court, rien n'est éteint
+    int reste = essai ? 3 : 60;
+    QMessageBox b(QMessageBox::Information, QStringLiteral("Pixane Motion"), QString(), QMessageBox::NoButton, this);
+    auto *annuler = b.addButton(tr("Ne pas éteindre"), QMessageBox::RejectRole);
+    b.addButton(tr("Éteindre maintenant"), QMessageBox::AcceptRole);
+    auto texte = [&] { b.setText(tr("Toutes les exportations sont finies.\nL'ordinateur s'éteint dans %1 s.").arg(reste)); };
+    texte();
+    QTimer horloge;
+    connect(&horloge, &QTimer::timeout, &b, [&] {
+        if (--reste <= 0)
+            b.done(QMessageBox::Accepted);
+        else
+            texte();
+    });
+    horloge.start(1000);
+    if (isMinimized())
+        showNormal();
+    raise();
+    activateWindow();
+    b.exec();
+    if (b.clickedButton() == annuler)
+        return;
+    m_extinction = true;                            // pas de question : le projet non enregistré reste dans la sauvegarde automatique
+    if (!close()) {
+        m_extinction = false;
+        return;
+    }
+    if (!essai)
+        QProcess::startDetached(QStringLiteral("shutdown.exe"), {QStringLiteral("/s"), QStringLiteral("/t"), QStringLiteral("0")});
 }
 
 void Fenetre::exporter()
@@ -303,6 +356,18 @@ void Fenetre::exporter()
     if (d.exec() != QDialog::Accepted)
         return;
     m_file->ajouter(m_doc->projet, d.reglages());
+    montrerFile();
+}
+
+void Fenetre::montrerFile()
+{
+    // disposition retenue avant la nouvelle file : une seule fois, mise en onglet à côté des propriétés
+    QSettings r;
+    if (!r.value("export/file_en_onglet").toBool()) {
+        r.setValue("export/file_en_onglet", true);
+        if (!m_dockFile->isFloating() && !tabifiedDockWidgets(m_dockFile).contains(m_dockProps))
+            tabifyDockWidget(m_dockProps, m_dockFile);
+    }
     m_dockFile->show();
     m_dockFile->raise();
 }
@@ -2360,6 +2425,20 @@ void Fenetre::demarrerAvec(const QStringList &fichiers)
     m_autoSauvegarde = new QTimer(this);
     connect(m_autoSauvegarde, &QTimer::timeout, this, &Fenetre::sauvegardeAuto);
     reglerSauvegardeAuto();
+    // exportations pas finies de la dernière fois (coupure, ou « les finir plus tard »)
+    const bool essaiFile = qEnvironmentVariableIntValue("PIXANE_ESSAI_REPRENDRE") > 0;
+    if (qEnvironmentVariableIsEmpty("PIXANE_CAPTURE") || essaiFile)
+        QTimer::singleShot(600, this, [this, essaiFile] {
+            const int n = FileExport::interrompues();
+            if (!n)
+                return;
+            const bool oui = essaiFile || QMessageBox::question(this, QStringLiteral("Pixane Motion"),
+                                 tr("Exportations pas finies la dernière fois : %1.\nLes remettre dans la file ?").arg(n),
+                                 QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) == QMessageBox::Yes;
+            m_file->reprendreInterrompues(oui);
+            if (oui)
+                montrerFile();
+        });
     // Pixane Motion ne s'est pas fermé normalement : proposer la sauvegarde automatique
     const QString autoSauve = fichierAuto();
     const bool essaiOui = qEnvironmentVariableIntValue("PIXANE_ESSAI_RECUPERER") > 0;   // essais : « Oui » d'office
@@ -2556,21 +2635,36 @@ void Fenetre::keyPressEvent(QKeyEvent *e)
 
 void Fenetre::closeEvent(QCloseEvent *e)
 {
-    if (!confirmerFermeture()) {
+    if (m_extinction) {
+        sauvegardeAuto();
+    } else if (!confirmerFermeture()) {
         e->ignore();
         return;
     }
-    if (m_file->occupe() &&
-        QMessageBox::question(this, tr("Quitter"), tr("Des exportations ne sont pas finies. Les arrêter et quitter ?")) !=
-            QMessageBox::Yes) {
-        e->ignore();
-        return;
+    if (m_file->occupe() && !m_extinction) {
+        QMessageBox b(QMessageBox::Question, tr("Quitter"), tr("Des exportations ne sont pas finies."), QMessageBox::NoButton, this);
+        b.setInformativeText(tr("Plus tard : elles seront proposées au prochain démarrage ; celle en cours repartira de zéro."));
+        auto *garder = b.addButton(tr("Quitter, les finir plus tard"), QMessageBox::AcceptRole);
+        auto *oublier = b.addButton(tr("Quitter et les abandonner"), QMessageBox::DestructiveRole);
+        b.addButton(QMessageBox::Cancel);
+        b.setDefaultButton(garder);
+        b.exec();
+        if (b.clickedButton() == garder) {
+            m_file->garderPourPlusTard();
+        } else if (b.clickedButton() == oublier) {
+            m_file->toutArreter();
+        } else {
+            e->ignore();
+            return;
+        }
+    } else {
+        m_file->toutArreter();
     }
-    m_file->toutArreter();
     m_minuterie->stop();
     if (m_autoSauvegarde)
         m_autoSauvegarde->stop();
-    QFile::remove(fichierAuto());       // fermé normalement (projet enregistré, ou abandonné à la question)
+    if (!m_extinction)
+        QFile::remove(fichierAuto());   // fermé normalement (projet enregistré, ou abandonné à la question)
     m_son->arreter();
     retenirInterface();
     e->accept();
