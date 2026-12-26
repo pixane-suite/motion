@@ -396,6 +396,9 @@ private:
                     return 0;
                 }
                 w = arbre->viewport();
+                arbre->setCurrentItem(it);          // la fiche du fichier s'ouvre et raccourcit la liste : viser après
+                QCoreApplication::processEvents();
+                arbre->scrollToItem(it);
                 const QRect r = arbre->visualItemRect(it) & w->rect();
                 p = QPoint(std::min(r.left() + 60, r.center().x()), r.center().y());
                 m_cibleDroit = QRectF(r).translated(w->mapTo(m_f, QPoint(0, 0)));
