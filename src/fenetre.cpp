@@ -225,6 +225,7 @@ Fenetre::Fenetre()
         restoreGeometry(g);
     if (const QByteArray s = QSettings().value("fenetre/panneaux").toByteArray(); !s.isEmpty())
         restoreState(s);
+    surveillerPanneaux();
 }
 
 Fenetre::~Fenetre()
@@ -1083,6 +1084,7 @@ void Fenetre::creerMenus()
     plume->setCheckable(true);
     plume->setShortcut(QKeySequence(QStringLiteral("G")));
     connect(plume, &QAction::toggled, this, [this](bool oui) {
+        unSeulOutil(QStringLiteral("Animation/Plume : tracés libres et masques"), oui);
         m_vue->setPlume(oui);
         if (oui)
             statusBar()->showMessage(tr("Plume : cliquez pour poser des points (cliquer-glisser : une courbe), cliquez sur le "
@@ -1093,6 +1095,7 @@ void Fenetre::creerMenus()
     epingles->setCheckable(true);
     epingles->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+P")));
     connect(epingles, &QAction::toggled, this, [this](bool oui) {
+        unSeulOutil(QStringLiteral("Animation/Marionnette : planter et tirer des épingles"), oui);
         m_vue->setEpingles(oui);
         if (oui)
             statusBar()->showMessage(tr("Cliquez sur le calque choisi pour planter des épingles (articulations, bouts), puis "
@@ -1101,6 +1104,7 @@ void Fenetre::creerMenus()
     QAction *enreg = anim->addAction(tr("Enregistrer un mouvement à la souris (position)"));
     enreg->setCheckable(true);
     connect(enreg, &QAction::toggled, this, [this](bool oui) {
+        unSeulOutil(QStringLiteral("Animation/Enregistrer un mouvement à la souris (position)"), oui);
         m_vue->setEnregistrement(oui);
         if (oui)
             statusBar()->showMessage(tr("Appuyez sur un calque dans l'image et bougez : le temps avance, la position suit la souris. "
@@ -2568,8 +2572,7 @@ void Fenetre::closeEvent(QCloseEvent *e)
         m_autoSauvegarde->stop();
     QFile::remove(fichierAuto());       // fermé normalement (projet enregistré, ou abandonné à la question)
     m_son->arreter();
-    QSettings().setValue("fenetre/geometrie", saveGeometry());
-    QSettings().setValue("fenetre/panneaux", saveState());
+    retenirInterface();
     e->accept();
 }
 

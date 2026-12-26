@@ -121,11 +121,25 @@ private:
 
 } // namespace
 
+void Fenetre::unSeulOutil(const QString &chemin, bool oui)
+{
+    if (oui)
+        for (const char *c : {"Animation/Plume : tracés libres et masques", "Animation/Marionnette : planter et tirer des épingles",
+                              "Animation/Enregistrer un mouvement à la souris (position)"})
+            if (QAction *b = commande(QString::fromUtf8(c)); b && QString::fromUtf8(c) != chemin)
+                b->setChecked(false);
+    if (oui)
+        m_vue->setOutil(Visionneuse::Outil::Choisir);
+    if (QAction *f = commande(QStringLiteral("Affichage/Outils de la souris/Choisir et déplacer")))
+        f->setChecked(!oui && m_vue->outil() == Visionneuse::Outil::Choisir);
+}
+
 void Fenetre::creerMenuOutils(QMenu *affichage, QMenu *calque)
 {
     // --- souris dans l'image
     QMenu *m = affichage->addMenu(tr("Outils de la souris"));
     auto *g = new QActionGroup(m);
+    g->setExclusionPolicy(QActionGroup::ExclusionPolicy::ExclusiveOptional);   // aucun allumé pendant la plume
     const struct { Visionneuse::Outil o; QString nom, aide; const char *touche; } l[] = {
         {Visionneuse::Outil::Choisir, tr("Choisir et déplacer"), {}, "V"},
         {Visionneuse::Outil::Main, tr("Main : déplacer la vue"), tr("Main : tirez l'image pour voir une autre partie. V pour revenir."), "H"},
@@ -145,13 +159,14 @@ void Fenetre::creerMenuOutils(QMenu *affichage, QMenu *calque)
         a->setShortcut(QKeySequence(QString::fromLatin1(x.touche)));
         a->setChecked(x.o == Visionneuse::Outil::Choisir);
         g->addAction(a);
-        connect(a, &QAction::triggered, this, [this, o = x.o, aide = x.aide] {
+        connect(a, &QAction::triggered, this, [this, a, o = x.o, aide = x.aide] {
             if (o != Visionneuse::Outil::Choisir)      // un seul outil à la fois
                 for (const char *c : {"Animation/Plume : tracés libres et masques", "Animation/Marionnette : planter et tirer des épingles",
                                       "Animation/Enregistrer un mouvement à la souris (position)"})
                     if (QAction *b = commande(QString::fromUtf8(c)))
                         b->setChecked(false);
             m_vue->setOutil(o);
+            a->setChecked(true);
             dire(aide, aide.isEmpty() ? 1 : 12000);
         });
         connect(m_vue, &Visionneuse::outilChange, a, [this, a, o = x.o] { a->setChecked(m_vue->outil() == o); });

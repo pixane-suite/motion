@@ -12,6 +12,9 @@
 #include "panneau_projet.h"
 #include "visionneuse.h"
 
+#include <QScreen>
+#include <QGuiApplication>
+#include <QDockWidget>
 #include <QAction>
 #include <QActionGroup>
 #include <QColorDialog>
@@ -436,18 +439,68 @@ void Fenetre::dropEvent(QDropEvent *e)
 
 // --- dispositions des panneaux
 
+// place de la fenêtre et des panneaux, détachés compris : retrouvée au prochain lancement
+void Fenetre::retenirInterface()
+{
+    QSettings().setValue("fenetre/geometrie", saveGeometry());
+    QSettings().setValue("fenetre/panneaux", saveState());
+}
+
+// Panneau détaché dont le titre n'est plus sur aucun écran (deuxième écran débranché, éteint, changé de place) : ramené
+// sur l'écran de la fenêtre, sinon il serait ouvert mais introuvable
+void Fenetre::ramenerPanneaux()
+{
+    QTimer::singleShot(0, this, [this] {
+        int n = 0;
+        for (QDockWidget *d : findChildren<QDockWidget *>()) {
+            if (!d->isFloating() || d->isHidden())
+                continue;
+            const QRect f = d->frameGeometry(), titre(f.x(), f.y(), f.width(), 40);
+            bool visible = false;
+            for (const QScreen *s : QGuiApplication::screens()) {
+                const QRect v = s->availableGeometry() & titre;
+                visible |= v.width() >= 80 && v.height() >= 15;
+            }
+            if (visible)
+                continue;
+            const QRect e = screen()->availableGeometry();
+            d->resize(d->size().boundedTo(e.size() * 0.8));
+            d->move(e.center() - QPoint(d->width() / 2, d->height() / 2) + QPoint(30, 30) * n++);
+        }
+        if (n)
+            dire(tr("Un panneau détaché était sur un écran absent : il est revenu sur celui-ci."), 8000);
+    });
+}
+
+void Fenetre::surveillerPanneaux()
+{
+    ramenerPanneaux();
+    connect(qApp, &QGuiApplication::screenRemoved, this, [this] { QTimer::singleShot(800, this, &Fenetre::ramenerPanneaux); });
+    // enregistré aussi en cours de travail : un arrêt brutal ne fait pas perdre la disposition
+    auto *t = new QTimer(this);
+    connect(t, &QTimer::timeout, this, [this, avant = QByteArray()]() mutable {
+        if (isMinimized() || !isVisible())
+            return;
+        const QByteArray e = saveState() + saveGeometry();
+        if (e != avant)
+            retenirInterface();
+        avant = e;
+    });
+    t->start(qEnvironmentVariableIsSet("PIXANE_ESSAI_ECRANS") ? 500 : 10000);
+}
+
 void Fenetre::creerMenuDispositions(QMenu *affichage)
 {
     m_dispositionDefaut = saveState();
     QMenu *m = affichage->addMenu(tr("Dispositions des panneaux"));
     connect(m, &QMenu::aboutToShow, this, [this, m] {
         m->clear();
-        m->addAction(tr("Disposition de départ"), this, [this] { restoreState(m_dispositionDefaut); });
+        m->addAction(tr("Disposition de départ"), this, [this] { restoreState(m_dispositionDefaut); ramenerPanneaux(); });
         QSettings r;
         r.beginGroup("dispositions");
         const QStringList noms = r.childKeys();
         for (const QString &n : noms)
-            m->addAction(n, this, [this, n] { restoreState(QSettings().value("dispositions/" + n).toByteArray()); });
+            m->addAction(n, this, [this, n] { restoreState(QSettings().value("dispositions/" + n).toByteArray()); ramenerPanneaux(); });
         m->addSeparator();
         m->addAction(tr("Enregistrer la disposition…"), this, [this] {
             bool ok = false;

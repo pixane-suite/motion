@@ -20,6 +20,7 @@
 #include "aide.h"
 #include "assistant.h"
 #include "pilote_assistant.h"
+#include <QScreen>
 #include <QDir>
 #include "preferences.h"
 #include "file_export.h"
@@ -197,6 +198,26 @@ int main(int argc, char *argv[])
     if (const QString e = qEnvironmentVariable("PIXANE_ESSAI_PLACEMENT"); !e.isEmpty()) {
         QApplication::processEvents();
         std::_Exit(fenetre->essaiPlacement(e) ? 1 : 0);
+    }
+    // essais : PIXANE_ESSAI_ECRANS=x,y,l,h (PROJET détaché là, puis fermé), « brutal:x,y,l,h » (arrêt sans fermer) ou « lire »
+    if (const QString e = qEnvironmentVariable("PIXANE_ESSAI_ECRANS"); !e.isEmpty()) {
+        auto *d = fenetre->findChild<QDockWidget *>("projet");
+        auto attendre = [](int ms) { QEventLoop b; QTimer::singleShot(ms, &b, &QEventLoop::quit); b.exec(); };
+        attendre(800);
+        if (e != QLatin1String("lire")) {
+            const QStringList v = e.section(QLatin1Char(':'), -1).split(QLatin1Char(','));
+            d->setFloating(true);
+            d->setGeometry(v[0].toInt(), v[1].toInt(), v[2].toInt(), v[3].toInt());
+            attendre(1500);
+        }
+        const QRect g = d->geometry();
+        std::printf("%s : detache %d, visible %d, place %d,%d %dx%d, ecran %s\n", qPrintable(e), d->isFloating(), d->isVisible(), g.x(), g.y(), g.width(),
+                    g.height(), qPrintable(QGuiApplication::screenAt(g.topLeft() + QPoint(40, 10)) ? QGuiApplication::screenAt(g.topLeft() + QPoint(40, 10))->name() : QStringLiteral("AUCUN")));
+        std::fflush(stdout);
+        if (!e.startsWith(QLatin1String("brutal")))
+            fenetre->close();
+        QSettings().sync();
+        std::_Exit(0);
     }
     if (const QString e = qEnvironmentVariable("PIXANE_ESSAI_TEXTES"); !e.isEmpty()) {
         QApplication::processEvents();

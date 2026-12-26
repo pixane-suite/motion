@@ -116,6 +116,10 @@ private:
     void remplirBarre();
     void personnaliserBarre();
 public:
+    void unSeulOutil(const QString &chemin, bool oui);   // plume, marionnette ou enregistrement : les autres outils se rangent
+    void retenirInterface();        // place de la fenêtre et des panneaux
+    void ramenerPanneaux();         // panneau détaché hors de tout écran
+    void surveillerPanneaux();
     int essaiPlacement(const QString &dossier);   // essais (essai_placement.cpp)
     void essaiTextes(const QString &fichier);
     int essaiBarre(const QString &image); // essais (PIXANE_ESSAI_BARRE) : nombre d'erreurs

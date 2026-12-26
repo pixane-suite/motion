@@ -364,6 +364,26 @@ int Fenetre::essaiPlacement(const QString &dossier)
             m_doc->choisir(a);
         }
 
+        // plume prise juste après l'ellipse : un seul outil allumé, et elle dessine
+        {
+            QAction *plume = commande(QStringLiteral("Animation/Plume : tracés libres et masques"));
+            QAction *ellipse = commande(QStringLiteral("Affichage/Outils de la souris/Ellipse : masque, ou nouvelle forme"));
+            QAction *fleche = commande(QStringLiteral("Affichage/Outils de la souris/Choisir et déplacer"));
+            verifier(plume && ellipse && fleche, "outils trouvés dans les menus");
+            if (plume && ellipse && fleche) {
+                ellipse->trigger();
+                plume->trigger();
+                verifier(plume->isChecked() && !ellipse->isChecked() && !fleche->isChecked() && m_vue->outil() == Visionneuse::Outil::Choisir,
+                         "plume après l'ellipse : un seul outil allumé");
+                ellipse->trigger();
+                verifier(!plume->isChecked() && ellipse->isChecked() && !fleche->isChecked(), "ellipse après la plume : un seul outil allumé");
+                fleche->trigger();
+                plume->trigger();
+                plume->trigger();
+                verifier(!plume->isChecked() && fleche->isChecked(), "plume rangée : la flèche revient");
+            }
+        }
+
         // durée changée dans les réglages : le compteur sous l'image suit
         {
             const double avant = m_doc->comp()->duree;

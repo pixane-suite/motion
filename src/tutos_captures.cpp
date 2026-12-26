@@ -11,6 +11,7 @@
 #include "rendu.h"
 #include "visionneuse.h"
 
+#include <QTreeWidget>
 #include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
@@ -449,6 +450,26 @@ private:
             }
             return o["ms"].toInt(120);
         }
+        if (q == QLatin1String("dans")) { // fenêtre ouverte : bouton ou ligne de liste trouvés par leur texte, ou un nom à écrire
+            QDialog *d = dialogue();
+            if (o.contains("ecrire")) {
+                if (auto *l = d ? d->findChild<QLineEdit *>() : nullptr)
+                    l->setText(o["ecrire"].toString());
+                else
+                    erreur(QStringLiteral("pas de case où écrire"));
+                return 150;
+            }
+            QTreeWidgetItem *it = nullptr;
+            QAbstractButton *b = nullptr;
+            placeDans(d, o["texte"].toString(), &it, &b);
+            if (it)
+                it->treeWidget()->setCurrentItem(it);
+            else if (b)
+                b->click();
+            else
+                erreur(QStringLiteral("absent de la fenêtre : ") + o["texte"].toString());
+            return 200;
+        }
         if (q == QLatin1String("poser")) {
             poser(o);
             return 40;
@@ -845,6 +866,27 @@ private:
         }
     }
 
+    // bouton ou ligne d'une liste d'une fenêtre ouverte : sa place dans la fenêtre
+    QRectF placeDans(QDialog *d, const QString &texte, QTreeWidgetItem **ligne = nullptr, QAbstractButton **bouton = nullptr)
+    {
+        if (!d)
+            return {};
+        for (auto *b : d->findChildren<QAbstractButton *>())
+            if (b->isVisible() && b->text() == texte) {
+                if (bouton)
+                    *bouton = b;
+                return QRectF(QPointF(b->mapTo(d, QPoint(0, 0))), QSizeF(b->size()));
+            }
+        for (auto *a : d->findChildren<QTreeWidget *>())
+            for (QTreeWidgetItem *it : a->findItems(texte, Qt::MatchExactly | Qt::MatchRecursive)) {
+                a->scrollToItem(it, QAbstractItemView::PositionAtCenter);
+                if (ligne)
+                    *ligne = it;
+                return QRectF(a->visualItemRect(it) & a->viewport()->rect()).translated(a->viewport()->mapTo(d, QPoint(0, 0)));
+            }
+        return {};
+    }
+
     QAbstractButton *parBulle(const QString &debut)
     {
         QDialog *d = dialogue();                   // une fenêtre ouverte : ses boutons d'abord
@@ -972,6 +1014,8 @@ private:
             } else if (q == QLatin1String("bulle")) {
                 if (auto *b = parBulle(m["bulle"].toString()))
                     r = d && b->window() == d ? de(b, d).translated(decal) : de(b, m_f);
+            } else if (q == QLatin1String("dans") && d) {
+                r = placeDans(d, m["texte"].toString()).translated(decal);
             } else if (q == QLatin1String("objet") && d) {
                 if (auto *w = d->findChild<QWidget *>(m["nom"].toString()))
                     r = de(w, d).translated(decal);

@@ -127,6 +127,8 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Corrections
 
+- Panneaux détachés : un panneau resté sur un écran débranché revient sur l'écran de la fenêtre ; la disposition est aussi retenue pendant le travail (arrêt brutal).
+- La plume, prise juste après le rectangle, l'ellipse ou un autre outil, ne dessinait rien : un seul outil à la fois maintenant.
 - Le temps total sous l'image suit tout de suite une durée changée dans les réglages de la composition.
 - PROPRIÉTÉS ne remonte plus tout en haut quand on change une couleur ou qu'on coche une case.
 - Boutons fournis par Qt (« Cancel »…) et messages du moteur (PSD, OpenFX, scripts, LUT) dans la langue choisie.
