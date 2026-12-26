@@ -1,5 +1,10 @@
 #include "scripts.h"
 
+#include "animations_pretes.h"
+#include "effets.h"
+
+#include <QCoreApplication>
+
 #include <QJSEngine>
 #include <QJSValueIterator>
 #include <QJsonArray>
@@ -13,6 +18,9 @@
 #include <condition_variable>
 #include <mutex>
 #include <thread>
+
+// texte montré à l'utilisateur, dans sa langue
+static QString trm(const char *s) { return QCoreApplication::translate("motion", s); }
 
 namespace motion {
 
@@ -59,10 +67,70 @@ public:
     Q_INVOKABLE QJSValue proprietes(const QString &id)
     {
         QStringList l;
-        if (Calque *k = calque(id))
+        if (Calque *k = calque(id)) {
             for (const Propriete *p : k->proprietes())
                 l << p->id;
+            for (int i = 0; i < k->effets.size(); ++i)          // réglages des effets : « effet0/force »…
+                for (const Propriete &p : k->effets[i].params)
+                    l << QStringLiteral("effet%1/%2").arg(i).arg(p.id);
+        }
         return tableau(l);
+    }
+    // ---- effets et animations prêtes (ajoutés le 21/12/2026, pour l'assistant IA aussi)
+    // ajoute un effet (type « flou », « lueur »… ou son nom français / anglais) ; rend son numéro (réglages « effetN/… »)
+    Q_INVOKABLE int effet(const QString &id, const QString &type)
+    {
+        Calque *k = calque(id);
+        if (!k)
+            return -1;
+        for (const DescriptionEffet &d : catalogueEffets())
+            if (d.type.compare(type, Qt::CaseInsensitive) == 0 || QString::fromUtf8(d.nom).compare(type, Qt::CaseInsensitive) == 0
+                || QCoreApplication::translate("motion", d.nom).compare(type, Qt::CaseInsensitive) == 0) {
+                k->effets << nouvelEffet(d.type);
+                return int(k->effets.size()) - 1;
+            }
+        QStringList l;
+        for (const DescriptionEffet &d : catalogueEffets())
+            l << d.type;
+        erreur(trm("effet inconnu : %1 (%2)").arg(type, l.join(", ")));
+        return -1;
+    }
+    Q_INVOKABLE void supprimerEffet(const QString &id, int n)
+    {
+        Calque *k = calque(id);
+        if (k && (n < 0 || n >= k->effets.size()))
+            return erreur(trm("pas d'effet n° %1 sur ce calque (%2 effet(s))").arg(n).arg(k->effets.size()));
+        if (k)
+            k->effets.removeAt(n);
+    }
+    Q_INVOKABLE QJSValue effets(const QString &id)
+    {
+        QStringList l;
+        if (Calque *k = calque(id))
+            for (const Effet &e : k->effets)
+                l << e.type;
+        return tableau(l);
+    }
+    // animation toute prête (« Fondu », « Rebond »… nom français ou anglais) ; durée en secondes ; t : pour les accents
+    Q_INVOKABLE void animation(const QString &id, const QString &nom, const QJSValue &duree = QJSValue(), const QJSValue &t = QJSValue())
+    {
+        Calque *k = calque(id);
+        Composition *c = comp();
+        if (!k || !c)
+            return;
+        const auto &l = animationsPretes();
+        for (int n = 0; n < l.size(); ++n)
+            if (QString::fromUtf8(l[n].nom).compare(nom, Qt::CaseInsensitive) == 0
+                || QCoreApplication::translate("motion", l[n].nom).compare(nom, Qt::CaseInsensitive) == 0) {
+                if (!appliquerAnimationPrete(*k, *c, n, duree.isNumber() ? duree.toNumber() : 1.0,
+                                             t.isNumber() ? t.toNumber() : m_t))
+                    erreur(trm("ce calque ne se prête pas à cette animation : %1").arg(nom));
+                return;
+            }
+        QStringList noms;
+        for (const auto &a : l)
+            noms << QString::fromUtf8(a.nom);
+        erreur(trm("animation inconnue : %1 (%2)").arg(nom, noms.join(", ")));
     }
     Q_INVOKABLE QJSValue valeur(const QString &id, const QString &prop, const QJSValue &t = QJSValue())
     {
@@ -89,7 +157,7 @@ public:
         if (champ == "largeur") return k->largeur;
         if (champ == "hauteur") return k->hauteur;
         if (champ == "fichier") return k->fichier;
-        erreur(QStringLiteral("champ inconnu : %1").arg(champ));
+        erreur(trm("champ inconnu : %1").arg(champ));
         return {};
     }
 
@@ -109,7 +177,7 @@ public:
             static const QStringList noms = {"lineaire", "douce", "entree", "sortie", "rebond", "elastique", "maintien"};
             const int n = int(noms.indexOf(vitesse));
             if (n < 0)
-                return erreur(QStringLiteral("vitesse inconnue : %1 (%2)").arg(vitesse, noms.join(", ")));
+                return erreur(trm("vitesse inconnue : %1 (%2)").arg(vitesse, noms.join(", ")));
             const int i = p->cleA(t);
             if (i > 0)                       // la vitesse de la clé d'avant jusqu'à celle-ci
                 appliquerVitesse(*p, i - 1, Vitesse(n));
@@ -133,7 +201,7 @@ public:
         else if (champ == "couleur") {
             const QColor c(v.toString());
             if (!c.isValid())
-                return erreur(QStringLiteral("couleur inconnue : %1").arg(v.toString()));
+                return erreur(trm("couleur inconnue : %1").arg(v.toString()));
             k->couleur = c;
         } else if (champ == "visible") k->visible = v.toBool();
         else if (champ == "entree") k->entree = v.toNumber();
@@ -141,7 +209,7 @@ public:
         else if (champ == "debut") k->debut = v.toNumber();
         else if (champ == "police") k->police = v.toString();
         else if (champ == "parent") k->parent = v.toString();
-        else erreur(QStringLiteral("champ inconnu : %1").arg(champ));
+        else erreur(trm("champ inconnu : %1").arg(champ));
     }
     Q_INVOKABLE QString nouveauCalque(const QString &g, const QString &nom = QString())
     {
@@ -150,7 +218,7 @@ public:
         static const Genre vrais[] = {Genre::Couleur, Genre::Texte, Genre::Forme, Genre::Nul, Genre::Dessin, Genre::Camera};
         const int n = int(genres.indexOf(g));
         if (!c || n < 0) {
-            erreur(QStringLiteral("genre de calque inconnu : %1 (%2)").arg(g, genres.join(", ")));
+            erreur(trm("genre de calque inconnu : %1 (%2)").arg(g, genres.join(", ")));
             return {};
         }
         Calque k = motion::nouveauCalque(vrais[n], *c);
@@ -199,7 +267,7 @@ public:
         QStringList noms;
         for (int n = 0; n < nombreComportements(); ++n)
             noms << nomComportement(n);
-        erreur(QStringLiteral("comportement inconnu : %1 (%2)").arg(nom, noms.join(", ")));
+        erreur(trm("comportement inconnu : %1 (%2)").arg(nom, noms.join(", ")));
     }
     // tout le calque plus tard (ou plus tôt) : début, entrée, sortie, images clés, comportements
     Q_INVOKABLE void decaler(const QString &id, double dt)
@@ -240,7 +308,7 @@ public:
         const QJsonObject j = QJsonObject::fromVariantMap(o.toVariant().toMap());
         Projet n = Projet::depuisJson(j);
         if (n.compositions.isEmpty())
-            return erreur(QStringLiteral("projet sans composition"));
+            return erreur(trm("projet sans composition"));
         if (!n.composition(n.active))
             n.active = n.compositions[0].id;
         m_p = n;
@@ -264,7 +332,7 @@ private:
                 for (Calque &k : c->calques)
                     if (k.nom == id)
                         return &k;
-            erreur(QStringLiteral("calque inconnu : %1").arg(id));
+            erreur(trm("calque inconnu : %1").arg(id));
             return nullptr;
         }
         return &c->calques[i];
@@ -276,10 +344,12 @@ private:
             return nullptr;
         if (Propriete *p = k->propriete(prop))
             return p;
+        if (Propriete *p = proprieteParChemin(*k, prop))           // « effet0/force », « masque0/opacite »…
+            return p;
         QStringList l;
         for (const Propriete *p : k->proprietes())
             l << p->id;
-        erreur(QStringLiteral("propriété inconnue : %1 (%2)").arg(prop, l.join(", ")));
+        erreur(trm("propriété inconnue : %1 (%2)").arg(prop, l.join(", ")));
         return nullptr;
     }
     static QString genre(Genre g)
@@ -351,7 +421,7 @@ ResultatScript executer(Projet &p, const QString &code, double temps, const QStr
     garde.join();
     r.messages = pont.messages;
     if (arrete) {
-        r.erreur = QStringLiteral("arrêté au bout de %1 s (boucle sans fin ?)").arg(limite);
+        r.erreur = trm("arrêté au bout de %1 s (boucle sans fin ?)").arg(limite);
         return r;
     }
     if (res.isError()) {
@@ -380,3 +450,4 @@ ResultatScript lancerScript(Projet &p, const QString &code, double temps, const 
 } // namespace motion
 
 #include "scripts.moc"
+

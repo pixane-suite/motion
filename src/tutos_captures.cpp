@@ -4,6 +4,7 @@
 #include "document.h"
 #include "effets.h"
 #include "fenetre.h"
+#include "panneau_projet.h"
 #include "ligne_temps.h"
 #include "panneau_proprietes.h"
 #include "particules.h"
@@ -42,6 +43,7 @@
 #include <QSpinBox>
 #include <QStatusBar>
 #include <QTimer>
+#include <QToolBar>
 #include <QToolButton>
 #include <QWheelEvent>
 
@@ -262,6 +264,7 @@ private:
             for (auto *b : m_panneau->widget()->findChildren<QPushButton *>())
                 if (b->text() == premier.mid(1, premier.size() - 2) && b->menu()) {
                     m_panneau->ensureWidgetVisible(b, 0, 60);
+                    m_panneau->horizontalScrollBar()->setValue(0);
                     m = b->menu();
                     p = b->mapTo(m_f, QPoint(0, b->height()));
                 }
@@ -488,13 +491,15 @@ private:
             return 900;
         }
         if (q == QLatin1String("projet")) { // double-clic sur une ligne du panneau PROJET
-            for (auto *l : m_f->findChildren<QListWidget *>())
-                for (int i = 0; i < l->count(); ++i)
-                    if (l->item(i)->text().contains(o["nom"].toString())) {
-                        emit l->itemDoubleClicked(l->item(i));
-                        m_ligne->toutVoir();
-                        return 500;
-                    }
+            ArbreProjet *arbre = m_f->panneauProjet()->arbre();
+            if (auto *it = arbre->element(o["nom"].toString())) {
+                arbre->setCurrentItem(it);
+                if (!o["choisir"].toBool()) {
+                    emit arbre->itemDoubleClicked(it, 0);
+                    m_ligne->toutVoir();
+                }
+                return 500;
+            }
             erreur(QStringLiteral("absent de PROJET : ") + o["nom"].toString());
             return 0;
         }
@@ -550,10 +555,16 @@ private:
         if (q == QLatin1String("vue")) { // souris dans l'image : "geste" clic, molette ou glisser (Alt) ; places de 0 à 1
             QWidget *w = m_f->visionneuse();
             w->setProperty("sans_souris", true); // la vraie souris est ailleurs : pas de pointillé vers elle
-            auto pt = [w](const QJsonArray &a) { return QPointF(a.at(0).toDouble() * w->width(), a.at(1).toDouble() * w->height()); };
+            const QRectF cc = m_f->visionneuse()->cadreComposition();
+            const double z = m_doc->comp() ? cc.width() / m_doc->comp()->largeur : 1;
+            const bool compo = o["compo"].toBool(); // places en pixels de la composition
+            auto pt = [&](const QJsonArray &a) {
+                const QPointF p(a.at(0).toDouble(), a.at(1).toDouble());
+                return compo ? cc.topLeft() + p * z : QPointF(p.x() * w->width(), p.y() * w->height());
+            };
             const QString g = o["geste"].toString();
             const QPointF a = pt(o["en"].toArray()), b = o.contains("vers") ? pt(o["vers"].toArray()) : a;
-            const auto m = o["alt"].toBool() ? Qt::AltModifier : Qt::NoModifier;
+            const Qt::KeyboardModifiers m = modificateurs(o);
             if (g == QLatin1String("molette")) {
                 QWheelEvent e(a, w->mapToGlobal(a), {}, QPoint(0, o["crans"].toInt(1) > 0 ? 120 : -120), Qt::NoButton, m, Qt::NoScrollPhase, false);
                 QApplication::sendEvent(w, &e);
@@ -564,7 +575,9 @@ private:
                     QApplication::sendEvent(w, &e);
                 };
                 // « appui », « bouge », « lache » : un geste en plusieurs étapes, pour en relever chaque moment
-                if (g != QLatin1String("bouge") && g != QLatin1String("lache"))
+                if (g == QLatin1String("double"))
+                    envoyer(QEvent::MouseButtonDblClick, a);
+                else if (g != QLatin1String("bouge") && g != QLatin1String("lache"))
                     envoyer(QEvent::MouseButtonPress, a);
                 if (a != b || g == QLatin1String("bouge"))
                     envoyer(QEvent::MouseMove, b);
@@ -573,6 +586,82 @@ private:
             }
             return o["ms"].toInt(60);
         }
+        if (q == QLatin1String("ligne")) { // souris dans la ligne de temps, mêmes gestes ; places : voir placeLigne
+            QWidget *w = m_ligne->viewport();
+            const QString g = o["geste"].toString(QStringLiteral("clic"));
+            const QPointF p = placeLigne(o);
+            const Qt::KeyboardModifiers m = modificateurs(o);
+            auto envoyer = [&](QEvent::Type ty) {
+                QMouseEvent e(ty, p, w->mapToGlobal(p), ty == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                              ty == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, m);
+                QApplication::sendEvent(w, &e);
+            };
+            if (g == QLatin1String("clic") || g == QLatin1String("appui"))
+                envoyer(QEvent::MouseButtonPress);
+            if (g == QLatin1String("double"))
+                envoyer(QEvent::MouseButtonDblClick);
+            if (g == QLatin1String("bouge"))
+                envoyer(QEvent::MouseMove);
+            if (g != QLatin1String("appui") && g != QLatin1String("bouge"))
+                envoyer(QEvent::MouseButtonRelease);
+            return o["ms"].toInt(80);
+        }
+        if (q == QLatin1String("panneau")) { // panneau détaché, rangé, fermé, remontré ou agrandi
+            auto *d = m_f->findChild<QDockWidget *>(o["nom"].toString());
+            const QString a = o["action"].toString();
+            if (!d) {
+                erreur(QStringLiteral("panneau inconnu : ") + o["nom"].toString());
+            } else if (a == QLatin1String("detacher")) {
+                const QJsonArray r = o["place"].toArray();
+                d->setFloating(true);
+                d->resize(r.at(2).toInt(), r.at(3).toInt());
+                d->move(m_f->mapToGlobal(QPoint(r.at(0).toInt(), r.at(1).toInt())));
+            } else if (a == QLatin1String("ranger")) {
+                const QString z = o["zone"].toString();
+                d->setFloating(false);
+                m_f->addDockWidget(z == QLatin1String("gauche") ? Qt::LeftDockWidgetArea : z == QLatin1String("droite") ? Qt::RightDockWidgetArea
+                                                                                                                      : Qt::BottomDockWidgetArea, d);
+                d->show();
+            } else if (a == QLatin1String("taille")) {
+                m_f->resizeDocks({d}, {o["valeur"].toInt()}, o["haut"].toBool() ? Qt::Vertical : Qt::Horizontal);
+            } else {
+                d->setVisible(a == QLatin1String("montrer"));
+            }
+            return o["ms"].toInt(250);
+        }
+        if (q == QLatin1String("liste")) { // liste déroulante de la fenêtre, trouvée par sa bulle d'aide
+            if (auto *c = listeParBulle(o["bulle"].toString()))
+                c->setCurrentIndex(std::max(0, c->findText(o["valeur"].toString())));
+            return 300;
+        }
+        if (q == QLatin1String("palette")) { // couleur d'une fenêtre de réglages (« Fond »), choisie dans la palette
+            const Reglage r = reglage(o);
+            QPointer<QAbstractButton> b = qobject_cast<QAbstractButton *>(r.champ);
+            if (b)
+                QTimer::singleShot(0, b, [b] { b->click(); });
+            else
+                erreur(QStringLiteral("pas un bouton : ") + o["champ"].toString());
+            return 500;
+        }
+        if (q == QLatin1String("teinte")) { // dans la palette ouverte
+            if (auto *d = qobject_cast<QColorDialog *>(QApplication::activeModalWidget()))
+                d->setCurrentColor(QColor(o["valeur"].toString()));
+            else
+                erreur(QStringLiteral("palette non ouverte"));
+            return 200;
+        }
+        if (q == QLatin1String("bouton")) { // bouton du panneau PROPRIÉTÉS, par son texte
+            for (auto *b : m_panneau->widget()->findChildren<QPushButton *>())
+                if (b->text() == o["nom"].toString()) {
+                    m_panneau->ensureWidgetVisible(b, 0, 40);
+                    m_panneau->horizontalScrollBar()->setValue(0);
+                    if (!o["voir"].toBool())
+                        b->click();
+                    return o["ms"].toInt(250);
+                }
+            erreur(QStringLiteral("bouton absent : ") + o["nom"].toString());
+            return 0;
+        }
         if (q == QLatin1String("cliquer")) { // bouton de la fenêtre, trouvé par le début de sa bulle d'aide
             if (auto *b = parBulle(o["bulle"].toString()))
                 b->click();
@@ -580,6 +669,40 @@ private:
         }
         erreur(QStringLiteral("commande inconnue : ") + q);
         return 0;
+    }
+
+    static Qt::KeyboardModifiers modificateurs(const QJsonObject &o)
+    {
+        Qt::KeyboardModifiers m;
+        m.setFlag(Qt::AltModifier, o["alt"].toBool());
+        m.setFlag(Qt::ShiftModifier, o["maj"].toBool());
+        m.setFlag(Qt::ControlModifier, o["ctrl"].toBool());
+        return m;
+    }
+
+    // ligne de temps : « t » (secondes) ou « x » (pixels) ; « calque » (et « prop » : la ligne d'une valeur), sinon la règle ;
+    // « dy » : décalage en lignes ; « bas » : le bas de la règle (bords de la zone de travail)
+    QPointF placeLigne(const QJsonObject &o)
+    {
+        const double x = o.contains("t") ? m_ligne->xTemps(o["t"].toDouble()) : o["x"].toDouble();
+        double y = o["bas"].toBool() ? m_ligne->basRegle() - 4 : m_ligne->basRegle() * 0.35;
+        if (o.contains("calque"))
+            if (const Calque *k = calque(o["calque"].toString())) {
+                const QRectF r = m_ligne->rectCalque(k->id, o["prop"].toString());
+                if (r.isEmpty())
+                    erreur(QStringLiteral("ligne fermée : %1 %2").arg(o["calque"].toString(), o["prop"].toString()));
+                y = r.center().y() + o["dy"].toDouble() * r.height();
+            }
+        return {x, y};
+    }
+
+    QComboBox *listeParBulle(const QString &debut)
+    {
+        for (auto *b : m_f->findChildren<QComboBox *>())
+            if (b->isVisible() && ((!b->toolTip().isEmpty() && b->toolTip().startsWith(debut)) || b->findText(debut) >= 0))
+                return b; // par sa bulle, ou par un de ses choix
+        erreur(QStringLiteral("liste introuvable : ") + debut);
+        return nullptr;
     }
 
     void tirer(const QPointF &a, const QPointF &b)
@@ -625,6 +748,39 @@ private:
         auto json = [e](const QRectF &r) { return QJsonArray{r.x() * e, r.y() * e, r.width() * e, r.height() * e}; };
         QJsonObject res{{"image", nom + ".png"}};
         QPointF decal;
+        // panneaux détachés : fenêtres à part, posées à leur place avec une barre de titre
+        QJsonObject flottants;
+        for (auto *p : m_f->findChildren<QDockWidget *>())
+            if (p->isFloating() && p->isVisible()) {
+                const QRectF r(QPointF(m_f->mapFromGlobal(p->pos())), QSizeF(p->size()));
+                QPainter pt(&pm);
+                pt.drawPixmap(r.topLeft(), photo(p));
+                pt.setPen(QPen(QColor(150, 150, 150), 1.5));
+                pt.drawRect(r);
+                flottants[p->objectName()] = json(r);
+            }
+        if (!flottants.isEmpty())
+            res["flottants"] = flottants;
+        if (const Composition *c = m_doc->comp()) {
+            res["compo"] = json(m_f->visionneuse()->cadreComposition().translated(m_f->visionneuse()->mapTo(m_f, QPointF(0, 0))));
+            res["taille"] = QJsonArray{c->largeur, c->hauteur};
+            QWidget *vp = m_ligne->viewport();
+            const QPointF o0 = vp->mapTo(m_f, QPointF(0, 0));
+            res["regle"] = QJsonObject{{"x0", (o0.x() + m_ligne->xTemps(0)) * e}, {"seconde", (m_ligne->xTemps(1) - m_ligne->xTemps(0)) * e},
+                                       {"haut", o0.y() * e}, {"bas", (o0.y() + m_ligne->basRegle()) * e}, {"gauche", o0.x() * e}, {"unite", e},
+                                       {"droite", (o0.x() + vp->width()) * e}, {"temps", m_doc->temps()}};
+            QJsonObject lignes;
+            for (const Calque &k : c->calques) {
+                Calque copie = k;
+                QStringList props{QString()};
+                for (Propriete *pr : copie.toutesProprietes())
+                    props << pr->id;
+                for (const QString &pr : props)
+                    if (const QRectF r = m_ligne->rectCalque(k.id, pr); !r.isEmpty() && !lignes.contains(k.nom + '/' + pr))
+                        lignes[k.nom + '/' + pr] = json(r.translated(o0));
+            }
+            res["lignes"] = lignes;
+        }
         QDialog *d = dialogue();
         if (d) { // au milieu, avec une barre de titre
             const int bt = 30;
@@ -647,6 +803,9 @@ private:
             for (QAction *a : m_f->menuBar()->actions())
                 if (sansEt(a->text()) == premier)
                     res["titre_menu"] = json(QRectF(m_f->menuBar()->actionGeometry(a)).translated(m_f->menuBar()->mapTo(m_f, QPoint(0, 0))));
+            for (auto *b : m_panneau->widget()->findChildren<QPushButton *>()) // menu d'un bouton de PROPRIÉTÉS
+                if (premier == QLatin1Char('[') + b->text() + QLatin1Char(']'))
+                    res["titre_menu"] = json(QRectF(QPointF(b->mapTo(m_f, QPoint(0, 0))), QSizeF(b->size())));
             QJsonArray l;
             for (int i = 0; i < menus.size(); ++i) {
                 const QString f = QStringLiteral("%1-menu%2.png").arg(nom).arg(i);
@@ -669,15 +828,20 @@ private:
             } else if (q == QLatin1String("bulle")) {
                 if (auto *b = parBulle(m["bulle"].toString()))
                     r = de(b, m_f);
+            } else if (q == QLatin1String("liste")) {
+                if (auto *b = listeParBulle(m["bulle"].toString()))
+                    r = de(b, m_f);
+            } else if (q == QLatin1String("barre_outils")) {
+                r = de(m_f->findChild<QToolBar *>(QStringLiteral("barre_principale")), m_f);
+            } else if (q == QLatin1String("jauges")) {
+                r = de(m_f->statusBar(), m_f);
             } else if (q == QLatin1String("etat")) { // message en bas de la fenêtre
                 r = de(m_f->statusBar(), m_f);
                 r.setWidth(std::min(r.width(), 330.0));
             } else if (q == QLatin1String("projet")) { // une ligne du panneau PROJET
-                if (auto *dock = m_f->findChild<QDockWidget *>(QStringLiteral("projet")))
-                    if (auto *l = qobject_cast<QListWidget *>(dock->widget()))
-                        for (int i = 0; i < l->count(); ++i)
-                            if (l->item(i)->text().contains(m["nom"].toString()))
-                                r = QRectF(l->visualItemRect(l->item(i)) & l->viewport()->rect()).translated(l->viewport()->mapTo(m_f, QPoint(0, 0)));
+                const ArbreProjet *l = m_f->panneauProjet()->arbre();
+                if (auto *it = l->element(m["nom"].toString()))
+                    r = QRectF(l->visualItemRect(it) & l->viewport()->rect()).translated(l->viewport()->mapTo(m_f, QPoint(0, 0)));
             } else if (q == QLatin1String("reglage") && m["groupe"].toString().isEmpty() && d) {
                 r = place(m, d).translated(decal);
             } else {

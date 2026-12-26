@@ -4,6 +4,13 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Nouveautés
 
+- **Assistant IA** : Claude Code, Claude Desktop, Codex, Gemini CLI, LM Studio (MCP) peuvent piloter Pixane Motion ; décoché au départ, sur cet ordinateur seulement, chaque changement annulable, panneau Garder / Tout refuser (relais pixane-mcp.exe, case de l'installateur).
+- **PROJET** : fichiers glissés depuis l'Explorateur (aussi dans l'image et la ligne de temps), dossiers, renommer, retirer, remplacer un fichier, retrouver les fichiers déplacés ; composition glissée = calque.
+- **Fermer le projet** (Ctrl+W) ; Nouveau projet (Ctrl+N), Nouvelle composition devient Ctrl+Maj+N.
+- **Aligner, répartir, ajuster à la composition, réinitialiser** (menu Calque et PROPRIÉTÉS).
+- **Règles, repères, accrochage**, grille des tiers, zones de sécurité ; accrochage dans la ligne de temps ; flèches du clavier.
+- Calques : renommer sur la ligne (F2, double-clic), couleur d'étiquette, clic droit ; I / O : début, fin du calque.
+- **Dispositions des panneaux** enregistrées ; recherche dans « Ajouter un effet ».
 - README, guide, À propos : l'IA travaille sur l'ordinateur, pas en ligne ; plus lent qu'un service payant, mais gratuit et privé.
 - **Zoom de la ligne de temps** (Ctrl + roulette) à l'endroit de la souris (avant : autour de la tête de lecture) ; **Ctrl+= / Ctrl+-** aussi, dans la composition.
 - **Ajouter une police…** (Fichier, et bouton + des propriétés d'un texte) : .ttf, .otf, .ttc ou directement le .zip téléchargé ;
@@ -119,6 +126,8 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   texte** réglables (9 à 28 points), appliquées tout de suite dans toutes les fenêtres.
 
 ## Corrections
+
+- Boutons fournis par Qt (« Cancel »…) et messages du moteur (PSD, OpenFX, scripts, LUT) dans la langue choisie.
 
 - Contour d'un texte ou d'un calque : bords lisses (avant, en escalier) ; une exportation plus grande que la composition
   est dessinée en grand, plus étirée.

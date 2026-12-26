@@ -20,7 +20,7 @@ VCPKG = Path(r"D:\dev-pixane\deps\vcpkg_installed\x64-windows\share")
 FFMPEG_SRC = Path(r"D:\dev-pixane\vcpkg\buildtrees\ffmpeg\src")
 VS = Path(r"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC")
 
-PROGRAMMES = ["Pixane Motion.exe", "pixane-motion-export.exe"]
+PROGRAMMES = ["Pixane Motion.exe", "pixane-motion-export.exe", "pixane-mcp.exe"]
 DOSSIERS_QT = ["generic", "iconengines", "imageformats", "multimedia", "networkinformation", "platforms", "styles", "tls"]
 # chargées par Qt pendant le fonctionnement (pas dans la liste des imports) : compilateur de shaders Direct3D
 EN_PLUS = ["d3dcompiler_47.dll"]
@@ -77,6 +77,8 @@ def main():
         for f in (BUILD / d).rglob("*.dll") if (BUILD / d).is_dir() else []:
             copier(f, SORTIE / f.relative_to(BUILD))
             depart.append(f)
+    for f in (BUILD / "translations").glob("*.qm"):      # textes de Qt (Annuler, Oui, Non…) dans toutes les langues
+        copier(f, SORTIE / f.relative_to(BUILD))
     for dll in dll_utilisees(depart):
         copier(dll, SORTIE / dll.name)
 

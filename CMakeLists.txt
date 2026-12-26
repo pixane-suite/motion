@@ -18,6 +18,7 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets Svg Network Multimedia Qml CorePriv
 
 set(PIXANE_COEUR
     src/projet.cpp src/projet.h
+    src/agencement.cpp src/agencement.h
     src/integres.cpp src/integres.h
     src/effets.cpp src/effets.h
     src/rendu.cpp src/rendu.h
@@ -95,6 +96,9 @@ add_executable(PixaneMotion WIN32
     src/dialogue_export.cpp src/dialogue_export.h
     src/dialogue_suivi.cpp src/dialogue_suivi.h
     src/vue_schema.cpp src/vue_schema.h
+    src/panneau_projet.cpp src/panneau_projet.h
+    src/fenetre_placement.cpp src/essai_placement.cpp
+    src/assistant.cpp src/assistant.h src/pilote_assistant.cpp src/pilote_assistant.h src/pastille_couleur.h
     src/file_export.cpp src/file_export.h
     src/lecture_son.cpp src/lecture_son.h
     src/journal_bord_qt.cpp src/journal_bord_qt.h
@@ -129,6 +133,23 @@ add_custom_command(TARGET PixaneMotion POST_BUILD
     COMMAND "${PIXANE_QT}/bin/windeployqt.exe" --no-translations --no-compiler-runtime --no-opengl-sw
             "$<TARGET_FILE:PixaneMotion>" > NUL
     VERBATIM)
+
+# textes fournis par Qt (boutons Annuler, Oui, Non, palette de couleurs, clic droit des champs…), dans toutes les langues
+file(GLOB PIXANE_QM_QT "${PIXANE_QT}/translations/qtbase_*.qm")
+add_custom_command(TARGET PixaneMotion POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:PixaneMotion>/translations"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${PIXANE_QM_QT} "$<TARGET_FILE_DIR:PixaneMotion>/translations"
+    VERBATIM)
+
+# Relais du pilotage par un assistant IA (MCP par l'entrée / la sortie standard -> Pixane Motion sur 127.0.0.1)
+add_executable(pixane_mcp src/pixane_mcp.cpp)
+set_target_properties(pixane_mcp PROPERTIES OUTPUT_NAME "pixane-mcp")
+target_compile_definitions(pixane_mcp PRIVATE NOMINMAX UNICODE _UNICODE)
+if(MSVC)
+    target_compile_options(pixane_mcp PRIVATE /utf-8 /W3)
+endif()
+target_link_libraries(pixane_mcp PRIVATE Qt6::Core Qt6::Network)
+add_dependencies(PixaneMotion pixane_mcp)
 
 # essais automatiques
 add_executable(essai_coeur tests/essai_coeur.cpp)

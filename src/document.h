@@ -20,6 +20,7 @@ public:
     motion::Projet projet;
     QString chemin;                     // fichier .pixmot (vide : jamais enregistré)
     QUndoStack historique;
+    QString prefixe;                    // mis devant le titre des étapes d'Annuler (« Assistant : »)
     motion::Rendu rendu;
 
     motion::Composition *comp();
@@ -42,6 +43,7 @@ public:
     void basculerAnimation(const QString &idCalque, const QString &idProp);   // chronomètre
 
     void nouveauProjet();
+    void fermerProjet();                // plus rien d'ouvert : aucune composition
     bool ouvrir(const QString &fichier, QString *erreur);
     bool enregistrer(const QString &fichier, QString *erreur);
     bool modifie() const { return !historique.isClean(); }
@@ -59,6 +61,7 @@ signals:
     void compositionChange();
 
 private:
+    void remettre(const motion::Projet &p);  // un autre projet : historique, temps et choix repartis de zéro
     friend class CommandeProjet;
     void remplacer(const motion::Projet &p);
 

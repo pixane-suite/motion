@@ -95,6 +95,16 @@ bool FileExport::occupe() const
     return m_courant || std::any_of(m_travaux.begin(), m_travaux.end(), [](Travail *t) { return t->etat == Travail::Attente; });
 }
 
+QJsonArray FileExport::etat() const
+{
+    static const char *noms[] = {"waiting", "running", "finished", "failed", "stopped"};
+    QJsonArray l;
+    for (const Travail *t : m_travaux)
+        l << QJsonObject{{"file", t->reglages.fichier}, {"state", QLatin1String(noms[t->etat])}, {"images_done", t->fait},
+                         {"images", t->total}, {"message", t->message}};
+    return l;
+}
+
 void FileExport::toutArreter()
 {
     for (Travail *t : m_travaux)

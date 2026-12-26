@@ -28,6 +28,7 @@ public:
     void zoomer(double facteur);         // autour de la souris si elle est dessus, sinon du milieu
     double zoom() const { return m_zoom; }
     double ecartZoom(QPointF souris);    // essais : déplacement du point sous la souris après « zoomer »
+    QRectF cadreComposition() const;     // place de la composition dans la vue (captures des tutoriels)
     void oublier();                      // vider le cache des images (projet changé)
     void lecture(bool oui);              // lecture : images calculées d'avance dans un fil à part
     QImage imageCourante();
@@ -41,6 +42,10 @@ public:
     void setPlume(bool oui);
     // pendant un calcul : la souris ne fait que déplacer la vue (voir fenetres_travail.*)
     void setConsultation(bool oui);
+    // aides au placement, seulement dans l'aperçu : règles et repères, accrochage, tiers, zones de sécurité
+    enum Aide { Regles = 1, Accrochage = 2, Tiers = 4, Securite = 8, ReperesFixes = 16 };
+    bool aide(Aide a) const { return m_aides & a; }
+    void setAide(Aide a, bool oui);
     bool plume() const { return m_modePlume; }
 
 signals:
@@ -52,6 +57,7 @@ protected:
     void mouseMoveEvent(QMouseEvent *e) override;
     void mouseReleaseEvent(QMouseEvent *e) override;
     void mouseDoubleClickEvent(QMouseEvent *e) override;
+    void leaveEvent(QEvent *e) override;
     void wheelEvent(QWheelEvent *e) override;
     void keyPressEvent(QKeyEvent *e) override;
     bool event(QEvent *e) override;
@@ -60,7 +66,7 @@ protected:
 private:
     QTransform vue() const;              // composition -> écran
     QString calqueSous(QPointF ecran);
-    enum class Prise { Aucune, Deplacer, Coin, Rotation, Vue, CleTrajet, Tangente };
+    enum class Prise { Aucune, Deplacer, Coin, Rotation, Vue, CleTrajet, Tangente, Repere };
     Prise priseSous(QPointF ecran, int *coin);
 
     Document *m_doc;
@@ -78,6 +84,18 @@ private:
     qint64 m_numeroMontre = -1;
     Prise m_prise = Prise::Aucune;
     int m_coin = 0;
+    int m_aides = Accrochage;
+    static constexpr int REGLE = 18;     // épaisseur des règles (pixels)
+    void dessinerAides(QPainter &p, const QTransform &v, const QRectF &cadre);
+    void dessinerRegles(QPainter &p, const QTransform &v);
+    int repereSous(QPointF ecran, bool *vertical) const; // repère à moins de 4 pixels, -1 sinon
+    QPointF accrocher(QRectF r, bool x, bool y);         // décalage (composition) qui colle r à ce qui est proche
+    bool m_repereVertical = false;       // repère tiré : sorte, numéro (-1 : nouveau) et place
+    int m_repere = -1;
+    double m_placeRepere = 0;
+    QVector<double> m_colleX, m_colleY;  // lignes auxquelles le calque tiré vient de se coller
+    QRectF m_rectDepart;                 // place des calques tirés au départ (composition)
+    QVector<QPair<QString, QVector<double>>> m_departs; // calques tirés ensemble : position au départ
     QPointF m_depart;                    // souris au départ (écran)
     QVector<double> m_valeurDepart;      // position / échelle / rotation au départ
     double m_angleDepart = 0;

@@ -32,12 +32,15 @@ toolbar…** (or right-click the bar): on the left all the menu commands, on the
 kept, even when changing language. Each command has its own icon: the bar only shows icons, the name appears when the
 mouse goes over it.
 
+**Panels**: drag a title to move a panel, detach it or stack it on another. **View > Panel layouts**: **Save the layout…**, get it
+back in one click, or return to the **Starting layout**.
+
 ## Projects and compositions
 
 - A project is a **.pixmot** file. **File > Save** (Ctrl+S), **Save as…** (Ctrl+Shift+S), **Open…** (Ctrl+O),
-  **New project**. Imported images are not copied into it: the project remembers where they are.
+  **New project** (Ctrl+N), **Close project** (Ctrl+W). Imported images are not copied into it: the project remembers where they are.
 - A **composition** is an animation: its size, frames per second, duration and background colour.
-  **Composition > New composition…** (Ctrl+N) or **Composition settings…** (Ctrl+K): ready-made formats (HD 1080p,
+  **Composition > New composition…** (Ctrl+Shift+N) or **Composition settings…** (Ctrl+K): ready-made formats (HD 1080p,
   4K, 720p, vertical for social media, square, portrait 4:5) or any size.
 - **Colours** (in the composition settings): **8 bits** (usual, fastest), **16 bits** (very soft gradients and fades
   without "steps") or **32-bit float** (lights can go beyond white: two white layers in **Add** mode make "twice the
@@ -45,6 +48,17 @@ mouse goes over it.
   work in 8 bits (under an adjustment layer, precision goes back to 8 bits). Then export as 16-bit PNG / TIFF / DPX or
   OpenEXR to keep the difference.
 - A project can have several compositions; a composition can contain another one as a layer (see *Precompose*).
+
+### The PROJECT panel
+
+- **Drag a file** from Explorer into PROJECT: it is added to the project, without making a layer. **Double-click** it (or drag it into
+  the image or the timeline): a layer. Dropped directly in the image or the timeline, a file becomes a layer at once; a **.pixmot**
+  project opens.
+- **Folders**: button at the bottom or right-click; drag items into them.
+- **F2** (or right-click): rename, in the project only. **Delete**: remove from the project; the file stays on the disk.
+- Right-click > **Replace with another file…**: everywhere it is used, with the same animations and effects. A file that was moved
+  is shown **in red**: double-click to show where it is; those in the same folder are found at the same time.
+- A composition dragged into the image becomes a layer of the open composition.
 
 ## Layers
 
@@ -65,6 +79,8 @@ mouse goes over it.
 In the **timeline**:
 - the **top** layer is in front of the others; **drag its name** up or down to change the order;
 - **◉** hides or shows the layer, **S** (solo) shows only it, the **padlock** prevents changes;
+- **double-click the name** (or **F2**): rename; **right-click**: rename, label color, replace the file, align…
+- **I** and **O**: go to the start, to the end of the selected layer;
 - **▸** unfolds the layer to see its properties and their keyframes;
 - **drag the bar** to move the layer in time (with its keyframes); **drag an end** to shorten or lengthen it.
 
@@ -282,6 +298,27 @@ shrinks with it); it appears a moment after importing, the time to read the soun
 Useful if the processor is not powerful; on a recent processor it is often faster to leave it unchecked (the default).
 Applies to videos opened afterwards, and to exports.
 
+## Controlling Pixane Motion with an AI assistant
+
+An AI assistant (Claude Code, Claude Desktop or any other software that speaks **MCP**, an open protocol) can animate for
+you: "add the title Holidays 2026 in yellow, center it, make it bounce in, then export to MP4".
+
+- **Edit > Preferences > Artificial intelligence**: **Connect to Claude Code**, **Claude Desktop**, **Codex**, **Gemini CLI** or
+  **LM Studio**. Pixane Motion registers itself in the assistant (the rest of its configuration is kept, with a copy ending in
+  `.avant-pixane`) and ticks **Let an AI assistant control Pixane Motion** (off at first). Click **OK**, then restart the
+  assistant. This is done only once. Another assistant: **Copy the installation text**.
+- Even simpler: **Scripts > Open Claude Code (AI assistant)** opens it in a terminal, already connected. Claude Code must be
+  installed (a Claude account is needed).
+- During installation, the box **Connect Pixane Motion to the AI assistants installed on this PC** does the same.
+- At the bottom of the window, the **AI assistant** badge: grey (not connected), orange (starting), green (connected), red (problem).
+- Pixane Motion must be open. The connection only works **on this computer**, protected by a random key. Pixane Motion sends
+  nothing over the Internet; what you tell the assistant (and the images it looks at) follows the rules of the assistant you chose.
+- It can: read the project, **see an image** of the composition, add and set layers, keyframes, effects and ready-made animations,
+  align, distribute, import or replace a file, create a composition, run a script, save and export. It only undoes **its own**
+  changes, never replaces an existing file and does not open another project if yours is not saved.
+- **Everything stays under your control**: every change goes into the history (Ctrl+Z) and into the **Assistant's changes** panel.
+  **Keep** accepts them; **Refuse all** puts the project back as it was before the first one.
+
 ## Recent projects, automatic saving, Preferences
 
 - **File > Recent projects**: the last 12 projects opened or saved.
@@ -364,6 +401,20 @@ opinion), the PC description (Windows, processor, memory, graphics cards and dri
 programs) and the logs of the last 7 days: programs of the Suite, installers, AI engine. No video or project; your Windows
 account name and the PC name are replaced. **Nothing is sent**: open it to read it, then send it yourself (e-mail,
 messaging, or attached to an Issue on GitHub).
+
+## Aligning, distributing, guides
+
+- **Align** (at the top of PROPERTIES, or **Layer > Align**): left, middle, right, top, bottom, or **exact center** (Ctrl+Shift+E).
+  Relative to the composition, or the selected layers between themselves.
+- **Distribute**: the same space between three or more selected layers, horizontally or vertically.
+- **Layer > Fit to the composition**: whole, fill (the edges overflow) or stretch (distorts).
+- **Reset** (in Transform, or the Layer menu): everything, or a single value.
+- **View > Rulers and guides** (Ctrl+R): **drag from a ruler** to place a guide, drag it to move it, bring it back onto the ruler to
+  remove it. **Lock guides**, **Remove all guides**.
+- **Snapping (magnet)** (Ctrl+Shift+A): a dragged layer sticks to the edges and the middle of the image, to the guides and to the
+  other layers; pink lines show it. Also in the timeline. **Ctrl** while dragging: no magnet.
+- **Rule-of-thirds grid** and **Title-safe areas**: only in the preview, never exported.
+- **Arrow keys** (in the image): one pixel; with **Shift**: ten.
 
 ## Placing with the mouse
 
@@ -1048,7 +1099,13 @@ pixane-motion-export "Lower third.pixmot" -o "C:\Renders\lower.mov" --csv guests
 | F4 | Link diagram |
 | Ctrl+D, Ctrl+Shift+D, Del | Duplicate, split layer, delete |
 | Ctrl+Shift+C | Precompose |
-| Ctrl+N, Ctrl+K | New composition, composition settings |
+| Ctrl+N, Ctrl+W | New project, close project |
+| Ctrl+Shift+N, Ctrl+K | New composition, composition settings |
+| F2 | Rename (layer, or item of PROJECT) |
+| I, O | Start, end of the selected layer |
+| Ctrl+Shift+E | Exact center of the composition |
+| Arrows, Shift+arrows (image) | Move by one pixel, by ten |
+| Ctrl+R, Ctrl+Shift+A | Rulers and guides, snapping |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
 | Ctrl+M, Ctrl+Alt+S | Export, export the displayed frame |
 | Ctrl+0, Ctrl+1 | Whole composition, actual size |

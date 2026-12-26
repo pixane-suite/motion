@@ -33,13 +33,16 @@ commandes des menus, à droite celles de la barre dans l'ordre ; **Ajouter →**
 **Monter / Descendre**, **Ajouter un séparateur**, **Par défaut**. Le choix est gardé, même en changeant de langue.
 Chaque commande a sa propre icône : la barre ne montre que les icônes, le nom s'affiche en passant la souris dessus.
 
+**Panneaux** : tirez un titre pour déplacer un panneau, le détacher ou l'empiler sur un autre. **Affichage > Dispositions des
+panneaux** : **Enregistrer la disposition…**, la reprendre d'un clic, ou revenir à la **Disposition de départ**.
+
 ## Projets et compositions
 
 - Un projet est un fichier **.pixmot**. **Fichier > Enregistrer** (Ctrl+S), **Enregistrer sous…** (Ctrl+Maj+S),
-  **Ouvrir…** (Ctrl+O), **Nouveau projet**. Les images importées ne sont pas copiées dedans : le projet retient où
+  **Ouvrir…** (Ctrl+O), **Nouveau projet** (Ctrl+N), **Fermer le projet** (Ctrl+W). Les images importées ne sont pas copiées dedans : le projet retient où
   elles se trouvent.
 - Une **composition** est une animation : sa taille, ses images par seconde, sa durée et sa couleur de fond.
-  **Composition > Nouvelle composition…** (Ctrl+N) ou **Réglages de la composition…** (Ctrl+K) : formats tout prêts
+  **Composition > Nouvelle composition…** (Ctrl+Maj+N) ou **Réglages de la composition…** (Ctrl+K) : formats tout prêts
   (HD 1080p, 4K, 720p, vertical pour les réseaux sociaux, carré, portrait 4:5) ou taille libre.
 - Un projet peut avoir plusieurs compositions ; une composition peut en contenir une autre comme un calque
   (voir *Précomposer*).
@@ -49,6 +52,17 @@ Chaque commande a sa propre icône : la barre ne montre que les icônes, le nom 
   calques, les fondus et le mélange se font dans cette précision ; les **effets** travaillent encore en 8 bits (sous
   un calque d'effets, la précision redevient 8 bits). Exportez ensuite en PNG / TIFF / DPX 16 bits ou en OpenEXR pour
   garder la différence.
+
+### Le panneau PROJET
+
+- **Glissez un fichier** de l'Explorateur dans PROJET : il est ajouté au projet, sans créer de calque. **Double-clic** (ou glissez-le
+  dans l'image ou la ligne de temps) : un calque. Lâché directement dans l'image ou la ligne de temps, un fichier devient tout de
+  suite un calque ; un projet **.pixmot** s'ouvre.
+- **Dossiers** : bouton du bas ou clic droit ; glissez les éléments dedans pour ranger.
+- **F2** (ou clic droit) : renommer, dans le projet seulement. **Suppr** : retirer du projet ; le fichier reste sur le disque.
+- Clic droit > **Remplacer par un autre fichier…** : partout où il sert, avec les mêmes animations et effets. Un fichier déplacé
+  s'affiche **en rouge** : double-clic pour montrer où il est ; ceux du même dossier sont retrouvés en même temps.
+- Une composition glissée dans l'image devient un calque de la composition ouverte.
 
 ## Calques
 
@@ -70,6 +84,8 @@ plus grande).
 Dans la **ligne de temps** :
 - le calque du **haut** est devant les autres ; **glisser son nom** vers le haut ou le bas change l'ordre ;
 - **◉** cache ou montre le calque, **S** (solo) ne montre que lui, le **cadenas** empêche de le modifier ;
+- **double-clic sur le nom** (ou **F2**) : renommer ; **clic droit** : renommer, couleur d'étiquette, remplacer le fichier, aligner…
+- **I** et **O** : aller au début, à la fin du calque choisi ;
 - **▸** déplie le calque pour voir ses propriétés et leurs images clés ;
 - **glisser la barre** déplace le calque dans le temps (avec ses images clés) ; **glisser un bout** le raccourcit
   ou l'allonge.
@@ -295,6 +311,29 @@ grandit ou rapetisse avec lui) ; elle apparaît quelques instants après l'impor
 processeur. Utile si le processeur est peu puissant ; sur un processeur récent, il est souvent plus rapide de laisser
 la case décochée (réglage de départ). S'applique aux vidéos ouvertes ensuite, et aux exportations.
 
+## Piloter Pixane Motion par un assistant IA
+
+Un assistant IA (Claude Code, Claude Desktop ou un autre logiciel compatible **MCP**, un protocole ouvert) peut animer à
+votre place : « ajoute le titre Vacances 2026 en jaune, centre-le, fais-le entrer en rebondissant, puis exporte en MP4 ».
+
+- **Édition > Préférences > Intelligence artificielle** : **Brancher à Claude Code**, **Claude Desktop**, **Codex**, **Gemini CLI**
+  ou **LM Studio**. Pixane Motion s'inscrit lui-même dans l'assistant (le reste de sa configuration est gardé, avec une copie
+  terminée par `.avant-pixane`) et coche **Laisser un assistant IA piloter Pixane Motion** (décoché au départ). Cliquez
+  **OK**, puis redémarrez l'assistant. C'est à faire une seule fois. Autre assistant : **Copier le texte d'installation**.
+- Encore plus simple : **Scripts > Ouvrir Claude Code (assistant IA)** l'ouvre dans un terminal, déjà branché. Claude Code doit
+  être installé (compte Claude nécessaire).
+- À l'installation, la case **Brancher Pixane Motion aux assistants IA installés sur ce PC** fait la même chose.
+- En bas de la fenêtre, la pastille **Assistant IA** : grise (non connecté), orange (il démarre), verte (connecté), rouge (problème).
+- Pixane Motion doit être ouvert. Le branchement ne marche que **sur cet ordinateur**, protégé par une clé tirée au hasard.
+  Pixane Motion n'envoie rien sur Internet ; ce que vous dites à l'assistant (et les images qu'il regarde) suit les règles de
+  l'assistant choisi.
+- Il peut : lire le projet, **voir une image** de la composition, ajouter et régler des calques, poser des images clés, des effets,
+  des animations prêtes à l'emploi, aligner, répartir, importer ou remplacer un fichier, créer une composition, lancer un script,
+  enregistrer et exporter. Il n'annule que **ses propres** changements, ne remplace jamais un fichier existant et n'ouvre pas
+  un autre projet si le vôtre n'est pas enregistré.
+- **Tout reste sous votre contrôle** : chaque changement va dans l'historique (Ctrl+Z) et dans le panneau **Changements de
+  l'assistant**. **Garder** les accepte ; **Tout refuser** remet le projet comme il était avant le premier.
+
 ## Projets récents, sauvegarde automatique, Préférences
 
 - **Fichier > Projets récents** : les 12 derniers projets ouverts ou enregistrés.
@@ -379,6 +418,20 @@ passé, votre avis), la description du PC (Windows, processeur, mémoire, cartes
 logiciels Pixane installés) et les journaux des 7 derniers jours : logiciels de la Suite, installateurs, moteur IA.
 Ni vidéo, ni projet ; le nom de votre compte Windows et celui du PC sont remplacés. **Rien n'est envoyé** : ouvrez-le
 pour le lire, puis envoyez-le vous-même (courriel, messagerie, ou joint à une Issue sur GitHub).
+
+## Aligner, répartir, repères
+
+- **Aligner** (en haut de PROPRIÉTÉS, ou **Calque > Aligner**) : à gauche, au milieu, à droite, en haut, en bas, ou **au centre
+  exact** (Ctrl+Maj+E). Par rapport à la composition, ou les calques choisis entre eux.
+- **Répartir** : le même espace entre trois calques choisis ou plus, en largeur ou en hauteur.
+- **Calque > Ajuster à la composition** : en entier, remplir (les bords dépassent) ou étirer (déforme).
+- **Réinitialiser** (dans Transformation, ou le menu Calque) : tout, ou une seule valeur.
+- **Affichage > Règles et repères** (Ctrl+R) : **tirez depuis une règle** pour poser un repère, tirez-le pour le déplacer, ramenez-le
+  sur la règle pour l'enlever. **Verrouiller les repères**, **Enlever tous les repères**.
+- **Accrochage (aimant)** (Ctrl+Maj+A) : un calque glissé se colle aux bords et au milieu de l'image, aux repères et aux autres
+  calques ; des traits roses le montrent. Aussi dans la ligne de temps. **Ctrl** pendant le geste : sans aimant.
+- **Grille des tiers** et **Zones de sécurité des titres** : seulement dans l'aperçu, jamais exportées.
+- **Flèches** du clavier (dans l'image) : un pixel ; avec **Maj** : dix.
 
 ## Placer à la souris
 
@@ -1084,7 +1137,13 @@ pixane-motion-export "Bandeau.pixmot" -o "C:\Rendus\bandeau.mov" --tableau invit
 | F4 | Schéma des liens |
 | Ctrl+D, Ctrl+Maj+D, Suppr | Dupliquer, couper le calque, supprimer |
 | Ctrl+Maj+C | Précomposer |
-| Ctrl+N, Ctrl+K | Nouvelle composition, réglages de la composition |
+| Ctrl+N, Ctrl+W | Nouveau projet, fermer le projet |
+| Ctrl+Maj+N, Ctrl+K | Nouvelle composition, réglages de la composition |
+| F2 | Renommer (calque, ou élément de PROJET) |
+| I, O | Début, fin du calque choisi |
+| Ctrl+Maj+E | Au centre exact de la composition |
+| Flèches, Maj+flèches (image) | Déplacer d'un pixel, de dix |
+| Ctrl+R, Ctrl+Maj+A | Règles et repères, accrochage |
 | Ctrl+Z, Ctrl+Y | Annuler, rétablir |
 | Ctrl+M, Ctrl+Alt+S | Exporter, exporter l'image affichée |
 | Ctrl+0, Ctrl+1 | Toute la composition, taille réelle |

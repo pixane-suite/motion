@@ -4,6 +4,7 @@
 
 #include "exportation.h"
 
+#include <QJsonArray>
 #include <QWidget>
 
 class QListWidget;
@@ -21,6 +22,7 @@ public:
     // copie du projet au moment de la demande (on peut continuer à travailler pendant le calcul)
     void ajouter(const motion::Projet &p, const motion::ReglagesExport &r);
     bool occupe() const;
+    QJsonArray etat() const;            // pour l'assistant IA
     void toutArreter();
 
 signals:

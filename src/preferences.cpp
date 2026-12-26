@@ -7,8 +7,10 @@
 #include "theme.h"
 #include "media.h"
 #include "puissance.h"
+#include "assistant.h"
 
 #include <QCheckBox>
+#include <QClipboard>
 #include <QCompleter>
 #include <QFontComboBox>
 #include <QGridLayout>
@@ -184,6 +186,77 @@ DialoguePreferences::DialoguePreferences(QWidget *parent) : QDialog(parent)
     connect(m_puissance, &QComboBox::currentIndexChanged, this, expliquer);
     expliquer();
     f->addRow(QString(), notePuissance);
+    {
+        // pilotage par un assistant IA (protocole MCP, voir assistant.h)
+        m_assistant = new QCheckBox(tr("Laisser un assistant IA piloter Pixane Motion"), this);
+        m_assistant->setChecked(assistant::actif());
+        f->addRow(tr("Assistant IA"), m_assistant);
+        f->addRow(QString(), note(tr("Claude, Codex, Gemini CLI, LM Studio ou un autre assistant compatible MCP peut alors lire le "
+                                     "projet, ajouter des calques, des images clés, des effets, des animations, voir le résultat "
+                                     "et exporter. Seulement sur cet ordinateur, protégé par une clé. Chaque changement va "
+                                     "dans l'historique (Ctrl+Z) et dans le panneau « Changements de l'assistant », où "
+                                     "vous pouvez tout refuser.")));
+        auto *copier = new QPushButton(tr("Copier le texte d'installation"), this);
+        copier->setToolTip(tr("Texte à suivre pour brancher vous-même un assistant (Claude, Codex, Gemini CLI, LM Studio, autre)"));
+        connect(copier, &QPushButton::clicked, this, [this] {
+            QGuiApplication::clipboard()->setText(assistant::texteInstallation());
+            QMessageBox::information(this, tr("Assistant IA"),
+                                     tr("Texte copié. Collez-le dans votre assistant, ou suivez-le :") + QStringLiteral("\n\n")
+                                         + assistant::texteInstallation());
+        });
+        // branchement en un clic : Pixane Motion fait lui-même ce que dit le texte d'installation
+        auto brancher = [this](const QString &titre, assistant::Branchement (*faire)()) {
+            QGuiApplication::setOverrideCursor(Qt::WaitCursor);
+            const assistant::Branchement b = faire();
+            QGuiApplication::restoreOverrideCursor();
+            QString message = b.message;
+            if (b.ok && !m_assistant->isChecked()) {
+                m_assistant->setChecked(true); // sans la case, l'assistant ne pourrait rien faire
+                message += QStringLiteral("\n\n")
+                           + tr("La case « Laisser un assistant IA piloter Pixane Motion » est cochée : cliquez OK dans "
+                                "les Préférences pour la garder.");
+            }
+            if (b.ok)
+                QMessageBox::information(this, titre, message);
+            else
+                QMessageBox::warning(this, titre, message);
+        };
+        auto *brancherCode = new QPushButton(tr("Brancher à Claude Code"), this);
+        brancherCode->setToolTip(tr("Inscrit Pixane Motion dans Claude Code, pour tous les dossiers (remplace un ancien "
+                                    "branchement)"));
+        connect(brancherCode, &QPushButton::clicked, this,
+                [=] { brancher(tr("Brancher à Claude Code"), &assistant::brancherClaudeCode); });
+        auto *brancherDesktop = new QPushButton(tr("Brancher à Claude Desktop"), this);
+        brancherDesktop->setToolTip(tr("Ajoute Pixane Motion dans la configuration de Claude Desktop (le reste est gardé)"));
+        connect(brancherDesktop, &QPushButton::clicked, this,
+                [=] { brancher(tr("Brancher à Claude Desktop"), &assistant::brancherClaudeDesktop); });
+        auto *ligneBrancher = new QHBoxLayout;
+        ligneBrancher->setSpacing(fontMetrics().height() / 2);
+        ligneBrancher->addWidget(brancherCode);
+        ligneBrancher->addWidget(brancherDesktop);
+        ligneBrancher->addStretch(1);
+        f->addRow(QString(), ligneBrancher);
+        auto *ligneAutres = new QHBoxLayout;
+        ligneAutres->setSpacing(fontMetrics().height() / 2);
+        const struct {
+            QString titre, nom;
+            assistant::Branchement (*faire)();
+        } autres[] = {{tr("Brancher à Codex"), QStringLiteral("Codex"), &assistant::brancherCodex},
+                      {tr("Brancher à Gemini CLI"), QStringLiteral("Gemini CLI"), &assistant::brancherGemini},
+                      {tr("Brancher à LM Studio"), QStringLiteral("LM Studio"), &assistant::brancherLmStudio}};
+        for (const auto &a : autres) {
+            auto *b = new QPushButton(a.titre, this);
+            b->setToolTip(tr("Ajoute Pixane Motion dans la configuration de %1 (le reste est gardé)").arg(a.nom));
+            connect(b, &QPushButton::clicked, this, [=] { brancher(a.titre, a.faire); });
+            ligneAutres->addWidget(b);
+        }
+        ligneAutres->addStretch(1);
+        f->addRow(QString(), ligneAutres);
+        auto *ligneAssistant = new QHBoxLayout;
+        ligneAssistant->addWidget(copier);
+        ligneAssistant->addStretch(1);
+        f->addRow(QString(), ligneAssistant);
+    }
 
     // ---- sauvegarde
     f = page(tr("Sauvegarde"));
@@ -266,4 +339,5 @@ void DialoguePreferences::enregistrer()
             dossiers::regler(genres[i], m_dossiers[i]->text());
     r.setValue("projets/sauvegarde_minutes", m_sauvegarde->currentData());
     r.setValue("maj_auto", m_majAuto->isChecked());
+    assistant::setActif(m_assistant->isChecked());
 }

@@ -12,6 +12,11 @@
 #include <cmath>
 #include <execution>
 #include <numeric>
+#include <QCoreApplication>
+
+// texte montré à l'utilisateur, dans sa langue
+static QString trm(const char *s) { return QCoreApplication::translate("motion", s); }
+
 
 namespace motion {
 
@@ -100,7 +105,7 @@ Lut lireLut(const QString &fichier)
     Lut L;
     QFile f(fichier);
     if (fichier.isEmpty() || !f.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        L.erreur = QStringLiteral("fichier illisible");
+        L.erreur = trm("fichier illisible");
         return L;
     }
     int attendu = 0;
@@ -132,7 +137,7 @@ Lut lireLut(const QString &fichier)
         }
     }
     if (attendu < 2 || int(L.v.size()) != attendu * 3 || L.taille > 256 || L.taille1d > 65536)
-        L.erreur = QStringLiteral("fichier .cube incomplet (%1 valeurs sur %2)").arg(L.v.size() / 3).arg(attendu);
+        L.erreur = trm("fichier .cube incomplet (%1 valeurs sur %2)").arg(L.v.size() / 3).arg(attendu);
     QMutexLocker l(&verrou);
     cache.insert(fichier, {fi.lastModified(), L});
     return L;

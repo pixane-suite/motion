@@ -16,7 +16,8 @@ class PanneauProprietes;
 class Visionneuse;
 class QComboBox;
 class QLabel;
-class QListWidget;
+class PanneauProjet;
+namespace motion { struct Media; enum class Genre; }
 class QTimer;
 class QMenu;
 class QToolButton;
@@ -50,7 +51,20 @@ public:
     void graphiqueDonnees();
     bool ouvrirFichier(const QString &chemin);
     bool enregistrerSous(const QString &chemin);
-    void importerFichiers(const QStringList &fichiers);
+    // calque : posé dans la composition ouverte ; sinon seulement ajouté à PROJET (dans ce dossier)
+    void importerFichiers(const QStringList &fichiers, bool calque = true, const QString &dossier = {});
+    // placement et rangement (fenetre_placement.cpp)
+    void aligner(int bord);
+    void repartir(bool horizontal);
+    void ajusterCalque(int comment);
+    void reinitialiser(const QStringList &props);
+    void remplacerMedia(const QString &ancien, const QString &idCalque = {});
+    bool remplacerPar(const QString &ancien, const QString &nouveau, const QString &idCalque = {});
+    void imbriquer(const QString &idComposition);
+    void fermerProjet();
+    void menuCalque(const QPoint &p);
+    PanneauProjet *panneauProjet() const { return m_projet; }
+    LigneTemps *ligneTemps() const { return m_ligne; }
     void lireOuPause();
     void exporter();
     void exporterImage();
@@ -59,6 +73,8 @@ public:
 protected:
     void closeEvent(QCloseEvent *e) override;
     void keyPressEvent(QKeyEvent *e) override;
+    void dragEnterEvent(QDragEnterEvent *e) override;
+    void dropEvent(QDropEvent *e) override;
 
 public:
     void vueSchema();
@@ -73,9 +89,20 @@ public:
     void animerAuto();
     void lancerScript(const QString &fichier);
 
+    class PiloteAssistant *assistant() const { return m_assistant; }
+
 private:
+    friend class PiloteAssistant;
+    class PiloteAssistant *m_assistant = nullptr;
     QDialog *m_schema = nullptr;
     void creerMenus();
+    void creerMenuPlacement(QMenu *calque);
+    void creerMenuDispositions(QMenu *affichage);
+    QAction *commande(const QString &chemin) const;
+    bool assurerComposition();
+    static bool lireMedia(const QString &fichier, motion::Media &m, motion::Genre &genre, QString *erreur);
+    void dire(const QString &t, int ms = 5000);
+    QByteArray m_dispositionDefaut;
     // barre d'outils personnalisable (barre_perso.h, comme dans Pixane Video)
     class QToolBar *m_barre = nullptr;
     QStringList m_barreDefaut;
@@ -83,6 +110,8 @@ private:
     void remplirBarre();
     void personnaliserBarre();
 public:
+    int essaiPlacement(const QString &dossier);   // essais (essai_placement.cpp)
+    void essaiTextes(const QString &fichier);
     int essaiBarre(const QString &image); // essais (PIXANE_ESSAI_BARRE) : nombre d'erreurs
 private:
     void creerPanneaux();
@@ -127,7 +156,7 @@ private:
     void detourer(const QString &idCalque, bool enlever = false);
     void suivreCamera3D();          // suivi de caméra 3D du calque vidéo choisi
     PanneauProprietes *m_props;
-    QListWidget *m_liste;
+    PanneauProjet *m_projet;
     FileExport *m_file;
     class QDockWidget *m_dockFile;
     QLabel *m_temps;

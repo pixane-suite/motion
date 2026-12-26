@@ -2006,15 +2006,28 @@ QJsonObject Projet::versJson() const
         if (!c.temps_rythme.isEmpty()) co["rythme"] = QJsonObject{{"bpm", c.bpm}, {"temps", nombres(c.temps_rythme)}};
         if (c.protege_fin > 0) co["protege_fin"] = c.protege_fin;
         if (!c.marqueurs.isEmpty()) co["marqueurs"] = marqueursVersJson(c.marqueurs);
+        if (!c.dossier.isEmpty()) co["dossier"] = c.dossier;
+        if (!c.reperes_v.isEmpty()) co["reperes_v"] = nombres(c.reperes_v);
+        if (!c.reperes_h.isEmpty()) co["reperes_h"] = nombres(c.reperes_h);
         if (c.aZone()) co["zone"] = QJsonArray{c.zone_debut, c.zone_fin};
         comps.append(co);
     }
     QJsonArray meds;
-    for (const Media &m : medias)
-        meds.append(QJsonObject{{"id", m.id}, {"fichier", m.fichier}, {"nom", m.nom}, {"largeur", m.largeur},
-                                {"hauteur", m.hauteur}, {"duree", m.duree}, {"ips", m.ips}, {"audio", m.audio}});
-    return QJsonObject{{"logiciel", "Pixane Motion"}, {"format", VERSION_FORMAT}, {"active", active},
-                       {"compositions", comps}, {"medias", meds}};
+    for (const Media &m : medias) {
+        QJsonObject mo{{"id", m.id}, {"fichier", m.fichier}, {"nom", m.nom}, {"largeur", m.largeur},
+                       {"hauteur", m.hauteur}, {"duree", m.duree}, {"ips", m.ips}, {"audio", m.audio}};
+        if (!m.dossier.isEmpty()) mo["dossier"] = m.dossier;
+        meds.append(mo);
+    }
+    QJsonObject o{{"logiciel", "Pixane Motion"}, {"format", VERSION_FORMAT}, {"active", active},
+                  {"compositions", comps}, {"medias", meds}};
+    if (!dossiers.isEmpty()) {
+        QJsonArray ds;
+        for (const Dossier &d : dossiers)
+            ds.append(QJsonObject{{"id", d.id}, {"nom", d.nom}, {"parent", d.parent}, {"ouvert", d.ouvert}});
+        o["dossiers"] = ds;
+    }
+    return o;
 }
 
 Projet Projet::depuisJson(const QJsonObject &recu, QString *erreur)
@@ -2046,6 +2059,9 @@ Projet Projet::depuisJson(const QJsonObject &recu, QString *erreur)
         c.marqueurs = marqueursDepuisJson(x["marqueurs"].toArray());
         c.zone_debut = x["zone"].toArray().at(0).toDouble();
         c.zone_fin = x["zone"].toArray().at(1).toDouble();
+        c.dossier = x["dossier"].toString();
+        c.reperes_v = nombres(x["reperes_v"]);
+        c.reperes_h = nombres(x["reperes_h"]);
         for (const QJsonValue &kv : x["calques"].toArray())
             c.calques.append(calqueDepuis(kv.toObject()));
         p.compositions.append(c);
@@ -2053,7 +2069,11 @@ Projet Projet::depuisJson(const QJsonObject &recu, QString *erreur)
     for (const QJsonValue &mv : o["medias"].toArray()) {
         const QJsonObject x = mv.toObject();
         p.medias.append({x["id"].toString(), x["fichier"].toString(), x["nom"].toString(), x["largeur"].toInt(),
-                         x["hauteur"].toInt(), x["duree"].toDouble(), x["ips"].toDouble(), x["audio"].toBool()});
+                         x["hauteur"].toInt(), x["duree"].toDouble(), x["ips"].toDouble(), x["audio"].toBool(), x["dossier"].toString()});
+    }
+    for (const QJsonValue &dv : o["dossiers"].toArray()) {
+        const QJsonObject x = dv.toObject();
+        p.dossiers.append({x["id"].toString(), x["nom"].toString(), x["parent"].toString(), x["ouvert"].toBool(true)});
     }
     p.active = o["active"].toString();
     if (!p.composition(p.active) && !p.compositions.isEmpty())

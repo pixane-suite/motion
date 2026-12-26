@@ -23,6 +23,9 @@ public:
 signals:
     void detourageDemande(const QString &idCalque);
     void effacementDemande(const QString &idCalque);
+    void alignementDemande(int bord);             // motion::Bord
+    void repartitionDemandee(bool horizontal);
+    void reinitialisationDemandee(const QStringList &proprietes);
 
 private:
     void reconstruire();

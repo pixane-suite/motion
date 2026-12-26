@@ -19,7 +19,9 @@
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QLineEdit>
 #include <QScrollBar>
+#include <QSettings>
 #include <QTimer>
 #include <QWheelEvent>
 
@@ -122,10 +124,10 @@ void LigneTemps::dessinerOnde(QPainter &p, const motion::Calque &k, const QRectF
     }
 }
 
-QRectF LigneTemps::rectCalque(const QString &id) const
+QRectF LigneTemps::rectCalque(const QString &id, const QString &prop) const
 {
     for (int i = 0; i < m_lignes.size(); ++i)
-        if (m_lignes[i].calque == id && m_lignes[i].prop.isEmpty())
+        if (m_lignes[i].calque == id && m_lignes[i].prop == prop)
             return QRectF(0, hauteurRegle() + i * hauteurLigne() - verticalScrollBar()->value(), viewport()->width(),
                           hauteurLigne());
     return {};
@@ -670,6 +672,8 @@ void LigneTemps::mousePressEvent(QMouseEvent *e)
         m_geste = std::abs(pos.x() - x0) <= 5 ? Geste::BordDebut : std::abs(pos.x() - x1) <= 5 ? Geste::BordFin
                                                                                               : Geste::Barre;
         m_ecart = 0;
+        m_entreeDepart = k->entree;
+        m_sortieDepart = k->sortie;
     } else {
         m_doc->choisir(k->id, ctrl);
     }
@@ -714,10 +718,14 @@ void LigneTemps::mouseMoveEvent(QMouseEvent *e)
             cc->zone_fin = debut ? b : std::max(tn, a + 1.0 / cc->ips);
         });
     } else if (m_geste == Geste::Barre || m_geste == Geste::BordDebut || m_geste == Geste::BordFin) {
-        const double d = image(dt) - image(m_ecart);
+        double total = image(dt);
+        if (!(e->modifiers() & Qt::ControlModifier))   // Ctrl : sans aimant
+            total = aimant(total, m_geste == Geste::Barre ? QVector<double>{m_entreeDepart, m_sortieDepart}
+                                  : m_geste == Geste::BordDebut ? QVector<double>{m_entreeDepart} : QVector<double>{m_sortieDepart});
+        const double d = total - m_ecart;
         if (std::abs(d) < 1e-9)
             return;
-        m_ecart = image(dt);
+        m_ecart = total;
         const QString id = m_calqueGeste;
         const Geste g = m_geste;
         m_doc->modifier(g == Geste::Barre ? tr("Déplacer dans le temps") : tr("Rogner le calque"), [&](Projet &p) {
@@ -806,6 +814,62 @@ void LigneTemps::mouseMoveEvent(QMouseEvent *e)
     }
 }
 
+double LigneTemps::aimant(double total, const QVector<double> &bords) const
+{
+    const Composition *c = m_doc->comp();
+    if (!c || !(QSettings().value("affichage/aides_placement", 2).toInt() & 2)) // Affichage > Accrochage
+        return total;
+    QVector<double> l{0, c->duree, m_doc->temps()};
+    for (const Calque &k : c->calques)
+        if (k.id != m_calqueGeste)
+            l << k.entree << k.sortie;
+    for (const Marqueur &m : c->marqueurs)
+        l << m.temps;
+    if (c->aZone())
+        l << c->zone_debut << c->zone_fin;
+    double mieux = total, ecart = 6 / m_pxSeconde;
+    for (double b : bords)
+        for (double x : std::as_const(l))
+            if (const double d = std::abs(b + total - x); d < ecart) {
+                ecart = d;
+                mieux = x - b;
+            }
+    return mieux;
+}
+
+void LigneTemps::renommer(const QString &ident)
+{
+    const QString id = ident.isEmpty() ? m_doc->choisi() : ident;
+    const Composition *c = m_doc->comp();
+    const Calque *k = c ? c->calque(id) : nullptr;
+    const QRectF r = rectCalque(id);
+    if (!k || r.isEmpty())
+        return;
+    if (r.top() < hauteurRegle() || r.bottom() > viewport()->height())
+        verticalScrollBar()->setValue(int(verticalScrollBar()->value() + r.top() - hauteurRegle()));
+    auto *champ = new QLineEdit(k->nom, viewport());
+    champ->setObjectName("nom_calque");
+    champ->setGeometry(QRectF(84, rectCalque(id).top(), largeurNoms() - 86, r.height()).toRect());
+    champ->selectAll();
+    champ->show();
+    champ->setFocus();
+    connect(champ, &QLineEdit::editingFinished, this, [this, champ, id] { // Entrée, ou un clic ailleurs
+        if (champ->property("fini").toBool())
+            return;
+        champ->setProperty("fini", true);
+        const QString nom = champ->text().trimmed();
+        champ->hide();
+        champ->deleteLater();
+        const Calque *q = m_doc->comp() ? m_doc->comp()->calque(id) : nullptr;
+        if (q && !nom.isEmpty() && nom != q->nom)
+            m_doc->modifier(tr("Renommer le calque"), [&](Projet &p) {
+                for (Calque &x : p.composition(p.active)->calques)
+                    if (x.id == id)
+                        x.nom = nom;
+            });
+    });
+}
+
 void LigneTemps::mouseReleaseEvent(QMouseEvent *)
 {
     const Composition *c = m_doc->comp();
@@ -856,6 +920,11 @@ void LigneTemps::mouseDoubleClickEvent(QMouseEvent *e)
     }
     // double-clic dans une ligne de propriété : image clé au temps courant
     const int i = ligneA(int(e->position().y()));
+    if (i >= 0 && m_lignes[i].prop.isEmpty() && e->position().x() >= 86 && e->position().x() < largeurNoms()) {
+        m_geste = Geste::Aucun;              // double-clic sur le nom : le changer
+        renommer(m_lignes[i].calque);
+        return;
+    }
     if (i < 0 || e->position().x() < largeurNoms())
         return;
     const Ligne l = m_lignes[i];
@@ -953,8 +1022,15 @@ void LigneTemps::contextMenuEvent(QContextMenuEvent *e)
         return;
     }
     const auto cles = clesA(pos);
-    if (cles.isEmpty())
+    if (cles.isEmpty()) {
+        const int i = pos.y() < hauteurRegle() ? -1 : ligneA(int(pos.y()));
+        if (i >= 0 && m_lignes[i].prop.isEmpty()) {
+            if (!m_doc->choisis().contains(m_lignes[i].calque))
+                m_doc->choisir(m_lignes[i].calque);
+            emit menuCalqueDemande(e->globalPos());
+        }
         return;
+    }
     const Ligne l = m_lignes[cles.first().first];
     const int j = cles.first().second;
     bool deja = false;

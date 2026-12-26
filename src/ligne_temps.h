@@ -30,10 +30,14 @@ public:
     void setSeulementAnimees(bool oui);
     bool seulementAnimees() const { return m_seulementAnimees; }
     // places à l'image (captures des tutoriels) : ligne d'un calque, abscisse d'un temps
-    QRectF rectCalque(const QString &id) const;
+    QRectF rectCalque(const QString &id, const QString &prop = {}) const; // prop : la ligne d'une de ses valeurs
     double xTemps(double t) const { return xDe(t); }
+    int basRegle() const { return hauteurRegle(); }
+
+    void renommer(const QString &id = {});    // écrire le nom sur la ligne (vide : le calque choisi)
 
 signals:
+    void menuCalqueDemande(const QPoint &p);
     void proprieteChoisie(const QString &idCalque, const QString &idProp);
 
 protected:
@@ -79,6 +83,8 @@ private:
     QPointF m_depart;
     QString m_calqueGeste;
     double m_ecart = 0;
+    double m_entreeDepart = 0, m_sortieDepart = 0;     // barre tirée : ses bords au départ
+    double aimant(double total, const QVector<double> &bords) const; // écart qui colle un bord à ce qui est proche
     int m_ordreCible = -1;
     QRectF m_rectangle;
     bool m_seulementAnimees = false;

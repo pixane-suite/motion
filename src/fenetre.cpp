@@ -5,6 +5,7 @@
 #include "occupation.h"
 #include "rapport.h"
 #include "ofx_hote.h"
+#include "agencement.h"
 #include "aide.h"
 #include "dossiers.h"
 #include "editeur_courbes.h"
@@ -40,6 +41,8 @@
 #include "lecture_son.h"
 #include "media.h"
 #include "ligne_temps.h"
+#include "panneau_projet.h"
+#include "pilote_assistant.h"
 #include "panneau_proprietes.h"
 #include "theme.h"
 #include "visionneuse.h"
@@ -207,6 +210,7 @@ Fenetre::Fenetre()
     });
 
     creerPanneaux();
+    m_assistant = new PiloteAssistant(this);     // décoché par défaut (Préférences > Intelligence artificielle)
     creerMenus();
     creerBarre();
     connect(m_doc, &Document::change, this, [this] { majTitre(); majProjet(); });
@@ -241,23 +245,30 @@ void Fenetre::creerPanneaux()
         addDockWidget(zone, d);
         return d;
     };
-    m_liste = new QListWidget;
-    m_liste->setToolTip(tr("Double-clic sur une composition pour l'ouvrir ; sur un média pour en faire un calque"));
-    connect(m_liste, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *it) {
-        const QString id = it->data(Qt::UserRole).toString();
-        const QString genre = it->data(Qt::UserRole + 1).toString();
-        if (genre == "comp") {
-            m_doc->projet.active = id;
-            m_doc->choisir({});
-            emit m_doc->compositionChange();
-            emit m_doc->change();
-        } else {
-            importerFichiers({id});
-        }
+    m_projet = new PanneauProjet(m_doc);
+    ArbreProjet *arbre = m_projet->arbre();
+    connect(arbre, &ArbreProjet::compositionDemandee, this, [this](const QString &id) {
+        m_doc->projet.active = id;
+        m_doc->choisir({});
+        emit m_doc->compositionChange();
+        emit m_doc->change();
     });
-    dock(tr("PROJET"), "projet", m_liste, Qt::LeftDockWidgetArea);
+    connect(arbre, &ArbreProjet::mediaDemande, this, [this](const QString &f) { importerFichiers({f}); });
+    connect(arbre, &ArbreProjet::compositionPosee, this, [this](const QString &id) { imbriquer(id); });
+    connect(arbre, &ArbreProjet::remplacementDemande, this, [this](const QString &f) { remplacerMedia(f); });
+    connect(arbre, &ArbreProjet::nouvelleComposition, this, [this] { reglagesComposition(true); });
+    connect(arbre, &ArbreProjet::importation, this, [this] { importer(); });
+    connect(arbre, &ArbreProjet::fichiersRecus, this, [this](const QStringList &l, const QString &dossier) {
+        for (const QString &f : l)
+            f.endsWith(QLatin1String(".pixmot"), Qt::CaseInsensitive) ? ouvrirDemande({f}) : importerFichiers({f}, false, dossier);
+    });
+    setAcceptDrops(true);
+    dock(tr("PROJET"), "projet", m_projet, Qt::LeftDockWidgetArea);
     m_props = new PanneauProprietes(m_doc);
     connect(m_props, &PanneauProprietes::detourageDemande, this, [this](const QString &id) { detourer(id); });
+    connect(m_props, &PanneauProprietes::alignementDemande, this, &Fenetre::aligner);
+    connect(m_props, &PanneauProprietes::repartitionDemandee, this, &Fenetre::repartir);
+    connect(m_props, &PanneauProprietes::reinitialisationDemandee, this, &Fenetre::reinitialiser);
     connect(m_props, &PanneauProprietes::effacementDemande, this, [this](const QString &id) { detourer(id, true); });
     m_props->setMinimumWidth(fontMetrics().horizontalAdvance(QLatin1Char('M')) * 26);
     dock(tr("PROPRIÉTÉS"), "proprietes", m_props, Qt::RightDockWidgetArea);
@@ -270,6 +281,7 @@ void Fenetre::creerPanneaux()
     tabifyDockWidget(dLigne, dCourbes);
     dLigne->raise();
     connect(m_ligne, &LigneTemps::proprieteChoisie, courbes, &EditeurCourbes::montrer);
+    connect(m_ligne, &LigneTemps::menuCalqueDemande, this, &Fenetre::menuCalque);
     m_file = new FileExport;
     m_dockFile = dock(tr("FILE D'EXPORTATION"), "file_export", m_file, Qt::RightDockWidgetArea);
     m_dockFile->hide();
@@ -855,6 +867,7 @@ void Fenetre::creerMenus()
         if (!f.isEmpty())
             enregistrerSous(f);
     });
+    action(fichier, tr("Fermer le projet"), QKeySequence(QStringLiteral("Ctrl+W")), [this] { fermerProjet(); });
     fichier->addSeparator();
     action(fichier, tr("Importer…"), QKeySequence(QStringLiteral("Ctrl+I")), [this] { importer(); });
     fichier->addSeparator();
@@ -888,7 +901,7 @@ void Fenetre::creerMenus()
     edition->addAction(retablir);
     edition->addSeparator();
     action(edition, tr("Copier (images clés ou calques)"), QKeySequence::Copy, [this] { copier(); });
-    action(edition, tr("Coller (à la tête de lecture)"), QKeySequence::Paste, [this] { coller(); });
+    action(edition, tr("Coller (images clés ou calques)"), QKeySequence::Paste, [this] { coller(); });
     action(edition, tr("Dupliquer"), QKeySequence(QStringLiteral("Ctrl+D")), [this] { dupliquerCalque(); });
     action(edition, tr("Couper le calque ici"), QKeySequence(QStringLiteral("Ctrl+Shift+D")), [this] { scinderCalque(); });
     action(edition, tr("Supprimer"), QKeySequence::Delete, [this] { supprimerSelection(); });
@@ -896,7 +909,7 @@ void Fenetre::creerMenus()
     action(edition, tr("Préférences…"), QKeySequence(QStringLiteral("Ctrl+,")), [this] { preferences(); });
 
     QMenu *comp = menuBar()->addMenu(tr("&Composition"));
-    action(comp, tr("Nouvelle composition…"), QKeySequence(QStringLiteral("Ctrl+N")), [this] { reglagesComposition(true); });
+    action(comp, tr("Nouvelle composition…"), QKeySequence(QStringLiteral("Ctrl+Shift+N")), [this] { reglagesComposition(true); });
     action(comp, tr("Réglages de la composition…"), QKeySequence(QStringLiteral("Ctrl+K")), [this] { reglagesComposition(false); });
     action(comp, tr("Précomposer les calques choisis"), QKeySequence(QStringLiteral("Ctrl+Shift+C")), [this] { precomposer(); });
     action(comp, tr("Trouver le rythme de la musique (calque choisi)"), {}, [this] { trouverRythme(); });
@@ -942,6 +955,8 @@ void Fenetre::creerMenus()
         const QString type = de.type;
         part->addAction(QCoreApplication::translate("motion", de.nom), this, [this, type] { nouvellesParticules(type); });
     }
+
+    creerMenuPlacement(calque);
 
     QMenu *anim = menuBar()->addMenu(tr("A&nimation"));
     action(anim, tr("Image clé ici (propriétés animées du calque)"), QKeySequence(QStringLiteral("K")), [this] { ajouterCleIci(); });
@@ -1155,6 +1170,29 @@ void Fenetre::creerMenus()
         affichage->setToolTipsVisible(true);
         affichage->addSeparator();
     }
+    {   // aides au placement, dans l'image (jamais exportées)
+        const QList<std::tuple<QString, QString, int>> aides = {{tr("Règles et repères"), QStringLiteral("Ctrl+R"), Visionneuse::Regles},
+                                                                {tr("Accrochage (aimant)"), QStringLiteral("Ctrl+Shift+A"), Visionneuse::Accrochage},
+                                                                {tr("Grille des tiers"), {}, Visionneuse::Tiers},
+                                                                {tr("Zones de sécurité des titres"), {}, Visionneuse::Securite},
+                                                                {tr("Verrouiller les repères"), {}, Visionneuse::ReperesFixes}};
+        for (const auto &[nom, touche, quoi] : aides) {
+            QAction *a = affichage->addAction(nom);
+            a->setCheckable(true);
+            a->setChecked(m_vue->aide(Visionneuse::Aide(quoi)));
+            if (!touche.isEmpty())
+                a->setShortcut(QKeySequence(touche));
+            connect(a, &QAction::toggled, this, [this, quoi = quoi](bool oui) { m_vue->setAide(Visionneuse::Aide(quoi), oui); });
+        }
+        action(affichage, tr("Enlever tous les repères"), {}, [this] {
+            if (const Composition *c = m_doc->comp(); c && (!c->reperes_h.isEmpty() || !c->reperes_v.isEmpty()))
+                m_doc->modifier(tr("Enlever tous les repères"), [](Projet &p) {
+                    p.composition(p.active)->reperes_h.clear();
+                    p.composition(p.active)->reperes_v.clear();
+                });
+        });
+        affichage->addSeparator();
+    }
     action(affichage, tr("Taille réelle (100 %)"), QKeySequence(QStringLiteral("Ctrl+1")), [this] { m_vue->setZoom(1); });
     action(affichage, tr("Schéma des liens (parents, caches, compositions)"), QKeySequence(QStringLiteral("F4")), [this] { vueSchema(); });
     for (QAction *x : affichage->actions())  // permis aussi pendant un calcul : zoom avant, arrière, ajuster, 100 %
@@ -1197,6 +1235,7 @@ void Fenetre::creerMenus()
     QMenu *fenetres = affichage->addMenu(tr("Panneaux"));
     for (QDockWidget *d : findChildren<QDockWidget *>())
         fenetres->addAction(d->toggleViewAction());
+    creerMenuDispositions(affichage);
 
     QMenu *scripts = menuBar()->addMenu(tr("&Scripts"));
     connect(scripts, &QMenu::aboutToShow, this, [this, scripts] {
@@ -1218,6 +1257,7 @@ void Fenetre::creerMenus()
                 scripts->addAction(nomScript(f), this, [this, f] { lancerScript(f); });
             return !fichiers.isEmpty();
         };
+        scripts->addAction(tr("Ouvrir Claude Code (assistant IA)"), this, [this] { m_assistant->ouvrirClaudeCode(); });
         scripts->addSection(tr("Exemples"));
         liste(QStringLiteral(":/scripts"));
         scripts->addSection(tr("Mes scripts"));
@@ -1301,40 +1341,22 @@ void Fenetre::changerTheme(const QString &mode)
 
 void Fenetre::majTitre()
 {
+    if (!m_doc->comp())
+        return setWindowTitle(QStringLiteral("Pixane Motion"));
     const QString nom = m_doc->chemin.isEmpty() ? tr("Sans titre") : QFileInfo(m_doc->chemin).completeBaseName();
     setWindowTitle(QStringLiteral("%1%2 — Pixane Motion").arg(nom, m_doc->modifie() ? QStringLiteral(" *") : QString()));
 }
 
 void Fenetre::majProjet()
 {
-    m_liste->clear();
-    for (const Composition &c : m_doc->projet.compositions) {
-        auto *it = new QListWidgetItem(icones::icone("film"), tr("%1   %2×%3, %4 i/s, %5 s")
-                                                                  .arg(c.nom).arg(c.largeur).arg(c.hauteur)
-                                                                  .arg(c.ips).arg(c.duree));
-        it->setData(Qt::UserRole, c.id);
-        it->setData(Qt::UserRole + 1, "comp");
-        if (c.id == m_doc->projet.active) {
-            QFont f = it->font();
-            f.setBold(true);
-            it->setFont(f);
-        }
-        m_liste->addItem(it);
-    }
-    for (const Media &m : m_doc->projet.medias) {
-        auto *it = new QListWidgetItem(icones::icone(m.duree > 0 ? "film" : "image"), m.nom);
-        it->setData(Qt::UserRole, m.fichier);
-        it->setData(Qt::UserRole + 1, "media");
-        it->setToolTip(m.fichier);
-        m_liste->addItem(it);
-    }
+    m_projet->arbre()->refaire();
 }
 
 void Fenetre::majTemps()
 {
     const Composition *c = m_doc->comp();
     if (!c)
-        return;
+        return m_temps->clear();
     m_temps->setText(codeTemps(m_doc->temps(), c->ips) + QStringLiteral("  /  ") + codeTemps(c->duree, c->ips));
 }
 
@@ -1363,9 +1385,9 @@ void Fenetre::lireOuPause()
 
 void Fenetre::nouveauCalque(int genre)
 {
-    const Composition *c = m_doc->comp();
-    if (!c)
+    if (!assurerComposition())
         return;
+    const Composition *c = m_doc->comp();
     Calque k = motion::nouveauCalque(Genre(genre), *c);
     k.entree = 0;
     const QString id = k.id;
@@ -1480,17 +1502,17 @@ void Fenetre::importer()
     importerFichiers(f);
 }
 
-void Fenetre::importerFichiers(const QStringList &fichiers)
+void Fenetre::importerFichiers(const QStringList &fichiers, bool calque, const QString &dossier)
 {
     jb::ecrire(jb::Partie::Projet, jb::Niveau::Info, "importer %d fichier(s)", int(fichiers.size()));
     if (jb::detail())
         for (const QString &c : fichiers) // détail : la sorte et la taille, jamais le nom
             JB_DETAIL("fichier importé : .%s, %.1f Mo", QFileInfo(c).suffix().toLower().toUtf8().constData(), QFileInfo(c).size() / 1048576.0);
-    const Composition *c = m_doc->comp();
-    if (!c)
-        return;
     QString dernier;
     for (const QString &f : fichiers) {
+        if (!assurerComposition())
+            return;
+        const Composition *c = m_doc->comp();
         if (motion::estLottie(f)) {
             importerLottie(f);
             continue;
@@ -1504,24 +1526,6 @@ void Fenetre::importerFichiers(const QStringList &fichiers)
             if (q.clickedButton() == enFormes && importerSvg(f))
                 continue;
         }
-        if (f.endsWith(QLatin1String(".gltf"), Qt::CaseInsensitive) || f.endsWith(QLatin1String(".glb"), Qt::CaseInsensitive)) {
-            // objet 3D : un calque 3D qui le dessine en perspective
-            const auto m = motion::chargerModele(f);
-            if (!m->ok()) {
-                QMessageBox::warning(this, tr("Importer"), tr("Impossible de lire « %1 » : %2").arg(QFileInfo(f).fileName(), m->erreur));
-                continue;
-            }
-            Calque k = motion::nouveauCalque(Genre::Modele, *c);
-            k.fichier = f;
-            k.nom = QFileInfo(f).fileName();
-            dernier = k.id;
-            m_doc->modifier(tr("Importer « %1 »").arg(k.nom), [&](Projet &p) {
-                if (!p.media(f))
-                    p.medias.append({nouvelId("m"), f, QFileInfo(f).fileName(), k.largeur, k.hauteur, 0, 0, false});
-                p.composition(p.active)->calques.prepend(k);
-            });
-            continue;
-        }
         if (f.endsWith(QLatin1String(".psd"), Qt::CaseInsensitive)) {
             QMessageBox q(QMessageBox::Question, tr("Importer"), tr("« %1 » : importer chaque calque, ou l'image aplatie ?")
                                                                         .arg(QFileInfo(f).fileName()));
@@ -1533,48 +1537,45 @@ void Fenetre::importerFichiers(const QStringList &fichiers)
                 continue;
             }
         }
-        // image fixe (lue par Qt), sinon vidéo ou son (lus par FFmpeg)
-        QImageReader r(f);
-        r.setAutoTransform(true);
-        QSize s;
-        if (r.canRead() && r.imageCount() <= 1)
-            s = r.size().isValid() ? r.size() : r.read().size();
-        motion::InfoMedia info;
-        if (!s.isValid()) {
-            info = motion::lireInfos(f);
-            if (!info.ok || (info.video && (info.largeur <= 0 || info.hauteur <= 0))) {
-                QMessageBox::warning(this, tr("Importer"), tr("Impossible de lire « %1 ».").arg(QFileInfo(f).fileName()));
+        Media m;
+        Genre g = Genre::Image;
+        QString erreur;
+        if (!lireMedia(f, m, g, &erreur) || (g == Genre::Image && !QImageReader(f).canRead())) {
+            QMessageBox::warning(this, tr("Importer"), erreur.isEmpty() ? tr("Impossible de lire « %1 ».").arg(QFileInfo(f).fileName()) : erreur);
+            continue;
+        }
+        m.dossier = dossier;
+        if (m.audio)
+            motion::prechaufferSon(f);
+        if (!calque) {                      // seulement dans PROJET (glissé dessus) : le calque viendra au double-clic
+            if (m_doc->projet.media(f)) {
+                statusBar()->showMessage(tr("« %1 » est déjà dans le projet.").arg(m.nom), 5000);
                 continue;
             }
-        }
-        const Genre g = s.isValid() ? Genre::Image : info.video ? (info.fixe ? Genre::Image : Genre::Video) : Genre::Son;
-        if (!s.isValid() && info.video)
-            s = QSize(info.largeur, info.hauteur);
-        if (g == Genre::Image && !QImageReader(f).canRead()) {
-            QMessageBox::warning(this, tr("Importer"), tr("Impossible de lire « %1 ».").arg(QFileInfo(f).fileName()));
+            m_doc->modifier(tr("Importer « %1 »").arg(m.nom), [&](Projet &p) { p.medias.append(m); });
+            statusBar()->showMessage(tr("« %1 » ajouté au projet. Double-clic pour le poser dans la composition.").arg(m.nom), 6000);
             continue;
         }
         Calque k = motion::nouveauCalque(g, *c);
         k.fichier = f;
-        k.nom = QFileInfo(f).fileName();
+        k.nom = m.nom;
         k.debut = 0;
+        if (const Media *deja = m_doc->projet.media(f)) // renommé dans PROJET : le calque prend ce nom
+            k.nom = deja->nom;
         if (g == Genre::Video || g == Genre::Son)    // pas plus long que la source
-            k.sortie = std::min(c->duree, info.duree > 0 ? info.duree : c->duree);
-        if (s.isValid()) {
-            k.largeur = s.width();
-            k.hauteur = s.height();
-            k.ancrage.valeur = {s.width() / 2.0, s.height() / 2.0};
+            k.sortie = std::min(c->duree, m.duree > 0 ? m.duree : c->duree);
+        if (m.largeur > 0) {
+            k.largeur = m.largeur;
+            k.hauteur = m.hauteur;
+            k.ancrage.valeur = {m.largeur / 2.0, m.hauteur / 2.0};
             // trop grande : ramenée à la taille de la composition
-            const double f0 = std::min(1.0, std::min(double(c->largeur) / s.width(), double(c->hauteur) / s.height()));
+            const double f0 = std::min(1.0, std::min(double(c->largeur) / m.largeur, double(c->hauteur) / m.hauteur));
             k.echelle.valeur = {f0 * 100, f0 * 100};
         }
-        if (info.audio)
-            motion::prechaufferSon(f);
         dernier = k.id;
         m_doc->modifier(tr("Importer « %1 »").arg(k.nom), [&](Projet &p) {
             if (!p.media(f))
-                p.medias.append({nouvelId("m"), f, QFileInfo(f).fileName(), s.width(), s.height(), info.duree, info.ips,
-                                 info.audio});
+                p.medias.append(m);
             p.composition(p.active)->calques.prepend(k);
         });
     }
@@ -1584,6 +1585,7 @@ void Fenetre::importerFichiers(const QStringList &fichiers)
 
 void Fenetre::reglagesComposition(bool nouvelle)
 {
+    nouvelle = nouvelle || !m_doc->comp(); // projet fermé : on commence par en créer une
     Composition base = nouvelle || !m_doc->comp() ? Composition() : *m_doc->comp();
     if (nouvelle) {
         base.id = nouvelId("comp");
@@ -1748,6 +1750,8 @@ void Fenetre::reglagesComposition(bool nouvelle)
 
 void Fenetre::supprimerSelection()
 {
+    if (m_projet->arbre()->hasFocus())
+        return m_projet->arbre()->supprimer();
     if (!m_doc->clesChoisies.isEmpty()) {
         auto choisies = m_doc->clesChoisies;
         m_doc->clesChoisies.clear();
@@ -2302,6 +2306,10 @@ bool Fenetre::ouvrirFichier(const QString &chemin)
     m_vue->ajuster();
     m_ligne->toutVoir();
     ajouterRecent(chemin);
+    if (const int n = int(fichiersManquants(m_doc->projet).size()); n && qEnvironmentVariableIsEmpty("PIXANE_CAPTURE") && qEnvironmentVariableIsEmpty("PIXANE_TUTO"))
+        QMessageBox::information(this, QStringLiteral("Pixane Motion"),
+                                 tr("%n fichier(s) de ce projet ne sont plus à leur place (en rouge dans PROJET).\nDouble-cliquez dessus pour montrer où ils "
+                                    "sont : ceux du même dossier seront retrouvés en même temps.", nullptr, n));
     majTitre();
     return true;
 }
@@ -2432,6 +2440,7 @@ void Fenetre::preferences()
     if (i >= 0)
         m_qualite->setCurrentIndex(i);
     reglerSauvegardeAuto();
+    m_assistant->majAssistant();
     if (d.redemarrage())
         QMessageBox::information(this, QStringLiteral("Pixane Motion"),
                                  tr("La langue et la taille de l'interface changeront au prochain démarrage de Pixane "

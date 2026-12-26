@@ -164,7 +164,7 @@ void Document::modifier(const QString &titre, const std::function<void(Projet &)
     Projet apres = projet;
     f(apres);
     remplacer(apres);
-    historique.push(new CommandeProjet(this, avant, apres, titre,
+    historique.push(new CommandeProjet(this, avant, apres, prefixe + titre,
                                        fusion.isEmpty() ? fusion : fusion + QString::number(m_geste)));
 }
 
@@ -216,6 +216,13 @@ void Document::nouveauProjet()
     c.nom = tr("Composition 1");
     p.compositions.append(c);
     p.active = c.id;
+    remettre(p);
+}
+
+void Document::fermerProjet() { remettre({}); }
+
+void Document::remettre(const Projet &p)
+{
     projet = p;
     chemin.clear();
     historique.clear();
@@ -247,7 +254,7 @@ bool Document::ouvrir(const QString &fichier, QString *erreur)
     }
     QString avert;
     Projet p = Projet::depuisJson(j.object(), &avert);
-    if (p.compositions.isEmpty()) {
+    if (p.compositions.isEmpty() && !j.object().contains(QStringLiteral("compositions"))) {
         if (erreur)
             *erreur = tr("Ce projet ne contient aucune composition.");
         return false;

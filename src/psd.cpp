@@ -6,6 +6,11 @@
 
 #include <algorithm>
 #include <cstring>
+#include <QCoreApplication>
+
+// texte montré à l'utilisateur, dans sa langue
+static QString trm(const char *s) { return QCoreApplication::translate("motion", s); }
+
 
 namespace motion {
 namespace {
@@ -115,17 +120,17 @@ bool lirePsd(const QString &chemin, QSize *taille, QVector<CalquePsd> *calques, 
     const QByteArray tout = f.readAll();
     Lecteur l(tout);
     if (l.octets(4) != "8BPS")
-        return echec(QStringLiteral("pas un fichier Photoshop"));
+        return echec(trm("pas un fichier Photoshop"));
     if (l.u16() != 1)
-        return echec(QStringLiteral("format PSB (très grands documents) non lu"));
+        return echec(trm("format PSB (très grands documents) non lu"));
     l.sauter(6);
     l.u16();                                    // couches de l'image aplatie
     const int H = int(l.u32()), W = int(l.u32());
     const int profondeur = l.u16(), mode = l.u16();
     if (profondeur != 8)
-        return echec(QStringLiteral("seuls les documents en 8 bits sont lus (celui-ci : %1 bits)").arg(profondeur));
+        return echec(trm("seuls les documents en 8 bits sont lus (celui-ci : %1 bits)").arg(profondeur));
     if (mode != 3 && mode != 1)
-        return echec(QStringLiteral("seuls les documents RVB et niveaux de gris sont lus"));
+        return echec(trm("seuls les documents RVB et niveaux de gris sont lus"));
     if (taille)
         *taille = QSize(W, H);
     l.sauter(l.u32());                          // palette
@@ -133,11 +138,11 @@ bool lirePsd(const QString &chemin, QSize *taille, QVector<CalquePsd> *calques, 
     const quint32 lgMasques = l.u32();
     const qint64 finMasques = l.pos() + lgMasques;
     if (lgMasques == 0 || !l.ok())
-        return echec(QStringLiteral("document sans calques"));
+        return echec(trm("document sans calques"));
     const quint32 lgCalques = l.u32();
     const qint64 finCalques = l.pos() + lgCalques;
     if (lgCalques == 0)
-        return echec(QStringLiteral("document sans calques"));
+        return echec(trm("document sans calques"));
     const int nb = std::abs(int(l.i16()));
 
     struct Enreg {
@@ -192,7 +197,7 @@ bool lirePsd(const QString &chemin, QSize *taille, QVector<CalquePsd> *calques, 
         }
         l.aller(finExtra);
         if (!l.ok())
-            return echec(QStringLiteral("calques illisibles"));
+            return echec(trm("calques illisibles"));
     }
     // images des calques
     QVector<CalquePsd> res;
@@ -202,7 +207,7 @@ bool lirePsd(const QString &chemin, QSize *taille, QVector<CalquePsd> *calques, 
         for (const auto &c : e.couches) {
             const QByteArray d = l.octets(c.second);
             if (!l.ok())
-                return echec(QStringLiteral("images des calques illisibles"));
+                return echec(trm("images des calques illisibles"));
             QByteArray plan;
             const int w = e.r.width(), h = e.r.height();
             if (c.first >= -1 && w > 0 && h > 0 && lireCouche(d, w, h, &plan))
@@ -247,7 +252,7 @@ bool lirePsd(const QString &chemin, QSize *taille, QVector<CalquePsd> *calques, 
     Q_UNUSED(finCalques);
     Q_UNUSED(finMasques);
     if (res.isEmpty())
-        return echec(QStringLiteral("aucun calque d'image"));
+        return echec(trm("aucun calque d'image"));
     if (calques)
         *calques = res;
     return true;

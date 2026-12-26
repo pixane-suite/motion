@@ -421,6 +421,8 @@ struct Composition {
     QVector<Marqueur> marqueurs;        // repères de la composition, triés par temps
     // zone de travail (lecture en boucle, exportation de la zone) ; zone_fin <= zone_debut : toute la composition
     double zone_debut = 0, zone_fin = 0;
+    QVector<double> reperes_v, reperes_h; // repères de placement : x des verticaux, y des horizontaux (jamais exportés)
+    QString dossier;                    // dossier du panneau PROJET (vide : à la racine)
     bool aZone() const { return zone_fin > zone_debut + 1e-6 && (zone_debut > 1e-6 || zone_fin < duree - 1e-6); }
     double debutZone() const { return aZone() ? std::clamp(zone_debut, 0.0, duree) : 0.0; }
     double finZone() const { return aZone() ? std::clamp(zone_fin, 0.0, duree) : duree; }
@@ -441,9 +443,18 @@ struct Media {
     double duree = 0;                   // 0 : image fixe
     double ips = 0;
     bool audio = false;
+    QString dossier;                    // dossier du panneau PROJET (vide : à la racine)
+};
+
+// Dossier du panneau PROJET : pour ranger seulement (rien ne bouge sur le disque)
+struct Dossier {
+    QString id, nom;
+    QString parent;                     // un dossier dans un dossier
+    bool ouvert = true;
 };
 
 struct Projet {
+    QVector<Dossier> dossiers;
     QVector<Composition> compositions;
     QVector<Media> medias;
     QString active;                     // id de la composition ouverte

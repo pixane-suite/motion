@@ -79,6 +79,7 @@ MinVersion=10.0
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 UsedUserAreasWarning=no
+; jamais « force » : un projet pas enregistré serait perdu (pixane-mcp.exe est arrêté par PrepareToInstall)
 CloseApplications=yes
 RestartApplications=no
 ChangesAssociations=yes
@@ -99,6 +100,9 @@ french.Taille125=Grande (125 %)
 french.Taille150=Très grande (150 %, pour les écrans 4K)
 french.TypeProjet=Projet Pixane Motion
 french.DesinstReglages=Supprimer aussi les réglages de Pixane Motion (langue, dossiers choisis, projets récents…), son dossier de travail et ses sauvegardes automatiques ?%n%nTes projets et tes exportations ne sont pas touchés.%n%nNon : les réglages resserviront si tu réinstalles Pixane Motion.
+french.AssistantIA=Brancher Pixane Motion aux assistants IA installés sur ce PC (Claude Code, Claude Desktop, Codex, Gemini CLI, LM Studio) : on peut alors lui demander une animation en quelques mots. Rien n'est téléchargé ; sans assistant installé, rien ne se passe.
+french.GroupeIA=Assistant IA (réglable ensuite dans Édition > Préférences > Intelligence artificielle) :
+french.BranchementAssistants=Branchement aux assistants IA…
 english.DossierProtege=Windows does not allow Pixane Motion to write to "%1": it is a protected folder (like Program Files), and the installation is "for me only", without administrator rights.%n%nChoose another folder, for example:%n%2%n%nor run the installer again and choose "Install for all users".
 english.CreerIcone=Create a desktop icon
 english.Associer=Open projects (.pixmot) with Pixane Motion
@@ -109,11 +113,15 @@ english.Taille125=Large (125 %)
 english.Taille150=Very large (150 %, for 4K screens)
 english.TypeProjet=Pixane Motion project
 english.DesinstReglages=Also delete Pixane Motion's settings (language, chosen folders, recent projects…), its work folder and its automatic backups?%n%nYour projects and exports are not touched.%n%nNo: the settings will be reused if you reinstall Pixane Motion.
+english.AssistantIA=Connect Pixane Motion to the AI assistants installed on this PC (Claude Code, Claude Desktop, Codex, Gemini CLI, LM Studio): you can then ask it for an animation in a few words. Nothing is downloaded; with no assistant installed, nothing happens.
+english.GroupeIA=AI assistant (can be changed later in Edit > Preferences > Artificial intelligence):
+english.BranchementAssistants=Connecting to AI assistants…
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreerIcone}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 #ifndef Essai
 Name: "associer"; Description: "{cm:Associer}"; GroupDescription: "{cm:AdditionalIcons}"
+Name: "assistantia"; Description: "{cm:AssistantIA}"; GroupDescription: "{cm:GroupeIA}"
 #endif
 Name: "taille100"; Description: "{cm:Taille100}"; GroupDescription: "{cm:TailleInterface}"; Flags: exclusive
 Name: "taille85"; Description: "{cm:Taille85}"; GroupDescription: "{cm:TailleInterface}"; Flags: exclusive unchecked
@@ -165,6 +173,10 @@ Name: "{autoprograms}\{#NomRaccourci}"; Filename: "{app}\Pixane Motion.exe"; Wor
 Name: "{autodesktop}\{#NomRaccourci}"; Filename: "{app}\Pixane Motion.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
+; Case « Brancher aux assistants IA » : Pixane Motion s'inscrit lui-même (sans fenêtre).
+#ifndef Essai
+Filename: "{app}\Pixane Motion.exe"; Parameters: "/brancher-assistants"; WorkingDir: "{app}"; StatusMsg: "{cm:BranchementAssistants}"; Tasks: assistantia; Check: not MiseAJour; Flags: runhidden waituntilterminated runasoriginaluser
+#endif
 Filename: "{app}\Pixane Motion.exe"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,Pixane Motion}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 ; Mise à jour lancée par Pixane Motion (« Télécharger et installer », /MISEAJOUR, sans questions) : il se rouvre.
 Filename: "{app}\Pixane Motion.exe"; WorkingDir: "{app}"; Check: MiseAJour; Flags: nowait runasoriginaluser
@@ -299,6 +311,23 @@ begin
     WizardForm.PageNameLabel, WizardForm.PageDescriptionLabel);
   if ActiveLanguage = 'english' then
     LoadEnglishWelcomeImage;
+end;
+
+{ Relais de l'assistant IA (pixane-mcp.exe, lancé par Claude Code ou Claude Desktop) : il garde son fichier ouvert et
+  bloquait la mise à jour. Arrêté avant l'installation (seulement ceux de ce dossier) ; l'assistant le relance. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+  Dossier: String;
+begin
+  Result := '';
+  Dossier := ExpandConstant('{app}');
+  StringChangeEx(Dossier, '''', '''''', True);
+  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+       '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Get-Process pixane-mcp -ErrorAction SilentlyContinue | ' +
+       'Where-Object { $_.Path -like ''' + Dossier + '\*'' } | Stop-Process -Force"',
+       '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Log('Relais de l''assistant IA arrêtés (code ' + IntToStr(Code) + ')');
 end;
 
 { ---------------------------------------------------------------- désinstallation

@@ -30,8 +30,13 @@
 #include <thread>
 #include <vector>
 
+
+// texte montré à l'utilisateur, dans sa langue
+static QString trm(const char *s) { return QCoreApplication::translate("motion", s); }
+
 #ifdef _WIN32
 #include <windows.h>
+
 #endif
 
 #ifndef N_
@@ -915,7 +920,7 @@ void chargerFichier(Catalogue &cat, const QString &fichier)
     HMODULE lib = LoadLibraryExW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(fichier).utf16()), nullptr,
                                  LOAD_WITH_ALTERED_SEARCH_PATH);
     if (!lib) {
-        cat.rapport << QStringLiteral("%1 : impossible à charger (erreur %2)").arg(fichier).arg(GetLastError());
+        cat.rapport << trm("%1 : impossible à charger (erreur %2)").arg(fichier).arg(GetLastError());
         return;
     }
     using FNombre = int (*)();
@@ -923,7 +928,7 @@ void chargerFichier(Catalogue &cat, const QString &fichier)
     auto nombre = reinterpret_cast<FNombre>(GetProcAddress(lib, "OfxGetNumberOfPlugins"));
     auto plugin = reinterpret_cast<FPlugin>(GetProcAddress(lib, "OfxGetPlugin"));
     if (!nombre || !plugin) {
-        cat.rapport << QStringLiteral("%1 : pas un module OpenFX").arg(fichier);
+        cat.rapport << trm("%1 : pas un module OpenFX").arg(fichier);
         return;
     }
     if (auto setHost = reinterpret_cast<OfxStatus (*)(const OfxHost *)>(GetProcAddress(lib, "OfxSetHost")))
@@ -945,7 +950,7 @@ void chargerFichier(Catalogue &cat, const QString &fichier)
             // « pas de réponse » est permis ; une erreur, non
         }
         if (m->enPanne) {
-            cat.rapport << QStringLiteral("%1 (%2) : erreur au chargement").arg(m->identifiant, fichier);
+            cat.rapport << trm("%1 (%2) : erreur au chargement").arg(m->identifiant, fichier);
             continue;
         }
         auto base = std::make_unique<EffetOfx>();
@@ -957,20 +962,20 @@ void chargerFichier(Catalogue &cat, const QString &fichier)
         base->props.entier(kOfxImageEffectPropSupportsTiles, {1});
         const OfxStatus st = appeler(*m, kOfxActionDescribe, base.get());
         if (st != kOfxStatOK && st != kOfxStatReplyDefault) {
-            cat.rapport << QStringLiteral("%1 : description refusée (%2)").arg(m->identifiant).arg(st);
+            cat.rapport << trm("%1 : description refusée (%2)").arg(m->identifiant).arg(st);
             continue;
         }
         const std::vector<std::string> ctx = base->props.textes(kOfxImageEffectPropSupportedContexts);
         auto a = [&](const char *c) { return std::find(ctx.begin(), ctx.end(), std::string(c)) != ctx.end(); };
         m->contexte = a(kOfxImageEffectContextFilter) ? kOfxImageEffectContextFilter : a(kOfxImageEffectContextGeneral) ? kOfxImageEffectContextGeneral : "";
         if (m->contexte.empty()) {
-            cat.rapport << QStringLiteral("%1 : pas un filtre (générateur, transition…) : non pris").arg(m->identifiant);
+            cat.rapport << trm("%1 : pas un filtre (générateur, transition…) : non pris").arg(m->identifiant);
             continue;
         }
         const std::vector<std::string> prof = base->props.textes(kOfxImageEffectPropSupportedPixelDepths);
         m->flottant = std::find(prof.begin(), prof.end(), std::string(kOfxBitDepthFloat)) != prof.end();
         if (!m->flottant && std::find(prof.begin(), prof.end(), std::string(kOfxBitDepthByte)) == prof.end() && !prof.empty()) {
-            cat.rapport << QStringLiteral("%1 : ni 8 bits ni flottant (16 bits seulement) : non pris").arg(m->identifiant);
+            cat.rapport << trm("%1 : ni 8 bits ni flottant (16 bits seulement) : non pris").arg(m->identifiant);
             continue;
         }
         // description dans le contexte : plans (clips) et réglages
@@ -980,11 +985,11 @@ void chargerFichier(Catalogue &cat, const QString &fichier)
         in.chaine(kOfxImageEffectPropContext, {m->contexte.c_str()});
         const OfxStatus st2 = appeler(*m, kOfxImageEffectActionDescribeInContext, m->descripteur.get(), &in);
         if (st2 != kOfxStatOK && st2 != kOfxStatReplyDefault) {
-            cat.rapport << QStringLiteral("%1 : description du contexte refusée (%2)").arg(m->identifiant).arg(st2);
+            cat.rapport << trm("%1 : description du contexte refusée (%2)").arg(m->identifiant).arg(st2);
             continue;
         }
         if (!m->descripteur->plans.count(kOfxImageEffectSimpleSourceClipName) || !m->descripteur->plans.count(kOfxImageEffectOutputClipName)) {
-            cat.rapport << QStringLiteral("%1 : sans image d'entrée ou de sortie : non pris").arg(m->identifiant);
+            cat.rapport << trm("%1 : sans image d'entrée ou de sortie : non pris").arg(m->identifiant);
             continue;
         }
         bool autres = false;   // contexte général : d'autres entrées obligatoires ne sont pas gérées
@@ -993,7 +998,7 @@ void chargerFichier(Catalogue &cat, const QString &fichier)
                 premier(plan->props.reels(kOfxImageClipPropOptional)) == 0)
                 autres = true;
         if (autres) {
-            cat.rapport << QStringLiteral("%1 : demande plusieurs images d'entrée : non pris").arg(m->identifiant);
+            cat.rapport << trm("%1 : demande plusieurs images d'entrée : non pris").arg(m->identifiant);
             continue;
         }
         DescriptionEffet de;
@@ -1009,7 +1014,7 @@ void chargerFichier(Catalogue &cat, const QString &fichier)
         cat.modules[m->identifiant] = std::move(m);
     }
 #else
-    cat.rapport << QStringLiteral("%1 : modules OpenFX gérés sous Windows seulement").arg(fichier);
+    cat.rapport << trm("%1 : modules OpenFX gérés sous Windows seulement").arg(fichier);
 #endif
 }
 

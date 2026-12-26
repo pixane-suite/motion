@@ -43,7 +43,10 @@
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QSettings>
 #include <QSignalBlocker>
+#include <QTimer>
+#include <QWidgetAction>
 #include <QSpinBox>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -107,7 +110,7 @@ QString PanneauProprietes::signature() const
     const Calque *k = d->calqueChoisi();
     if (!k)
         return {};
-    QString s = k->id + QString::number(int(k->genre)) + QString::number(int(k->forme)) + QLatin1Char('|');
+    QString s = QString::number(std::min<int>(3, int(d->choisis().size()))) + k->id + QString::number(int(k->genre)) + QString::number(int(k->forme)) + QLatin1Char('|');
     for (const Effet &e : k->effets) {
         s += e.type + QString::number(e.actif) + QLatin1Char(',');
         if (const DescriptionEffet *de = descriptionEffet(e.type))   // choix dans une liste (annuler les remet)
@@ -1085,6 +1088,36 @@ void PanneauProprietes::reconstruire()
 
     // ---- transformation
     if (k.genre != Genre::Son && k.genre != Genre::Ajustement) {
+        if (k.genre != Genre::Camera && k.genre != Genre::Lumiere) {   // aligner et répartir, en un clic
+            groupe(tr("Aligner"), &f);
+            auto *w = new QWidget;
+            auto *h = new QHBoxLayout(w);
+            h->setContentsMargins(0, 0, 0, 0);
+            h->setSpacing(2);
+            const QList<QPair<QString, QString>> l = {
+                {"al_gauche", tr("Aligner à gauche")}, {"al_milieu_h", tr("Centrer en largeur")}, {"al_droite", tr("Aligner à droite")},
+                {"al_haut", tr("Aligner en haut")}, {"al_milieu_v", tr("Centrer en hauteur")}, {"al_bas", tr("Aligner en bas")},
+                {"rep_h", tr("Répartir en largeur (trois calques choisis ou plus)")}, {"rep_v", tr("Répartir en hauteur (trois calques choisis ou plus)")}};
+            for (int i = 0; i < l.size(); ++i) {
+                auto *b = new QToolButton;
+                b->setIcon(icones::icone(l[i].first, 20));
+                b->setToolTip(l[i].second);
+                b->setAutoRaise(true);
+                if (i >= 6)
+                    b->setEnabled(d->choisis().size() >= 3);
+                connect(b, &QToolButton::clicked, this, [this, i] { i < 6 ? emit alignementDemande(i) : emit repartitionDemandee(i == 6); });
+                h->addWidget(b);
+            }
+            h->addStretch();
+            f->addRow(w);
+            if (d->choisis().size() > 1) {
+                auto *sur = new QComboBox;
+                sur->addItems({tr("Par rapport à la composition"), tr("Les calques choisis entre eux")});
+                sur->setCurrentIndex(QSettings().value("aligner/entre_calques", false).toBool() ? 1 : 0);
+                connect(sur, &QComboBox::currentIndexChanged, this, [](int i) { QSettings().setValue("aligner/entre_calques", i == 1); });
+                f->addRow(sur);
+            }
+        }
         groupe(tr("Transformation"), &f);
         const bool cam = k.genre == Genre::Camera || k.genre == Genre::Lumiere;
         const bool lum = k.genre == Genre::Lumiere;
@@ -1110,6 +1143,19 @@ void PanneauProprietes::reconstruire()
                 surCalque(d, tr("Calque 3D"), id, [&](Calque &k) { k.trois_d = v; });
             });
             f->addRow(td);
+        }
+        if (!cam) {   // valeurs d'origine
+            auto *re = new QPushButton(tr("Réinitialiser"));
+            re->setToolTip(tr("Remet les valeurs d'origine (au milieu, 100 %, sans rotation)"));
+            auto *mr = new QMenu(re);
+            mr->addAction(tr("Toute la transformation"), this, [this] {
+                emit reinitialisationDemandee({"ancrage", "position", "position_z", "echelle", "rotation", "rotation_x", "rotation_y", "opacite"});
+            });
+            mr->addSeparator();
+            for (const char *x : {"ancrage", "position", "echelle", "rotation", "opacite"})
+                mr->addAction(nomPropriete(x), this, [this, x] { emit reinitialisationDemandee({QString::fromLatin1(x)}); });
+            re->setMenu(mr);
+            f->addRow(re);
         }
     }
     // (juste après la transformation : le relief et les lumières 3D ont leurs propres cadres)
@@ -1817,6 +1863,14 @@ void PanneauProprietes::reconstruire()
     auto *bEffet = new QPushButton(tr("Ajouter un effet"));
     auto *menu = new QMenu(bEffet);
     QHash<QString, QMenu *> familles;
+    // chercher un effet par son nom : les familles laissent la place aux effets trouvés
+    auto *chercher = new QLineEdit;
+    chercher->setPlaceholderText(tr("Chercher un effet…"));
+    chercher->setClearButtonEnabled(true);
+    auto *zone = new QWidgetAction(menu);
+    zone->setDefaultWidget(chercher);
+    menu->addAction(zone);
+    QList<QAction *> trouvables;
     for (const DescriptionEffet &de : catalogueEffets()) {
         const QString fam = trm(de.famille);
         if (!familles.contains(fam))
@@ -1825,7 +1879,31 @@ void PanneauProprietes::reconstruire()
         familles[fam]->addAction(trm(de.nom), this, [d, id, type] {
             surCalque(d, tr("Ajouter un effet"), id, [&](Calque &k) { k.effets += nouveauxEffets(type); });
         });
+        QAction *tr1 = new QAction(trm(de.nom) + QStringLiteral("  (") + fam + QLatin1Char(')'), menu);
+        connect(tr1, &QAction::triggered, this, [d, id, type] {
+            surCalque(d, tr("Ajouter un effet"), id, [&](Calque &k) { k.effets += nouveauxEffets(type); });
+        });
+        tr1->setVisible(false);
+        trouvables << tr1;
     }
+    menu->addActions(trouvables);
+    connect(chercher, &QLineEdit::textChanged, menu, [menu, trouvables, zone](const QString &t) {
+        auto simple = [](const QString &x) { // sans accents ni majuscules
+            QString r;
+            for (const QChar c : x.normalized(QString::NormalizationForm_D))
+                if (c.category() != QChar::Mark_NonSpacing)
+                    r += c.toLower();
+            return r;
+        };
+        const QString q = simple(t.trimmed());
+        for (QAction *a : menu->actions())
+            if (a != zone)
+                a->setVisible(trouvables.contains(a) ? !q.isEmpty() && simple(a->text()).contains(q) : q.isEmpty());
+    });
+    connect(menu, &QMenu::aboutToShow, chercher, [chercher] {
+        chercher->clear();
+        QTimer::singleShot(0, chercher, [chercher] { chercher->setFocus(); });
+    });
     bEffet->setMenu(menu);
     auto *bMasque = new QPushButton(tr("Ajouter un masque"));
     auto *mm = new QMenu(bMasque);
