@@ -30,6 +30,9 @@ signals:
 
 private:
     void reconstruire();
+    void remplir();
+    QString m_montre;       // calque montré
+    int m_aRemettre = -1;   // hauteur à retrouver après une reconstruction
     void groupeModulateur(const QString &id, const QString &chemin, const QString &nomValeur, int i,
                           const motion::Modulateur &m);
     void actualiser();

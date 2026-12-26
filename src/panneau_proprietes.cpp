@@ -95,6 +95,10 @@ PanneauProprietes::PanneauProprietes(Document *doc, QWidget *parent) : QScrollAr
     setWidgetResizable(true);
     setFrameShape(QFrame::NoFrame);
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    connect(verticalScrollBar(), &QScrollBar::rangeChanged, this, [this] {
+        if (m_aRemettre > 0)
+            verticalScrollBar()->setValue(m_aRemettre);
+    });
     connect(doc, &Document::selectionChange, this, &PanneauProprietes::reconstruire);
     connect(doc, &Document::compositionChange, this, &PanneauProprietes::reconstruire);
     connect(doc, &Document::change, this, [this] {
@@ -675,7 +679,21 @@ void PanneauProprietes::groupeModulateur(const QString &id, const QString &chemi
     }
 }
 
+// même calque : le panneau refait reste à la même hauteur (couleur changée, case cochée, calque repris…)
 void PanneauProprietes::reconstruire()
+{
+    const QString id = m_doc->choisi();
+    const int y = id.isEmpty() || id != m_montre ? 0 : std::max(m_aRemettre, verticalScrollBar()->value());
+    m_montre = id;
+    m_aRemettre = -1;                       // remis quand la hauteur du nouveau contenu est connue (rangeChanged)
+    remplir();
+    if (y > 0) {
+        m_aRemettre = y;
+        QTimer::singleShot(150, this, [this] { m_aRemettre = -1; });
+    }
+}
+
+void PanneauProprietes::remplir()
 {
     m_signature = signature();
     m_maj.clear();

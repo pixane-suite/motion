@@ -127,6 +127,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Corrections
 
+- PROPRIÉTÉS ne remonte plus tout en haut quand on change une couleur ou qu'on coche une case.
 - Boutons fournis par Qt (« Cancel »…) et messages du moteur (PSD, OpenFX, scripts, LUT) dans la langue choisie.
 
 - Contour d'un texte ou d'un calque : bords lisses (avant, en escalier) ; une exportation plus grande que la composition

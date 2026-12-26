@@ -35,6 +35,7 @@
 #include <QMenuBar>
 #include <QMimeData>
 #include <QMouseEvent>
+#include <QScrollBar>
 #include <QPushButton>
 #include <QStatusBar>
 #include <QTabWidget>
@@ -361,6 +362,23 @@ int Fenetre::essaiPlacement(const QString &dossier)
             m_doc->historique.undo();
             m_doc->historique.undo();
             m_doc->choisir(a);
+        }
+
+        // couleur changée : PROPRIÉTÉS garde sa hauteur ; autre calque : en haut
+        {
+            m_doc->choisir(a);
+            attendre();
+            auto *barre = m_props->verticalScrollBar();
+            barre->setValue(barre->maximum());
+            const int y = barre->value();
+            m_doc->modifier("essai", [&](Projet &p) {
+                Composition *c = p.composition(p.active);
+                c->calques[c->indice(a)].couleur = QColor(12, 34, 56);
+            });
+            attendre();
+            verifier(y > 0 && std::abs(barre->value() - y) < 3, "PROPRIÉTÉS garde sa place après un changement de couleur");
+            m_doc->historique.undo();
+            attendre();
         }
 
         // texte vertical : plus haut que large, gardé dans le fichier
