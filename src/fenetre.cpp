@@ -2455,6 +2455,8 @@ void Fenetre::demarrerAvec(const QStringList &fichiers)
         });
     // Pixane Motion ne s'est pas fermé normalement : proposer la sauvegarde automatique
     const QString autoSauve = fichierAuto();
+    if (qEnvironmentVariableIsSet("PIXANE_TUTO"))   // tutoriel rejoué après un arrêt forcé : ne rien proposer
+        QFile::remove(autoSauve);
     const bool essaiOui = qEnvironmentVariableIntValue("PIXANE_ESSAI_RECUPERER") > 0;   // essais : « Oui » d'office
     if (QFileInfo::exists(autoSauve) && (qEnvironmentVariableIsEmpty("PIXANE_CAPTURE") || essaiOui)) {
         const QString quand = QLocale().toString(QFileInfo(autoSauve).lastModified(), QLocale::ShortFormat);

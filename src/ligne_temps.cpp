@@ -629,7 +629,16 @@ void LigneTemps::mousePressEvent(QMouseEvent *e)
     }
     const int i = ligneA(int(pos.y()));
     if (i < 0) {
-        m_doc->choisir({});
+        if (pos.x() < ln) {
+            m_doc->choisir({});
+            return;
+        }
+        // espace vide sous les calques : on peut y commencer à entourer des images clés (simple clic : plus rien de choisi)
+        if (!(e->modifiers() & Qt::ControlModifier))
+            m_doc->clesChoisies.clear();
+        m_geste = Geste::Rectangle;
+        m_rectangle = QRectF(pos, pos);
+        viewport()->update();
         return;
     }
     const Ligne l = m_lignes[i];
@@ -955,6 +964,8 @@ void LigneTemps::mouseReleaseEvent(QMouseEvent *)
                 Calque k = cc->calques.takeAt(depart);
                 cc->calques.insert(cible > depart ? cible - 1 : cible, k);
             });
+    } else if (m_geste == Geste::Rectangle && c && m_rectangle.width() < 4 && m_rectangle.height() < 4 && ligneA(int(m_depart.y())) < 0) {
+        m_doc->choisir({});
     } else if (m_geste == Geste::Rectangle && c) {
         // choisir les clés dans le rectangle
         for (int i = 0; i < m_lignes.size(); ++i) {

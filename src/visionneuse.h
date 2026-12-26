@@ -113,6 +113,7 @@ private:
     double m_angleDepart = 0;
     QPointF m_decalageDepart;
     bool m_consultation = false;
+    bool m_poigneesNeuves = false;       // Ctrl : les deux poignées sortent ensemble, même longueur
     int m_cleTrajet = -1, m_sens = 0;    // clé de la trajectoire tirée ; poignée : 1 sortie, -1 entrée
     QTransform repereTrajet() const;     // repère de la position du calque choisi -> écran
     // enregistrement d'un mouvement à la souris

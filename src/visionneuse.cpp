@@ -857,14 +857,17 @@ void Visionneuse::mousePressEvent(QMouseEvent *e)
         const ImageCle &cle = k->position.cles[m_cleTrajet];
         m_valeurDepart = cle.valeur;
         // Ctrl : tirer des poignées depuis la clé (trajectoire en arc)
-        if (e->modifiers() & Qt::ControlModifier) {
+        m_poigneesNeuves = e->modifiers() & Qt::ControlModifier;
+        if (m_poigneesNeuves) {
             m_prise = Prise::Tangente;
             m_sens = 1;
         }
         return;
     }
-    if (m_prise == Prise::Tangente)
+    if (m_prise == Prise::Tangente) {
+        m_poigneesNeuves = false;
         return;
+    }
     if (m_prise == Prise::Deplacer) {
         m_departs.clear();
         m_rectDepart = {};
@@ -1014,7 +1017,7 @@ void Visionneuse::mouseMoveEvent(QMouseEvent *e)
         const bool libre = m_prise == Prise::Tangente && (e->modifiers() & Qt::AltModifier);
         const QPointF souris = inv.map(e->position());
         const QPointF d = souris - inv.map(m_depart);
-        const bool cle = m_prise == Prise::CleTrajet;
+        const bool cle = m_prise == Prise::CleTrajet, neuves = m_poigneesNeuves;
         const QVector<double> depart = m_valeurDepart;
         const QString comp = c->id;
         m_doc->modifier(cle ? tr("Déplacer un point de la trajectoire") : tr("Courber la trajectoire"), [&](Projet &pj) {
@@ -1033,7 +1036,7 @@ void Visionneuse::mouseMoveEvent(QMouseEvent *e)
             QPointF &b = sens > 0 ? ic.tan_entree : ic.tan_sortie;
             a = tg;
             if (!libre) {                        // poignées alignées (courbe sans cassure) ; Alt : indépendantes
-                const double lb = b.isNull() ? std::hypot(tg.x(), tg.y()) : std::hypot(b.x(), b.y());
+                const double lb = neuves || b.isNull() ? std::hypot(tg.x(), tg.y()) : std::hypot(b.x(), b.y());
                 const double la = std::max(1e-9, std::hypot(tg.x(), tg.y()));
                 b = -tg * (lb / la);
             }

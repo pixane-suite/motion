@@ -135,6 +135,8 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Corrections
 
+- **Ctrl + glisser un carré** du chemin : les deux poignées sortent à la même longueur (celle d'en face restait minuscule, la courbe était bosselée).
+- Entourer des images clés à la souris peut commencer dans l'**espace vide** sous les calques de la ligne de temps.
 - Tirer un calque encore posé sur le carré d'une image clé d'un autre moment crée bien une **nouvelle image clé** (avant : l'ancienne était déplacée, et rien ne bougeait).
 - Un projet rouvert garde les réglages d'un effet dans leur ordre (ils revenaient par ordre alphabétique).
 - Vidéo **à l'envers** : une image sur trois environ pouvait être celle d'à côté (petites saccades).

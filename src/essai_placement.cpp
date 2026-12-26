@@ -214,6 +214,52 @@ int Fenetre::essaiPlacement(const QString &dossier)
         verifier(clesDe().size() == 2 && presque(clesDe()[0].valeur[0], 500) && presque(clesDe()[1].valeur[0], 800, 3 / z), "calque tiré sur une ancienne clé : nouvelle image clé");
         tirer(ecran(500, 500), ecran(500, 700));
         verifier(clesDe().size() == 2 && presque(clesDe()[0].valeur[1], 700, 3 / z), "carré du chemin tiré, calque ailleurs : la clé bouge");
+        // deux images clés entourées depuis l'espace vide sous les calques
+        m_doc->modifier("essai", [&](Projet &p) {
+            for (Calque &k : p.composition(p.active)->calques)
+                k.ouvert = k.id == a;
+        });
+        attendre();
+        QWidget *v = m_ligne->viewport();
+        const QRectF rc = m_ligne->rectCalque(a, "position");
+        const double bas = v->height() - 3, x1 = m_ligne->xTemps(1) + 12, x2 = m_ligne->xTemps(0) - 6;
+        auto ligne = [&](QEvent::Type ty, QPointF p) {
+            QMouseEvent e(ty, p, v->mapToGlobal(p), ty == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton, ty == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+            QApplication::sendEvent(v, &e);
+        };
+        m_ligne->setMinimumHeight(700); // de la place sous les lignes
+        attendre();
+        ligne(QEvent::MouseButtonPress, {x1, double(v->height() - 3)});
+        ligne(QEvent::MouseMove, {(x1 + x2) / 2, bas - 5});
+        ligne(QEvent::MouseMove, {x2, rc.top() + 1});
+        ligne(QEvent::MouseButtonRelease, {x2, rc.top() + 1});
+        int prises = 0;
+        for (const auto &r : m_doc->clesChoisies)
+            prises += r.calque == a && r.prop == QLatin1String("position");
+        verifier(prises == 2 && m_doc->choisi() == a, "images clés entourées depuis l'espace vide");
+        ligne(QEvent::MouseButtonPress, {x1, double(v->height() - 3)});
+        ligne(QEvent::MouseButtonRelease, {x1, double(v->height() - 3)});
+        verifier(m_doc->choisi().isEmpty() && m_doc->clesChoisies.isEmpty(), "clic dans l'espace vide : plus rien de choisi");
+        m_doc->choisir(a);
+        m_ligne->setMinimumHeight(0);
+        m_doc->modifier("essai", [&](Projet &p) {
+            for (Calque &k : p.composition(p.active)->calques)
+                k.ouvert = false;
+        });
+        attendre();
+        // Ctrl : deux poignées de même longueur
+        auto avecCtrl = [&](QEvent::Type t, QPointF p) {
+            QMouseEvent e(t, p, m_vue->mapToGlobal(p), t == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton, t == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::ControlModifier);
+            QApplication::sendEvent(m_vue, &e);
+        };
+        const QRectF cadreIci = m_vue->cadreComposition();   // la vue a changé de hauteur
+        const double zi = cadreIci.width() / L;
+        auto ici = [&](double x, double y) { return QPointF(cadreIci.left() + x * zi, cadreIci.top() + y * zi); };
+        avecCtrl(QEvent::MouseButtonPress, ici(500, 700));
+        for (int x = 505; x <= 600; x += 5)
+            avecCtrl(QEvent::MouseMove, ici(x, 700));
+        avecCtrl(QEvent::MouseButtonRelease, ici(600, 700));
+        verifier(presque(clesDe()[0].tan_sortie.x(), 100, 4 / zi) && presque(clesDe()[0].tan_entree.x(), -100, 4 / zi), "Ctrl + carré du chemin : deux poignées de même longueur");
         m_doc->modifier("essai", [&](Projet &p) { for (Calque &k : p.composition(p.active)->calques) if (k.id == a) k.position = garde; });
         m_vue->setAide(Visionneuse::Accrochage, true);
         m_doc->allerA(t0);
