@@ -38,6 +38,7 @@
 #include <QPlainTextEdit>
 #include <QPointer>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QSpinBox>
 #include <QStatusBar>
 #include <QTimer>
@@ -353,6 +354,12 @@ private:
             poser(o);
             return 40;
         }
+        if (q == QLatin1String("voir")) { // panneau PROPRIÉTÉS défilé jusqu'à ce réglage
+            if (const Reglage r = reglage(o); r.champ)
+                m_panneau->ensureWidgetVisible(r.champ, 0, o["marge"].toInt(40));
+            m_panneau->horizontalScrollBar()->setValue(0); // le début des lignes (cases, chronomètres) reste visible
+            return 150;
+        }
         if (q == QLatin1String("chrono")) {
             const Reglage r = reglage(o);
             const auto b = r.champ ? r.champ->findChildren<QToolButton *>() : QList<QToolButton *>();
@@ -527,10 +534,11 @@ private:
             QT_WARNING_POP
             const int avant = m_doc->historique.index();
             const double t = m_doc->temps();
-            bool prise = qt_sendShortcutOverrideEvent(m_f, 0, c.key(), c.keyboardModifiers());
+            QWidget *cible = o["dans"].toString() == QLatin1String("vue") ? static_cast<QWidget *>(m_f->visionneuse()) : m_f;
+            bool prise = cible == m_f && qt_sendShortcutOverrideEvent(m_f, 0, c.key(), c.keyboardModifiers());
             if (!prise) {
                 QKeyEvent e(QEvent::KeyPress, c.key(), c.keyboardModifiers());
-                QApplication::sendEvent(m_f, &e);
+                QApplication::sendEvent(cible, &e);
                 prise = e.isAccepted();
             }
             if (!prise)
@@ -541,6 +549,7 @@ private:
         }
         if (q == QLatin1String("vue")) { // souris dans l'image : "geste" clic, molette ou glisser (Alt) ; places de 0 à 1
             QWidget *w = m_f->visionneuse();
+            w->setProperty("sans_souris", true); // la vraie souris est ailleurs : pas de pointillé vers elle
             auto pt = [w](const QJsonArray &a) { return QPointF(a.at(0).toDouble() * w->width(), a.at(1).toDouble() * w->height()); };
             const QString g = o["geste"].toString();
             const QPointF a = pt(o["en"].toArray()), b = o.contains("vers") ? pt(o["vers"].toArray()) : a;
@@ -554,10 +563,13 @@ private:
                                   ty == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, m);
                     QApplication::sendEvent(w, &e);
                 };
-                envoyer(QEvent::MouseButtonPress, a);
-                if (a != b)
+                // « appui », « bouge », « lache » : un geste en plusieurs étapes, pour en relever chaque moment
+                if (g != QLatin1String("bouge") && g != QLatin1String("lache"))
+                    envoyer(QEvent::MouseButtonPress, a);
+                if (a != b || g == QLatin1String("bouge"))
                     envoyer(QEvent::MouseMove, b);
-                envoyer(QEvent::MouseButtonRelease, b);
+                if (g != QLatin1String("appui") && g != QLatin1String("bouge"))
+                    envoyer(QEvent::MouseButtonRelease, b);
             }
             return o["ms"].toInt(60);
         }

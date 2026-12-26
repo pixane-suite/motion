@@ -413,7 +413,7 @@ void Visionneuse::dessinerPlume(QPainter &p)
     p.drawPath(m.map(cheminTrace(vu)));
     // tracé en cours : le segment qui suivra la souris
     if (m_dessinePlume && m_sousPlume >= 0 && m_sousPlume < trc.size() && !trc[m_sousPlume].points.isEmpty() &&
-        m_prisePlume == PrisePlume::Aucune) {
+        m_prisePlume == PrisePlume::Aucune && !property("sans_souris").toBool()) {
         const PointTrace &der = trc[m_sousPlume].points.last();
         QPainterPath s;
         s.moveTo(m.map(der.p));
