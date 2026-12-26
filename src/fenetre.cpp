@@ -744,6 +744,14 @@ void Fenetre::creerBarre()
     m_barreDefaut = QStringList{QStringLiteral("Fichier/Ouvrir…"),     QStringLiteral("Fichier/Enregistrer"), sep,
                                 QStringLiteral("Édition/Annuler"),     QStringLiteral("Édition/Rétablir"),    sep,
                                 QStringLiteral("Fichier/Importer…"),   QStringLiteral("Fichier/Exporter…"),   sep,
+                                QStringLiteral("Affichage/Outils de la souris/Choisir et déplacer"),
+                                QStringLiteral("Affichage/Outils de la souris/Main : déplacer la vue"),
+                                QStringLiteral("Affichage/Outils de la souris/Zoom : agrandir une partie de l'image"),
+                                QStringLiteral("Affichage/Outils de la souris/Rotation : tourner le calque choisi"),
+                                QStringLiteral("Affichage/Outils de la souris/Point d'ancrage : le déplacer dans l'image"),
+                                QStringLiteral("Affichage/Outils de la souris/Rectangle : masque, ou nouvelle forme"),
+                                QStringLiteral("Affichage/Outils de la souris/Ellipse : masque, ou nouvelle forme"),
+                                QStringLiteral("Animation/Plume : tracés libres et masques"), sep,
                                 QStringLiteral("Calque/Nouveau/Texte"), QStringLiteral("Calque/Nouveau/Forme")};
     m_barre->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_barre, &QToolBar::customContextMenuRequested, this, [this](const QPoint &p) {
@@ -821,7 +829,7 @@ int Fenetre::essaiBarre(const QString &image)
             if (!DialogueBarre::trouver(menuBar(), id))
                 std::printf("        introuvable : %s\n", qUtf8Printable(id));
         }
-    verifier(trouves == attendus && attendus == 8,
+    verifier(trouves == attendus && attendus == 16,
              QStringLiteral("barre par défaut : %1 commandes sur %2 retrouvées").arg(trouves).arg(attendus));
     const QStringList l{QStringLiteral("Composition/Nouvelle composition…"), DialogueBarre::SEPARATEUR,
                         QStringLiteral("Fichier/Exporter…")};
@@ -898,12 +906,20 @@ void Fenetre::creerMenus()
     QAction *annuler = m_doc->historique.createUndoAction(this, tr("Annuler"));
     annuler->setShortcut(QKeySequence::Undo);
     QAction *retablir = m_doc->historique.createRedoAction(this, tr("Rétablir"));
-    retablir->setShortcut(QKeySequence(QStringLiteral("Ctrl+Y")));
+    retablir->setShortcuts({QKeySequence(QStringLiteral("Ctrl+Y")), QKeySequence(QStringLiteral("Ctrl+Shift+Z"))});
     edition->addAction(annuler);
     edition->addAction(retablir);
     edition->addSeparator();
+    action(edition, tr("Couper (images clés ou calques)"), QKeySequence::Cut, [this] {
+        copier();
+        if (!m_doc->clesChoisies.isEmpty() || !m_doc->choisis().isEmpty())
+            supprimerClesOuCalques();                // jamais un fichier de PROJET
+    });
     action(edition, tr("Copier (images clés ou calques)"), QKeySequence::Copy, [this] { copier(); });
     action(edition, tr("Coller (images clés ou calques)"), QKeySequence::Paste, [this] { coller(); });
+    action(edition, tr("Coller les calques à la tête de lecture"), QKeySequence(QStringLiteral("Ctrl+Shift+V")), [this] { coller(true); });
+    action(edition, tr("Tout choisir"), QKeySequence::SelectAll, [this] { toutChoisir(false); });
+    action(edition, tr("Choisir les calques de la même étiquette"), {}, [this] { toutChoisir(true); });
     action(edition, tr("Dupliquer"), QKeySequence(QStringLiteral("Ctrl+D")), [this] { dupliquerCalque(); });
     action(edition, tr("Couper le calque ici"), QKeySequence(QStringLiteral("Ctrl+Shift+D")), [this] { scinderCalque(); });
     action(edition, tr("Supprimer"), QKeySequence::Delete, [this] { supprimerSelection(); });
@@ -1031,6 +1047,8 @@ void Fenetre::creerMenus()
     }
     anim->addSeparator();
     action(anim, tr("Image clé précédente"), QKeySequence(QStringLiteral("Alt+Left")), [this] { allerCle(-1); });
+    action(anim, tr("Reculer d'une image"), QKeySequence(QStringLiteral("Ctrl+Left")), [this] { m_doc->imageSuivante(-1); });
+    action(anim, tr("Avancer d'une image"), QKeySequence(QStringLiteral("Ctrl+Right")), [this] { m_doc->imageSuivante(1); });
     action(anim, tr("Image clé suivante"), QKeySequence(QStringLiteral("Alt+Right")), [this] { allerCle(1); });
     auto surCles = [this](const QString &nom, int minimum, const std::function<QVector<RefCle>(Composition &, const QVector<RefCle> &)> &f) {
         auto choisies = m_doc->clesChoisies;
@@ -1138,6 +1156,11 @@ void Fenetre::creerMenus()
         seul->setCheckable(true);
         seul->setShortcut(QKeySequence(QStringLiteral("U")));
         connect(seul, &QAction::toggled, this, [this](bool oui) { m_ligne->setSeulementAnimees(oui); });
+    }
+    {
+        QAction *a = affichage->addAction(tr("Ligne de temps : noms des fichiers d'origine"));
+        a->setCheckable(true);
+        connect(a, &QAction::toggled, this, [this](bool oui) { m_ligne->setNomsSource(oui); });
     }
     action(affichage, tr("Zoom avant"), QKeySequence(QStringLiteral("Ctrl+=")), [this] {
         m_vue->zoomer(1.25);
@@ -1755,6 +1778,11 @@ void Fenetre::supprimerSelection()
 {
     if (m_projet->arbre()->hasFocus())
         return m_projet->arbre()->supprimer();
+    supprimerClesOuCalques();
+}
+
+void Fenetre::supprimerClesOuCalques()
+{
     if (!m_doc->clesChoisies.isEmpty()) {
         auto choisies = m_doc->clesChoisies;
         m_doc->clesChoisies.clear();
@@ -1808,7 +1836,7 @@ void Fenetre::copier()
 }
 
 // Ctrl+V : les clés à la tête de lecture (sur le calque choisi si elles venaient d'un seul calque), ou les calques
-void Fenetre::coller()
+void Fenetre::coller(bool aLaTete)
 {
     if (!m_doc->comp())
         return;
@@ -1833,12 +1861,17 @@ void Fenetre::coller()
         int ou = 0;
         if (const int i = cc->indice(m_doc->choisi()); i >= 0)
             ou = i;
+        double tot = 1e18;                               // à la tête de lecture : le premier y commence
+        for (const Calque &k : std::as_const(m_calquesCopies))
+            tot = std::min(tot, k.entree);
         // nouveaux identifiants ; les parents copiés ensemble restent liés entre eux
         QMap<QString, QString> ids;
         for (const Calque &k : m_calquesCopies)
             ids[k.id] = nouvelId("c");
         for (int n = m_calquesCopies.size() - 1; n >= 0; --n) {
             Calque k = m_calquesCopies[n];
+            if (aLaTete)
+                decalerCalque(k, t - tot);
             k.id = ids[k.id];
             if (ids.contains(k.parent))
                 k.parent = ids[k.parent];

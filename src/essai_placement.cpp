@@ -20,6 +20,8 @@
 #include <QDockWidget>
 #include <QDoubleSpinBox>
 #include <QDropEvent>
+#include <QWheelEvent>
+#include <QLineEdit>
 #include <QFile>
 #include <QGroupBox>
 #include <QImage>
@@ -235,6 +237,139 @@ int Fenetre::essaiPlacement(const QString &dossier)
         m_doc->historique.undo();
         m_vue->setOutil(Visionneuse::Outil::Choisir);
 
+        // rotation, rectangle et ellipse dans l'image
+        m_vue->setOutil(Visionneuse::Outil::Rotation);
+        const double rot = m_doc->comp()->calque(a)->rotation.valeur[0];
+        const QPointF centre = ici.topLeft() + pl.center() * z;
+        souris(QEvent::MouseButtonPress, centre + QPointF(60, 0));
+        souris(QEvent::MouseMove, centre + QPointF(0, 60));
+        souris(QEvent::MouseButtonRelease, centre + QPointF(0, 60));
+        verifier(presque(m_doc->comp()->calque(a)->rotation.valeur[0] - rot, 90, 1), "outil rotation : quart de tour");
+        m_doc->historique.undo();
+        auto tirer = [&](Visionneuse::Outil o, QPointF p, QPointF q, Qt::KeyboardModifiers m = {}) {
+            m_vue->setOutil(o);
+            souris(QEvent::MouseButtonPress, p, m);
+            souris(QEvent::MouseMove, q, m);
+            souris(QEvent::MouseButtonRelease, q, m);
+        };
+        const QRectF ecranA(ici.topLeft() + pl.topLeft() * z, pl.size() * z);
+        tirer(Visionneuse::Outil::Rectangle, ecranA.topLeft(), ecranA.center());
+        verifier(m_doc->comp()->calque(a)->masques.size() == 1, "outil rectangle : masque sur le calque choisi");
+        if (!m_doc->comp()->calque(a)->masques.isEmpty()) {
+            const Calque &ka = *m_doc->comp()->calque(a);
+            const QRectF rm = Rendu::matrice(*m_doc->comp(), ka, 0).map(ka.masques[0].cheminA(0)).boundingRect();
+            verifier(presque(rm.x(), pl.x(), 1) && presque(rm.width(), pl.width() / 2, 1), "masque à la place tirée");
+        }
+        m_doc->historique.undo();
+        m_doc->choisir({});
+        const int combien = m_doc->comp()->calques.size();
+        tirer(Visionneuse::Outil::Ellipse, ici.topLeft() + QPointF(20, 20), ici.topLeft() + QPointF(120, 70), Qt::ShiftModifier);
+        const Calque *forme = m_doc->calqueChoisi();
+        verifier(m_doc->comp()->calques.size() == combien + 1 && forme && forme->forme == GenreForme::Ellipse && presque(forme->taille_forme.valeur[0], 100 / z, 1) &&
+                     presque(forme->taille_forme.valeur[1], 100 / z, 1), "outil ellipse, Maj : cercle, nouvelle forme");
+        m_doc->historique.undo();
+        m_vue->setOutil(Visionneuse::Outil::Choisir);
+        m_doc->choisir(a);
+
+        // couper, coller à la tête de lecture, tout choisir
+        m_doc->allerA(3);
+        const double longueur = m_doc->comp()->calque(a)->sortie - m_doc->comp()->calque(a)->entree;
+        if (QAction *x = commande(QStringLiteral("Édition/Couper (images clés ou calques)")))
+            x->trigger();
+        verifier(m_doc->comp()->calques.size() == combien - 1, "Ctrl+X : calque coupé");
+        coller(true);
+        verifier(m_doc->calqueChoisi() && presque(m_doc->calqueChoisi()->entree, 3, 1e-6) && presque(m_doc->calqueChoisi()->sortie - 3, longueur, 1e-6), "coller à la tête de lecture");
+        m_doc->historique.undo();
+        m_doc->historique.undo();
+        m_doc->allerA(0);
+        toutChoisir(false);
+        verifier(m_doc->choisis().size() == std::count_if(m_doc->comp()->calques.cbegin(), m_doc->comp()->calques.cend(), [](const Calque &k) { return !k.verrou; }), "Ctrl+A : tout choisir");
+        m_doc->choisir(a);
+        ajusterCalque(3);
+        verifier(presque(place(a).width(), m_doc->comp()->largeur, 0.6), "ajuster à la largeur");
+        m_doc->historique.undo();
+        ajusterCalque(4);
+        verifier(presque(place(a).height(), m_doc->comp()->hauteur, 0.6), "ajuster à la hauteur");
+        m_doc->historique.undo();
+
+        // valeur tirée à la souris
+        attendre();
+        if (auto *w = m_props->findChild<QWidget *>("valeur_rotation")) {
+            auto *l = w->findChild<QLineEdit *>();
+            auto bouger = [&](QEvent::Type ty, double x, Qt::KeyboardModifiers m = {}) {
+                QMouseEvent e(ty, {5, 5}, {100 + x, 5}, ty == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton, Qt::LeftButton, m);
+                QCoreApplication::sendEvent(l, &e);
+            };
+            const double r0 = m_doc->comp()->calque(a)->rotation.valeur[0];
+            bouger(QEvent::MouseButtonPress, 0);
+            bouger(QEvent::MouseMove, 20);
+            bouger(QEvent::MouseMove, 22, Qt::ShiftModifier);
+            bouger(QEvent::MouseButtonRelease, 22);
+            verifier(presque(m_doc->comp()->calque(a)->rotation.valeur[0] - r0, 40, 0.1), "valeur tirée à la souris (Maj : dix fois)");
+            m_doc->historique.undo();
+        }
+
+        // extrait posé en poussant la suite ; calque à cheval coupé ; annulé d'un coup
+        {
+            Media film;
+            film.fichier = "essai-film.mp4";
+            film.nom = "essai-film";
+            film.largeur = 1920;
+            film.hauteur = 1080;
+            film.duree = 10;
+            film.ips = 25;
+            m_doc->modifier("essai", [&](Projet &p) { p.medias << film; });
+            m_doc->allerA(2);
+            const Calque avant = *m_doc->comp()->calque(a);
+            const int nb = m_doc->comp()->calques.size();
+            poserExtrait(film.fichier, 4, 5.5, true);
+            const Calque *x = m_doc->calqueChoisi();
+            verifier(x && presque(x->entree, 2, 1e-6) && presque(x->sortie, 3.5, 1e-6) && presque(x->debut, -2, 1e-6), "extrait : bon morceau à la tête de lecture");
+            const Calque *un = m_doc->comp()->calque(a);
+            const Calque *deux = nullptr;
+            for (const Calque &k : m_doc->comp()->calques)
+                if (k.nom == avant.nom && k.id != a)
+                    deux = &k;
+            verifier(avant.entree < 2 && avant.sortie > 2 && un && presque(un->sortie, 2, 1e-6) && deux && presque(deux->entree, 3.5, 1e-6) && presque(deux->sortie, avant.sortie + 1.5, 1e-6),
+                     "extrait : la suite est poussée");
+            m_doc->historique.undo();
+            verifier(m_doc->comp()->calques.size() == nb && presque(m_doc->comp()->calque(a)->sortie, avant.sortie, 1e-6), "extrait : annulé d'un coup");
+            m_doc->historique.undo();
+            m_doc->allerA(0);
+            m_doc->choisir(a);
+        }
+
+        // coin tiré avec Ctrl : largeur seule ; roulette avec Maj : pinceau
+        {
+            const QRectF p0 = place(a), e0(ici.topLeft() + p0.topLeft() * z, p0.size() * z);
+            const QPointF bout = e0.bottomRight();
+            souris(QEvent::MouseButtonPress, bout, Qt::ControlModifier);
+            souris(QEvent::MouseMove, bout + QPointF(e0.width() / 4, 0), Qt::ControlModifier);
+            souris(QEvent::MouseButtonRelease, bout + QPointF(e0.width() / 4, 0), Qt::ControlModifier);
+            verifier(presque(place(a).width() / p0.width(), 1.5, 0.05) && presque(place(a).height() / p0.height(), 1, 0.05), "coin tiré avec Ctrl : largeur seule");
+            m_doc->historique.undo();
+            const Calque dessin = motion::nouveauCalque(Genre::Dessin, *m_doc->comp());
+            m_doc->modifier("essai", [&](Projet &p) { p.composition(p.active)->calques.prepend(dessin); });
+            m_doc->choisir(dessin.id);
+            const double taille = dessin.epaisseur_pinceau;
+            const QPointF la = m_vue->rect().center();
+            QWheelEvent molette(la, m_vue->mapToGlobal(la), {}, QPoint(0, 120), Qt::NoButton, Qt::ShiftModifier, Qt::NoScrollPhase, false);
+            QCoreApplication::sendEvent(m_vue, &molette);
+            verifier(m_doc->calqueChoisi() && m_doc->calqueChoisi()->epaisseur_pinceau > taille, "Maj + roulette : pinceau plus gros");
+            m_doc->historique.undo();
+            m_doc->historique.undo();
+            m_doc->choisir(a);
+        }
+
+        // texte vertical : plus haut que large, gardé dans le fichier
+        {
+            Calque tv = motion::nouveauCalque(Genre::Texte, *m_doc->comp());
+            tv.texte = "ABCD";
+            const QRectF h0 = m_doc->rendu.contenu(m_doc->projet, tv, 0);
+            tv.texte_vertical = true;
+            const QRectF v0 = m_doc->rendu.contenu(m_doc->projet, tv, 0);
+            verifier(h0.width() > h0.height() && v0.height() > v0.width() * 2, "texte vertical");
+        }
         m_ligne->montrerSeulement("echelle");
         verifier(!m_ligne->rectCalque(a, "echelle").isEmpty() && m_ligne->rectCalque(a, "position").isEmpty(), "touche S : seulement l'échelle");
         m_ligne->montrerSeulement("echelle");

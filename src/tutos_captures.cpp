@@ -126,8 +126,7 @@ protected:
         if (e->type() == QEvent::Polish && m_attendMenu)
             if (auto *m = qobject_cast<QMenu *>(o)) {
                 m->setAttribute(Qt::WA_DontShowOnScreen);
-                m_droit = m;
-                m_attendMenu = false;
+                m_droit = m;                       // le dernier préparé (un panneau refait prépare aussi les siens)
             }
         return false;
     }
@@ -422,6 +421,7 @@ private:
                 QApplication::sendEvent(w, &e);
             });
             QTimer::singleShot(250, this, [this] {
+                m_attendMenu = false;
                 if (!m_droit)
                     erreur(QStringLiteral("aucun menu au clic droit"));
             });

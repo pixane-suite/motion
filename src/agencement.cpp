@@ -120,7 +120,7 @@ int ajusterCalques(Rendu &r, Projet &p, const QStringList &ids, Ajustement a, do
         if (q.width() < 1e-6 || q.height() < 1e-6)
             continue;
         const double fx = c->largeur / q.width(), fy = c->hauteur / q.height();
-        const double f = a == Ajustement::Entier ? std::min(fx, fy) : std::max(fx, fy);
+        const double f = a == Ajustement::Largeur ? fx : a == Ajustement::Hauteur ? fy : a == Ajustement::Entier ? std::min(fx, fy) : std::max(fx, fy);
         Calque &k = c->calques[i];
         QVector<double> v = k.echelle.brut(t);
         v.resize(std::max<qsizetype>(2, v.size()));

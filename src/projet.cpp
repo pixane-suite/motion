@@ -1629,6 +1629,11 @@ QJsonObject calqueJson(const Calque &k)
             x["largeur_max"] = k.largeur_max;
             o["texte"] = x;
         }
+        if (k.texte_vertical) {
+            QJsonObject x = o["texte"].toObject();
+            x["vertical"] = true;
+            o["texte"] = x;
+        }
         if (k.trace_texte > 0) {
             QJsonObject x = o["texte"].toObject();
             x["trace"] = k.trace_texte;
@@ -1820,6 +1825,7 @@ Calque calqueDepuis(const QJsonObject &o)
         k.gras = x["gras"].toBool(true);
         k.italique = x["italique"].toBool();
         k.alignement = x["alignement"].toInt(1);
+        k.texte_vertical = x["vertical"].toBool();
         k.largeur_max = std::max(0.0, x["largeur_max"].toDouble());
         prop(k.interlettre, x["interlettre"]);
         k.trace_texte = std::max(0, x["trace"].toInt());

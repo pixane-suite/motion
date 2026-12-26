@@ -201,7 +201,7 @@ QFont policeTexte(const Calque &k, double t, double graisseEnPlus)
 
 QPainterPath cheminTexte(const Calque &k, double t)
 {
-    if (texteAnime(k) || texteSurTrace(k)) {
+    if (texteAnime(k) || texteSurTrace(k) || k.texte_vertical) {
         QPainterPath c;
         c.setFillRule(Qt::WindingFill);
         for (const MorceauTexte &m : morceauxTexte(k, t))
@@ -349,6 +349,22 @@ QVector<MorceauTexte> morceauxTexte(const Calque &k, double t)
         if (dansMot)
             ++mot;
         y += fm.lineSpacing();
+    }
+    if (k.texte_vertical && !texteSurTrace(k)) {   // colonnes de droite à gauche, chaque lettre au milieu de la sienne
+        const double pas = fm.ascent() + fm.descent() + k.interlettre.a1(t), colonne = fm.lineSpacing() * 1.1;
+        QVector<int> rang(lignes.size(), 0), nombre(lignes.size(), 0);
+        for (const Lettre &le : std::as_const(lettres))
+            ++nombre[le.ligne];
+        for (Lettre &le : lettres) {
+            const double total = pas * nombre[le.ligne];
+            const double hautCol = k.alignement == 0 ? 0 : k.alignement == 1 ? -total / 2 : -total;
+            const QPointF d((lignes.size() - 1) * colonne / 2 - le.ligne * colonne - le.case_.center().x(),
+                            hautCol + pas * rang[le.ligne]++ + fm.ascent() - le.y);
+            le.chemin.translate(d);
+            le.case_.translate(d);
+            le.x += d.x();
+            le.y += d.y();
+        }
     }
     // texte sur un tracé : chaque lettre posée sur le tracé à sa distance, tournée selon la pente ; les lignes
     // suivantes restent parallèles (en dessous du tracé)

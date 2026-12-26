@@ -48,7 +48,7 @@ public:
     void setAide(Aide a, bool oui);
     bool plume() const { return m_modePlume; }
     // ce que fait le bouton gauche de la souris dans l'image
-    enum class Outil { Choisir, Main, Zoom, Ancrage };
+    enum class Outil { Choisir, Main, Zoom, Rotation, Ancrage, Rectangle, Ellipse };
     void setOutil(Outil o);
     Outil outil() const { return m_outil; }
 
@@ -81,6 +81,8 @@ private:
     void zoomerEn(double facteur, QPointF ecran);
     void zoomerSur(const QRectF &ecran); // cette partie de la vue occupe toute la fenêtre
     void tirerAncrage(QPointF ecran, bool libre);
+    void dessinerDansImage(const QRectF &ecran, bool ellipse); // masque du calque choisi, sinon nouvelle forme
+    QPointF coinZone(QPointF souris, Qt::KeyboardModifiers m) const; // Maj : carré, cercle
     Outil m_outil = Outil::Choisir;
     QPointF m_coinZone;                  // outil zoom : la souris pendant le geste
     QPointF m_souris = {-1, -1};         // souris au-dessus de la vue, sinon négatif

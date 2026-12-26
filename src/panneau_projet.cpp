@@ -3,6 +3,7 @@
 #include "agencement.h"
 #include "document.h"
 #include "icones.h"
+#include "media.h"
 #include "theme.h"
 
 #include <QAbstractItemDelegate>
@@ -12,7 +13,10 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QHBoxLayout>
+#include <QHash>
 #include <QHeaderView>
+#include <QLabel>
+#include <QPixmap>
 #include <QLocale>
 #include <QMenu>
 #include <QMessageBox>
@@ -492,6 +496,55 @@ PanneauProjet::PanneauProjet(Document *doc, QWidget *parent) : QWidget(parent), 
     v->setContentsMargins(0, 0, 0, 0);
     v->setSpacing(0);
     v->addWidget(m_arbre, 1);
+    auto *fiche = new QWidget;                       // image et informations de ce qui est choisi
+    fiche->setObjectName("fiche_projet");
+    auto *hf = new QHBoxLayout(fiche);
+    hf->setContentsMargins(6, 4, 6, 2);
+    auto *vignette = new QLabel;
+    auto *infos = new QLabel;
+    infos->setWordWrap(true);
+    hf->addWidget(vignette);
+    hf->addWidget(infos, 1);
+    fiche->hide();
+    v->addWidget(fiche);
+    auto montrer = [this, doc, fiche, vignette, infos] {
+        const auto l = m_arbre->selectedItems();
+        const motion::Media *m = l.size() == 1 ? doc->projet.media(l[0]->data(0, ArbreProjet::RoleId).toString()) : nullptr;
+        const motion::Composition *c = l.size() == 1 && !m ? doc->projet.composition(l[0]->data(0, ArbreProjet::RoleId).toString()) : nullptr;
+        fiche->setVisible(m || c);
+        if (!m && !c)
+            return;
+        const QLocale loc;
+        QStringList t;
+        if (const int w = m ? m->largeur : c->largeur; w > 0)
+            t << tr("%1 × %2").arg(w).arg(m ? m->hauteur : c->hauteur);
+        if (const double i = m ? m->ips : c->ips; i > 0)
+            t << tr("%1 i/s").arg(loc.toString(i, 'g', 4));
+        if (const double d = m ? m->duree : c->duree; d > 0)
+            t << tr("%1 s").arg(loc.toString(d, 'f', 1));
+        if (m && m->audio)
+            t << tr("avec du son");
+        infos->setText(t.join(QStringLiteral(", ")));
+        static QHash<QString, QPixmap> images;
+        QPixmap pm;
+        if (m && m->largeur > 0) {
+            if (!images.contains(m->fichier)) {
+                static motion::Videos videos;
+                QImage im = m->duree > 0 ? videos.image(m->fichier, std::min(1.0, m->duree / 4)) : QImage(m->fichier);
+                const double e = devicePixelRatioF();
+                if (!im.isNull())
+                    im = im.scaled(QSize(int(72 * e), int(48 * e)), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                im.setDevicePixelRatio(e);
+                images.insert(m->fichier, QPixmap::fromImage(im));
+                videos.oublier();                    // le fichier n'est pas gardé ouvert
+            }
+            pm = images.value(m->fichier);
+        }
+        vignette->setPixmap(pm);
+        vignette->setVisible(!pm.isNull());
+    };
+    connect(m_arbre, &QTreeWidget::itemSelectionChanged, this, montrer);
+    connect(doc, &Document::change, this, montrer);
     auto *h = new QHBoxLayout;
     h->setContentsMargins(4, 2, 4, 2);
     auto bouton = [&](const QString &icone, const QString &aide, auto f) {

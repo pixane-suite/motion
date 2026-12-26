@@ -62,8 +62,9 @@ panneaux** : **Enregistrer la disposition…**, la reprendre d'un clic, ou reven
 - **F2** (ou clic droit) : renommer, dans le projet seulement. **Suppr** : retirer du projet ; le fichier reste sur le disque.
 - Clic droit > **Remplacer par un autre fichier…** : partout où il sert, avec les mêmes animations et effets. Un fichier déplacé
   s'affiche **en rouge** : double-clic pour montrer où il est ; ceux du même dossier sont retrouvés en même temps.
+- Un clic sur un fichier montre sa première image, sa taille, ses images par seconde et sa durée, en bas de PROJET.
 - Clic droit sur une vidéo > **Choisir un extrait…** : regardez-la, marquez le début (I) et la fin (O), puis **Poser dans la composition** : l'extrait
-  commence à la tête de lecture.
+  commence à la tête de lecture. Case **Pousser la suite** : les autres calques commencent après lui (ceux qu'il traverse sont coupés).
 - Clic droit sur une composition > **Dupliquer la composition** : une copie indépendante.
 - Clic droit sur une vidéo ou une image > **Nouvelle composition à partir de ce fichier** : même taille, mêmes images par seconde, même durée.
 - Une composition glissée dans l'image devient un calque de la composition ouverte.
@@ -430,12 +431,16 @@ pour le lire, puis envoyez-le vous-même (courriel, messagerie, ou joint à une 
 - **Répartir** : le même espace entre trois calques choisis ou plus, en largeur ou en hauteur.
 - **Calque > Ajuster à la composition** : en entier, remplir (les bords dépassent) ou étirer (déforme).
 - **Réinitialiser** (dans Transformation, ou le menu Calque) : tout, ou une seule valeur.
+- **Tirer une valeur** à la souris, à gauche ou à droite, la change (Maj : dix fois plus vite ; Ctrl : plus précis). Un clic simple permet de
+  l'écrire.
+- **Coins d'un calque**, dans l'image : la taille garde ses proportions ; avec **Ctrl**, largeur et hauteur changent séparément.
 - **Plusieurs calques choisis** : une valeur changée dans Transformation (ou l'opacité) change pour tous. Pour la position, seulement en
   largeur ou en hauteur : chacun garde l'autre.
 - **P**, **S**, **R**, **T**, **A** : la ligne de temps ne montre que la position, l'échelle, la rotation, l'opacité ou le point d'ancrage des
   calques choisis. La même touche replie.
 - **Outils de la souris** (menu Affichage) : **V** choisir et déplacer, **H** main (déplacer la vue), **Z** zoom (entourez une partie de l'image ;
-  clic : plus près, Alt + clic : plus loin), **Y** point d'ancrage (tirez-le dans l'image : le calque ne bouge pas ; il se colle au milieu et aux
+  clic : plus près, Alt + clic : plus loin), **W** rotation (tirez n'importe où ; Maj : par 15°), **Q** rectangle et **Maj+Q** ellipse (tirez dans l'image : un masque
+  sur le calque choisi, ou une nouvelle forme si aucun calque n'est choisi ; Maj : carré, cercle), **Y** point d'ancrage (tirez-le dans l'image : le calque ne bouge pas ; il se colle au milieu et aux
   coins, Ctrl : libre). Échap revient à V. **Ctrl+Alt+Origine** : point d'ancrage au milieu du calque.
 - **Maj** en tirant la tête de lecture ou un bord de la zone de travail : elle se colle aux images clés, aux bords des calques, aux marqueurs.
 - **Clic droit sur une valeur** : la copier, la coller sur un autre calque, la réinitialiser, effacer toutes ses images clés.
@@ -1154,7 +1159,12 @@ pixane-motion-export "Bandeau.pixmot" -o "C:\Rendus\bandeau.mov" --tableau invit
 | Ctrl+N, Ctrl+W | Nouveau projet, fermer le projet |
 | Ctrl+Maj+N, Ctrl+K | Nouvelle composition, réglages de la composition |
 | F2 | Renommer (calque, ou élément de PROJET) |
-| V, H, Z, Y | Choisir, main, zoom, point d'ancrage (image) |
+| V, H, Z, W, Y | Choisir, main, zoom, rotation, point d'ancrage (image) |
+| Q, Maj+Q | Rectangle, ellipse : masque du calque choisi, sinon nouvelle forme |
+| Maj + roulette (calque de dessin) | Taille du pinceau |
+| Ctrl+← / Ctrl+→ | Image précédente / suivante |
+| Ctrl+A | Choisir tous les calques |
+| Ctrl+X, Ctrl+Maj+V | Couper ; coller les calques à la tête de lecture |
 | P, S, R, T, A | Ligne de temps : seulement position, échelle, rotation, opacité, point d'ancrage |
 | Ctrl+Alt+Origine | Point d'ancrage au milieu du calque |
 | Maj + tirer la tête de lecture | Se coller aux images clés |
@@ -1163,7 +1173,7 @@ pixane-motion-export "Bandeau.pixmot" -o "C:\Rendus\bandeau.mov" --tableau invit
 | Ctrl+Maj+E | Au centre exact de la composition |
 | Flèches, Maj+flèches (image) | Déplacer d'un pixel, de dix |
 | Ctrl+R, Ctrl+Maj+A | Règles et repères, accrochage |
-| Ctrl+Z, Ctrl+Y | Annuler, rétablir |
+| Ctrl+Z, Ctrl+Y ou Ctrl+Maj+Z | Annuler, rétablir |
 | Ctrl+M, Ctrl+Alt+S | Exporter, exporter l'image affichée |
 | Ctrl+0, Ctrl+1 | Toute la composition, taille réelle |
 | Ctrl+roulette (ligne de temps), Maj+Z | Zoom du temps à l'endroit de la souris, tout voir |

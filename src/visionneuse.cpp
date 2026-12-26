@@ -3,6 +3,7 @@
 #include "marionnette.h"
 
 #include "agencement.h"
+#include "trace.h"
 #include "document.h"
 #include "theme.h"
 
@@ -178,7 +179,8 @@ void Visionneuse::paintEvent(QPaintEvent *)
         p.setPen(QPen(f, 1.5, Qt::DashLine));
         f.setAlpha(40);
         p.setBrush(f);
-        p.drawRect(QRectF(m_depart, m_coinZone).normalized());
+        const QRectF z = QRectF(m_depart, m_coinZone).normalized();
+        m_outil == Outil::Ellipse ? p.drawEllipse(z) : p.drawRect(z);
         p.setBrush(Qt::NoBrush);
     }
     // calques choisis : cadre, point d'ancrage, poignées ; trajectoire de la position
@@ -593,6 +595,55 @@ void Visionneuse::zoomerSur(const QRectF &ecran)
     update();
 }
 
+QPointF Visionneuse::coinZone(QPointF souris, Qt::KeyboardModifiers m) const
+{
+    if (m_outil == Outil::Zoom || !(m & Qt::ShiftModifier))
+        return souris;
+    const QPointF d = souris - m_depart;
+    const double c = std::max(std::abs(d.x()), std::abs(d.y()));
+    return m_depart + QPointF(d.x() < 0 ? -c : c, d.y() < 0 ? -c : c);
+}
+
+void Visionneuse::dessinerDansImage(const QRectF &ecran, bool ellipse)
+{
+    const Composition *c = m_doc->comp();
+    if (!c || ecran.width() < 4 || ecran.height() < 4)
+        return emit message(tr("Tirez dans l'image pour tracer (Maj : carré ou cercle)."));
+    const QRectF r = vue().inverted().mapRect(ecran);
+    const Calque *k = m_doc->calqueChoisi();
+    if (k && (k->verrou || k->trois_d))
+        return emit message(k->verrou ? tr("Ce calque est verrouillé.") : tr("Calque 3D : ajoutez son masque dans PROPRIÉTÉS."));
+    if (k && k->genre != Genre::Son && k->genre != Genre::Camera && k->genre != Genre::Lumiere && k->genre != Genre::Nul) {
+        const QTransform inv = Rendu::matrice(*c, *k, m_doc->temps()).inverted();
+        const QPointF zero = inv.map(QPointF(0, 0));
+        Trace tr0 = ellipse ? traceEllipse(r) : traceRectangle(r);
+        for (SousTrace &s : tr0)                                       // image -> repère du calque (points et poignées)
+            for (PointTrace &p : s.points)
+                p = {inv.map(p.p), inv.map(p.entree) - zero, inv.map(p.sortie) - zero};
+        const QString id = k->id, nom = k->nom;
+        m_doc->modifier(tr("Ajouter un masque"), [&](Projet &pj) {
+            Calque &x = pj.composition(pj.active)->calques[pj.composition(pj.active)->indice(id)];
+            Masque m;
+            m.nom = tr("Masque %1").arg(x.masques.size() + 1);
+            m.chemin.valeur = encoderTrace(tr0);
+            m.contour = {QStringLiteral("contour"), {0}};
+            m.opacite = {QStringLiteral("opacite"), {100}};
+            m.expansion = {QStringLiteral("expansion"), {0}};
+            x.masques.append(m);
+        });
+        emit message(tr("Masque ajouté au calque « %1 ».").arg(nom));
+        return;
+    }
+    Calque n = motion::nouveauCalque(Genre::Forme, *c);
+    n.nom = (ellipse ? tr("Ellipse %1") : tr("Rectangle %1")).arg(c->calques.size() + 1);
+    n.forme = ellipse ? GenreForme::Ellipse : GenreForme::Rectangle;
+    n.taille_forme.valeur = {r.width(), r.height()};
+    n.position.valeur = {r.center().x(), r.center().y()};
+    m_doc->modifier(tr("Nouvelle forme"), [&](Projet &pj) { pj.composition(pj.active)->calques.prepend(n); });
+    m_doc->choisir(n.id);
+    emit message(tr("Nouvelle forme. Avec un calque choisi, ce serait un masque."));
+}
+
 void Visionneuse::tirerAncrage(QPointF ecran, bool libre)
 {
     const Composition *c = m_doc->comp();
@@ -629,15 +680,27 @@ void Visionneuse::mousePressEvent(QMouseEvent *e)
             m_prise = Prise::Vue;
             m_decalageDepart = m_decalage;
             setCursor(Qt::ClosedHandCursor);
-        } else if (m_outil == Outil::Zoom) {
+        } else if (m_outil == Outil::Zoom || m_outil == Outil::Rectangle || m_outil == Outil::Ellipse) {
             m_prise = Prise::Zone;
         } else {
+            if (m_outil == Outil::Rotation && !m_doc->calqueChoisi())
+                m_doc->choisir(calqueSous(e->position()));
             const Calque *k = m_doc->calqueChoisi();
+            if (k && !k->verrou && m_outil == Outil::Rotation) {     // tirer n'importe où : le calque tourne autour de son point d'ancrage
+                const double t = m_doc->temps();
+                m_valeurDepart = k->rotation.brut(t);
+                const QPointF a = (Rendu::matrice(*m_doc->comp(), *k, t) * vue()).map(QPointF(k->ancrage.a(t).value(0), k->ancrage.a(t).value(1)));
+                m_angleDepart = std::atan2(e->position().y() - a.y(), e->position().x() - a.x());
+                m_prise = Prise::Rotation;
+                return;
+            }
             if (!k || k->verrou || k->trois_d) {
                 emit message(!k ? tr("Choisissez d'abord un calque (outil Choisir : V).") : k->verrou ? tr("Ce calque est verrouillé.")
                                 : tr("Calque 3D : réglez son point d'ancrage dans PROPRIÉTÉS."));
                 return;
             }
+            if (m_outil == Outil::Rotation)
+                return;
             m_prise = Prise::Ancrage;
             tirerAncrage(e->position(), e->modifiers() & Qt::ControlModifier);
         }
@@ -804,9 +867,9 @@ void Visionneuse::mouseMoveEvent(QMouseEvent *e)
         }
         return;
     }
-    if (m_outil != Outil::Choisir && m_prise != Prise::Vue) {
+    if (m_outil != Outil::Choisir && m_prise != Prise::Vue && m_prise != Prise::Rotation) {
         if (m_prise == Prise::Zone) {
-            m_coinZone = e->position();
+            m_coinZone = coinZone(e->position(), e->modifiers());
             update();
         } else if (m_prise == Prise::Ancrage) {
             tirerAncrage(e->position(), e->modifiers() & Qt::ControlModifier);
@@ -978,6 +1041,18 @@ void Visionneuse::mouseMoveEvent(QMouseEvent *e)
         const QPointF a = m.map(QPointF(k->ancrage.a(t).value(0), k->ancrage.a(t).value(1)));
         const double d0 = std::max(1.0, QLineF(a, m_depart).length());
         const double f = QLineF(a, e->position()).length() / d0;
+        if (e->modifiers() & Qt::ControlModifier) {      // Ctrl : largeur et hauteur séparées
+            const QPointF z = m.map(QPointF(0, 0));
+            QLineF ux(z, m.map(QPointF(1, 0))), uy(z, m.map(QPointF(0, 1)));
+            auto part = [&](const QLineF &u, QPointF p) { return QPointF::dotProduct(p - a, QPointF(u.dx(), u.dy())) / std::max(1e-9, u.length()); };
+            QVector<double> v = m_valeurDepart;
+            for (int i = 0; i < 2 && i < v.size(); ++i)
+                if (const double p0 = part(i ? uy : ux, m_depart); std::abs(p0) > 2)
+                    v[i] *= part(i ? uy : ux, e->position()) / p0;
+            if (std::all_of(v.cbegin(), v.cend(), [](double x) { return std::abs(x) > 0.1; }))
+                m_doc->poserPropriete(id, "echelle", v, "glisser-echelle");
+            return;
+        }
         m_doc->poserPropriete(id, "echelle", {m_valeurDepart.value(0) * f, m_valeurDepart.value(1) * f},
                               "glisser-echelle");
     } else if (m_prise == Prise::Rotation) {
@@ -1002,8 +1077,10 @@ void Visionneuse::mouseReleaseEvent(QMouseEvent *e)
         const Prise prise = m_prise;
         m_prise = Prise::Aucune;
         if (prise == Prise::Zone) {
-            const QRectF r = QRectF(m_depart, e->position()).normalized();
-            if (r.width() > 8 && r.height() > 8)
+            const QRectF r = QRectF(m_depart, coinZone(e->position(), e->modifiers())).normalized();
+            if (m_outil != Outil::Zoom)
+                dessinerDansImage(r, m_outil == Outil::Ellipse);
+            else if (r.width() > 8 && r.height() > 8)
                 zoomerSur(r);
             else
                 zoomerEn(e->modifiers() & Qt::AltModifier ? 1 / 1.5 : 1.5, e->position());
@@ -1290,6 +1367,17 @@ void Visionneuse::mouseDoubleClickEvent(QMouseEvent *e)
 
 void Visionneuse::wheelEvent(QWheelEvent *e)
 {
+    if (e->modifiers() & Qt::ShiftModifier && calqueDessinChoisi({}) && e->angleDelta().y()) {   // Maj : taille du pinceau
+        const QString id = m_doc->choisi();
+        double n = m_doc->calqueChoisi()->epaisseur_pinceau;
+        n = std::clamp(std::round(e->angleDelta().y() > 0 ? std::max(n + 1, n * 1.15) : std::min(n - 1, n / 1.15)), 1.0, 1000.0);
+        m_doc->modifier(tr("Taille du pinceau"), [&](Projet &p) {
+            Composition *c = p.composition(p.active);
+            c->calques[c->indice(id)].epaisseur_pinceau = n;
+        }, QStringLiteral("taille-pinceau"));
+        emit message(tr("Pinceau : %1 pixels").arg(n));
+        return;
+    }
     if (e->angleDelta().y())
         zoomerEn(e->angleDelta().y() > 0 ? 1.15 : 1 / 1.15, e->position());
 }

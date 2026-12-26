@@ -10,6 +10,7 @@
 #include "visionneuse.h"
 
 #include <QActionGroup>
+#include <QCheckBox>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QElapsedTimer>
@@ -130,6 +131,12 @@ void Fenetre::creerMenuOutils(QMenu *affichage, QMenu *calque)
         {Visionneuse::Outil::Main, tr("Main : déplacer la vue"), tr("Main : tirez l'image pour voir une autre partie. V pour revenir."), "H"},
         {Visionneuse::Outil::Zoom, tr("Zoom : agrandir une partie de l'image"),
          tr("Zoom : entourez ce que vous voulez voir de près. Un clic : plus près ; Alt + clic : plus loin. V pour revenir."), "Z"},
+        {Visionneuse::Outil::Rotation, tr("Rotation : tourner le calque choisi"),
+         tr("Rotation : tirez n'importe où, le calque choisi tourne autour de son point d'ancrage (Maj : par 15°). V pour revenir."), "W"},
+        {Visionneuse::Outil::Rectangle, tr("Rectangle : masque, ou nouvelle forme"),
+         tr("Rectangle : tirez dans l'image. Calque choisi : un masque ; aucun calque choisi : une forme. Maj : un carré. V pour revenir."), "Q"},
+        {Visionneuse::Outil::Ellipse, tr("Ellipse : masque, ou nouvelle forme"),
+         tr("Ellipse : tirez dans l'image. Calque choisi : un masque ; aucun calque choisi : une forme. Maj : un cercle. V pour revenir."), "Shift+Q"},
         {Visionneuse::Outil::Ancrage, tr("Point d'ancrage : le déplacer dans l'image"),
          tr("Point d'ancrage : tirez-le où vous voulez, le calque ne bouge pas. Il se colle au milieu et aux coins (Ctrl : libre). V pour revenir."), "Y"}};
     for (const auto &x : l) {
@@ -178,7 +185,7 @@ void Fenetre::creerMenuOutils(QMenu *affichage, QMenu *calque)
     })->setShortcut(QKeySequence(QStringLiteral("Ctrl+Alt+Home")));
 }
 
-void Fenetre::poserExtrait(const QString &fichier, double a, double b)
+void Fenetre::poserExtrait(const QString &fichier, double a, double b, bool pousser)
 {
     const Media *md = m_doc->projet.media(fichier);
     const Composition *c = m_doc->comp();
@@ -196,7 +203,24 @@ void Fenetre::poserExtrait(const QString &fichier, double a, double b)
     k.ancrage.valeur = {md->largeur / 2.0, md->hauteur / 2.0};
     const double f = std::min(1.0, std::min(double(c->largeur) / md->largeur, double(c->hauteur) / md->hauteur));
     k.echelle.valeur = {f * 100, f * 100};
-    m_doc->modifier(tr("Poser un extrait"), [&](Projet &p) { p.composition(p.active)->calques.prepend(k); });
+    m_doc->modifier(tr("Poser un extrait"), [&](Projet &p) {
+        QVector<Calque> &l = p.composition(p.active)->calques;
+        for (int i = 0; pousser && i < l.size(); ++i) {       // la suite commence après l'extrait ; un calque à cheval est coupé
+            if (l[i].verrou || l[i].sortie <= t + 1e-6)
+                continue;
+            if (l[i].entree < t - 1e-6) {
+                Calque suite = l[i];
+                suite.id = nouvelId("c");
+                suite.entree = t;
+                l[i].sortie = t;
+                l.insert(i++, suite);
+                decalerCalque(l[i - 1], b - a);
+            } else {
+                decalerCalque(l[i], b - a);
+            }
+        }
+        l.prepend(k);
+    });
     m_doc->finGeste();
     m_doc->choisir(k.id);
 }
@@ -236,6 +260,8 @@ void Fenetre::choisirExtrait(const QString &fichier)
     auto *info = new QLabel;
     h->addWidget(info);
     v->addLayout(h);
+    auto *pousser = new QCheckBox(tr("Pousser la suite (les autres calques commencent après l'extrait)"));
+    v->addWidget(pousser);
     auto *bb = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
     bb->button(QDialogButtonBox::Ok)->setText(tr("Poser dans la composition"));
     connect(bb, &QDialogButtonBox::accepted, &d, &QDialog::accept);
@@ -288,5 +314,5 @@ void Fenetre::choisirExtrait(const QString &fichier)
     montrer();
     d.resize(800, 600);
     if (d.exec() == QDialog::Accepted)
-        poserExtrait(fichier, barre->debut, barre->fin);
+        poserExtrait(fichier, barre->debut, barre->fin, pousser->isChecked());
 }

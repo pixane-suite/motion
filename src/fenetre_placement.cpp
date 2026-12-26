@@ -168,6 +168,8 @@ void Fenetre::creerMenuPlacement(QMenu *calque)
     QMenu *aj = calque->addMenu(tr("Ajuster à la composition"));
     aj->addAction(tr("En entier (bandes possibles)"), this, [this] { ajusterCalque(0); });
     aj->addAction(tr("Remplir (les bords dépassent)"), this, [this] { ajusterCalque(1); });
+    aj->addAction(tr("À la largeur"), this, [this] { ajusterCalque(3); });
+    aj->addAction(tr("À la hauteur"), this, [this] { ajusterCalque(4); });
     aj->addAction(tr("Étirer (déforme)"), this, [this] { ajusterCalque(2); });
     QMenu *ri = calque->addMenu(tr("Réinitialiser"));
     ri->addAction(tr("Toute la transformation"), this, [this] {
@@ -482,11 +484,35 @@ QAction *Fenetre::commande(const QString &chemin) const
     return a;
 }
 
+void Fenetre::toutChoisir(bool memeEtiquette)
+{
+    const Calque *k = m_doc->calqueChoisi();
+    if (!m_doc->comp() || (memeEtiquette && !k))
+        return dire(tr("Choisissez d'abord un ou plusieurs calques."));
+    const QColor c = k ? k->etiquette : QColor();
+    QStringList ids;
+    for (const Calque &x : m_doc->comp()->calques)
+        if (!x.verrou && (!memeEtiquette || x.etiquette == c))
+            ids.prepend(x.id);
+    m_doc->choisir({});
+    for (const QString &id : std::as_const(ids))
+        m_doc->choisir(id, true);
+}
+
 // clic droit sur un calque de la ligne de temps
 void Fenetre::menuCalque(const QPoint &p)
 {
     QMenu m(this);
-    for (const QString &id : {QStringLiteral("Calque/Renommer"), QStringLiteral("Calque/Couleur d'étiquette"), QStringLiteral("Calque/Remplacer le fichier du calque…"),
+    if (m_doc->choisis().isEmpty()) {        // dans le vide
+        for (const QString &id : {QStringLiteral("Calque/Nouveau"), QStringLiteral("Édition/Coller (images clés ou calques)"),
+                                  QStringLiteral("Édition/Coller les calques à la tête de lecture"), QStringLiteral("Édition/Tout choisir"),
+                                  QStringLiteral("Composition/Nouvelle composition…"), QStringLiteral("Composition/Réglages de la composition…")})
+            if (QAction *a = commande(id))
+                m.addAction(a);
+        m.exec(p);
+        return;
+    }
+    for (const QString &id : {QStringLiteral("Calque/Renommer"), QStringLiteral("Calque/Couleur d'étiquette"), QStringLiteral("Édition/Choisir les calques de la même étiquette"), QStringLiteral("Calque/Remplacer le fichier du calque…"),
                               QString(), QStringLiteral("Calque/Aligner"), QStringLiteral("Calque/Répartir"), QStringLiteral("Calque/Ajuster à la composition"),
                               QStringLiteral("Calque/Réinitialiser"), QString(), QStringLiteral("Édition/Dupliquer"), QStringLiteral("Édition/Couper le calque ici"),
                               QStringLiteral("Composition/Précomposer les calques choisis"), QStringLiteral("Édition/Supprimer")})

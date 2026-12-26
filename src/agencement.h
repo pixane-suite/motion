@@ -11,7 +11,7 @@
 namespace motion {
 
 enum class Bord { Gauche, MilieuH, Droite, Haut, MilieuV, Bas };
-enum class Ajustement { Entier, Remplir, Etirer };
+enum class Ajustement { Entier, Remplir, Etirer, Largeur, Hauteur };
 
 // place d'un calque dans la composition au temps t (rectangle droit autour de lui) ; vide : rien à voir
 QRectF placeCalque(Rendu &r, const Projet &p, const Composition &c, const Calque &k, double t);

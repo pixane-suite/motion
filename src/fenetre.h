@@ -65,7 +65,8 @@ public:
     void compositionDepuis(const QString &fichier);
     void creerMenuOutils(QMenu *affichage, QMenu *calque);   // fenetre_outils.cpp
     void choisirExtrait(const QString &fichier);
-    void poserExtrait(const QString &fichier, double a, double b);
+    void poserExtrait(const QString &fichier, double a, double b, bool pousser = false);
+    void toutChoisir(bool memeEtiquette);
     void borner(bool fin);       // le calque choisi commence, ou finit, à la tête de lecture
     void menuCalque(const QPoint &p);
     PanneauProjet *panneauProjet() const { return m_projet; }
@@ -129,6 +130,7 @@ private:
     void importer();
     void reglagesComposition(bool nouvelle);
     void supprimerSelection();
+    void supprimerClesOuCalques();
     void dupliquerCalque();
     void scinderCalque();
     void precomposer();
@@ -155,7 +157,7 @@ private:
     QVector<motion::CleCopiee> m_clesCopiees;
     QVector<motion::Calque> m_calquesCopies;
     void copier();
-    void coller();
+    void coller(bool aLaTete = false);
     void allerCle(int sens);
 
     void detourer(const QString &idCalque, bool enlever = false);

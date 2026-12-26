@@ -303,6 +303,7 @@ struct Calque {
     Propriete taille_texte{QStringLiteral("taille_texte"), {120}};
     bool gras = true, italique = false;
     int alignement = 1;                 // 0 gauche, 1 centre, 2 droite
+    bool texte_vertical = false;        // lettres l'une sous l'autre ; une ligne = une colonne, de droite à gauche
     double largeur_max = 0;             // un texte plus long est réduit pour y tenir (pixels ; 0 : jamais)
     Propriete interlettre{QStringLiteral("interlettre"), {0}};
     // texte sur un tracé : masque n (1, 2…) du calque suivi par la ligne de base (0 : aucun) ; ce masque ne découpe

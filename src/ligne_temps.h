@@ -31,6 +31,7 @@ public:
     bool seulementAnimees() const { return m_seulementAnimees; }
     // seulement cette propriété, pour les calques choisis (une deuxième fois : tout replier)
     void montrerSeulement(const QString &prop);
+    void setNomsSource(bool oui);            // nom du fichier d'origine à la place de celui du calque
     // places à l'image (captures des tutoriels) : ligne d'un calque, abscisse d'un temps
     QRectF rectCalque(const QString &id, const QString &prop = {}) const; // prop : la ligne d'une de ses valeurs
     double xTemps(double t) const { return xDe(t); }
@@ -92,6 +93,7 @@ private:
     bool m_seulementAnimees = false;
     QString m_seule;                     // montrerSeulement : la propriété et ses calques
     QStringList m_calquesSeule;
+    bool m_nomsSource = false;
     double coller(double t, bool maj) const; // Maj : le temps se colle aux images clés, bords, marqueurs proches
     double m_pivot = 0, m_etendue = 0, m_etendueDepart = 0;   // Alt + glisser des clés : étirer
 };

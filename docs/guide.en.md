@@ -58,8 +58,9 @@ back in one click, or return to the **Starting layout**.
 - **F2** (or right-click): rename, in the project only. **Delete**: remove from the project; the file stays on the disk.
 - Right-click > **Replace with another file…**: everywhere it is used, with the same animations and effects. A file that was moved
   is shown **in red**: double-click to show where it is; those in the same folder are found at the same time.
+- Clicking a file shows its first image, size, frames per second and duration, at the bottom of PROJECT.
 - Right-click a video > **Choose a clip…**: watch it, mark the start (I) and the end (O), then **Place in the composition**: the clip starts at the
-  playhead.
+  playhead. **Push what follows** box: the other layers start after it (those it crosses are cut).
 - Right-click a composition > **Duplicate the composition**: an independent copy.
 - Right-click a video or an image > **New composition from this file**: same size, frames per second and duration.
 - A composition dragged into the image becomes a layer of the open composition.
@@ -413,12 +414,15 @@ messaging, or attached to an Issue on GitHub).
 - **Distribute**: the same space between three or more selected layers, horizontally or vertically.
 - **Layer > Fit to the composition**: whole, fill (the edges overflow) or stretch (distorts).
 - **Reset** (in Transform, or the Layer menu): everything, or a single value.
+- **Drag a value** left or right with the mouse to change it (Shift: ten times faster; Ctrl: more precise). A simple click lets you type it.
+- **Corners of a layer**, in the image: the size keeps its proportions; with **Ctrl**, width and height change separately.
 - **Several layers selected**: a value changed in Transform (or the opacity) changes for all of them. For the position, only the width or the
   height: each keeps the other.
 - **P**, **S**, **R**, **T**, **A**: the timeline shows only the position, scale, rotation, opacity or anchor point of the selected layers. The same
   key folds them.
 - **Mouse tools** (View menu): **V** select and move, **H** hand (move the view), **Z** zoom (draw around a part of the image; click: closer,
-  Alt + click: further), **Y** anchor point (drag it in the image: the layer does not move; it snaps to the middle and the corners, Ctrl: free).
+  Alt + click: further), **W** rotation (drag anywhere; Shift: by 15°), **Q** rectangle and **Shift+Q** ellipse (drag in the image: a mask on the
+  selected layer, or a new shape if no layer is selected; Shift: square, circle), **Y** anchor point (drag it in the image: the layer does not move; it snaps to the middle and the corners, Ctrl: free).
   Esc goes back to V. **Ctrl+Alt+Home**: anchor point in the middle of the layer.
 - **Shift** while dragging the playhead or an edge of the work area: it snaps to keyframes, layer edges and markers.
 - **Right-click a value**: copy it, paste it on another layer, reset it, clear all its keyframes.
@@ -1116,7 +1120,12 @@ pixane-motion-export "Lower third.pixmot" -o "C:\Renders\lower.mov" --csv guests
 | Ctrl+N, Ctrl+W | New project, close project |
 | Ctrl+Shift+N, Ctrl+K | New composition, composition settings |
 | F2 | Rename (layer, or item of PROJECT) |
-| V, H, Z, Y | Select, hand, zoom, anchor point (image) |
+| V, H, Z, W, Y | Select, hand, zoom, rotation, anchor point (image) |
+| Q, Shift+Q | Rectangle, ellipse: mask of the selected layer, otherwise a new shape |
+| Shift + wheel (drawing layer) | Brush size |
+| Ctrl+← / Ctrl+→ | Previous / next frame |
+| Ctrl+A | Select all layers |
+| Ctrl+X, Ctrl+Shift+V | Cut; paste the layers at the playhead |
 | P, S, R, T, A | Timeline: only position, scale, rotation, opacity, anchor point |
 | Ctrl+Alt+Home | Anchor point in the middle of the layer |
 | Shift + drag the playhead | Snap to keyframes |
@@ -1125,7 +1134,7 @@ pixane-motion-export "Lower third.pixmot" -o "C:\Renders\lower.mov" --csv guests
 | Ctrl+Shift+E | Exact center of the composition |
 | Arrows, Shift+arrows (image) | Move by one pixel, by ten |
 | Ctrl+R, Ctrl+Shift+A | Rulers and guides, snapping |
-| Ctrl+Z, Ctrl+Y | Undo, redo |
+| Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z | Undo, redo |
 | Ctrl+M, Ctrl+Alt+S | Export, export the displayed frame |
 | Ctrl+0, Ctrl+1 | Whole composition, actual size |
 | Ctrl+wheel (timeline), Shift+Z | Time zoom where the mouse is, see everything |

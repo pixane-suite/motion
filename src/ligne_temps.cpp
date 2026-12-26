@@ -18,6 +18,7 @@
 #include <QFontMetrics>
 #include <QMenu>
 #include <QMouseEvent>
+#include <QFileInfo>
 #include <QPainter>
 #include <QLineEdit>
 #include <QScrollBar>
@@ -171,6 +172,12 @@ void LigneTemps::montrerSeulement(const QString &prop)
     m_seule = replier ? QString() : prop;
     m_calquesSeule = replier ? QStringList() : l;
     construire();
+    viewport()->update();
+}
+
+void LigneTemps::setNomsSource(bool oui)
+{
+    m_nomsSource = oui;
     viewport()->update();
 }
 
@@ -343,6 +350,10 @@ void LigneTemps::paintEvent(QPaintEvent *)
             p.setPen(texte);
             p.drawText(QRect(cx + 60, y, 14, hl), Qt::AlignCenter, k->ouvert ? QStringLiteral("▾") : QStringLiteral("▸"));
             QString nom = l.nom;
+            if (m_nomsSource) {
+                const Composition *x = k->genre == Genre::Composition ? m_doc->projet.composition(k->fichier) : nullptr;
+                nom = QStringLiteral("[%1]").arg(x ? x->nom : k->fichier.isEmpty() || k->genre == Genre::Composition ? nomGenre(k->genre) : QFileInfo(k->fichier).fileName());
+            }
             if (!k->parent.isEmpty())
                 if (const Calque *pa = c->calque(k->parent))
                     nom += QStringLiteral("  ↳ ") + pa->nom;
@@ -1069,6 +1080,9 @@ void LigneTemps::contextMenuEvent(QContextMenuEvent *e)
         if (i >= 0 && m_lignes[i].prop.isEmpty()) {
             if (!m_doc->choisis().contains(m_lignes[i].calque))
                 m_doc->choisir(m_lignes[i].calque);
+            emit menuCalqueDemande(e->globalPos());
+        } else if (i < 0 && pos.y() >= hauteurRegle()) {   // dans le vide : nouveau calque, coller
+            m_doc->choisir({});
             emit menuCalqueDemande(e->globalPos());
         }
         return;
