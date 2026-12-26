@@ -696,7 +696,11 @@ private:
                 prise = e.isAccepted();
             }
             if (!prise)
-                erreur(QStringLiteral("touche sans effet : ") + o["touches"].toString());
+                erreur(QStringLiteral("touche sans effet : %1 (fenêtre active : %2, menu ouvert : %3, dialogue : %4, annuler possible : %5)")
+                           .arg(o["touches"].toString(), QApplication::activeWindow() ? QString::fromLatin1(QApplication::activeWindow()->metaObject()->className()) : QStringLiteral("aucune"),
+                                QApplication::activePopupWidget() ? QStringLiteral("oui") : QStringLiteral("non"),
+                                QApplication::activeModalWidget() ? QStringLiteral("oui") : QStringLiteral("non"))
+                           .arg(m_doc->historique.canUndo()));
             if (o["change"].toBool() && m_doc->historique.index() == avant && m_doc->temps() == t)
                 erreur(QStringLiteral("touche acceptée, mais rien ne change : ") + o["touches"].toString());
             return o["ms"].toInt(200);

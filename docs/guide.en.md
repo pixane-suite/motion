@@ -39,7 +39,9 @@ back in one click, or return to the **Starting layout**.
 
 - A project is a **.pixmot** file. **File > Save** (Ctrl+S), **Save as…** (Ctrl+Shift+S), **Open…** (Ctrl+O),
   **New project** (Ctrl+N), **Close project** (Ctrl+W). Imported images are not copied into it: the project remembers where they are.
-- A **composition** is an animation: its size, frames per second, duration and background colour.
+- A **composition** is an animation: its size, frames per second, duration and background colour,
+  or a **transparent background** (check box in the window): a checkerboard then shows what is empty. Choose it for a title or
+  a logo to place over a video; exported to MP4, which does not keep transparency, the empty part becomes black.
   **Composition > New composition…** (Ctrl+Shift+N) or **Composition settings…** (Ctrl+K): ready-made formats (HD 1080p,
   4K, 720p, vertical for social media, square, portrait 4:5) or any size.
 - **Colours** (in the composition settings): **8 bits** (usual, fastest), **16 bits** (very soft gradients and fades

@@ -41,7 +41,9 @@ panneaux** : **Enregistrer la disposition…**, la reprendre d'un clic, ou reven
 - Un projet est un fichier **.pixmot**. **Fichier > Enregistrer** (Ctrl+S), **Enregistrer sous…** (Ctrl+Maj+S),
   **Ouvrir…** (Ctrl+O), **Nouveau projet** (Ctrl+N), **Fermer le projet** (Ctrl+W). Les images importées ne sont pas copiées dedans : le projet retient où
   elles se trouvent.
-- Une **composition** est une animation : sa taille, ses images par seconde, sa durée et sa couleur de fond.
+- Une **composition** est une animation : sa taille, ses images par seconde, sa durée et sa couleur de fond,
+  ou un **fond transparent** (case de la fenêtre) : un damier montre alors ce qui est vide. À choisir pour un titre ou un logo
+  à poser sur une vidéo ; exporté en MP4, qui ne garde pas la transparence, le vide devient noir.
   **Composition > Nouvelle composition…** (Ctrl+Maj+N) ou **Réglages de la composition…** (Ctrl+K) : formats tout prêts
   (HD 1080p, 4K, 720p, vertical pour les réseaux sociaux, carré, portrait 4:5) ou taille libre.
 - Un projet peut avoir plusieurs compositions ; une composition peut en contenir une autre comme un calque

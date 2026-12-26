@@ -168,6 +168,18 @@ void Visionneuse::paintEvent(QPaintEvent *)
     const QRectF cadre = v.mapRect(QRectF(0, 0, c->largeur, c->hauteur));
     // damier sous la composition (transparence visible si le fond l'est)
     p.setRenderHint(QPainter::SmoothPixmapTransform);
+    if (c->fond.alpha() < 255) {
+        static const QBrush damier = [] {
+            QPixmap x(20, 20);
+            x.fill(QColor(0x4a, 0x4a, 0x4a));
+            QPainter q(&x);
+            q.fillRect(0, 0, 10, 10, QColor(0x60, 0x60, 0x60));
+            q.fillRect(10, 10, 10, 10, QColor(0x60, 0x60, 0x60));
+            return QBrush(x);
+        }();
+        p.setBrushOrigin(cadre.topLeft());
+        p.fillRect(cadre, damier);
+    }
     p.drawImage(cadre, imageCourante());
     p.setPen(QPen(QColor(coul.bordure), 1));
     p.setBrush(Qt::NoBrush);

@@ -1692,6 +1692,8 @@ void Fenetre::reglagesComposition(bool nouvelle)
             base.hauteur = c->hauteur;
             base.ips = c->ips;
         }
+        if (QSettings().value("composition/transparente", false).toBool())   // comme la dernière fois
+            base.fond = Qt::transparent;
     }
     QDialog d(this);
     d.setWindowTitle(nouvelle ? tr("Nouvelle composition") : tr("Réglages de la composition"));
@@ -1733,7 +1735,12 @@ void Fenetre::reglagesComposition(bool nouvelle)
     duree->setRange(0.1, 36000);
     duree->setSuffix(tr(" s"));
     duree->setValue(base.duree);
-    QColor fond = base.fond;
+    auto *transparente = new QCheckBox(tr("Fond transparent"));
+    transparente->setObjectName(QStringLiteral("fond_transparent"));
+    transparente->setChecked(base.fond.alpha() == 0);
+    transparente->setToolTip(tr("Un damier montre ce qui est vide. Posée dans une autre composition ou exportée dans un format "
+                                "qui garde la transparence, on voit ce qu'il y a derrière ; dans les autres formats, le fond devient noir."));
+    QColor fond = transparente->isChecked() ? QColor(Qt::black) : base.fond;
     auto *bFond = new QPushButton(fond.name());
     connect(bFond, &QPushButton::clicked, &d, [&] {
         const QColor c = QColorDialog::getColor(fond, &d, tr("Couleur de fond"));
@@ -1749,6 +1756,9 @@ void Fenetre::reglagesComposition(bool nouvelle)
     f->addRow(tr("Images par seconde"), ips);
     f->addRow(tr("Durée"), duree);
     f->addRow(tr("Fond"), bFond);
+    f->addRow(QString(), transparente);
+    bFond->setEnabled(!transparente->isChecked());
+    connect(transparente, &QCheckBox::toggled, bFond, &QWidget::setDisabled);
     auto *prof = new QComboBox;
     prof->addItem(tr("8 bits"), 8);
     prof->addItem(tr("16 bits (dégradés sans marches)"), 16);
@@ -1796,7 +1806,9 @@ void Fenetre::reglagesComposition(bool nouvelle)
     base.hauteur = hauteur->value();
     base.ips = std::clamp(ips->currentText().replace(',', '.').toDouble(), 1.0, 240.0);
     base.duree = duree->value();
-    base.fond = fond;
+    base.fond = transparente->isChecked() ? QColor(Qt::transparent) : fond;
+    if (nouvelle)
+        QSettings().setValue("composition/transparente", transparente->isChecked());
     base.profondeur = prof->currentData().toInt();
     base.protege_debut = protDebut->value();
     base.protege_fin = protFin->value();

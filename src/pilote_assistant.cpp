@@ -359,7 +359,7 @@ void PiloteAssistant::creerOutils()
                  {"name"}), true);
     outil("set_composition", "Changes the open composition.",
           schema({{"name", texte("Name")}, {"width", nombre("Pixels")}, {"height", nombre("Pixels")}, {"fps", nombre("Images per second")}, {"duration", nombre("Seconds")},
-                  {"background", texte("#RRGGBB")}}), true);
+                  {"background", texte("#RRGGBB, or transparent")}}), true);
     outil("open_composition", "Opens another composition of the project.", schema({{"composition", texte("Id or name")}}, {"composition"}), false);
     outil("run_script", "Runs a JavaScript program that changes the project in one undo step; nothing changes if it fails. Object motion: composition(), "
           "calques(), proprietes(id), valeur(id, prop, t), lire(id, field), poser(id, prop, value, t), cle(id, prop, t, value, easing), effacerCles(id, prop), "

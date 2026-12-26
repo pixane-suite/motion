@@ -2085,5 +2085,7 @@
  "fichier : environ %1": "file: about %1",
  "À poser sur une vidéo (transparent)": "To place over a video (transparent)",
  "⚠ Ce fichier existe déjà.": "⚠ This file already exists.",
- "⚠ Une exportation de la file porte déjà ce nom.": "⚠ An export in the queue already has this name."
+ "⚠ Une exportation de la file porte déjà ce nom.": "⚠ An export in the queue already has this name.",
+ "Fond transparent": "Transparent background",
+ "Un damier montre ce qui est vide. Posée dans une autre composition ou exportée dans un format qui garde la transparence, on voit ce qu'il y a derrière ; dans les autres formats, le fond devient noir.": "A checkerboard shows what is empty. Placed in another composition or exported to a format that keeps transparency, what is behind shows through; in other formats, the background becomes black."
 }

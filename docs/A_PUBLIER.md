@@ -4,6 +4,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Nouveautés
 
+- **Fond transparent** au choix pour une composition, montré par un damier.
 - **Exporter** : préréglages (fournis et à vous), taille en pixels (4K à 480p), estimation de la taille et du temps de calcul.
 - **File d'exportation** refaite : une ligne par fichier avec couleur, barre, temps écoulé et restant ; Démarrer, pause,
   arrêter, refaire, modifier ; file enregistrée, rouverte, ou reprise après une coupure ; éteindre l'ordinateur à la fin.
