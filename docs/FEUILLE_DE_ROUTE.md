@@ -201,3 +201,12 @@ Ce qui manquait encore (le reste est déjà dans les étapes 3 à 5) :
 
 - [ ] **Calculer un passage d'avance** : un bouton calcule la zone de travail, puis elle se lit sans saccade ; barre des
   images prêtes sur la ligne de temps (aujourd'hui : 400 images en mémoire, effacées à chaque changement)
+
+## Retours de l'assistant de Motion (26/12/2026, proposés, ordre à confirmer)
+
+- [ ] Assistant : masques (add_mask), détourage par l'IA (ai_cutout), suivi de mouvement (track_motion) : l'interface les a, pas l'assistant
+- [ ] Assistant : view_frame sur une zone à 100 % ; run_script : exemple d'une ligne et lecture d'un fichier JSON
+- [ ] Commande « Placer derrière » (un texte passe derrière un pont, une personne…)
+- [ ] Masque attaché à un suivi de mouvement ; masque « ligne » (deux points + épaisseur) pour les objets fins
+- [ ] Animation « Effet de vitesse » ; flou radial : zone nette protégée ; matière : relief selon la taille du texte
+- [ ] À vérifier : ligne sombre en bas de l'aperçu réduit (hauteur arrondie)
