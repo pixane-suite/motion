@@ -237,6 +237,10 @@ int Fenetre::essaiPlacement(const QString &dossier)
         for (const auto &r : m_doc->clesChoisies)
             prises += r.calque == a && r.prop == QLatin1String("position");
         verifier(prises == 2 && m_doc->choisi() == a, "images clés entourées depuis l'espace vide");
+        const QPointF surCle(m_ligne->xTemps(1), m_ligne->rectCalque(a, "position").center().y());
+        ligne(QEvent::MouseButtonPress, surCle);
+        ligne(QEvent::MouseButtonRelease, surCle);
+        verifier(m_doc->clesChoisies.size() == 1 && m_doc->clesChoisies[0].indice == 1, "clic sur une des images clés choisies : elle seule");
         ligne(QEvent::MouseButtonPress, {x1, double(v->height() - 3)});
         ligne(QEvent::MouseButtonRelease, {x1, double(v->height() - 3)});
         verifier(m_doc->choisi().isEmpty() && m_doc->clesChoisies.isEmpty(), "clic dans l'espace vide : plus rien de choisi");

@@ -147,6 +147,7 @@ double LigneTemps::tDe(double x) const
 // glisser les clés choisies ; avec Alt : les étirer ou les resserrer depuis la première
 void LigneTemps::commencerGlisserCles(bool etirer)
 {
+    m_cleSeule = -1;
     m_geste = Geste::Cles;
     m_ecart = 0;
     double a = 0, b = 0;
@@ -719,6 +720,7 @@ void LigneTemps::mousePressEvent(QMouseEvent *e)
                 m_doc->clesChoisies.append({k->id, l.prop, j});
             emit proprieteChoisie(k->id, l.prop);
             commencerGlisserCles(e->modifiers() & Qt::AltModifier);
+            m_cleSeule = deja && !ctrl && !(e->modifiers() & Qt::AltModifier) ? j : -1;
             return;
         }
         if (!ctrl)
@@ -951,10 +953,13 @@ void LigneTemps::renommer(const QString &ident)
     });
 }
 
-void LigneTemps::mouseReleaseEvent(QMouseEvent *)
+void LigneTemps::mouseReleaseEvent(QMouseEvent *e)
 {
     const Composition *c = m_doc->comp();
-    if (m_geste == Geste::Ordre && m_ordreCible >= 0 && c) {
+    if (m_geste == Geste::Cles && m_cleSeule >= 0 && (e->position() - m_depart).manhattanLength() < 4) {
+        if (const int i = ligneA(int(m_depart.y())); i >= 0)
+            m_doc->clesChoisies = {{m_lignes[i].calque, m_lignes[i].prop, m_cleSeule}};
+    } else if (m_geste == Geste::Ordre && m_ordreCible >= 0 && c) {
         const QString id = m_calqueGeste;
         const int cible = m_ordreCible;
         const int depart = c->indice(id);

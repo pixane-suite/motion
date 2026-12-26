@@ -90,6 +90,7 @@ private:
     double aimant(double total, const QVector<double> &bords) const; // écart qui colle un bord à ce qui est proche
     int m_ordreCible = -1;
     QRectF m_rectangle;
+    int m_cleSeule = -1;                // clic sur une clé déjà choisie : au relâchement sans glisser, elle seule
     bool m_seulementAnimees = false;
     QString m_seule;                     // montrerSeulement : la propriété et ses calques
     QStringList m_calquesSeule;

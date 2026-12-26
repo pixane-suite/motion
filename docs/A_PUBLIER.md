@@ -135,6 +135,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Corrections
 
+- Un clic sur une image clé, quand plusieurs sont choisies, la choisit **elle seule** (Suppr effaçait toutes les autres aussi) ; la glisser les déplace toujours ensemble.
 - **Ctrl + glisser un carré** du chemin : les deux poignées sortent à la même longueur (celle d'en face restait minuscule, la courbe était bosselée).
 - Entourer des images clés à la souris peut commencer dans l'**espace vide** sous les calques de la ligne de temps.
 - Tirer un calque encore posé sur le carré d'une image clé d'un autre moment crée bien une **nouvelle image clé** (avant : l'ancienne était déplacée, et rien ne bougeait).
