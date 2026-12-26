@@ -39,11 +39,17 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QStatusBar>
 #include <QTimer>
 #include <QToolButton>
+#include <QWheelEvent>
 
 #include <cmath>
 #include <cstdio>
+
+// Qt : passe une touche par la table des raccourcis, comme le vrai clavier (sert aussi au module d'essais de Qt)
+Q_GUI_EXPORT bool qt_sendShortcutOverrideEvent(QObject *o, ulong timestamp, int k, Qt::KeyboardModifiers mods,
+                                               const QString &text = QString(), bool autorep = false, ushort count = 1);
 
 using namespace motion;
 
@@ -302,6 +308,8 @@ private:
         if (q == QLatin1String("pause"))
             return o["ms"].toInt(500);
         if (q == QLatin1String("taille")) {
+            if (o.contains("ligne_min")) // vidéos : ligne de temps plus basse, image plus grande
+                m_ligne->setMinimumHeight(o["ligne_min"].toInt());
             m_f->resize(o["l"].toInt(), o["h"].toInt());
             m_f->resizeDocks({m_f->findChild<QDockWidget *>("projet"), m_f->findChild<QDockWidget *>("proprietes")},
                              {o["projet"].toInt(190), o["proprietes"].toInt(440)}, Qt::Horizontal);
@@ -511,6 +519,48 @@ private:
             relever(o);
             return 20;
         }
+        if (q == QLatin1String("touche")) { // vraie touche : {"touches": "Ctrl+Y"} ; par les raccourcis, sinon à la fenêtre
+            const QKeyCombination c = QKeySequence(o["touches"].toString())[0];
+            QT_WARNING_PUSH
+            QT_WARNING_DISABLE_DEPRECATED
+            QApplication::setActiveWindow(m_f); // pour Qt seulement : ne prend pas le clavier de l'utilisateur
+            QT_WARNING_POP
+            const int avant = m_doc->historique.index();
+            const double t = m_doc->temps();
+            bool prise = qt_sendShortcutOverrideEvent(m_f, 0, c.key(), c.keyboardModifiers());
+            if (!prise) {
+                QKeyEvent e(QEvent::KeyPress, c.key(), c.keyboardModifiers());
+                QApplication::sendEvent(m_f, &e);
+                prise = e.isAccepted();
+            }
+            if (!prise)
+                erreur(QStringLiteral("touche sans effet : ") + o["touches"].toString());
+            if (o["change"].toBool() && m_doc->historique.index() == avant && m_doc->temps() == t)
+                erreur(QStringLiteral("touche acceptée, mais rien ne change : ") + o["touches"].toString());
+            return o["ms"].toInt(200);
+        }
+        if (q == QLatin1String("vue")) { // souris dans l'image : "geste" clic, molette ou glisser (Alt) ; places de 0 à 1
+            QWidget *w = m_f->visionneuse();
+            auto pt = [w](const QJsonArray &a) { return QPointF(a.at(0).toDouble() * w->width(), a.at(1).toDouble() * w->height()); };
+            const QString g = o["geste"].toString();
+            const QPointF a = pt(o["en"].toArray()), b = o.contains("vers") ? pt(o["vers"].toArray()) : a;
+            const auto m = o["alt"].toBool() ? Qt::AltModifier : Qt::NoModifier;
+            if (g == QLatin1String("molette")) {
+                QWheelEvent e(a, w->mapToGlobal(a), {}, QPoint(0, o["crans"].toInt(1) > 0 ? 120 : -120), Qt::NoButton, m, Qt::NoScrollPhase, false);
+                QApplication::sendEvent(w, &e);
+            } else {
+                auto envoyer = [&](QEvent::Type ty, const QPointF &p) {
+                    QMouseEvent e(ty, p, w->mapToGlobal(p), ty == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                                  ty == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, m);
+                    QApplication::sendEvent(w, &e);
+                };
+                envoyer(QEvent::MouseButtonPress, a);
+                if (a != b)
+                    envoyer(QEvent::MouseMove, b);
+                envoyer(QEvent::MouseButtonRelease, b);
+            }
+            return o["ms"].toInt(60);
+        }
         if (q == QLatin1String("cliquer")) { // bouton de la fenêtre, trouvé par le début de sa bulle d'aide
             if (auto *b = parBulle(o["bulle"].toString()))
                 b->click();
@@ -551,8 +601,15 @@ private:
         if (o.contains("menu"))
             menus = ouvrirMenu(o["menu"].toArray(), &fin);
         QCoreApplication::processEvents();
-        QPixmap pm = m_f->grab();
-        const double e = pm.devicePixelRatio();
+        const double e = m_f->devicePixelRatioF(), fin2 = e * o["finesse"].toDouble(1);
+        auto photo = [fin2](QWidget *w) {
+            QPixmap x((QSizeF(w->size()) * fin2).toSize());
+            x.setDevicePixelRatio(fin2);
+            x.fill(Qt::black);
+            w->render(&x);
+            return x;
+        };
+        QPixmap pm = photo(m_f);
         auto json = [e](const QRectF &r) { return QJsonArray{r.x() * e, r.y() * e, r.width() * e, r.height() * e}; };
         QJsonObject res{{"image", nom + ".png"}};
         QPointF decal;
@@ -566,7 +623,7 @@ private:
             p.fillRect(cadre, d->palette().color(QPalette::Window).darker(125));
             p.setPen(d->palette().color(QPalette::WindowText));
             p.drawText(QRectF(cadre.x() + 10, cadre.y(), cadre.width() - 20, bt), Qt::AlignVCenter | Qt::AlignLeft, d->windowTitle());
-            p.drawPixmap(decal, d->grab());
+            p.drawPixmap(decal, photo(d));
             p.setPen(QPen(QColor(130, 130, 130), 1));
             p.drawRect(cadre);
             res["dialogue"] = json(cadre);
@@ -581,7 +638,7 @@ private:
             QJsonArray l;
             for (int i = 0; i < menus.size(); ++i) {
                 const QString f = QStringLiteral("%1-menu%2.png").arg(nom).arg(i);
-                menus[i].menu->grab().save(m_sortie + '/' + f);
+                photo(menus[i].menu).save(m_sortie + '/' + f);
                 l.append(QJsonObject{{"image", f}, {"cadre", json(QRectF(QRect(menus[i].place, menus[i].menu->size())))},
                                      {"choisi", json(QRectF(menus[i].menu->actionGeometry(menus[i].choisi)).translated(menus[i].place))}});
             }
@@ -600,6 +657,9 @@ private:
             } else if (q == QLatin1String("bulle")) {
                 if (auto *b = parBulle(m["bulle"].toString()))
                     r = de(b, m_f);
+            } else if (q == QLatin1String("etat")) { // message en bas de la fenêtre
+                r = de(m_f->statusBar(), m_f);
+                r.setWidth(std::min(r.width(), 330.0));
             } else if (q == QLatin1String("projet")) { // une ligne du panneau PROJET
                 if (auto *dock = m_f->findChild<QDockWidget *>(QStringLiteral("projet")))
                     if (auto *l = qobject_cast<QListWidget *>(dock->widget()))
