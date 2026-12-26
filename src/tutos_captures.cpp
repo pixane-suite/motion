@@ -478,8 +478,12 @@ private:
             return 40;
         }
         if (q == QLatin1String("voir")) { // panneau PROPRIÉTÉS défilé jusqu'à ce réglage
-            if (const Reglage r = reglage(o); r.champ)
+            if (o.contains("bulle")) {
+                if (auto *b = parBulle(o["bulle"].toString()); b && m_panneau->isAncestorOf(b))
+                    m_panneau->ensureWidgetVisible(b, 0, 60);
+            } else if (const Reglage r = reglage(o); r.champ) {
                 m_panneau->ensureWidgetVisible(r.champ, 0, o["marge"].toInt(40));
+            }
             m_panneau->horizontalScrollBar()->setValue(0); // le début des lignes (cases, chronomètres) reste visible
             return 150;
         }
@@ -964,7 +968,8 @@ private:
                 QStringList props{QString()};
                 for (Propriete *pr : copie.toutesProprietes())
                     props << pr->id;
-                for (const QString &pr : props)
+                props << cheminsAnimables(k);   // effets, masques, animations du texte
+                for (const QString &pr : std::as_const(props))
                     if (const QRectF r = m_ligne->rectCalque(k.id, pr); !r.isEmpty() && !lignes.contains(k.nom + '/' + pr))
                         lignes[k.nom + '/' + pr] = json(r.translated(o0));
             }
