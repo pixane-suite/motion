@@ -586,14 +586,14 @@ AVFrame *paletteGif(const QVector<QImage> &images, bool alpha, AVRational tb, QS
 
 namespace {
 
-// Les images de cette composition peuvent-elles être calculées dans le désordre et plusieurs à la fois ? Pas les vidéos
-// (lues dans l'ordre), les objets 3D, les retouches de l'IA ni les modules OpenFX (faits par d'autres).
+// Les images de cette composition peuvent-elles être calculées dans le désordre et plusieurs à la fois ? Pas les
+// objets 3D, les retouches de l'IA ni les modules OpenFX (faits par d'autres).
 bool parallelisable(const Projet &p, const Composition &c, int niveau = 0)
 {
     if (niveau > 16)
         return false;
     for (const Calque &k : c.calques) {
-        if (k.genre == Genre::Video || k.genre == Genre::Modele || !k.masque_ia.isEmpty() || !k.retouche_ia.isEmpty())
+        if (k.genre == Genre::Modele || !k.masque_ia.isEmpty() || !k.retouche_ia.isEmpty())
             return false;
         for (const Effet &e : k.effets)
             if (e.type.startsWith(QLatin1String("ofx:")))
@@ -775,6 +775,7 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
     const int total = nombreImages(comp, r);
     const qint64 premiere = qint64(std::floor(r.debut * comp.ips + 0.5));
     Rendu rendu;
+    std::unique_ptr<VideosPartagees> videos;    // détruit avant « rendu », après les fils
 
     // nom du fichier (suite d'images : motif nom_%05d.ext)
     QString fichier = r.fichier;
@@ -790,6 +791,10 @@ ResultatExport exporter(const Projet &p, const ReglagesExport &r, const SuiviExp
     // format non prémultiplié (16 bits RGBA64, flottant RGBA32FPx4) pour les couleurs profondes
     const bool simple = parallelisable(p, comp);
     const int fils = simple ? filsDeRendu(comp, total) : 1;
+    if (fils > 1) {
+        videos = std::make_unique<VideosPartagees>(2 * fils + 8);
+        rendu.video = [v = videos.get()](const QString &f, double t) { return v->image(f, t); };
+    }
     std::vector<std::unique_ptr<CopieAPart>> copies; // une par fil, faites avant de les lancer
     for (int i = 0; i <= (fils > 1 ? fils : 0); ++i)
         copies.push_back(std::make_unique<CopieAPart>(p, comp));

@@ -437,6 +437,8 @@ pour le lire, puis envoyez-le vous-même (courriel, messagerie, ou joint à une 
 - **Tirer une valeur** à la souris, à gauche ou à droite, la change (Maj : dix fois plus vite ; Ctrl : plus précis). Un clic simple permet de
   l'écrire.
 - **Coins d'un calque**, dans l'image : la taille garde ses proportions ; avec **Ctrl**, largeur et hauteur changent séparément.
+- **Choisir plusieurs calques** dans la ligne de temps : clic sur le premier, **Maj + clic** sur le dernier (tous ceux entre les
+  deux) ; **Ctrl + clic** en ajoute ou en retire un.
 - **Plusieurs calques choisis** : une valeur changée dans Transformation (ou l'opacité) change pour tous. Pour la position, seulement en
   largeur ou en hauteur : chacun garde l'autre.
 - **P**, **S**, **R**, **T**, **A** : la ligne de temps ne montre que la position, l'échelle, la rotation, l'opacité ou le point d'ancrage des

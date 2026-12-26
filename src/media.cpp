@@ -8,6 +8,7 @@
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
+#include <libavutil/imgutils.h>
 #include <libavutil/display.h>
 #include <libavutil/hwcontext.h>
 #include <libavutil/opt.h>
@@ -21,6 +22,7 @@ extern "C" {
 #include <cstdio>
 #include <cstring>
 #include <atomic>
+#include <deque>
 #include <mutex>
 #include <thread>
 
@@ -155,6 +157,104 @@ InfoMedia lireInfos(const QString &fichier)
 }
 
 // ================================================================== vidéo
+// Image brute d'une vidéo -> image à dessiner (BGRA). Un convertisseur par fil.
+class Convertisseur
+{
+public:
+    explicit Convertisseur(int fils = 0) : m_fils(fils) {}   // 0 : tous les cœurs
+    Convertisseur(const Convertisseur &) = delete;
+    Convertisseur &operator=(const Convertisseur &) = delete;
+    ~Convertisseur()
+    {
+        if (m_sws)
+            sws_freeContext(m_sws);
+        sws_free_context(&m_swsFils);
+        av_frame_free(&m_sortie);
+    }
+
+    QImage convertir(AVFrame *m_frame, double rotation)
+    {
+        const AVPixFmtDescriptor *d = av_pix_fmt_desc_get(AVPixelFormat(m_frame->format));
+        const bool alpha = d && (d->flags & AV_PIX_FMT_FLAG_ALPHA);
+        m_sws = sws_getCachedContext(m_sws, m_frame->width, m_frame->height, AVPixelFormat(m_frame->format),
+                                     m_frame->width, m_frame->height, AV_PIX_FMT_BGRA,
+                                     SWS_BICUBIC | SWS_ACCURATE_RND | SWS_FULL_CHR_H_INT, nullptr, nullptr, nullptr);
+        if (!m_sws)
+            return {};
+        // couleurs : BT.709 pour la HD, BT.601 pour les petites vidéos ; plage d'après la vidéo
+        int espace = m_frame->colorspace == AVCOL_SPC_BT470BG || m_frame->colorspace == AVCOL_SPC_SMPTE170M ? SWS_CS_ITU601
+                     : m_frame->colorspace == AVCOL_SPC_BT709 ? SWS_CS_ITU709
+                     : m_frame->height >= 720 ? SWS_CS_ITU709 : SWS_CS_ITU601;
+        const int plein = m_frame->color_range == AVCOL_RANGE_JPEG || (d && (d->flags & AV_PIX_FMT_FLAG_RGB)) ||
+                          QByteArray(d ? d->name : "").startsWith("yuvj");
+        sws_setColorspaceDetails(m_sws, sws_getCoefficients(espace), plein, sws_getCoefficients(SWS_CS_ITU709), 1, 0,
+                                 1 << 16, 1 << 16);
+        QImage img(m_frame->width, m_frame->height, alpha ? QImage::Format_ARGB32 : QImage::Format_RGB32);
+        if (!convertirEnFils(m_frame, img, espace, plein)) {
+            uint8_t *dst[4] = {img.bits(), nullptr, nullptr, nullptr};
+            int pas[4] = {int(img.bytesPerLine()), 0, 0, 0};
+            sws_scale(m_sws, m_frame->data, m_frame->linesize, 0, m_frame->height, dst, pas);
+        }
+        if (alpha)
+            img = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        if (rotation != 0)
+            img = img.transformed(QTransform().rotate(rotation));
+        return img;
+    }
+
+private:
+    // Conversion sur tous les cœurs (nouvelle interface de swscale) : 4K en BGRA environ 3 fois plus vite qu'avec un
+    // seul fil. Mêmes réglages de couleur que l'ancienne (espace YUV, plage, sans changer les primaires ni la courbe).
+    // Faux si elle échoue : l'ancienne conversion prend le relais. PIXANE_SWS_ANCIEN=1 : l'ancienne (essais).
+    bool convertirEnFils(AVFrame *src, QImage &img, int espace, bool plein)
+    {
+        if (m_swsEchec || qEnvironmentVariableIsSet("PIXANE_SWS_ANCIEN"))
+            return false;
+        if (!m_swsFils) {
+            m_swsFils = sws_alloc_context();
+            m_sortie = av_frame_alloc();
+            if (!m_swsFils || !m_sortie) {
+                m_swsEchec = true;
+                return false;
+            }
+            m_swsFils->threads = m_fils;
+            m_swsFils->flags = SWS_BICUBIC | SWS_ACCURATE_RND | SWS_FULL_CHR_H_INT;
+        }
+        const AVColorSpace cs = src->colorspace;
+        const AVColorRange cr = src->color_range;
+        const AVPixFmtDescriptor *d = av_pix_fmt_desc_get(AVPixelFormat(src->format));
+        if (!(d && (d->flags & AV_PIX_FMT_FLAG_RGB))) {
+            src->colorspace = espace == SWS_CS_ITU601 ? AVCOL_SPC_SMPTE170M : AVCOL_SPC_BT709;
+            src->color_range = plein ? AVCOL_RANGE_JPEG : AVCOL_RANGE_MPEG;
+        }
+        av_frame_unref(m_sortie);
+        m_sortie->format = AV_PIX_FMT_BGRA;
+        m_sortie->width = src->width;
+        m_sortie->height = src->height;
+        m_sortie->data[0] = img.bits();
+        m_sortie->linesize[0] = int(img.bytesPerLine());
+        m_sortie->colorspace = AVCOL_SPC_RGB;
+        m_sortie->color_range = AVCOL_RANGE_JPEG;
+        m_sortie->color_primaries = src->color_primaries;
+        m_sortie->color_trc = src->color_trc;
+        m_sortie->chroma_location = src->chroma_location;
+        const int ok = sws_scale_frame(m_swsFils, m_sortie, src);
+        src->colorspace = cs;
+        src->color_range = cr;
+        m_sortie->data[0] = nullptr;
+        if (ok < 0) {
+            m_swsEchec = true;
+            return false;
+        }
+        return true;
+    }
+
+    const int m_fils;
+    SwsContext *m_sws = nullptr, *m_swsFils = nullptr;
+    AVFrame *m_sortie = nullptr;
+    bool m_swsEchec = false;
+};
+
 class LecteurVideo
 {
 public:
@@ -237,12 +337,33 @@ public:
 
     QString decodage() const { return m_decodage; }
 
+    // --- images brutes, dans l'ordre (VideosPartagees) ---
+    bool ouvert() const { return m_cc != nullptr; }
+    bool dehors(double t) const { return t < 0 || (m_duree > 0 && t >= m_duree + m_pas * 0.5); }
+    double rotation() const { return m_rotation; }
+    void allerA(double t) { chercher(t); }
+    // image suivante, toujours en mémoire centrale ; nulle à la fin du fichier
+    AVFrame *suivante(double *t)
+    {
+        while (lireImage(t)) {
+            AVFrame *f = av_frame_alloc();
+            if (m_formatMateriel != AV_PIX_FMT_NONE && m_frame->format == m_formatMateriel) {
+                if (av_hwframe_transfer_data(f, m_frame, 0) < 0) {
+                    av_frame_free(&f);
+                    continue;
+                }
+                av_frame_copy_props(f, m_frame);
+                av_frame_unref(m_frame);
+            } else {
+                av_frame_move_ref(f, m_frame);
+            }
+            return f;
+        }
+        return nullptr;
+    }
+
     ~LecteurVideo()
     {
-        if (m_sws)
-            sws_freeContext(m_sws);
-        sws_free_context(&m_swsFils);
-        av_frame_free(&m_sortie);
         av_frame_free(&m_frame);
         av_frame_free(&m_copie);
         av_frame_free(&m_avant);
@@ -364,90 +485,12 @@ private:
             if (av_hwframe_transfer_data(m_copie, f, 0) < 0)
                 return {};
             av_frame_copy_props(m_copie, f);
-            return convertir(m_copie);
+            return m_conv.convertir(m_copie, m_rotation);
         }
-        return convertir(f);
+        return m_conv.convertir(f, m_rotation);
     }
 
-    QImage convertir(AVFrame *m_frame)
-    {
-        const AVPixFmtDescriptor *d = av_pix_fmt_desc_get(AVPixelFormat(m_frame->format));
-        const bool alpha = d && (d->flags & AV_PIX_FMT_FLAG_ALPHA);
-        m_sws = sws_getCachedContext(m_sws, m_frame->width, m_frame->height, AVPixelFormat(m_frame->format),
-                                     m_frame->width, m_frame->height, AV_PIX_FMT_BGRA,
-                                     SWS_BICUBIC | SWS_ACCURATE_RND | SWS_FULL_CHR_H_INT, nullptr, nullptr, nullptr);
-        if (!m_sws)
-            return {};
-        // couleurs : BT.709 pour la HD, BT.601 pour les petites vidéos ; plage d'après la vidéo
-        int espace = m_frame->colorspace == AVCOL_SPC_BT470BG || m_frame->colorspace == AVCOL_SPC_SMPTE170M ? SWS_CS_ITU601
-                     : m_frame->colorspace == AVCOL_SPC_BT709 ? SWS_CS_ITU709
-                     : m_frame->height >= 720 ? SWS_CS_ITU709 : SWS_CS_ITU601;
-        const int plein = m_frame->color_range == AVCOL_RANGE_JPEG || (d && (d->flags & AV_PIX_FMT_FLAG_RGB)) ||
-                          QByteArray(d ? d->name : "").startsWith("yuvj");
-        sws_setColorspaceDetails(m_sws, sws_getCoefficients(espace), plein, sws_getCoefficients(SWS_CS_ITU709), 1, 0,
-                                 1 << 16, 1 << 16);
-        QImage img(m_frame->width, m_frame->height, alpha ? QImage::Format_ARGB32 : QImage::Format_RGB32);
-        if (!convertirEnFils(m_frame, img, espace, plein)) {
-            uint8_t *dst[4] = {img.bits(), nullptr, nullptr, nullptr};
-            int pas[4] = {int(img.bytesPerLine()), 0, 0, 0};
-            sws_scale(m_sws, m_frame->data, m_frame->linesize, 0, m_frame->height, dst, pas);
-        }
-        if (alpha)
-            img = img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
-        if (m_rotation != 0)
-            img = img.transformed(QTransform().rotate(m_rotation));
-        return img;
-    }
-
-    // Conversion sur tous les cœurs (nouvelle interface de swscale) : 4K en BGRA environ 3 fois plus vite qu'avec un
-    // seul fil. Mêmes réglages de couleur que l'ancienne (espace YUV, plage, sans changer les primaires ni la courbe).
-    // Faux si elle échoue : l'ancienne conversion prend le relais. PIXANE_SWS_ANCIEN=1 : l'ancienne (essais).
-    bool convertirEnFils(AVFrame *src, QImage &img, int espace, bool plein)
-    {
-        if (m_swsEchec || qEnvironmentVariableIsSet("PIXANE_SWS_ANCIEN"))
-            return false;
-        if (!m_swsFils) {
-            m_swsFils = sws_alloc_context();
-            m_sortie = av_frame_alloc();
-            if (!m_swsFils || !m_sortie) {
-                m_swsEchec = true;
-                return false;
-            }
-            m_swsFils->threads = 0;
-            m_swsFils->flags = SWS_BICUBIC | SWS_ACCURATE_RND | SWS_FULL_CHR_H_INT;
-        }
-        const AVColorSpace cs = src->colorspace;
-        const AVColorRange cr = src->color_range;
-        const AVPixFmtDescriptor *d = av_pix_fmt_desc_get(AVPixelFormat(src->format));
-        if (!(d && (d->flags & AV_PIX_FMT_FLAG_RGB))) {
-            src->colorspace = espace == SWS_CS_ITU601 ? AVCOL_SPC_SMPTE170M : AVCOL_SPC_BT709;
-            src->color_range = plein ? AVCOL_RANGE_JPEG : AVCOL_RANGE_MPEG;
-        }
-        av_frame_unref(m_sortie);
-        m_sortie->format = AV_PIX_FMT_BGRA;
-        m_sortie->width = src->width;
-        m_sortie->height = src->height;
-        m_sortie->data[0] = img.bits();
-        m_sortie->linesize[0] = int(img.bytesPerLine());
-        m_sortie->colorspace = AVCOL_SPC_RGB;
-        m_sortie->color_range = AVCOL_RANGE_JPEG;
-        m_sortie->color_primaries = src->color_primaries;
-        m_sortie->color_trc = src->color_trc;
-        m_sortie->chroma_location = src->chroma_location;
-        const int ok = sws_scale_frame(m_swsFils, m_sortie, src);
-        src->colorspace = cs;
-        src->color_range = cr;
-        m_sortie->data[0] = nullptr;
-        if (ok < 0) {
-            m_swsEchec = true;
-            return false;
-        }
-        return true;
-    }
-
-    SwsContext *m_swsFils = nullptr;
-    AVFrame *m_sortie = nullptr;
-    bool m_swsEchec = false;
+    Convertisseur m_conv;
     AVFormatContext *m_fc = nullptr;
     AVCodecContext *m_cc = nullptr;
     AVPacket *m_pkt = nullptr;
@@ -455,7 +498,6 @@ private:
     AVFrame *m_copie = nullptr;
     AVPixelFormat m_formatMateriel = AV_PIX_FMT_NONE;
     QString m_decodage;
-    SwsContext *m_sws = nullptr;
     int m_flux = -1;
     double m_tb = 0, m_debut = 0, m_pas = 1.0 / 25, m_duree = 0, m_rotation = 0;
     bool m_fini = false;
@@ -494,6 +536,109 @@ void Videos::oublier()
 {
     QMutexLocker v(&m_verrou);
     m_lecteurs.clear();
+}
+
+// ================================================================== vidéos lues par plusieurs fils à la fois
+// Un lecteur avance dans le fichier et garde ses dernières images brutes : les fils qui calculent des images voisines y
+// prennent la leur, et la convertissent chacun de leur côté. Le fichier n'est décodé qu'une fois.
+struct VideosPartagees::Suite {
+    struct Brute {
+        double t;
+        std::shared_ptr<AVFrame> image;
+    };
+    Suite(const QString &fichier, int images) : lecteur(fichier), minimum(images) {}
+
+    // image montrée à t : la dernière qui commence avant (la première du fichier s'il n'y en a pas)
+    std::shared_ptr<AVFrame> prendre(double t)
+    {
+        if (!lecteur.ouvert() || lecteur.dehors(t))
+            return {};
+        if (gardees.empty() || t + 1e-4 < gardees.front().t || t > gardees.back().t + 3.0) {
+            const bool avant = !gardees.empty() && t + 1e-4 < gardees.front().t;
+            if (!(debut && avant)) {               // (avant la première image du fichier : c'est elle)
+                if (avant && gardees.front().t - t < 2)   // image à peine partie : en garder plus (vidéo accélérée…)
+                    minimum = std::min(minimum * 2, 600);
+                gardees.clear();
+                octets = 0;
+                fini = debut = false;
+                lecteur.allerA(t);
+            }
+        }
+        while (!fini && (gardees.empty() || gardees.back().t <= t + 1e-4)) {
+            double tf = 0;
+            AVFrame *f = lecteur.suivante(&tf);
+            if (!f) {
+                fini = true;
+                break;
+            }
+            gardees.push_back({tf, std::shared_ptr<AVFrame>(f, [](AVFrame *x) { av_frame_free(&x); })});
+            octets += taille(f);
+            if (gardees.size() == 1 && tf > t + 1e-4)
+                debut = true;
+            // la plus ancienne s'en va quand il y en a assez (jamais les deux dernières : l'image de t et la suivante)
+            while (gardees.size() > 2 && ((int(gardees.size()) > minimum && octets > (size_t(128) << 20)) || octets > (size_t(1536) << 20))) {
+                octets -= taille(gardees.front().image.get());
+                gardees.pop_front();
+                debut = false;
+            }
+        }
+        if (gardees.empty())
+            return {};
+        auto i = std::upper_bound(gardees.begin(), gardees.end(), t + 1e-4, [](double x, const Brute &b) { return x < b.t; });
+        return i == gardees.begin() ? i->image : std::prev(i)->image;
+    }
+    static size_t taille(const AVFrame *f)
+    {
+        return size_t(std::max(0, av_image_get_buffer_size(AVPixelFormat(f->format), f->width, f->height, 1)));
+    }
+
+    QMutex verrou;
+    LecteurVideo lecteur;
+    std::deque<Brute> gardees;
+    int minimum;                        // images gardées au moins
+    size_t octets = 0;
+    bool fini = false, debut = false;   // debut : gardees commence à la première image du fichier
+    // pour choisir le lecteur sans attendre qu'il ait fini (protégés par VideosPartagees::m_verrou)
+    double vise = 0;
+    quint64 usage = 0;
+};
+
+VideosPartagees::VideosPartagees(int images) : m_images(images) {}
+VideosPartagees::~VideosPartagees() = default;
+
+QImage VideosPartagees::image(const QString &fichier, double t)
+{
+    std::shared_ptr<Suite> s;
+    {
+        QMutexLocker v(&m_verrou);
+        auto &l = m_suites[fichier];
+        // celui qui est déjà par là ; sinon un nouveau (le même fichier peut servir à plusieurs endroits), sinon le plus ancien
+        double mieux = 3.0;
+        for (const auto &x : l)
+            if (const double d = std::abs(x->vise - t); d < mieux) {
+                mieux = d;
+                s = x;
+            }
+        if (!s && l.size() < 4) {
+            s = std::make_shared<Suite>(fichier, m_images);
+            l.push_back(s);
+        }
+        if (!s)
+            s = *std::min_element(l.begin(), l.end(), [](const auto &a, const auto &b) { return a->usage < b->usage; });
+        s->vise = t;
+        s->usage = ++m_usage;
+    }
+    std::shared_ptr<AVFrame> brute;
+    {
+        QMutexLocker v(&s->verrou);
+        brute = s->prendre(t);
+    }
+    if (!brute)
+        return {};
+    // copie de la référence : la conversion change un instant les réglages de couleur de l'image
+    std::unique_ptr<AVFrame, void (*)(AVFrame *)> f(av_frame_clone(brute.get()), [](AVFrame *x) { av_frame_free(&x); });
+    static thread_local Convertisseur conv(1);
+    return f ? conv.convertir(f.get(), s->lecteur.rotation()) : QImage();
 }
 
 // ================================================================== son

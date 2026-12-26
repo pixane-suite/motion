@@ -123,6 +123,14 @@ void Document::choisir(const QString &idCalque, bool ajouter)
     emit selectionChange();
 }
 
+void Document::choisirListe(const QStringList &ids)
+{
+    m_choisis = ids;
+    m_choisi = ids.isEmpty() ? QString() : ids.last();
+    clesChoisies.clear();
+    emit selectionChange();
+}
+
 void Document::allerA(double t)
 {
     const Composition *c = comp();

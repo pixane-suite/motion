@@ -10,6 +10,7 @@
 #include <QString>
 
 #include <memory>
+#include <vector>
 
 namespace motion {
 
@@ -43,6 +44,22 @@ public:
 private:
     QMutex m_verrou;
     QHash<QString, std::shared_ptr<LecteurVideo>> m_lecteurs;
+};
+
+// Images des vidéos pour un calcul à plusieurs fils (exportation) : demandées à peu près dans l'ordre, décodées une fois.
+class VideosPartagees
+{
+public:
+    explicit VideosPartagees(int images);   // images brutes gardées au moins par lecteur
+    ~VideosPartagees();
+    QImage image(const QString &fichier, double temps);
+
+private:
+    struct Suite;
+    const int m_images;
+    QMutex m_verrou;
+    QHash<QString, std::vector<std::shared_ptr<Suite>>> m_suites;
+    quint64 m_usage = 0;
 };
 
 constexpr int FREQUENCE_SON = 48000;   // tout le son est mélangé en 48 kHz stéréo, nombres à virgule entrelacés

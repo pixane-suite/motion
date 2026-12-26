@@ -637,6 +637,25 @@ void LigneTemps::mousePressEvent(QMouseEvent *e)
     if (!k)
         return;
     const bool ctrl = e->modifiers() & Qt::ControlModifier;
+    // Maj + clic : tous les calques montrés entre le premier choisi et celui-ci
+    auto choisir = [&](const QString &id) {
+        QStringList ids;
+        for (const auto &x : m_lignes)
+            if (!x.calque.isEmpty() && !ids.contains(x.calque))
+                ids << x.calque;
+        const qsizetype de = m_doc->choisis().isEmpty() ? -1 : ids.indexOf(m_doc->choisis().first()), a = ids.indexOf(id);
+        if (!(e->modifiers() & Qt::ShiftModifier) || de < 0 || a < 0 || de == a) {
+            m_doc->choisir(id, ctrl);
+            return;
+        }
+        QStringList suite;
+        for (qsizetype i = de;; i += a > de ? 1 : -1) {
+            suite << ids[i];
+            if (i == a)
+                break;
+        }
+        m_doc->choisirListe(suite);
+    };
     if (pos.x() < ln) {
         if (l.prop.isEmpty()) {
             const int x = int(pos.x());
@@ -664,7 +683,7 @@ void LigneTemps::mousePressEvent(QMouseEvent *e)
                 construire();
                 viewport()->update();
             } else {
-                m_doc->choisir(id, ctrl);
+                choisir(id);
                 m_geste = Geste::Ordre;
                 m_calqueGeste = id;
                 m_ordreCible = -1;
@@ -720,7 +739,7 @@ void LigneTemps::mousePressEvent(QMouseEvent *e)
     // barre du calque
     const double x0 = xDe(k->entree), x1 = xDe(k->sortie);
     if (pos.x() >= x0 - 5 && pos.x() <= x1 + 5 && !k->verrou) {
-        m_doc->choisir(k->id, ctrl);
+        choisir(k->id);
         m_calqueGeste = k->id;
         m_geste = std::abs(pos.x() - x0) <= 5 ? Geste::BordDebut : std::abs(pos.x() - x1) <= 5 ? Geste::BordFin
                                                                                               : Geste::Barre;
@@ -728,7 +747,7 @@ void LigneTemps::mousePressEvent(QMouseEvent *e)
         m_entreeDepart = k->entree;
         m_sortieDepart = k->sortie;
     } else {
-        m_doc->choisir(k->id, ctrl);
+        choisir(k->id);
     }
 }
 

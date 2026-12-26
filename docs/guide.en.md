@@ -419,6 +419,8 @@ messaging, or attached to an Issue on GitHub).
 - **Reset** (in Transform, or the Layer menu): everything, or a single value.
 - **Drag a value** left or right with the mouse to change it (Shift: ten times faster; Ctrl: more precise). A simple click lets you type it.
 - **Corners of a layer**, in the image: the size keeps its proportions; with **Ctrl**, width and height change separately.
+- **Selecting several layers** in the timeline: click the first one, **Shift + click** the last one (all those in between);
+  **Ctrl + click** adds or removes one.
 - **Several layers selected**: a value changed in Transform (or the opacity) changes for all of them. For the position, only the width or the
   height: each keeps the other.
 - **P**, **S**, **R**, **T**, **A**: the timeline shows only the position, scale, rotation, opacity or anchor point of the selected layers. The same

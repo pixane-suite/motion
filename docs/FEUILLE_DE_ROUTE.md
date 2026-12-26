@@ -213,5 +213,5 @@ Ce qui manquait encore (le reste est déjà dans les étapes 3 à 5) :
 
 ## Exportation plus rapide (constaté le 26/12/2026, à confirmer par Christophe)
 
-- [ ] Une composition qui contient une vidéo est calculée image après image (2 cœurs sur 16) : calculer d'avance, à plusieurs, les
+- [x] Une composition qui contient une vidéo est calculée image après image (2 cœurs sur 16) : calculer d'avance, à plusieurs, les
   compositions imbriquées et calques sans vidéo (227 effets de particules dans l'exemple), ou un lecteur de vidéo par fil

@@ -29,6 +29,7 @@ public:
     QString choisi() const { return m_choisi; }
     QStringList choisis() const { return m_choisis; }
     void choisir(const QString &idCalque, bool ajouter = false);
+    void choisirListe(const QStringList &ids);   // le premier reste le point de départ de Maj + clic, le dernier est « le » choisi
 
     double temps() const { return m_temps; }
     void allerA(double t);              // arrondi à l'image la plus proche

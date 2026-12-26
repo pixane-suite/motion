@@ -987,7 +987,8 @@ double Calque::tempsSource(double t) const
     if (remappage)
         return temps.a1(t);
     if (inverse)                        // la partie visible à l'envers : entrée <-> sortie
-        t = entree + sortie - t - 1e-6;
+        // une demi-milliseconde de source avant la limite : l'image qui finit là, jamais une fois sur deux la suivante
+        t = entree + sortie - t - 0.05 / std::max(vitesse, 1e-3);
     return (t - debut) * vitesse / 100.0;
 }
 

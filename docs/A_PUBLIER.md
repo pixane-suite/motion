@@ -4,6 +4,8 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Nouveautés
 
+- **Maj + clic** dans la ligne de temps : tous les calques entre le premier choisi et celui-ci.
+- **Exportation plus rapide avec une vidéo** : plusieurs images calculées à la fois (jusqu'à 4 à 5 fois plus vite avec des effets).
 - **Fond transparent** au choix pour une composition, montré par un damier.
 - **Exporter** : préréglages (fournis et à vous), taille en pixels (4K à 480p), estimation de la taille et du temps de calcul.
 - **File d'exportation** refaite : une ligne par fichier avec couleur, barre, temps écoulé et restant ; Démarrer, pause,
@@ -131,6 +133,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Corrections
 
+- Vidéo **à l'envers** : une image sur trois environ pouvait être celle d'à côté (petites saccades).
 - Panneaux détachés : un panneau resté sur un écran débranché revient sur l'écran de la fenêtre ; la disposition est aussi retenue pendant le travail (arrêt brutal).
 - La plume, prise juste après le rectangle, l'ellipse ou un autre outil, ne dessinait rien : un seul outil à la fois maintenant.
 - Le temps total sous l'image suit tout de suite une durée changée dans les réglages de la composition.
