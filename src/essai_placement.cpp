@@ -364,6 +364,18 @@ int Fenetre::essaiPlacement(const QString &dossier)
             m_doc->choisir(a);
         }
 
+        // durée changée dans les réglages : le compteur sous l'image suit
+        {
+            const double avant = m_doc->comp()->duree;
+            const QString texte = m_temps->text();
+            m_doc->modifier("essai", [&](Projet &p) { p.composition(p.active)->duree = avant + 7; });
+            attendre();
+            const QString apres = m_temps->text();
+            m_doc->historique.undo();
+            attendre();
+            verifier(apres != texte && m_temps->text() == texte, "durée changée : compteur sous l'image à jour");
+        }
+
         // couleur changée : PROPRIÉTÉS garde sa hauteur ; autre calque : en haut
         {
             m_doc->choisir(a);

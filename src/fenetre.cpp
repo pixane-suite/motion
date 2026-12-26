@@ -213,7 +213,7 @@ Fenetre::Fenetre()
     m_assistant = new PiloteAssistant(this);     // décoché par défaut (Préférences > Intelligence artificielle)
     creerMenus();
     creerBarre();
-    connect(m_doc, &Document::change, this, [this] { majTitre(); majProjet(); });
+    connect(m_doc, &Document::change, this, [this] { majTitre(); majProjet(); majTemps(); });
     connect(m_doc, &Document::compositionChange, this, [this] { majProjet(); majTemps(); });
     connect(m_doc, &Document::tempsChange, this, &Fenetre::majTemps);
     connect(&m_doc->historique, &QUndoStack::cleanChanged, this, &Fenetre::majTitre);
