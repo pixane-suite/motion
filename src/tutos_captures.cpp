@@ -125,7 +125,7 @@ protected:
     bool eventFilter(QObject *o, QEvent *e) override
     {
         if (e->type() == QEvent::Polish && m_attendMenu)
-            if (auto *m = qobject_cast<QMenu *>(o)) {
+            if (auto *m = qobject_cast<QMenu *>(o); m && (!m_source || m->parentWidget() == m_source || m->parentWidget() == m_source->parentWidget())) {
                 m->setAttribute(Qt::WA_DontShowOnScreen);
                 m_droit = m;                       // le dernier préparé (un panneau refait prépare aussi les siens)
             }
@@ -135,6 +135,7 @@ protected:
 private:
     static constexpr auto DROIT = "(clic droit)";
     QPointer<QMenu> m_droit;
+    QPointer<QWidget> m_source; // le menu attendu appartient à ce panneau (ligne de temps, PROJET)
     QPoint m_placeDroit;       // dans la fenêtre
     QRectF m_cibleDroit;
     bool m_attendMenu = false;
@@ -269,7 +270,7 @@ private:
     {
         QMetaObject::invokeMethod(m, "aboutToShow");
         for (QAction *a : m->actions())
-            if (sansEt(a->text()) == nom)
+            if (sansEt(a->text()).section(QLatin1Char('\t'), 0, 0) == nom)
                 return a;
         erreur(QStringLiteral("menu : « %1 » introuvable").arg(nom));
         return nullptr;
@@ -423,6 +424,8 @@ private:
                     m_cibleDroit = m_ligne->rectCalque(k->id).translated(w->mapTo(m_f, QPointF(0, 0)));
             }
             m_placeDroit = w->mapTo(m_f, p);
+            m_source = o.contains("champ") ? nullptr : w;
+            m_droit = nullptr;
             m_attendMenu = true;
             QTimer::singleShot(0, w, [w, p] {
                 QContextMenuEvent e(QContextMenuEvent::Mouse, p, w->mapToGlobal(p));
@@ -699,7 +702,7 @@ private:
                 erreur(QStringLiteral("touche sans effet : %1 (fenêtre active : %2, menu ouvert : %3, dialogue : %4, annuler possible : %5)")
                            .arg(o["touches"].toString(), QApplication::activeWindow() ? QString::fromLatin1(QApplication::activeWindow()->metaObject()->className()) : QStringLiteral("aucune"),
                                 QApplication::activePopupWidget() ? QStringLiteral("oui") : QStringLiteral("non"),
-                                QApplication::activeModalWidget() ? QStringLiteral("oui") : QStringLiteral("non"))
+                                QApplication::activeModalWidget() ? QString::fromLatin1(QApplication::activeModalWidget()->metaObject()->className()) + QStringLiteral(" « ") + QApplication::activeModalWidget()->windowTitle() + QStringLiteral(" »") : QStringLiteral("non"))
                            .arg(m_doc->historique.canUndo()));
             if (o["change"].toBool() && m_doc->historique.index() == avant && m_doc->temps() == t)
                 erreur(QStringLiteral("touche acceptée, mais rien ne change : ") + o["touches"].toString());
@@ -982,7 +985,7 @@ private:
             p.drawRect(cadre);
             res["dialogue"] = json(cadre);
         }
-        if (!pm.save(m_sortie + '/' + nom + ".png"))
+        if (!pm.save(m_sortie + '/' + nom + ".png", "PNG", 85))
             erreur(QStringLiteral("image non écrite : ") + nom);
         if (!menus.isEmpty()) {
             const QString premier = o["menu"].toArray().at(0).toString();

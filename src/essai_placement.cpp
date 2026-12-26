@@ -192,6 +192,34 @@ int Fenetre::essaiPlacement(const QString &dossier)
     tirer(ecran(repere, 900), QPointF(4, cadre.center().y()));
     verifier(m_doc->comp()->reperes_v.isEmpty(), "repère ramené sur la règle : enlevé");
 
+    // --- chemin de la position : calque encore posé sur la clé d'un autre moment
+    {
+        const double t0 = m_doc->temps();
+        const auto clesDe = [&]() -> QVector<ImageCle> { return m_doc->comp()->calque(a)->position.cles; };
+        const auto garde = m_doc->comp()->calque(a)->position;
+        m_vue->setAide(Visionneuse::Accrochage, false);
+        m_doc->allerA(0);
+        m_doc->modifier("essai", [&](Projet &p) {
+            ImageCle c;
+            c.temps = 0;
+            c.valeur = {500, 500};
+            Composition *comp = p.composition(p.active);
+            for (Calque &k : comp->calques)
+                if (k.id == a)
+                    k.position.cles = {c};
+        });
+        m_doc->allerA(1);
+        attendre();
+        tirer(ecran(500, 500), ecran(800, 500));
+        verifier(clesDe().size() == 2 && presque(clesDe()[0].valeur[0], 500) && presque(clesDe()[1].valeur[0], 800, 3 / z), "calque tiré sur une ancienne clé : nouvelle image clé");
+        tirer(ecran(500, 500), ecran(500, 700));
+        verifier(clesDe().size() == 2 && presque(clesDe()[0].valeur[1], 700, 3 / z), "carré du chemin tiré, calque ailleurs : la clé bouge");
+        m_doc->modifier("essai", [&](Projet &p) { for (Calque &k : p.composition(p.active)->calques) if (k.id == a) k.position = garde; });
+        m_vue->setAide(Visionneuse::Accrochage, true);
+        m_doc->allerA(t0);
+        attendre();
+    }
+
     // --- outils de la souris, une seule propriété, plusieurs calques à la fois
     {
         m_doc->choisir(a);

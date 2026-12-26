@@ -73,7 +73,7 @@ private:
     QTransform vue() const;              // composition -> écran
     QString calqueSous(QPointF ecran);
     enum class Prise { Aucune, Deplacer, Coin, Rotation, Vue, CleTrajet, Tangente, Repere, Zone, Ancrage };
-    Prise priseSous(QPointF ecran, int *coin);
+    Prise priseSous(QPointF ecran, int *coin, bool courber = false);
 
     Document *m_doc;
     double m_qualite = 0.5;

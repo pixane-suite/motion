@@ -450,7 +450,8 @@ In the viewer, a click chooses the layer under the mouse (Ctrl+click: several).
 The small crossed circle is the **anchor point**: the layer rotates and scales around it.
 
 **Motion path**: when the position is animated, its path is drawn dotted, with a small square for each keyframe.
-- **drag a square** to move this point of the path;
+- **drag a square** to move this point of the path (if the layer sits on it at another time, the layer itself is
+  dragged: a new keyframe);
 - **Ctrl + drag a square** pulls out two **handles**: the path becomes an **arc** (a bouncing ball, a jumping
   letter); it is travelled at a steady speed;
 - **drag a handle** to curve the path (both handles stay aligned; hold **Alt** while dragging to set them apart:
@@ -1007,6 +1008,15 @@ a repeater.
   - **Chromatic aberration**: red and blue shifted towards the edges, like a cheap lens or a glitch;
   - **Cinema grade (warm)**: orange highlights, teal shadows, S-curve contrast; **Amount** to dose it (on an
     adjustment layer, it colours the whole video).
+  - **Transform**: zoom, rotation and offset of the picture, with its own **motion blur** (shutter in degrees: 180 like a
+    camera, 360 and more for a strong effect). On an effects layer, it moves everything below: a zoom hit on a cut, for
+    instance;
+  - **Shake**: the camera shakes (amplitude, shakes per second, rotation, zoom), with motion blur; animate the amplitude
+    from 60 to 0 for a hit that settles down;
+  - **Tiles**: the picture repeated, every other tile mirrored if you like;
+  - **Edges** (Transform, Shake, Turbulence, Waves): what appears when the picture is moved: nothing (empty), the picture
+    **mirrored** (the most discreet), repeated, or the last pixel stretched;
+  - **Exposure**: like a camera stop, +1 doubles the light; animated from 4 to 0, a flash;
   - **Sphere, magnifier** (bulges the centre; negative strength: pinches it), **Mirror** (one half copied as a
     reflection of the other, line turned by the angle), **Kaleidoscope** (mirrored parts around a centre; animate the
     rotation);

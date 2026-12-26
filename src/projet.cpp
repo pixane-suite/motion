@@ -1,5 +1,6 @@
 #include "projet.h"
 #include "integres.h"
+#include "effets.h"
 
 #include <QImageReader>
 #include "trace.h"
@@ -1983,6 +1984,20 @@ Calque calqueDepuis(const QJsonObject &o)
             pr.id = i.key();
             prop(pr, i.value());
             x.params.append(pr);
+        }
+        if (const DescriptionEffet *de = descriptionEffet(x.type)) {
+            // le fichier range les réglages par ordre alphabétique : remettre l'ordre du catalogue
+            QVector<Propriete> range;
+            for (const DescriptionParam &dp : de->params) {
+                if (const Propriete *q = x.param(dp.id))
+                    range.append(*q);
+                else if (dp.id == QLatin1String("bords"))   // réglage ajouté le 26/12/2026 : comme avant (vides)
+                    range.append({dp.id, dp.defaut});
+            }
+            for (const Propriete &q : std::as_const(x.params))
+                if (std::none_of(range.cbegin(), range.cend(), [&](const Propriete &r) { return r.id == q.id; }))
+                    range.append(q);
+            x.params = range;
         }
         k.effets.append(x);
     }

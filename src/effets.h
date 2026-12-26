@@ -35,6 +35,7 @@ void flouter(QImage &img, double rayonX, double rayonY);
 // 4 transparence) de la carte (gris moyen : ne bouge pas), jusqu'à « force » pixels
 void deplacerPar(QImage &img, const QImage &carte, double forceH, double forceV, int canalH, int canalV);
 // Applique un effet au temps t ; « echelle » : taille de l'aperçu (1 = pleine taille), pour les rayons.
-void appliquerEffet(QImage &img, const Effet &e, double t, double echelle);
+// « ips » : images par seconde de la composition (durée de l'obturateur des effets qui ont leur flou de mouvement).
+void appliquerEffet(QImage &img, const Effet &e, double t, double echelle, double ips = 25);
 
 } // namespace motion

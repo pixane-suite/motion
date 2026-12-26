@@ -1371,7 +1371,7 @@ QImage Rendu::calque(const Projet &p, const Composition &c, const Calque &k, dou
             img = res;
             continue;
         }
-        appliquerEffet(img, e, t, echelle);
+        appliquerEffet(img, e, t, echelle, c.ips);
     }
     return img;
 }
@@ -1560,7 +1560,7 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
         if (k.genre == Genre::Ajustement) {        // calque d'effets : ses effets s'appliquent à tout ce qui est dessous
             QImage dessous = res;
             for (const Effet &e : k.effets)
-                appliquerEffet(dessous, e, t, echelle);   // (en 8 bits : la profondeur se perd sous ce calque)
+                appliquerEffet(dessous, e, t, echelle, c.ips);   // (en 8 bits : la profondeur se perd sous ce calque)
             QPainter q(&res);
             if (op >= 1 && res.format() != QImage::Format_ARGB32_Premultiplied)
                 q.setCompositionMode(QPainter::CompositionMode_Source);   // remplacé (pas posé par-dessus)

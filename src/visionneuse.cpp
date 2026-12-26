@@ -405,7 +405,7 @@ QTransform Visionneuse::repereTrajet() const
     return parent * vue();
 }
 
-Visionneuse::Prise Visionneuse::priseSous(QPointF ecran, int *coin)
+Visionneuse::Prise Visionneuse::priseSous(QPointF ecran, int *coin, bool courber)
 {
     const Composition *c = m_doc->comp();
     const Calque *k = c ? c->calque(m_doc->choisi()) : nullptr;
@@ -428,10 +428,25 @@ Visionneuse::Prise Visionneuse::priseSous(QPointF ecran, int *coin)
                 return Prise::Tangente;
             }
         }
+        // plusieurs clés au même endroit (boucle) : celle du moment d'abord
+        int sous = -1;
         for (int i = 0; i < k->position.cles.size(); ++i) {
             const ImageCle &cle = k->position.cles[i];
-            if (QLineF(rp.map(QPointF(cle.valeur.value(0), cle.valeur.value(1))), ecran).length() < 7) {
-                m_cleTrajet = i;
+            if (QLineF(rp.map(QPointF(cle.valeur.value(0), cle.valeur.value(1))), ecran).length() >= 7)
+                continue;
+            const bool ici = std::abs(cle.temps - t) * c->ips < 0.5;
+            if (sous < 0 || ici)
+                sous = i;
+            if (ici)
+                break;
+        }
+        if (sous >= 0) {
+            // le calque est encore posé sur une clé d'un autre moment : on tire le calque (nouvelle image clé), pas l'ancienne clé
+            const auto pos = k->position.a(t);
+            const bool ici = std::abs(k->position.cles[sous].temps - t) * c->ips < 0.5;
+            const bool calqueDessus = QLineF(rp.map(QPointF(pos.value(0), pos.value(1))), ecran).length() < 7;
+            if (courber || ici || !calqueDessus) {
+                m_cleTrajet = sous;
                 return Prise::CleTrajet;
             }
         }
@@ -814,7 +829,7 @@ void Visionneuse::mousePressEvent(QMouseEvent *e)
         m_placeRepere = -1e9;
         return;
     }
-    m_prise = priseSous(e->position(), &m_coin);
+    m_prise = priseSous(e->position(), &m_coin, e->modifiers() & Qt::ControlModifier);
     if (m_prise == Prise::Aucune || m_prise == Prise::Deplacer) {
         bool vertical = false;
         if (const int i = m_aides & ReperesFixes ? -1 : repereSous(e->position(), &vertical); i >= 0) {
@@ -970,7 +985,7 @@ void Visionneuse::mouseMoveEvent(QMouseEvent *e)
     }
     if (m_prise == Prise::Aucune) {
         int coin = 0;
-        const Prise p = priseSous(e->position(), &coin);
+        const Prise p = priseSous(e->position(), &coin, e->modifiers() & Qt::ControlModifier);
         bool vertical = false;
         if ((p == Prise::Aucune || p == Prise::Deplacer) && !(m_aides & ReperesFixes) && repereSous(e->position(), &vertical) >= 0) {
             setCursor(vertical ? Qt::SplitHCursor : Qt::SplitVCursor);
@@ -1357,7 +1372,7 @@ void Visionneuse::mouseDoubleClickEvent(QMouseEvent *e)
 {
     // double-clic sur un point de la trajectoire : poignées enlevées (trait droit)
     int coin = 0;
-    if (priseSous(e->position(), &coin) != Prise::CleTrajet)
+    if (priseSous(e->position(), &coin, true) != Prise::CleTrajet)
         return;
     const Calque *k = m_doc->calqueChoisi();
     const Composition *c = m_doc->comp();

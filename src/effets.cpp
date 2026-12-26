@@ -40,6 +40,9 @@ const QVector<DescriptionEffet> &catalogueEffets()
         {"couleurs", N_("Luminosité et contraste"), N_("Couleurs"),
          {{"luminosite", N_("Luminosité"), {0}, -100, 100}, {"contraste", N_("Contraste"), {0}, -100, 100},
           {"saturation", N_("Saturation"), {0}, -100, 100}}},
+        {"exposition", N_("Exposition"), N_("Couleurs"),
+         {{"exposition", N_("Exposition (diaphragmes)"), {0}, -20, 20}, {"decalage", N_("Décalage"), {0}, -100, 100},
+          {"gamma", N_("Gamma"), {1}, 0.1, 10}}},
         {"teinte", N_("Teinte"), N_("Couleurs"),
          {{"couleur", N_("Couleur"), {79, 124, 255}, 0, 255, true}, {"force", N_("Force"), {100}, 0, 100}}},
         {"remplir", N_("Remplir d'une couleur"), N_("Couleurs"),
@@ -61,13 +64,30 @@ const QVector<DescriptionEffet> &catalogueEffets()
         {"turbulence", N_("Turbulence"), N_("Distorsion"),
          {{"quantite", N_("Quantité"), {30}, -1000, 1000}, {"taille", N_("Taille"), {120}, 2, 5000},
           {"complexite", N_("Complexité"), {3}, 1, 10}, {"evolution", N_("Évolution"), {0}, -100000, 100000},
+          {"variante", N_("Variante"), {1}, 1, 1000}, {"bords", N_("Bords"), {0}, 0, 3, false, {N_("Vides"), N_("En miroir"), N_("Répétés"), N_("Étirés")}}}},
+        {"transformer", N_("Transformer (zoom, rotation, déplacement)"), N_("Distorsion"),
+         {{"echelle", N_("Échelle"), {100}, 1, 10000}, {"rotation", N_("Rotation"), {0}, -100000, 100000},
+          {"deplacement_x", N_("Déplacement horizontal"), {0}, -100000, 100000},
+          {"deplacement_y", N_("Déplacement vertical"), {0}, -100000, 100000}, {"opacite", N_("Opacité"), {100}, 0, 100},
+          {"centre_x", N_("Centre horizontal (%)"), {50}, -100, 200}, {"centre_y", N_("Centre vertical (%)"), {50}, -100, 200},
+          {"bords", N_("Bords"), {0}, 0, 3, false, {N_("Vides"), N_("En miroir"), N_("Répétés"), N_("Étirés")}}, {"obturateur", N_("Flou de mouvement (obturateur, °)"), {0}, 0, 1440}}},
+        {"secousse", N_("Secousse (caméra qui tremble)"), N_("Distorsion"),
+         {{"amplitude", N_("Amplitude"), {40}, 0, 5000}, {"frequence", N_("Secousses par seconde"), {8}, 0, 60},
+          {"rotation", N_("Rotation"), {1}, 0, 180}, {"zoom", N_("Zoom (%)"), {0}, 0, 100},
+          {"bords", N_("Bords"), {1}, 0, 3, false, {N_("Vides"), N_("En miroir"), N_("Répétés"), N_("Étirés")}}, {"obturateur", N_("Flou de mouvement (obturateur, °)"), {180}, 0, 1440},
           {"variante", N_("Variante"), {1}, 1, 1000}}},
+        {"carreaux", N_("Carreaux (image répétée)"), N_("Distorsion"),
+         {{"largeur", N_("Largeur (%)"), {50}, 1, 1000}, {"hauteur", N_("Hauteur (%)"), {50}, 1, 1000},
+          {"deplacement_x", N_("Déplacement horizontal"), {0}, -100000, 100000},
+          {"deplacement_y", N_("Déplacement vertical"), {0}, -100000, 100000},
+          {"miroir", N_("Un carreau sur deux en miroir"), {1}, 0, 1, false, {N_("Non"), N_("Oui")}}}},
         {"coins", N_("Épingler les coins (perspective)"), N_("Distorsion"),
          {{"haut_gauche", N_("Coin haut gauche (%)"), {0, 0}, -500, 600}, {"haut_droit", N_("Coin haut droit (%)"), {100, 0}, -500, 600},
           {"bas_droit", N_("Coin bas droit (%)"), {100, 100}, -500, 600}, {"bas_gauche", N_("Coin bas gauche (%)"), {0, 100}, -500, 600}}},
         {"vagues", N_("Vagues"), N_("Distorsion"),
          {{"hauteur", N_("Hauteur"), {20}, -1000, 1000}, {"largeur", N_("Largeur"), {200}, 2, 5000},
-          {"angle", N_("Direction"), {0}, -360, 360}, {"vitesse", N_("Vitesse (par seconde)"), {1}, -100, 100}}},
+          {"angle", N_("Direction"), {0}, -360, 360}, {"vitesse", N_("Vitesse (par seconde)"), {1}, -100, 100},
+          {"bords", N_("Bords"), {0}, 0, 3, false, {N_("Vides"), N_("En miroir"), N_("Répétés"), N_("Étirés")}}}},
         {"eclatement", N_("Éclatement (fissures et morceaux)"), N_("Distorsion"),
          {{"debut", N_("Moment de l'impact (s)"), {1}, -100000, 100000},
           {"fissures", N_("Durée des fissures (s)"), {0.6}, 0, 60},
@@ -520,6 +540,40 @@ inline void lire(const QImage &s, double x, double y, double out[4])
     }
 }
 
+// ce qu'on voit hors de l'image : 0 rien, 1 l'image en miroir, 2 l'image répétée, 3 le dernier pixel étiré
+inline int replie(int i, int n, int bords)
+{
+    if (bords == 3)
+        return std::clamp(i, 0, n - 1);
+    const int p = bords == 1 ? 2 * n : n;
+    int m = i % p;
+    if (m < 0)
+        m += p;
+    return m < n ? m : 2 * n - 1 - m;
+}
+
+inline void lireBords(const QImage &s, double x, double y, int bords, double out[4])
+{
+    const int w = s.width(), h = s.height();
+    if (bords <= 0 || (x >= 0 && y >= 0 && x < w - 1 && y < h - 1))
+        return lire(s, x, y, out);
+    out[0] = out[1] = out[2] = out[3] = 0;
+    x = std::clamp(x, -1e8, 1e8);
+    y = std::clamp(y, -1e8, 1e8);
+    const double fx = std::floor(x), fy = std::floor(y);
+    for (int j = 0; j < 2; ++j) {
+        const QRgb *l = reinterpret_cast<const QRgb *>(s.constScanLine(replie(int(fy) + j, h, bords)));
+        for (int i = 0; i < 2; ++i) {
+            const double k = (i ? x - fx : 1 - x + fx) * (j ? y - fy : 1 - y + fy);
+            const QRgb c = l[replie(int(fx) + i, w, bords)];
+            out[0] += qRed(c) * k;
+            out[1] += qGreen(c) * k;
+            out[2] += qBlue(c) * k;
+            out[3] += qAlpha(c) * k;
+        }
+    }
+}
+
 inline QRgb ecrire(const double v[4], double n)
 {
     auto c = [&](double x) { return std::clamp(int(x / n + 0.5), 0, 255); };
@@ -528,7 +582,7 @@ inline QRgb ecrire(const double v[4], double n)
 }
 
 // déforme : chaque pixel (x, y) prend la couleur de source(x, y) donnée par f (en pixels de l'image)
-template<typename F> void deformer(QImage &img, F f)
+template<typename F> void deformer(QImage &img, F f, int bords = 0)
 {
     const QImage src = img.copy();
     parLignes(img.height(), [&](int y) {
@@ -536,8 +590,56 @@ template<typename F> void deformer(QImage &img, F f)
         for (int x = 0; x < img.width(); ++x) {
             double sx, sy, v[4];
             f(x + 0.5, y + 0.5, sx, sy);
-            lire(src, sx - 0.5, sy - 0.5, v);
+            lireBords(src, sx - 0.5, sy - 0.5, bords, v);
             l[x] = ecrire(v, 1);
+        }
+    });
+}
+
+// image entière déplacée, tournée, agrandie, avec son flou de mouvement : etat(instant) donne la transformation (pixels de
+// l'image) ; « obturateur » : durée en secondes, autour de t
+template<typename F> void transformer(QImage &img, double t, double obturateur, int bords, F etat)
+{
+    const QRectF r(img.rect());
+    double trajet = 0;                              // plus long chemin d'un coin pendant l'obturateur
+    if (obturateur > 0)
+        for (const QPointF &c : {r.topLeft(), r.topRight(), r.bottomLeft(), r.bottomRight(), r.center()}) {
+            QPointF avant;
+            double d = 0;
+            for (int i = 0; i <= 8; ++i) {
+                const QPointF p = etat(t + (i / 8.0 - 0.5) * obturateur).map(c);
+                if (i)
+                    d += std::hypot(p.x() - avant.x(), p.y() - avant.y());
+                avant = p;
+            }
+            trajet = std::max(trajet, d);
+        }
+    const int n = std::clamp(int(std::ceil(trajet / 4)), 1, 48);
+    std::vector<QTransform> inv;
+    for (int i = 0; i < n; ++i) {
+        bool ok = false;
+        const QTransform m = etat(n > 1 ? t + ((i + 0.5) / n - 0.5) * obturateur : t).inverted(&ok);
+        if (ok)
+            inv.push_back(m);
+    }
+    if (inv.empty()) {
+        img.fill(Qt::transparent);
+        return;
+    }
+    if (n == 1 && inv[0].isIdentity())
+        return;
+    const QImage src = img.copy();
+    parLignes(img.height(), [&](int y) {
+        QRgb *l = reinterpret_cast<QRgb *>(img.scanLine(y));
+        for (int x = 0; x < img.width(); ++x) {
+            double somme[4] = {0, 0, 0, 0}, v[4];
+            for (const QTransform &m : inv) {
+                const QPointF p = m.map(QPointF(x + 0.5, y + 0.5));
+                lireBords(src, p.x() - 0.5, p.y() - 0.5, bords, v);
+                for (int c = 0; c < 4; ++c)
+                    somme[c] += v[c];
+            }
+            l[x] = ecrire(somme, double(inv.size()));
         }
     });
 }
@@ -797,7 +899,7 @@ static QRect partieDessinee(const QImage &img)
     return haut < 0 ? QRect() : QRect(QPoint(gauche, haut), QPoint(droite, bas));
 }
 
-void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
+void appliquerEffet(QImage &img, const Effet &e, double t, double echelle, double ips)
 {
     if (!e.actif)
         return;
@@ -855,7 +957,7 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
             return;
         if (utile != img.rect()) {
             QImage morceau = img.copy(utile);
-            appliquerEffet(morceau, e, t, echelle);
+            appliquerEffet(morceau, e, t, echelle, ips);
             QPainter q(&img);
             q.setCompositionMode(QPainter::CompositionMode_Source);
             q.drawImage(utile.topLeft(), morceau);
@@ -1081,6 +1183,24 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
                     sy = cy + dy / d * sd;
                 }
             });
+    } else if (ty == "exposition") {
+        // comme un diaphragme : +1 double la lumière (calcul sur la lumière réelle, pas sur les valeurs de l'écran)
+        const double m = std::pow(2.0, val(e, "exposition", t)), dec = val(e, "decalage", t) / 100, g = std::max(0.1, val(e, "gamma", t, 1));
+        uchar lut[256];
+        for (int i = 0; i < 256; ++i) {
+            const double v = std::pow(std::clamp(std::pow(i / 255.0, 2.2) * m, 0.0, 1.0), 1 / 2.2) + dec;
+            lut[i] = uchar(std::pow(std::clamp(v, 0.0, 1.0), 1 / g) * 255 + 0.5);
+        }
+        parLignes(img.height(), [&](int y) {
+            QRgb *l = reinterpret_cast<QRgb *>(img.scanLine(y));
+            for (int x = 0; x < img.width(); ++x)
+                if (const int a = qAlpha(l[x]); a == 255) {
+                    l[x] = qRgb(lut[qRed(l[x])], lut[qGreen(l[x])], lut[qBlue(l[x])]);
+                } else if (a) {
+                    const QRgb c = qUnpremultiply(l[x]);
+                    l[x] = qPremultiply(qRgba(lut[qRed(c)], lut[qGreen(c)], lut[qBlue(c)], a));
+                }
+        });
     } else if (ty == "miroir") {
         const double cx = val(e, "centre_x", t, 50) / 100 * img.width(), cy = val(e, "centre_y", t, 50) / 100 * img.height();
         const double a = val(e, "angle", t) * M_PI / 180, nx = std::cos(a), ny = std::sin(a);
@@ -1922,7 +2042,45 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
                 const double X = x / echelle / taille, Y = y / echelle / taille;
                 sx = x + pn.fractal(X, Y, z, oct, 0) * q;
                 sy = y + pn.fractal(X + 31.7, Y + 47.1, z, oct, 0) * q;
-            });
+            }, int(val(e, "bords", t) + 0.5));
+    } else if (ty == "transformer") {
+        const double cx = val(e, "centre_x", t, 50) / 100 * img.width(), cy = val(e, "centre_y", t, 50) / 100 * img.height();
+        transformer(img, t, val(e, "obturateur", t) / 360 / std::max(1.0, ips), int(val(e, "bords", t) + 0.5), [&](double tt) {
+            const double z = std::max(0.01, val(e, "echelle", tt, 100) / 100);
+            QTransform m;
+            m.translate(cx + val(e, "deplacement_x", tt) * echelle, cy + val(e, "deplacement_y", tt) * echelle);
+            m.rotate(val(e, "rotation", tt));
+            m.scale(z, z);
+            m.translate(-cx, -cy);
+            return m;
+        });
+        if (const double op = std::clamp(val(e, "opacite", t, 100) / 100, 0.0, 1.0); op < 1) {
+            QPainter p(&img);
+            p.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+            p.fillRect(img.rect(), QColor(0, 0, 0, int(op * 255 + 0.5)));
+        }
+    } else if (ty == "secousse") {
+        const Perlin pn(int(val(e, "variante", t, 1)));
+        const double cx = img.width() / 2.0, cy = img.height() / 2.0, f = val(e, "frequence", t, 8);
+        // le bruit vaut environ -0,7..0,7 : 1,5 pour que l'amplitude soit vraiment atteinte
+        transformer(img, t, val(e, "obturateur", t) / 360 / std::max(1.0, ips), int(val(e, "bords", t) + 0.5), [&](double tt) {
+            auto b = [&](double ligne) { return pn.bruit(tt * f + 0.37, ligne, 0.5) * 1.5; };
+            const double a = val(e, "amplitude", tt) * echelle, z = 1 + val(e, "zoom", tt) / 100 * std::abs(b(33.3));
+            QTransform m;
+            m.translate(cx + b(3.3) * a, cy + b(13.7) * a);
+            m.rotate(b(23.1) * val(e, "rotation", tt));
+            m.scale(z, z);
+            m.translate(-cx, -cy);
+            return m;
+        });
+    } else if (ty == "carreaux") {
+        const double lw = std::max(0.01, val(e, "largeur", t, 50) / 100), lh = std::max(0.01, val(e, "hauteur", t, 50) / 100);
+        const double cx = img.width() / 2.0 + val(e, "deplacement_x", t) * echelle, cy = img.height() / 2.0 + val(e, "deplacement_y", t) * echelle;
+        const double mx = img.width() / 2.0, my = img.height() / 2.0;
+        deformer(img, [&](double x, double y, double &sx, double &sy) {
+            sx = (x - cx) / lw + mx;
+            sy = (y - cy) / lh + my;
+        }, val(e, "miroir", t, 1) > 0.5 ? 1 : 2);
     } else if (ty == "vagues") {
         const double hgt = val(e, "hauteur", t) * echelle, larg = std::max(2.0, val(e, "largeur", t)) * echelle;
         const double a = val(e, "angle", t) * M_PI / 180, phase = val(e, "vitesse", t, 1) * t * 2 * M_PI;
@@ -1933,7 +2091,7 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle)
                 const double d = std::sin((x * ca + y * sa) / larg * 2 * M_PI - phase) * hgt;
                 sx = x - sa * d;
                 sy = y + ca * d;
-            });
+            }, int(val(e, "bords", t) + 0.5));
     } else if (ty == "eclatement") {
         ParamsEclatement pe;
         pe.temps = t - val(e, "debut", t, 1);

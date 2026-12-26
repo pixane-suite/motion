@@ -469,7 +469,8 @@ Le petit rond barré d'une croix est le **point d'ancrage** : le calque tourne e
 
 **Trajectoire** : quand la position est animée, son chemin est dessiné en pointillés, avec un petit carré par image
 clé.
-- **glisser un carré** déplace ce point du chemin ;
+- **glisser un carré** déplace ce point du chemin (si le calque est posé dessus à un autre moment, c'est le calque
+  qu'on tire : une nouvelle image clé) ;
 - **Ctrl + glisser un carré** en tire deux **poignées** : le chemin devient un **arc** (une balle qui rebondit, une
   lettre qui saute) ; on le parcourt à vitesse régulière ;
 - **glisser une poignée** courbe le chemin (les deux poignées restent alignées ; maintenir **Alt** pendant qu'on
@@ -1042,6 +1043,15 @@ le **duplicateur** (Copies) fait office de répéteur.
   - **Aberration chromatique** : rouge et bleu décalés vers les bords, comme un objectif bon marché ou un « glitch » ;
   - **Étalonnage cinéma (chaud)** : lumières orangées, ombres bleu-vert, contraste en S ; **Force** pour le doser
     (sur un calque d'effets, il colore toute la vidéo).
+  - **Transformer** : zoom, rotation et déplacement de l'image, avec son propre **flou de mouvement** (obturateur en degrés :
+    180 comme une caméra, 360 et plus pour un effet appuyé). Sur un calque d'effets, il bouge tout ce qui est dessous :
+    un coup de zoom sur une coupe, par exemple ;
+  - **Secousse** : la caméra tremble (amplitude, secousses par seconde, rotation, zoom), avec flou de mouvement ; animez
+    l'amplitude de 60 à 0 pour un choc qui se calme ;
+  - **Carreaux** : l'image répétée, un carreau sur deux en miroir si on veut ;
+  - **Bords** (Transformer, Secousse, Turbulence, Vagues) : ce qui apparaît quand l'image est déplacée : rien (vides),
+    l'image **en miroir** (le plus discret), répétée, ou le dernier pixel étiré ;
+  - **Exposition** : comme le diaphragme d'une caméra, +1 double la lumière ; animée de 4 à 0, un flash ;
   - **Sphère, loupe** (bombe le centre ; force négative : le pince), **Miroir** (une moitié recopiée en reflet de
     l'autre, ligne tournée par l'angle), **Kaléidoscope** (parts en reflet autour d'un centre ; animez la rotation) ;
   - **Carte de déplacement (par un autre calque)** : un autre calque de la composition (son **numéro** dans la liste,
