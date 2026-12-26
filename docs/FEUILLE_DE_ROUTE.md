@@ -210,3 +210,8 @@ Ce qui manquait encore (le reste est déjà dans les étapes 3 à 5) :
 - [ ] Masque attaché à un suivi de mouvement ; masque « ligne » (deux points + épaisseur) pour les objets fins
 - [ ] Animation « Effet de vitesse » ; flou radial : zone nette protégée ; matière : relief selon la taille du texte
 - [ ] À vérifier : ligne sombre en bas de l'aperçu réduit (hauteur arrondie)
+
+## Exportation plus rapide (constaté le 26/12/2026, à confirmer par Christophe)
+
+- [ ] Une composition qui contient une vidéo est calculée image après image (2 cœurs sur 16) : calculer d'avance, à plusieurs, les
+  compositions imbriquées et calques sans vidéo (227 effets de particules dans l'exemple), ou un lecteur de vidéo par fil
