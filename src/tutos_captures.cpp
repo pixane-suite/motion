@@ -592,6 +592,38 @@ private:
             erreur(QStringLiteral("absent de PROJET : ") + o["nom"].toString());
             return 0;
         }
+        if (q == QLatin1String("ecrire")) { // nom en cours d'écriture (calque, ligne de PROJET), puis Entrée
+            QLineEdit *l = m_ligne->findChild<QLineEdit *>("nom_calque");
+            for (auto *x : m_f->panneauProjet()->arbre()->findChildren<QLineEdit *>())
+                if (!l && x->isVisible())
+                    l = x;
+            if (!l) {
+                erreur(QStringLiteral("aucun nom en cours d'écriture"));
+                return 0;
+            }
+            l->setText(o["texte"].toString());
+            if (!o["fin"].toBool(true))
+                return 150;
+            QKeyEvent e(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+            QApplication::sendEvent(l, &e);
+            return 400;
+        }
+        if (q == QLatin1String("ranger")) { // ligne de PROJET glissée dans un dossier
+            ArbreProjet *arbre = m_f->panneauProjet()->arbre();
+            auto *it = arbre->element(o["nom"].toString()), *d = arbre->element(o["dossier"].toString());
+            if (!it || !d)
+                erreur(QStringLiteral("absent de PROJET : %1 ou %2").arg(o["nom"].toString(), o["dossier"].toString()));
+            else
+                arbre->ranger({it->data(0, ArbreProjet::RoleId).toString()}, d->data(0, ArbreProjet::RoleId).toString());
+            return 300;
+        }
+        if (q == QLatin1String("remplacer")) { // fichier d'un élément de PROJET
+            const auto *m = m_doc->projet.media(m_f->panneauProjet()->arbre()->element(o["nom"].toString())
+                                                    ? m_f->panneauProjet()->arbre()->element(o["nom"].toString())->data(0, ArbreProjet::RoleId).toString() : QString());
+            if (!m || !m_f->remplacerPar(QString(m->fichier), o["fichier"].toString()))
+                erreur(QStringLiteral("fichier non remplacé : ") + o["nom"].toString());
+            return 1500;
+        }
         if (q == QLatin1String("tout_voir")) {
             m_ligne->toutVoir();
             return 150;

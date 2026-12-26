@@ -1,6 +1,8 @@
 // Essais (jamais lancés sans leur variable) : PROJET, placement, repères, dispositions, fermeture, assistant IA
 // (PIXANE_ESSAI_PLACEMENT=<dossier>) ; tous les textes affichés, pour contrôler la langue (PIXANE_ESSAI_TEXTES=<fichier>).
 #include "agencement.h"
+#include "assistant.h"
+#include "dossiers.h"
 #include "document.h"
 #include "effets.h"
 #include "fenetre.h"
@@ -479,6 +481,14 @@ int Fenetre::essaiPlacement(const QString &dossier)
     imbriquer(premiere);
     verifier(m_doc->comp()->calques.size() == 1 && m_doc->comp()->calques[0].genre == Genre::Composition, "composition posée dans une autre");
     const QString f = dossier + "/essai.pixmot";
+    {   // dossier de Claude Code : au départ celui des projets, puis celui choisi
+        const QString depart = assistant::dossierClaudeCode();
+        assistant::setDossierClaudeCode(dossier + "/claude");
+        const QString choisi = assistant::dossierClaudeCode();
+        assistant::setDossierClaudeCode({});
+        verifier(depart == dossiers::dossier(dossiers::Genre::Projets) && choisi == QDir::cleanPath(dossier + "/claude") && assistant::dossierClaudeCode() == depart,
+                 "dossier de Claude Code réglable");
+    }
     QFile::remove(f);
     verifier(enregistrerSous(f), "enregistré");
     fermerProjet();

@@ -4,7 +4,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Nouveautés
 
-- **Assistant IA** : Claude Code, Claude Desktop, Codex, Gemini CLI, LM Studio (MCP) peuvent piloter Pixane Motion ; décoché au départ, sur cet ordinateur seulement, chaque changement annulable, panneau Garder / Tout refuser (relais pixane-mcp.exe, case de l'installateur).
+- **Assistant IA** : Claude Code, Claude Desktop, Codex, Gemini CLI, LM Studio (MCP) peuvent piloter Pixane Motion ; décoché au départ, sur cet ordinateur seulement, chaque changement annulable, panneau Garder / Tout refuser, dossier de Claude Code au choix (relais pixane-mcp.exe, case de l'installateur).
 - **PROJET** : fichiers glissés depuis l'Explorateur (aussi dans l'image et la ligne de temps), dossiers, renommer, retirer, remplacer un fichier, retrouver les fichiers déplacés ; composition glissée = calque.
 - **Fermer le projet** (Ctrl+W) ; Nouveau projet (Ctrl+N), Nouvelle composition devient Ctrl+Maj+N.
 - **Aligner, répartir, ajuster à la composition, réinitialiser** (menu Calque et PROPRIÉTÉS).

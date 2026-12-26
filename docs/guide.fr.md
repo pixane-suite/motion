@@ -326,7 +326,8 @@ votre place : « ajoute le titre Vacances 2026 en jaune, centre-le, fais-le entr
   terminée par `.avant-pixane`) et coche **Laisser un assistant IA piloter Pixane Motion** (décoché au départ). Cliquez
   **OK**, puis redémarrez l'assistant. C'est à faire une seule fois. Autre assistant : **Copier le texte d'installation**.
 - Encore plus simple : **Scripts > Ouvrir Claude Code (assistant IA)** l'ouvre dans un terminal, déjà branché. Claude Code doit
-  être installé (compte Claude nécessaire).
+  être installé (compte Claude nécessaire). Il s'ouvre toujours dans le même dossier, où il retrouve sa mémoire et ses
+  conversations : **Dossier de Claude Code**, dans les mêmes Préférences (au départ, le dossier des projets).
 - À l'installation, la case **Brancher Pixane Motion aux assistants IA installés sur ce PC** fait la même chose.
 - En bas de la fenêtre, la pastille **Assistant IA** : grise (non connecté), orange (il démarre), verte (connecté), rouge (problème).
 - Pixane Motion doit être ouvert. Le branchement ne marche que **sur cet ordinateur**, protégé par une clé tirée au hasard.

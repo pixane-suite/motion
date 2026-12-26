@@ -245,7 +245,7 @@ void PiloteAssistant::ouvrirClaudeCode()
         assistant::setActif(true); // la case des Préférences, qui reste modifiable
         majAssistant();
     }
-    const assistant::Branchement b = assistant::ouvrirClaudeCode(dossiers::dossier(dossiers::Genre::Projets));
+    const assistant::Branchement b = assistant::ouvrirClaudeCode(assistant::dossierClaudeCode());
     if (b.ok) {
         m_attente = QTime::currentTime();
         majPastille();

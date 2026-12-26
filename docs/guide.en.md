@@ -313,7 +313,8 @@ you: "add the title Holidays 2026 in yellow, center it, make it bounce in, then 
   `.avant-pixane`) and ticks **Let an AI assistant control Pixane Motion** (off at first). Click **OK**, then restart the
   assistant. This is done only once. Another assistant: **Copy the installation text**.
 - Even simpler: **Scripts > Open Claude Code (AI assistant)** opens it in a terminal, already connected. Claude Code must be
-  installed (a Claude account is needed).
+  installed (a Claude account is needed). It always opens in the same folder, where it finds its memory and conversations:
+  **Claude Code folder**, in the same Preferences (at first, the projects folder).
 - During installation, the box **Connect Pixane Motion to the AI assistants installed on this PC** does the same.
 - At the bottom of the window, the **AI assistant** badge: grey (not connected), orange (starting), green (connected), red (problem).
 - Pixane Motion must be open. The connection only works **on this computer**, protected by a random key. Pixane Motion sends

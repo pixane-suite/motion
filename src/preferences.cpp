@@ -205,6 +205,19 @@ DialoguePreferences::DialoguePreferences(QWidget *parent) : QDialog(parent)
                                          + assistant::texteInstallation());
         });
         // branchement en un clic : Pixane Motion fait lui-même ce que dit le texte d'installation
+        m_dossierClaude = new QLineEdit(QDir::toNativeSeparators(assistant::dossierClaudeCode()));
+        m_dossierClaude->setToolTip(tr("Claude Code s'ouvre toujours dans ce dossier, quel que soit le projet ouvert : il y retrouve "
+                                       "sa mémoire, ses consignes et ses conversations"));
+        auto *parcourir = new QPushButton(tr("Parcourir…"));
+        connect(parcourir, &QPushButton::clicked, this, [this] {
+            const QString d = QFileDialog::getExistingDirectory(this, tr("Choisir un dossier"), m_dossierClaude->text());
+            if (!d.isEmpty())
+                m_dossierClaude->setText(QDir::toNativeSeparators(d));
+        });
+        auto *ligneDossier = new QHBoxLayout;
+        ligneDossier->addWidget(m_dossierClaude, 1);
+        ligneDossier->addWidget(parcourir);
+        f->addRow(tr("Dossier de Claude Code"), ligneDossier);
         auto brancher = [this](const QString &titre, assistant::Branchement (*faire)()) {
             QGuiApplication::setOverrideCursor(Qt::WaitCursor);
             const assistant::Branchement b = faire();
@@ -340,4 +353,5 @@ void DialoguePreferences::enregistrer()
     r.setValue("projets/sauvegarde_minutes", m_sauvegarde->currentData());
     r.setValue("maj_auto", m_majAuto->isChecked());
     assistant::setActif(m_assistant->isChecked());
+    assistant::setDossierClaudeCode(m_dossierClaude->text());
 }

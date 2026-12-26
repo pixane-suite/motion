@@ -23,6 +23,7 @@ private:
     bool m_traductionChargee = false; // traduction en essai chargée ou retirée
     QComboBox *m_theme, *m_langue, *m_echelle, *m_qualite, *m_sauvegarde, *m_puissance;
     QCheckBox *m_materiel, *m_majAuto, *m_assistant;
+    QLineEdit *m_dossierClaude;
     QLineEdit *m_dossiers[4];
     QLabel *m_tailleTravail;
     class QFontComboBox *m_police = nullptr;
