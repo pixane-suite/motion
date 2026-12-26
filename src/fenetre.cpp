@@ -309,6 +309,7 @@ void Fenetre::modifierExport(int id)
     if (!c)
         return;
     DialogueExport d(p, *c, m_doc->chemin, this);
+    d.setFichiersEnFile(m_file->fichiersEnFile(id));
     d.charger(t->reglages);
     if (d.exec() == QDialog::Accepted)
         m_file->modifier(id, d.reglages());
@@ -353,6 +354,7 @@ void Fenetre::exporter()
     if (!c)
         return;
     DialogueExport d(m_doc->projet, *c, m_doc->chemin, this);
+    d.setFichiersEnFile(m_file->fichiersEnFile());
     if (d.exec() != QDialog::Accepted)
         return;
     m_file->ajouter(m_doc->projet, d.reglages());

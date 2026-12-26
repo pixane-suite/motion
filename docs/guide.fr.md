@@ -1067,8 +1067,12 @@ le **duplicateur** (Copies) fait office de répéteur.
 
 ## Exporter
 
-**Fichier > Exporter…** (Ctrl+M) : choisissez le **format**, le **fichier**, la **durée** (toute la composition ou une
-partie), la **taille** (de 5 à 400 %), la **qualité**, s'il faut **garder la transparence** et **exporter le son**. Le bouton **Ajouter à
+**Fichier > Exporter…** (Ctrl+M) : choisissez un **préréglage** (YouTube, réseaux sociaux, famille, à poser sur une vidéo
+avec transparence, site web, GIF, qualité maximale) ou réglez vous-même le **format**, la **taille** (comme la composition,
+4K, 2K, Full HD, HD, 480p, ou un pourcentage de 5 à 400 %), la **qualité**, **garder la transparence** et **exporter le
+son**. **Enregistrer…** garde vos réglages comme préréglage, sous un nom à vous. Choisissez aussi le **fichier** et la
+**durée** (toute la composition ou une partie). Le **résumé** donne la durée, le nombre d'images et, d'après vos exportations
+précédentes, la taille du fichier et le temps de calcul ; il signale un fichier qui existe déjà. Le bouton **Ajouter à
 la file d'exportation** met l'exportation dans la file ; elle part quand vous cliquez sur **Démarrer**. Le calcul se fait
 en arrière-plan : vous pouvez continuer à travailler et ajouter d'autres exportations, qui se feront l'une après l'autre.
 

@@ -11,6 +11,7 @@ class QComboBox;
 class QDoubleSpinBox;
 class QLabel;
 class QLineEdit;
+class QPushButton;
 class QSlider;
 class QSpinBox;
 
@@ -23,13 +24,31 @@ public:
     motion::ReglagesExport reglages() const;
     void charger(const motion::ReglagesExport &r);   // « Modifier » une exportation de la file
 
+    // fichiers des exportations pas finies de la file (chemins propres, en minuscules) : un nom déjà pris est signalé
+    void setFichiersEnFile(const QStringList &l) { m_enFile = l; }
+    // mesures d'une exportation réussie, pour estimer les suivantes
+    static void noter(const motion::ReglagesExport &r, const motion::Composition &c, int images, qint64 ms);
+    void accept() override;
+
 private:
     void formatChange();
     void majInfos();
     void parcourir();
+    void remplirPrereglages(const QString &choisi);
+    void appliquerPrereglage();
+    void enregistrerPrereglage();
+    void supprimerPrereglage();
+    void reglerEchelle(double e);
+    double echelle() const;
+    QString estimation() const;
 
     const motion::Composition m_comp;
     motion::ReglagesExport m_base;     // ce que la fenêtre ne montre pas (valeurs publiées…)
+    QStringList m_enFile;
+    bool m_chargement = false;
+    QComboBox *m_prereglage, *m_cote;
+    QPushButton *m_supprimer;
+    QLabel *m_resume;
     QComboBox *m_format;
     QLabel *m_description;
     QLineEdit *m_fichier;

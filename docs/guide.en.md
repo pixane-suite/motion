@@ -1032,8 +1032,12 @@ a repeater.
 
 ## Exporting
 
-**File > Export…** (Ctrl+M): choose the **format**, the **file**, the **duration** (the whole composition or a part),
-the **size** (5 to 400 %), the **quality**, and whether to **keep transparency** and **export sound**. The **Add to the export queue** button
+**File > Export…** (Ctrl+M): choose a **preset** (YouTube, social media, family, to place over a video with transparency,
+website, GIF, maximum quality) or set the **format**, the **size** (same as the composition, 4K, 2K, Full HD, HD, 480p, or a
+percentage from 5 to 400 %), the **quality**, **keep transparency** and **export sound** yourself. **Save…** keeps your
+settings as a preset, under your own name. Also choose the **file** and the **duration** (the whole composition or a part).
+The **summary** gives the duration, the number of frames and, based on your previous exports, the file size and the
+rendering time; it warns about a file that already exists. The **Add to the export queue** button
 puts the export in the queue; it runs when you click **Start**. The work is done in the background: you can keep working
 and add other exports, which run one after another.
 

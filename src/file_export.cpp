@@ -1,9 +1,12 @@
 #include "file_export.h"
+#include "dialogue_export.h"
 #include "dossiers.h"
 #include "icones.h"
 #include "theme.h"
 
 #include <QCheckBox>
+#include <QComboBox>
+#include <QSlider>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -610,6 +613,11 @@ void FileExport::terminee(int code, bool normale)
     if (t->etat == Etat::Echec && t->message.isEmpty())
         t->message = tr("Le programme d'exportation s'est arrêté (code %1).").arg(code);
     const bool compte = t->etat == Etat::Finie || t->etat == Etat::Echec;
+    if (t->etat == Etat::Finie) {                   // pour estimer les prochaines
+        const Projet p = projetDe(id);
+        if (const Composition *c = p.composition(t->reglages.composition.isEmpty() ? p.active : t->reglages.composition))
+            DialogueExport::noter(t->reglages, *c, t->total, t->dureeMs);
+    }
     if (compte) {
         ++(t->etat == Etat::Finie ? m_reussies : m_echecs);
         emit finie(t->reglages.fichier, t->etat == Etat::Finie);
@@ -1032,6 +1040,14 @@ void FileExport::essayer(const QString &dossier, const Projet &p)
         verifier("d modifiée : nouveau nom, ancien fichier effacé", QFileInfo(dossier + "/d2.webm").size() > 1000 && !QFile::exists(dossier + "/d.webm"));
         verifier("file finie", !occupe());
         image("4-finie");
+        if (const Composition *cp = p.composition(p.active)) {
+            DialogueExport x(p, *cp, dossier + "/essai.pixmot", window());
+            x.charger(r("b.mp4", "mp4_h264", 1));
+            x.show();
+            QCoreApplication::processEvents();
+            x.grab().save(dossier + "/6-estimation.png");
+            x.close();
+        }
         verifier("file enregistrée rouverte", ouvrirFile(dossier + QStringLiteral("/essai.pixmotfile"), nullptr) == 4);
         verifier("elle attend Démarrer", attendDemarrage());
         demarrer();
@@ -1052,6 +1068,37 @@ void FileExport::essayer(const QString &dossier, const Projet &p)
         verifier("reprise au démarrage", avant > 0 && reprendreInterrompues(true) == 4 && attendDemarrage());
         toutArreter();
     }};
+    // fenêtre « Exporter » : préréglages, taille, estimation
+    if (const Composition *cp = p.composition(p.active)) {
+        DialogueExport x(p, *cp, dossier + "/essai.pixmot", window());
+        auto *pre = x.findChildren<QComboBox *>().value(0);
+        for (QComboBox *q : x.findChildren<QComboBox *>())
+            if (q->findData(QStringLiteral("youtube")) > 0)
+                pre = q;
+        auto choisir = [pre](const char *cle) { pre->setCurrentIndex(pre->findData(QLatin1String(cle))); };
+        x.show();
+        choisir("reseaux");
+        ReglagesExport y = x.reglages();
+        verifier("préréglage réseaux : H.264, petit côté 1080", y.format == "mp4_h264" && std::abs(y.echelle * std::min(cp->largeur, cp->hauteur) - 1080) < 0.01);
+        choisir("montage");
+        y = x.reglages();
+        verifier("préréglage transparent : ProRes 4444, transparence, taille d'origine", y.format == "mov_prores_4444" && y.alpha && y.echelle == 1);
+        choisir("gif");
+        verifier("préréglage GIF", x.reglages().format == "gif" && pre->currentIndex() > 0);
+        choisir("youtube");
+        QCoreApplication::processEvents();
+        x.grab().save(dossier + "/5-exporter.png");
+        for (QSlider *q : x.findChildren<QSlider *>())
+            q->setValue(50);
+        verifier("réglé à la main : Personnalisé", pre->currentIndex() == 0 && x.reglages().qualite == 50);
+        ReglagesExport z = r("a.mov", "webm_vp9", 0.37);
+        z.debut = 1;
+        z.fin = 2;
+        x.charger(z);
+        y = x.reglages();
+        verifier("Modifier : réglages retrouvés", y.format == z.format && std::abs(y.echelle - 0.37) < 0.001 && y.debut == 1 && y.fin == 2);
+        x.close();
+    }
     auto *t = new QTimer(this);
     auto *depuis = new QElapsedTimer;
     depuis->start();

@@ -4,6 +4,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Nouveautés
 
+- **Exporter** : préréglages (fournis et à vous), taille en pixels (4K à 480p), estimation de la taille et du temps de calcul.
 - **File d'exportation** refaite : une ligne par fichier avec couleur, barre, temps écoulé et restant ; Démarrer, pause,
   arrêter, refaire, modifier ; file enregistrée, rouverte, ou reprise après une coupure ; éteindre l'ordinateur à la fin.
 - **Assistant IA** : Claude Code, Claude Desktop, Codex, Gemini CLI, LM Studio (MCP) peuvent piloter Pixane Motion ; décoché au départ, sur cet ordinateur seulement, chaque changement annulable, panneau Garder / Tout refuser, dossier de Claude Code au choix (relais pixane-mcp.exe, case de l'installateur).
