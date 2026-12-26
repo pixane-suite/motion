@@ -33,6 +33,8 @@ signals:
     void fichiersRecus(const QStringList &fichiers, const QString &dossier);
     void remplacementDemande(const QString &fichier);
     void nouvelleComposition();
+    void extraitDemande(const QString &fichier);           // choisir un morceau avant de le poser
+    void compositionDepuis(const QString &fichier);        // à la taille, à la vitesse et à la durée du fichier
     void importation();
 
 protected:

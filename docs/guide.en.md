@@ -58,6 +58,10 @@ back in one click, or return to the **Starting layout**.
 - **F2** (or right-click): rename, in the project only. **Delete**: remove from the project; the file stays on the disk.
 - Right-click > **Replace with another file…**: everywhere it is used, with the same animations and effects. A file that was moved
   is shown **in red**: double-click to show where it is; those in the same folder are found at the same time.
+- Right-click a video > **Choose a clip…**: watch it, mark the start (I) and the end (O), then **Place in the composition**: the clip starts at the
+  playhead.
+- Right-click a composition > **Duplicate the composition**: an independent copy.
+- Right-click a video or an image > **New composition from this file**: same size, frames per second and duration.
 - A composition dragged into the image becomes a layer of the open composition.
 
 ## Layers
@@ -80,7 +84,7 @@ In the **timeline**:
 - the **top** layer is in front of the others; **drag its name** up or down to change the order;
 - **◉** hides or shows the layer, **S** (solo) shows only it, the **padlock** prevents changes;
 - **double-click the name** (or **F2**): rename; **right-click**: rename, label color, replace the file, align…
-- **I** and **O**: go to the start, to the end of the selected layer;
+- **I** and **O**: go to the start, to the end of the selected layer; **Shift+I** and **Shift+O**: the layer starts, or ends, at the playhead;
 - **▸** unfolds the layer to see its properties and their keyframes;
 - **drag the bar** to move the layer in time (with its keyframes); **drag an end** to shorten or lengthen it.
 
@@ -409,6 +413,16 @@ messaging, or attached to an Issue on GitHub).
 - **Distribute**: the same space between three or more selected layers, horizontally or vertically.
 - **Layer > Fit to the composition**: whole, fill (the edges overflow) or stretch (distorts).
 - **Reset** (in Transform, or the Layer menu): everything, or a single value.
+- **Several layers selected**: a value changed in Transform (or the opacity) changes for all of them. For the position, only the width or the
+  height: each keeps the other.
+- **P**, **S**, **R**, **T**, **A**: the timeline shows only the position, scale, rotation, opacity or anchor point of the selected layers. The same
+  key folds them.
+- **Mouse tools** (View menu): **V** select and move, **H** hand (move the view), **Z** zoom (draw around a part of the image; click: closer,
+  Alt + click: further), **Y** anchor point (drag it in the image: the layer does not move; it snaps to the middle and the corners, Ctrl: free).
+  Esc goes back to V. **Ctrl+Alt+Home**: anchor point in the middle of the layer.
+- **Shift** while dragging the playhead or an edge of the work area: it snaps to keyframes, layer edges and markers.
+- **Right-click a value**: copy it, paste it on another layer, reset it, clear all its keyframes.
+- **Scale**: the link keeps the proportions; release it to change only the width or the height.
 - **View > Rulers and guides** (Ctrl+R): **drag from a ruler** to place a guide, drag it to move it, bring it back onto the ruler to
   remove it. **Lock guides**, **Remove all guides**.
 - **Snapping (magnet)** (Ctrl+Shift+A): a dragged layer sticks to the edges and the middle of the image, to the guides and to the
@@ -1102,7 +1116,12 @@ pixane-motion-export "Lower third.pixmot" -o "C:\Renders\lower.mov" --csv guests
 | Ctrl+N, Ctrl+W | New project, close project |
 | Ctrl+Shift+N, Ctrl+K | New composition, composition settings |
 | F2 | Rename (layer, or item of PROJECT) |
+| V, H, Z, Y | Select, hand, zoom, anchor point (image) |
+| P, S, R, T, A | Timeline: only position, scale, rotation, opacity, anchor point |
+| Ctrl+Alt+Home | Anchor point in the middle of the layer |
+| Shift + drag the playhead | Snap to keyframes |
 | I, O | Start, end of the selected layer |
+| Shift+I, Shift+O | Start, end the layer at the playhead |
 | Ctrl+Shift+E | Exact center of the composition |
 | Arrows, Shift+arrows (image) | Move by one pixel, by ten |
 | Ctrl+R, Ctrl+Shift+A | Rulers and guides, snapping |

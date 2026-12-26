@@ -29,6 +29,8 @@ public:
     void toutVoir();
     void setSeulementAnimees(bool oui);
     bool seulementAnimees() const { return m_seulementAnimees; }
+    // seulement cette propriété, pour les calques choisis (une deuxième fois : tout replier)
+    void montrerSeulement(const QString &prop);
     // places à l'image (captures des tutoriels) : ligne d'un calque, abscisse d'un temps
     QRectF rectCalque(const QString &id, const QString &prop = {}) const; // prop : la ligne d'une de ses valeurs
     double xTemps(double t) const { return xDe(t); }
@@ -88,5 +90,8 @@ private:
     int m_ordreCible = -1;
     QRectF m_rectangle;
     bool m_seulementAnimees = false;
+    QString m_seule;                     // montrerSeulement : la propriété et ses calques
+    QStringList m_calquesSeule;
+    double coller(double t, bool maj) const; // Maj : le temps se colle aux images clés, bords, marqueurs proches
     double m_pivot = 0, m_etendue = 0, m_etendueDepart = 0;   // Alt + glisser des clés : étirer
 };

@@ -6,6 +6,7 @@
 #include "fenetre.h"
 #include "ligne_temps.h"
 #include "panneau_projet.h"
+#include "panneau_proprietes.h"
 #include "pilote_assistant.h"
 #include "preferences.h"
 #include "visionneuse.h"
@@ -17,6 +18,7 @@
 #include <QComboBox>
 #include <QDir>
 #include <QDockWidget>
+#include <QDoubleSpinBox>
 #include <QDropEvent>
 #include <QFile>
 #include <QGroupBox>
@@ -185,7 +187,109 @@ int Fenetre::essaiPlacement(const QString &dossier)
     tirer(ecran(repere, 900), QPointF(4, cadre.center().y()));
     verifier(m_doc->comp()->reperes_v.isEmpty(), "repère ramené sur la règle : enlevé");
 
+    // --- outils de la souris, une seule propriété, plusieurs calques à la fois
+    {
+        m_doc->choisir(a);
+        auto image = [&] { return m_doc->rendu.image(m_doc->projet, *m_doc->comp(), m_doc->temps(), 0.25); };
+        m_doc->poserPropriete(a, "rotation", {30});
+        m_doc->poserPropriete(a, "echelle", {80, 80});
+        const QImage avant = image();
+        Projet copie = m_doc->projet;
+        Composition *cc = copie.composition(copie.active);
+        deplacerAncrage(*cc, cc->calques[cc->indice(a)], m_doc->temps(), {3, 5});
+        const QImage apres = m_doc->rendu.image(copie, *cc, m_doc->temps(), 0.25);
+        int ecart = 0;
+        for (int y = 0; y < avant.height(); ++y)
+            for (int x = 0; x < avant.width(); ++x)
+                ecart = std::max(ecart, std::abs(qRed(avant.pixel(x, y)) - qRed(apres.pixel(x, y))));
+        verifier(ecart <= 8 && cc->calque(a)->ancrage.valeur == QVector<double>({3, 5}), "point d'ancrage déplacé : l'image ne bouge pas");
+        m_doc->historique.undo();
+        m_doc->historique.undo();
+
+        auto souris = [&](QEvent::Type ty, QPointF p, Qt::KeyboardModifiers m = {}) {
+            QMouseEvent e(ty, p, m_vue->mapToGlobal(p), ty == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton, ty == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, m);
+            QCoreApplication::sendEvent(m_vue, &e);
+        };
+        const QRectF avantZoom = m_vue->cadreComposition();
+        m_vue->setOutil(Visionneuse::Outil::Zoom);
+        const QPointF z0(m_vue->width() * 0.4, m_vue->height() * 0.4), z1(m_vue->width() * 0.6, m_vue->height() * 0.6);
+        souris(QEvent::MouseButtonPress, z0);
+        souris(QEvent::MouseMove, z1);
+        souris(QEvent::MouseButtonRelease, z1);
+        verifier(presque(m_vue->cadreComposition().width() / avantZoom.width(), 5, 0.1), "outil zoom : la zone remplit la vue");
+        m_vue->setOutil(Visionneuse::Outil::Main);
+        const QRectF pres = m_vue->cadreComposition();
+        souris(QEvent::MouseButtonPress, z1);
+        souris(QEvent::MouseMove, z0);
+        souris(QEvent::MouseButtonRelease, z0);
+        verifier(presque(m_vue->cadreComposition().x() - pres.x(), z0.x() - z1.x(), 0.5), "outil main");
+        m_vue->ajuster();
+        m_vue->setOutil(Visionneuse::Outil::Ancrage);
+        const auto posAvant = m_doc->comp()->calque(a)->position.valeur;
+        const QRectF ici = m_vue->cadreComposition(), pl = place(a);
+        const double z = ici.width() / m_doc->comp()->largeur;
+        const QPointF coin = ici.topLeft() + pl.topLeft() * z + QPointF(3, 3);
+        souris(QEvent::MouseButtonPress, coin);
+        souris(QEvent::MouseButtonRelease, coin);
+        verifier(presque(place(a).x(), pl.x(), 0.6) && m_doc->comp()->calque(a)->position.valeur != posAvant, "outil point d'ancrage : collé au coin, calque immobile");
+        m_doc->historique.undo();
+        m_vue->setOutil(Visionneuse::Outil::Choisir);
+
+        m_ligne->montrerSeulement("echelle");
+        verifier(!m_ligne->rectCalque(a, "echelle").isEmpty() && m_ligne->rectCalque(a, "position").isEmpty(), "touche S : seulement l'échelle");
+        m_ligne->montrerSeulement("echelle");
+        verifier(m_ligne->rectCalque(a, "echelle").isEmpty(), "touche S : replié");
+
+        QString autre;
+        for (const Calque &k : m_doc->comp()->calques)
+            if (k.id != a && !k.verrou && autre.isEmpty())
+                autre = k.id;
+        if (!autre.isEmpty()) {
+            m_doc->choisir(autre);
+            m_doc->choisir(a, true);
+            attendre();
+            if (auto *w = m_props->findChild<QWidget *>("valeur_opacite"))
+                w->findChildren<QDoubleSpinBox *>()[0]->setValue(40);
+            verifier(presque(m_doc->comp()->calque(a)->opacite.valeur[0], 40) && presque(m_doc->comp()->calque(autre)->opacite.valeur[0], 40), "opacité de deux calques à la fois");
+            m_doc->historique.undo();
+        }
+        m_doc->choisir(a);
+        c = m_doc->comp();
+    }
     // --- noms et bords du calque
+    m_doc->choisir(a);
+    m_doc->allerA(2);
+    borner(false);
+    m_doc->allerA(5);
+    borner(true);
+    verifier(presque(m_doc->comp()->calque(a)->entree, 2, 1e-6) && presque(m_doc->comp()->calque(a)->sortie, 5 + 1.0 / c->ips, 1e-6), "commencer et finir le calque ici");
+    m_doc->historique.undo();
+    m_doc->historique.undo();
+    m_doc->allerA(0);
+    {
+        // largeur et hauteur liées
+        attendre();
+        QToolButton *lien = nullptr;
+        for (auto *b : m_props->findChildren<QToolButton *>())
+            if (b->toolTip() == tr("Largeur et hauteur liées : l'image garde ses proportions"))
+                lien = b;
+        verifier(lien && lien->isChecked(), "bouton des proportions");
+        if (lien) {
+            const auto champs = lien->parentWidget()->findChildren<QDoubleSpinBox *>();
+            champs[0]->setValue(50);
+            verifier(m_doc->comp()->calque(a)->echelle.valeur == QVector<double>({50, 50}), "échelle : hauteur suit la largeur");
+            m_doc->historique.undo();
+        }
+    }
+    {
+        const QString active = m_doc->projet.active;
+        const Projet garde = m_doc->projet;
+        compositionDepuis(bleu);
+        verifier(m_doc->comp()->largeur == 200 && m_doc->comp()->hauteur == 100 && m_doc->comp()->calques.size() == 1 && presque(place(m_doc->choisi()).width(), 200), "composition à partir d'un fichier");
+        m_doc->historique.undo();
+        verifier(m_doc->projet.active == active && m_doc->comp()->id == garde.active, "composition à partir d'un fichier : annulé");
+        c = m_doc->comp();
+    }
     m_ligne->renommer(a);
     if (auto *champ = m_ligne->findChild<QLineEdit *>("nom_calque")) {
         champ->setText("Mon titre");

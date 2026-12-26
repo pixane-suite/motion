@@ -57,6 +57,7 @@ const QHash<QString, QString> &dessins()
         {"fermer", R"(<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>)"},
         {"aimant",R"(<path d="M5.5 4.5v8a6.5 6.5 0 0 0 13 0v-8"/><path stroke="A" d="M5.5 4.5h3.5v3H5.5zM15 4.5h3.5v3H15z"/><path d="M9 7.5v5a3 3 0 0 0 6 0v-5"/>)"},
         {"transition", R"(<rect x="3.5" y="5.5" width="8.5" height="13" rx="1.5"/><path stroke="A" d="M12 5.5h7a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5h-7"/><path stroke="A" d="M12 5.5 8 18.5"/>)"},
+        {"lien", R"(<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path stroke="A" d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>)"},
         {"al_gauche", R"(<path stroke="A" d="M4 3.5v17"/><rect x="7" y="6" width="12" height="4.5" rx="1"/><rect x="7" y="13.5" width="7" height="4.5" rx="1"/>)"},
         {"al_milieu_h", R"(<path stroke="A" d="M12 3v3M12 10.5v3M12 18v3"/><rect x="5" y="6" width="14" height="4.5" rx="1"/><rect x="8" y="13.5" width="8" height="4.5" rx="1"/>)"},
         {"al_droite", R"(<path stroke="A" d="M20 3.5v17"/><rect x="5" y="6" width="12" height="4.5" rx="1"/><rect x="10" y="13.5" width="7" height="4.5" rx="1"/>)"},

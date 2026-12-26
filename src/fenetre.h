@@ -62,6 +62,11 @@ public:
     bool remplacerPar(const QString &ancien, const QString &nouveau, const QString &idCalque = {});
     void imbriquer(const QString &idComposition);
     void fermerProjet();
+    void compositionDepuis(const QString &fichier);
+    void creerMenuOutils(QMenu *affichage, QMenu *calque);   // fenetre_outils.cpp
+    void choisirExtrait(const QString &fichier);
+    void poserExtrait(const QString &fichier, double a, double b);
+    void borner(bool fin);       // le calque choisi commence, ou finit, à la tête de lecture
     void menuCalque(const QPoint &p);
     PanneauProjet *panneauProjet() const { return m_projet; }
     LigneTemps *ligneTemps() const { return m_ligne; }

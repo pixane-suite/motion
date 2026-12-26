@@ -9,7 +9,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 - **Fermer le projet** (Ctrl+W) ; Nouveau projet (Ctrl+N), Nouvelle composition devient Ctrl+Maj+N.
 - **Aligner, répartir, ajuster à la composition, réinitialiser** (menu Calque et PROPRIÉTÉS).
 - **Règles, repères, accrochage**, grille des tiers, zones de sécurité ; accrochage dans la ligne de temps ; flèches du clavier.
-- Calques : renommer sur la ligne (F2, double-clic), couleur d'étiquette, clic droit ; I / O : début, fin du calque.
+- Calques : renommer sur la ligne (F2, double-clic), couleur d'étiquette, clic droit ; I / O : début, fin du calque ; Maj+I / Maj+O : le calque commence, finit ici ; valeur copiée / collée / réinitialisée au clic droit ; échelle à proportions liées ; composition à partir d'un fichier ; choisir un extrait avant de le poser ; dupliquer une composition ; outils main, zoom et point d'ancrage (V, H, Z, Y) ; P, S, R, T, A : une seule propriété dans la ligne de temps ; une valeur pour plusieurs calques ; Maj : la tête de lecture se colle aux images clés.
 - **Dispositions des panneaux** enregistrées ; recherche dans « Ajouter un effet ».
 - README, guide, À propos : l'IA travaille sur l'ordinateur, pas en ligne ; plus lent qu'un service payant, mais gratuit et privé.
 - **Zoom de la ligne de temps** (Ctrl + roulette) à l'endroit de la souris (avant : autour de la tête de lecture) ; **Ctrl+= / Ctrl+-** aussi, dans la composition.

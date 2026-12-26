@@ -25,6 +25,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QLocale>
 #include <QMimeData>
 #include <QPainter>
 #include <QSettings>
@@ -186,6 +187,8 @@ void Fenetre::creerMenuPlacement(QMenu *calque)
         });
         a->setShortcut(QKeySequence(fin ? Qt::Key_O : Qt::Key_I));
     }
+    calque->addAction(tr("Commencer le calque ici"), this, [this] { borner(false); })->setShortcut(QKeySequence(QStringLiteral("Shift+I")));
+    calque->addAction(tr("Finir le calque ici"), this, [this] { borner(true); })->setShortcut(QKeySequence(QStringLiteral("Shift+O")));
 }
 
 void Fenetre::dire(const QString &t, int ms) { statusBar()->showMessage(t, ms); }
@@ -331,6 +334,59 @@ void Fenetre::imbriquer(const QString &id)
     k.sortie = std::min(c->duree, x->duree);
     m_doc->modifier(tr("Poser une composition"), [&](Projet &p) { p.composition(p.active)->calques.prepend(k); });
     m_doc->choisir(k.id);
+}
+
+void Fenetre::compositionDepuis(const QString &fichier)
+{
+    const Media *trouve = m_doc->projet.media(fichier);
+    if (!trouve || trouve->largeur <= 0)
+        return;
+    const Media m = *trouve;
+    Composition c;
+    c.id = nouvelId("comp");
+    c.nom = QFileInfo(m.nom).completeBaseName();
+    c.largeur = m.largeur + m.largeur % 2;                 // paires : exportation possible dans tous les formats
+    c.hauteur = m.hauteur + m.hauteur % 2;
+    if (m.ips >= 1)
+        c.ips = std::min(m.ips, 240.0);
+    if (m.duree > 0)
+        c.duree = m.duree;
+    Calque k = motion::nouveauCalque(m.duree > 0 ? Genre::Video : Genre::Image, c);
+    k.fichier = m.fichier;
+    k.nom = m.nom;
+    k.debut = 0;
+    k.largeur = m.largeur;
+    k.hauteur = m.hauteur;
+    k.ancrage.valeur = {m.largeur / 2.0, m.hauteur / 2.0};
+    c.calques << k;
+    m_doc->modifier(tr("Composition à partir d'un fichier"), [&](Projet &p) {
+        p.compositions << c;
+        p.active = c.id;
+    });
+    m_doc->allerA(0);
+    m_doc->choisir(k.id);
+    emit m_doc->compositionChange();
+    m_ligne->toutVoir();
+    dire(tr("Composition « %1 » : %2 × %3, %4 i/s.").arg(c.nom).arg(c.largeur).arg(c.hauteur).arg(QLocale().toString(c.ips, 'g', 5)));
+}
+
+void Fenetre::borner(bool fin)
+{
+    const QStringList ids = m_doc->choisis();
+    const Composition *c = m_doc->comp();
+    if (ids.isEmpty() || !c)
+        return dire(tr("Choisissez d'abord un ou plusieurs calques."));
+    const double t = m_doc->temps(), image = 1.0 / c->ips;
+    m_doc->modifier(fin ? tr("Finir le calque ici") : tr("Commencer le calque ici"), [&](Projet &p) {
+        for (Calque &k : p.composition(p.active)->calques)
+            if (ids.contains(k.id) && !k.verrou) {
+                if (fin && t >= k.entree)                  // l'image affichée est la dernière
+                    k.sortie = t + image;
+                else if (!fin && t < k.sortie - image / 2)
+                    k.entree = t;
+            }
+    });
+    m_doc->finGeste();
 }
 
 void Fenetre::fermerProjet()

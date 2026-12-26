@@ -17,6 +17,8 @@ enum class Ajustement { Entier, Remplir, Etirer };
 QRectF placeCalque(Rendu &r, const Projet &p, const Composition &c, const Calque &k, double t);
 // déplace un calque de d (pixels de la composition), parent compris ; image clé si sa position est animée
 void pousserCalque(const Composition &c, Calque &k, double t, QPointF d);
+// point d'ancrage en q (repère du calque) ; la position suit : l'image ne bouge pas (calques 2D)
+void deplacerAncrage(const Composition &c, Calque &k, double t, QPointF q);
 // aligne les calques sur la composition, ou entre eux (surChoix : sur le rectangle qui les entoure tous)
 int alignerCalques(Rendu &r, Projet &p, const QStringList &ids, Bord b, bool surChoix, double t);
 // même espace entre les calques ; les deux du bord ne bougent pas (au moins trois calques)

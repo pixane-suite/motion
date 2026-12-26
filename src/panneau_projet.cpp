@@ -437,6 +437,10 @@ void ArbreProjet::contextMenuEvent(QContextMenuEvent *e)
         if (g == Media) {
             if (!it->data(0, RoleManquant).toBool())
                 m.addAction(tr("Poser dans la composition ouverte"), this, [this, id] { emit mediaDemande(id); });
+            if (const motion::Media *md = m_doc->projet.media(id); md && md->largeur > 0 && md->duree > 0 && !it->data(0, RoleManquant).toBool())
+                m.addAction(tr("Choisir un extrait…"), this, [this, id] { emit extraitDemande(id); });
+            if (const motion::Media *md = m_doc->projet.media(id); md && md->largeur > 0)
+                m.addAction(tr("Nouvelle composition à partir de ce fichier"), this, [this, id] { emit compositionDepuis(id); });
             m.addAction(it->data(0, RoleManquant).toBool() ? tr("Retrouver le fichier…") : tr("Remplacer par un autre fichier…"), this,
                         [this, id] { emit remplacementDemande(id); });
             m.addAction(tr("Montrer dans l'Explorateur"), this, [id] {
@@ -444,6 +448,23 @@ void ArbreProjet::contextMenuEvent(QContextMenuEvent *e)
             });
         }
         m.addSeparator();
+        if (g == Composition)
+            m.addAction(tr("Dupliquer la composition"), this, [this, id] {
+                m_doc->modifier(tr("Dupliquer la composition"), [&](motion::Projet &p) {
+                    const motion::Composition *c = p.composition(id);
+                    if (!c)
+                        return;
+                    motion::Composition n = *c;            // les calques gardent leurs liens entre eux
+                    n.id = motion::nouvelId("comp");
+                    for (int i = 2;; ++i) {
+                        n.nom = QStringLiteral("%1 %2").arg(c->nom).arg(i);
+                        if (std::none_of(p.compositions.cbegin(), p.compositions.cend(), [&](const motion::Composition &x) { return x.nom == n.nom; }))
+                            break;
+                    }
+                    p.compositions << n;
+                });
+                m_doc->finGeste();
+            });
         m.addAction(tr("Renommer") + QStringLiteral("\tF2"), this, [this, it] { editItem(it, 0); });
         m.addAction(tr("Supprimer du projet") + QLatin1Char('\t') + QKeySequence(Qt::Key_Delete).toString(QKeySequence::NativeText), this,
                     [this] { supprimer(); });

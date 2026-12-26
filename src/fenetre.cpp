@@ -257,6 +257,8 @@ void Fenetre::creerPanneaux()
     connect(arbre, &ArbreProjet::compositionPosee, this, [this](const QString &id) { imbriquer(id); });
     connect(arbre, &ArbreProjet::remplacementDemande, this, [this](const QString &f) { remplacerMedia(f); });
     connect(arbre, &ArbreProjet::nouvelleComposition, this, [this] { reglagesComposition(true); });
+    connect(arbre, &ArbreProjet::extraitDemande, this, &Fenetre::choisirExtrait);
+    connect(arbre, &ArbreProjet::compositionDepuis, this, &Fenetre::compositionDepuis);
     connect(arbre, &ArbreProjet::importation, this, [this] { importer(); });
     connect(arbre, &ArbreProjet::fichiersRecus, this, [this](const QStringList &l, const QString &dossier) {
         for (const QString &f : l)
@@ -1144,6 +1146,7 @@ void Fenetre::creerMenus()
         m_vue->zoomer(1 / 1.25);
     });
     action(affichage, tr("Toute la composition"), QKeySequence(QStringLiteral("Ctrl+0")), [this] { m_vue->ajuster(); });
+    creerMenuOutils(affichage, calque);
     {
         affichage->addSeparator();
         QAction *a = affichage->addAction(tr("Décoder les vidéos par la carte graphique"));

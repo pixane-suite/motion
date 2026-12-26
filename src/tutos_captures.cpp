@@ -15,6 +15,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
+#include <QContextMenuEvent>
 #include <QColorDialog>
 #include <QComboBox>
 #include <QDialog>
@@ -86,6 +87,7 @@ public:
         m_etapes = QJsonDocument::fromJson(fichier.readAll(), &e).array();
         if (e.error != QJsonParseError::NoError)
             erreur(QStringLiteral("json : %1 (position %2)").arg(e.errorString()).arg(e.offset));
+        qApp->installEventFilter(this);
     }
 
     void suivante()
@@ -117,7 +119,26 @@ public:
         QTimer::singleShot(attente, this, [this] { suivante(); });
     }
 
+protected:
+    // menu du clic droit : gardé hors de l'écran, pour le relever comme les autres
+    bool eventFilter(QObject *o, QEvent *e) override
+    {
+        if (e->type() == QEvent::Polish && m_attendMenu)
+            if (auto *m = qobject_cast<QMenu *>(o)) {
+                m->setAttribute(Qt::WA_DontShowOnScreen);
+                m_droit = m;
+                m_attendMenu = false;
+            }
+        return false;
+    }
+
 private:
+    static constexpr auto DROIT = "(clic droit)";
+    QPointer<QMenu> m_droit;
+    QPoint m_placeDroit;       // dans la fenêtre
+    QRectF m_cibleDroit;
+    bool m_attendMenu = false;
+
     void erreur(const QString &t)
     {
         ++m_erreurs;
@@ -268,6 +289,9 @@ private:
                     m = b->menu();
                     p = b->mapTo(m_f, QPoint(0, b->height()));
                 }
+        } else if (premier == QLatin1String(DROIT)) {
+            m = m_droit;
+            p = m_placeDroit;
         } else {
             for (QAction *a : m_f->menuBar()->actions())
                 if (sansEt(a->text()) == premier) {
@@ -349,9 +373,74 @@ private:
         if (q == QLatin1String("menu")) { // joue la commande
             QAction *a = nullptr;
             ouvrirMenu(o["chemin"].toArray(), &a);
-            if (a)
+            if (a && m_droit && o["chemin"].toArray().at(0).toString() == QLatin1String(DROIT))
+                QTimer::singleShot(0, a, [a, m = m_droit.data()] {
+                    m->hide();                     // le menu disparaît, puis la commande part (il vit jusqu'au retour)
+                    a->trigger();
+                });
+            else if (a)
                 QTimer::singleShot(0, a, [a] { a->trigger(); });
             return 350;
+        }
+        if (q == QLatin1String("clic_droit")) { // "nom" : ligne de PROJET ; "calque" (et "t") : ligne de temps ; "champ" : réglage
+            QWidget *w = nullptr;
+            QPoint p;
+            if (o.contains("nom")) {
+                ArbreProjet *arbre = m_f->panneauProjet()->arbre();
+                auto *it = arbre->element(o["nom"].toString());
+                if (!it) {
+                    erreur(QStringLiteral("absent de PROJET : ") + o["nom"].toString());
+                    return 0;
+                }
+                w = arbre->viewport();
+                const QRect r = arbre->visualItemRect(it) & w->rect();
+                p = QPoint(std::min(r.left() + 60, r.center().x()), r.center().y());
+                m_cibleDroit = QRectF(r).translated(w->mapTo(m_f, QPoint(0, 0)));
+            } else if (o.contains("champ")) {
+                const Reglage r = reglage(o);
+                if (!r.champ)
+                    return 0;
+                m_panneau->ensureWidgetVisible(r.champ, 0, 40);
+                m_panneau->horizontalScrollBar()->setValue(0);
+                const auto s = r.champ->findChildren<QDoubleSpinBox *>();
+                w = s.isEmpty() ? r.champ : s[0];
+                p = w->rect().center();
+                m_cibleDroit = place(o, m_f);
+            } else {
+                w = m_ligne->viewport();
+                QJsonObject l = o;
+                if (!l.contains("t") && !l.contains("x"))
+                    l["x"] = 140;
+                p = placeLigne(l).toPoint();
+                if (const Calque *k = calque(o["calque"].toString()))
+                    m_cibleDroit = m_ligne->rectCalque(k->id).translated(w->mapTo(m_f, QPointF(0, 0)));
+            }
+            m_placeDroit = w->mapTo(m_f, p);
+            m_attendMenu = true;
+            QTimer::singleShot(0, w, [w, p] {
+                QContextMenuEvent e(QContextMenuEvent::Mouse, p, w->mapToGlobal(p));
+                QApplication::sendEvent(w, &e);
+            });
+            QTimer::singleShot(250, this, [this] {
+                if (!m_droit)
+                    erreur(QStringLiteral("aucun menu au clic droit"));
+            });
+            return 320;
+        }
+        if (q == QLatin1String("objet")) { // souris sur un élément d'une fenêtre ouverte : "x" de 0 à 1
+            QDialog *d = dialogue();
+            QWidget *w = d ? d->findChild<QWidget *>(o["nom"].toString()) : nullptr;
+            if (!w) {
+                erreur(QStringLiteral("élément absent : ") + o["nom"].toString());
+                return 0;
+            }
+            const QPointF a(o["x"].toDouble() * w->width(), w->height() / 2.0), b(o["vers"].toDouble(o["x"].toDouble()) * w->width(), a.y());
+            for (const auto &[ty, p] : {std::pair(QEvent::MouseButtonPress, a), std::pair(QEvent::MouseMove, b), std::pair(QEvent::MouseButtonRelease, b)}) {
+                QMouseEvent e(ty, p, w->mapToGlobal(p), ty == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                              ty == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+                QApplication::sendEvent(w, &e);
+            }
+            return o["ms"].toInt(120);
         }
         if (q == QLatin1String("poser")) {
             poser(o);
@@ -719,9 +808,17 @@ private:
 
     QAbstractButton *parBulle(const QString &debut)
     {
-        for (auto *b : m_f->findChildren<QAbstractButton *>())
-            if (b->isVisible() && b->toolTip().startsWith(debut))
-                return b;
+        QDialog *d = dialogue();                   // une fenêtre ouverte : ses boutons d'abord
+        for (QWidget *w : {static_cast<QWidget *>(d), static_cast<QWidget *>(m_f)})
+            if (w)
+                for (auto *b : w->findChildren<QAbstractButton *>())
+                    if (b->isVisible() && b->toolTip().startsWith(debut)) {
+                        if (m_panneau->isAncestorOf(b)) {
+                            m_panneau->ensureWidgetVisible(b, 0, 40);
+                            m_panneau->horizontalScrollBar()->setValue(0);
+                        }
+                        return b;
+                    }
         erreur(QStringLiteral("bouton introuvable : ") + debut);
         return nullptr;
     }
@@ -800,6 +897,10 @@ private:
             erreur(QStringLiteral("image non écrite : ") + nom);
         if (!menus.isEmpty()) {
             const QString premier = o["menu"].toArray().at(0).toString();
+            if (premier == QLatin1String(DROIT)) {
+                res["titre_menu"] = json(m_cibleDroit);
+                res["clic_droit"] = json(QRectF(m_placeDroit, QSizeF(1, 1)));
+            }
             for (QAction *a : m_f->menuBar()->actions())
                 if (sansEt(a->text()) == premier)
                     res["titre_menu"] = json(QRectF(m_f->menuBar()->actionGeometry(a)).translated(m_f->menuBar()->mapTo(m_f, QPoint(0, 0))));
@@ -827,7 +928,10 @@ private:
                     r = de(b->button(QDialogButtonBox::Ok), d).translated(decal);
             } else if (q == QLatin1String("bulle")) {
                 if (auto *b = parBulle(m["bulle"].toString()))
-                    r = de(b, m_f);
+                    r = d && b->window() == d ? de(b, d).translated(decal) : de(b, m_f);
+            } else if (q == QLatin1String("objet") && d) {
+                if (auto *w = d->findChild<QWidget *>(m["nom"].toString()))
+                    r = de(w, d).translated(decal);
             } else if (q == QLatin1String("liste")) {
                 if (auto *b = listeParBulle(m["bulle"].toString()))
                     r = de(b, m_f);

@@ -134,6 +134,28 @@ int ajusterCalques(Rendu &r, Projet &p, const QStringList &ids, Ajustement a, do
     return n;
 }
 
+void deplacerAncrage(const Composition &c, Calque &k, double t, QPointF q)
+{
+    if (k.trois_d)
+        return;
+    QTransform parent;
+    if (const Calque *pa = c.calque(k.parent))
+        parent = Rendu::matrice(c, *pa, t);
+    const QTransform m = Rendu::matrice(c, k, t) * parent.inverted();     // repère du calque -> repère de sa position
+    const auto a = k.ancrage.a(t);
+    const QPointF d = m.map(q) - m.map(QPointF(a.value(0), a.value(1)));
+    k.ancrage.poser(t, {q.x(), q.y()});
+    auto decaler = [d](QVector<double> &v) {
+        if (v.size() >= 2) {
+            v[0] += d.x();
+            v[1] += d.y();
+        }
+    };
+    decaler(k.position.valeur);
+    for (ImageCle &cle : k.position.cles)                                 // tout le trajet se décale d'autant
+        decaler(cle.valeur);
+}
+
 QVector<double> valeurOrigine(const Composition &c, const Calque &k, const QString &prop)
 {
     const bool taille = k.genre == Genre::Couleur || k.genre == Genre::Image || k.genre == Genre::Video || k.genre == Genre::Composition ||

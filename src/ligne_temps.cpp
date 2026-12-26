@@ -164,6 +164,41 @@ void LigneTemps::setSeulementAnimees(bool oui)
     viewport()->update();
 }
 
+void LigneTemps::montrerSeulement(const QString &prop)
+{
+    const QStringList l = m_doc->choisis();
+    const bool replier = prop == m_seule && l == m_calquesSeule;
+    m_seule = replier ? QString() : prop;
+    m_calquesSeule = replier ? QStringList() : l;
+    construire();
+    viewport()->update();
+}
+
+double LigneTemps::coller(double t, bool maj) const
+{
+    const Composition *c = m_doc->comp();
+    if (!maj || !c)
+        return t;
+    QVector<double> l{0, c->duree, c->debutZone(), c->finZone()};
+    if (m_geste != Geste::Temps)
+        l << m_doc->temps();
+    QStringList ids;
+    for (const Calque &k : c->calques) {
+        l << k.entree << k.sortie;
+        ids << k.id;
+    }
+    for (const Marqueur &m : c->marqueurs)
+        l << m.temps;
+    l << tempsDesCles(*c, ids);
+    double mieux = t, ecart = 12 / m_pxSeconde;
+    for (double x : std::as_const(l))
+        if (const double d = std::abs(x - t); d < ecart) {
+            ecart = d;
+            mieux = x;
+        }
+    return mieux;
+}
+
 void LigneTemps::construire()
 {
     m_lignes.clear();
@@ -171,6 +206,12 @@ void LigneTemps::construire()
     if (c) {
         for (const Calque &k : c->calques) {
             m_lignes.append({k.id, {}, k.nom, 0});
+            if (!m_seulementAnimees && m_calquesSeule.contains(k.id)) {
+                Calque copie = k;
+                if (trouverPropriete(copie, m_seule))
+                    m_lignes.append({k.id, m_seule, nomPropriete(m_seule), 1});
+                continue;
+            }
             if (!k.ouvert && !m_seulementAnimees)
                 continue;
             if (m_seulementAnimees) {                 // feuille d'exposition : seulement ce qui bouge, calques fermés compris
@@ -571,7 +612,7 @@ void LigneTemps::mousePressEvent(QMouseEvent *e)
                 }
             }
             m_geste = Geste::Temps;
-            m_doc->allerA(tDe(pos.x()));
+            m_doc->allerA(coller(tDe(pos.x()), e->modifiers() & Qt::ShiftModifier));
         }
         return;
     }
@@ -607,6 +648,7 @@ void LigneTemps::mousePressEvent(QMouseEvent *e)
             } else if (x >= 68 && x < 86) {
                 // déplier : pas une modification du projet à annuler, mais gardé dans le fichier
                 Composition *cc = m_doc->comp();
+                m_calquesSeule.removeAll(id);
                 cc->calques[cc->indice(id)].ouvert = !cc->calques[cc->indice(id)].ouvert;
                 construire();
                 viewport()->update();
@@ -700,7 +742,7 @@ void LigneTemps::mouseMoveEvent(QMouseEvent *e)
     // aimant : sur les images entières
     auto image = [&](double t) { return c->image(t) / c->ips; };
     if (m_geste == Geste::Temps) {
-        m_doc->allerA(tDe(pos.x()));
+        m_doc->allerA(coller(tDe(pos.x()), e->modifiers() & Qt::ShiftModifier));
     } else if (m_geste == Geste::Marqueur) {
         const double tn = std::clamp(image(tDe(pos.x())), 0.0, c->duree);
         const int mi = m_indiceGeste;
@@ -709,7 +751,7 @@ void LigneTemps::mouseMoveEvent(QMouseEvent *e)
             m_doc->allerA(tn);
         }
     } else if (m_geste == Geste::ZoneDebut || m_geste == Geste::ZoneFin) {
-        const double tn = std::clamp(image(tDe(pos.x())), 0.0, c->duree);
+        const double tn = std::clamp(image(coller(tDe(pos.x()), e->modifiers() & Qt::ShiftModifier)), 0.0, c->duree);
         const bool debut = m_geste == Geste::ZoneDebut;
         m_doc->modifier(tr("Zone de travail"), [&](Projet &p) {
             Composition *cc = p.composition(p.active);

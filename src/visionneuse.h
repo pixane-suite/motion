@@ -47,9 +47,15 @@ public:
     bool aide(Aide a) const { return m_aides & a; }
     void setAide(Aide a, bool oui);
     bool plume() const { return m_modePlume; }
+    // ce que fait le bouton gauche de la souris dans l'image
+    enum class Outil { Choisir, Main, Zoom, Ancrage };
+    void setOutil(Outil o);
+    Outil outil() const { return m_outil; }
 
 signals:
     void zoomChange(double z);
+    void outilChange();
+    void message(const QString &t);
 
 protected:
     void paintEvent(QPaintEvent *) override;
@@ -66,13 +72,17 @@ protected:
 private:
     QTransform vue() const;              // composition -> écran
     QString calqueSous(QPointF ecran);
-    enum class Prise { Aucune, Deplacer, Coin, Rotation, Vue, CleTrajet, Tangente, Repere };
+    enum class Prise { Aucune, Deplacer, Coin, Rotation, Vue, CleTrajet, Tangente, Repere, Zone, Ancrage };
     Prise priseSous(QPointF ecran, int *coin);
 
     Document *m_doc;
     double m_qualite = 0.5;
     double m_zoom = 0;                   // 0 : ajusté à la fenêtre
     void zoomerEn(double facteur, QPointF ecran);
+    void zoomerSur(const QRectF &ecran); // cette partie de la vue occupe toute la fenêtre
+    void tirerAncrage(QPointF ecran, bool libre);
+    Outil m_outil = Outil::Choisir;
+    QPointF m_coinZone;                  // outil zoom : la souris pendant le geste
     QPointF m_souris = {-1, -1};         // souris au-dessus de la vue, sinon négatif
     QPointF m_decalage;                  // décalage de la vue (pixels écran)
     QHash<qint64, QImage> m_cache;       // image n° -> rendu

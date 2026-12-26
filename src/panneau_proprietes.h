@@ -19,6 +19,7 @@ class PanneauProprietes : public QScrollArea
     Q_OBJECT
 public:
     explicit PanneauProprietes(Document *doc, QWidget *parent = nullptr);
+    void montrer(const QString &idProp);          // défiler jusqu'à cette valeur
 
 signals:
     void detourageDemande(const QString &idCalque);

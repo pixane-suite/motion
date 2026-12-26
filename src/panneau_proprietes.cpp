@@ -2,6 +2,7 @@
 
 #include "installation_polices.h"
 
+#include "agencement.h"
 #include "document.h"
 #include "effets.h"
 #include "modele3d.h"
@@ -43,6 +44,7 @@
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QSettings>
 #include <QSignalBlocker>
 #include <QTimer>
@@ -228,11 +230,20 @@ void PanneauProprietes::editerExpression(const QString &idCalque, const QString 
     });
 }
 
+void PanneauProprietes::montrer(const QString &idProp)
+{
+    if (auto *w = findChild<QWidget *>(QStringLiteral("valeur_") + idProp)) {
+        ensureWidgetVisible(w, 0, 40);
+        horizontalScrollBar()->setValue(0);
+    }
+}
+
 QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &idProp, const QString &nom, int dims,
                                         double min, double max, double pas, const QString &unite)
 {
     Q_UNUSED(nom);
     auto *w = new QWidget;
+    w->setObjectName(QStringLiteral("valeur_") + idProp);
     auto *h = new QHBoxLayout(w);
     h->setContentsMargins(0, 0, 0, 0);
     h->setSpacing(4);
@@ -328,11 +339,51 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
         Calque *k = doc->calqueChoisi();
         return k && k->id == idCalque ? trouverPropriete(*k, idProp) : nullptr;
     };
-    for (auto *s : champs)
-        connect(s, &QDoubleSpinBox::valueChanged, this, [doc, idCalque, idProp, champs] {
+    QToolButton *lien = nullptr;
+    if (idProp == QLatin1String("echelle") && dims == 2) {   // largeur et hauteur changées ensemble (au choix)
+        lien = new QToolButton;
+        lien->setIcon(icones::icone("lien", 16));
+        lien->setAutoRaise(true);
+        lien->setCheckable(true);
+        lien->setChecked(QSettings().value("proprietes/echelle_liee", true).toBool());
+        lien->setToolTip(tr("Largeur et hauteur liées : l'image garde ses proportions"));
+        connect(lien, &QToolButton::toggled, this, [](bool oui) { QSettings().setValue("proprietes/echelle_liee", oui); });
+        h->insertWidget(h->indexOf(champs[1]) + 1, lien);
+    }
+    for (int rang = 0; rang < champs.size(); ++rang)
+        connect(champs[rang], &QDoubleSpinBox::valueChanged, this, [doc, idCalque, idProp, champs, lien, lire, rang] {
+            if (lien && lien->isChecked()) {
+                const Propriete *p = lire();
+                const auto avant = p ? p->brut(doc->temps()) : QVector<double>();
+                const double a = avant.value(rang), b = avant.value(1 - rang), n = champs[rang]->value();
+                QSignalBlocker bloque(champs[1 - rang]);
+                champs[1 - rang]->setValue(std::abs(a) > 1e-6 && std::abs(b) > 1e-6 ? b * n / a : n);
+            }
             QVector<double> v;
             for (auto *x : champs)
                 v.append(x->value());
+            static const QStringList communes{"ancrage", "position", "position_z", "echelle", "rotation", "rotation_x", "rotation_y", "opacite"};
+            if (const QStringList ids = doc->choisis(); ids.size() > 1 && ids.contains(idCalque) && communes.contains(idProp)) {
+                // plusieurs calques choisis : la valeur changée pour tous (position : seulement en X, ou en Y)
+                const double t = doc->temps();
+                const bool ensemble = lien && lien->isChecked();
+                doc->modifier(tr("Changer : %1").arg(nomPropriete(idProp)), [&](Projet &p) {
+                    for (Calque &x : p.composition(p.active)->calques) {
+                        if (!ids.contains(x.id) || (x.verrou && x.id != idCalque))
+                            continue;
+                        if (Propriete *q = trouverPropriete(x, idProp)) {
+                            auto w = q->brut(t);
+                            if (w.size() != v.size())
+                                continue;
+                            if (ensemble && std::abs(w[rang]) > 1e-6)
+                                w[1 - rang] *= v[rang] / w[rang];
+                            w[rang] = v[rang];
+                            q->poser(t, x.id == idCalque ? v : w);
+                        }
+                    }
+                }, QStringLiteral("champ-") + idProp);
+                return;
+            }
             doc->poserPropriete(idCalque, idProp, v, QStringLiteral("champ-") + idProp);
         });
     for (auto *s : champs)
@@ -357,6 +408,40 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
             }
         });
     });
+    // clic droit sur la ligne : copier, coller, réinitialiser la valeur, effacer ses images clés
+    auto menuLigne = [this, doc, idCalque, idProp, lire](QWidget *w, const QPoint &pos) {
+        static QVector<double> copiee;                      // gardée d'un calque à l'autre
+        const Propriete *p = lire();
+        const Composition *c = doc->comp();
+        const Calque *k = doc->calqueChoisi();
+        if (!p || !c || !k)
+            return;
+        const auto valeur = p->brut(doc->temps());
+        const auto origine = valeurOrigine(*c, *k, idProp);
+        QMenu m(w);
+        m.addAction(tr("Copier la valeur"), this, [valeur] { copiee = valeur; });
+        QAction *coller = m.addAction(tr("Coller la valeur"), this, [doc, idCalque, idProp] {
+            doc->finGeste();
+            doc->poserPropriete(idCalque, idProp, copiee);
+        });
+        coller->setEnabled(!copiee.isEmpty() && copiee.size() == valeur.size());
+        QAction *ri = m.addAction(tr("Réinitialiser"), this, [doc, idCalque, idProp, origine] {
+            doc->finGeste();
+            doc->poserPropriete(idCalque, idProp, origine);
+        });
+        ri->setEnabled(!origine.isEmpty() && origine != valeur);
+        m.addSeparator();
+        QAction *eff = m.addAction(tr("Effacer toutes les images clés"), this, [doc, idCalque, idProp] {
+            if (const Calque *x = doc->calqueChoisi(); x && x->id == idCalque)
+                doc->basculerAnimation(idCalque, idProp);    // la valeur affichée est gardée
+        });
+        eff->setEnabled(p->animee());
+        m.exec(pos);
+    };
+    for (QWidget *x : QList<QWidget *>{w} + QList<QWidget *>(champs.cbegin(), champs.cend())) {
+        x->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(x, &QWidget::customContextMenuRequested, this, [menuLigne, x](const QPoint &p) { menuLigne(x, x->mapToGlobal(p)); });
+    }
     auto aller = [doc, lire](int sens) {
         const Propriete *p = lire();
         if (!p)

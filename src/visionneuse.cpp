@@ -173,6 +173,14 @@ void Visionneuse::paintEvent(QPaintEvent *)
     p.drawRect(cadre.adjusted(-0.5, -0.5, 0.5, 0.5));
 
     dessinerAides(p, v, cadre);
+    if (m_prise == Prise::Zone) {            // outil zoom : ce qui sera agrandi
+        QColor f(coul.accent);
+        p.setPen(QPen(f, 1.5, Qt::DashLine));
+        f.setAlpha(40);
+        p.setBrush(f);
+        p.drawRect(QRectF(m_depart, m_coinZone).normalized());
+        p.setBrush(Qt::NoBrush);
+    }
     // calques choisis : cadre, point d'ancrage, poignées ; trajectoire de la position
     p.setRenderHint(QPainter::Antialiasing);
     const QColor accent(coul.accent);
@@ -564,8 +572,77 @@ void Visionneuse::setConsultation(bool oui)
     m_prise = Prise::Aucune;
 }
 
+void Visionneuse::setOutil(Outil o)
+{
+    m_outil = o;
+    m_prise = Prise::Aucune;
+    setCursor(o == Outil::Main ? Qt::OpenHandCursor : o == Outil::Choisir ? Qt::ArrowCursor : Qt::CrossCursor);
+    emit outilChange();
+    update();
+}
+
+void Visionneuse::zoomerSur(const QRectF &ecran)
+{
+    if (!m_doc->comp() || ecran.width() < 1 || ecran.height() < 1)
+        return;
+    const double z = m_zoom > 0 ? m_zoom : vue().m11();
+    const QPointF milieu = vue().inverted().map(ecran.center());
+    m_zoom = std::clamp(z * std::min(width() / ecran.width(), height() / ecran.height()), 0.02, 32.0);
+    m_decalage += QPointF(width() / 2.0, height() / 2.0) - vue().map(milieu);
+    emit zoomChange(m_zoom);
+    update();
+}
+
+void Visionneuse::tirerAncrage(QPointF ecran, bool libre)
+{
+    const Composition *c = m_doc->comp();
+    const Calque *k = m_doc->calqueChoisi();
+    if (!c || !k)
+        return;
+    const double t = m_doc->temps();
+    const QTransform m = Rendu::matrice(*c, *k, t) * vue();
+    QPointF q = m.inverted().map(ecran);
+    const QRectF r = m_doc->rendu.contenu(m_doc->projet, *k, t);
+    if (!libre && m_aides & Accrochage && !r.isEmpty()) {    // milieu, coins et milieux des bords
+        double ecart = 10;
+        const QPointF brut = q;
+        for (double x : {r.left(), r.center().x(), r.right()})
+            for (double y : {r.top(), r.center().y(), r.bottom()})
+                if (const double d = QLineF(m.map(QPointF(x, y)), m.map(brut)).length(); d < ecart) {
+                    ecart = d;
+                    q = {x, y};
+                }
+    }
+    const QString id = k->id;
+    m_doc->modifier(tr("Déplacer le point d'ancrage"), [&](Projet &p) {
+        Composition *cc = p.composition(p.active);
+        if (const int i = cc->indice(id); i >= 0)
+            deplacerAncrage(*cc, cc->calques[i], t, q);
+    }, QStringLiteral("glisser-ancrage"));
+}
+
 void Visionneuse::mousePressEvent(QMouseEvent *e)
 {
+    if (!m_consultation && m_outil != Outil::Choisir && e->button() == Qt::LeftButton && m_doc->comp()) {
+        m_depart = m_coinZone = e->position();
+        if (m_outil == Outil::Main) {
+            m_prise = Prise::Vue;
+            m_decalageDepart = m_decalage;
+            setCursor(Qt::ClosedHandCursor);
+        } else if (m_outil == Outil::Zoom) {
+            m_prise = Prise::Zone;
+        } else {
+            const Calque *k = m_doc->calqueChoisi();
+            if (!k || k->verrou || k->trois_d) {
+                emit message(!k ? tr("Choisissez d'abord un calque (outil Choisir : V).") : k->verrou ? tr("Ce calque est verrouillé.")
+                                : tr("Calque 3D : réglez son point d'ancrage dans PROPRIÉTÉS."));
+                return;
+            }
+            m_prise = Prise::Ancrage;
+            tirerAncrage(e->position(), e->modifiers() & Qt::ControlModifier);
+        }
+        return;
+    }
     if (m_consultation) {
         m_depart = e->position();
         m_decalageDepart = m_decalage;
@@ -724,6 +801,15 @@ void Visionneuse::mouseMoveEvent(QMouseEvent *e)
         if (m_prise == Prise::Vue) {
             m_decalage = m_decalageDepart + (e->position() - m_depart);
             update();
+        }
+        return;
+    }
+    if (m_outil != Outil::Choisir && m_prise != Prise::Vue) {
+        if (m_prise == Prise::Zone) {
+            m_coinZone = e->position();
+            update();
+        } else if (m_prise == Prise::Ancrage) {
+            tirerAncrage(e->position(), e->modifiers() & Qt::ControlModifier);
         }
         return;
     }
@@ -905,11 +991,26 @@ void Visionneuse::mouseMoveEvent(QMouseEvent *e)
     }
 }
 
-void Visionneuse::mouseReleaseEvent(QMouseEvent *)
+void Visionneuse::mouseReleaseEvent(QMouseEvent *e)
 {
     if (m_consultation) {
         unsetCursor();
         m_prise = Prise::Aucune;
+        return;
+    }
+    if (m_outil != Outil::Choisir && m_prise != Prise::Aucune) {
+        const Prise prise = m_prise;
+        m_prise = Prise::Aucune;
+        if (prise == Prise::Zone) {
+            const QRectF r = QRectF(m_depart, e->position()).normalized();
+            if (r.width() > 8 && r.height() > 8)
+                zoomerSur(r);
+            else
+                zoomerEn(e->modifiers() & Qt::AltModifier ? 1 / 1.5 : 1.5, e->position());
+        }
+        setCursor(m_outil == Outil::Main ? Qt::OpenHandCursor : Qt::CrossCursor);
+        m_doc->finGeste();
+        update();
         return;
     }
     if (plumeRelache())
@@ -1226,6 +1327,8 @@ void Visionneuse::zoomerEn(double f, QPointF ecran)
 
 void Visionneuse::keyPressEvent(QKeyEvent *e)
 {
+    if (e->key() == Qt::Key_Escape && m_outil != Outil::Choisir)
+        return setOutil(Outil::Choisir);
     if (plumeTouche(e))
         return;
     // flèches : les calques choisis bougent d'un pixel (Maj : dix)
