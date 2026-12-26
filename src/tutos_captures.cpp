@@ -137,6 +137,7 @@ private:
     QPoint m_placeDroit;       // dans la fenêtre
     QRectF m_cibleDroit;
     bool m_attendMenu = false;
+    bool m_sansLimite = false;
 
     void erreur(const QString &t)
     {
@@ -309,7 +310,10 @@ private:
             m->ensurePolished();
             m->resize(m->sizeHint());
             p.setX(std::max(4, std::min(p.x(), m_f->width() - m->width() - 4)));
-            p.setY(std::max(4, std::min(p.y(), m_f->height() - m->height() - 4)));
+            // vidéos : un menu plus haut que la fenêtre descend plus bas qu'elle, comme sur un vrai écran
+            const int bas = std::max(m_f->height(), m_sansLimite && !l.isEmpty() ? l.last().place.y() + l.last().menu->height() : 0);
+            if (!(m_sansLimite && l.isEmpty() && m->height() > m_f->height() - p.y() - 4))
+                p.setY(std::max(4, std::min(p.y(), bas - m->height() - 4)));
             l.append({m, p, a});
             if (QMenu *s = a->menu()) {
                 const QRect g = m->actionGeometry(a);
@@ -863,7 +867,7 @@ private:
         QVector<Menu> menus;
         QAction *fin = nullptr;
         if (o.contains("menu"))
-            menus = ouvrirMenu(o["menu"].toArray(), &fin);
+            m_sansLimite = true, menus = ouvrirMenu(o["menu"].toArray(), &fin), m_sansLimite = false;
         QCoreApplication::processEvents();
         const double e = m_f->devicePixelRatioF(), fin2 = e * o["finesse"].toDouble(1);
         auto photo = [fin2](QWidget *w) {
@@ -881,9 +885,13 @@ private:
         QJsonObject flottants;
         for (auto *p : m_f->findChildren<QDockWidget *>())
             if (p->isFloating() && p->isVisible()) {
-                const QRectF r(QPointF(m_f->mapFromGlobal(p->pos())), QSizeF(p->size()));
+                constexpr int bt = 28;
+                const QRectF r(QPointF(m_f->mapFromGlobal(p->pos())), QSizeF(p->width(), p->height() + bt));
                 QPainter pt(&pm);
-                pt.drawPixmap(r.topLeft(), photo(p));
+                pt.fillRect(r, p->palette().color(QPalette::Window).darker(125));
+                pt.setPen(p->palette().color(QPalette::WindowText));
+                pt.drawText(QRectF(r.x() + 10, r.y(), r.width() - 20, bt), Qt::AlignVCenter | Qt::AlignLeft, p->windowTitle());
+                pt.drawPixmap(r.topLeft() + QPointF(0, bt), photo(p));
                 pt.setPen(QPen(QColor(150, 150, 150), 1.5));
                 pt.drawRect(r);
                 flottants[p->objectName()] = json(r);
