@@ -19,6 +19,7 @@
 #include <QDialog>
 #include <QDir>
 #include <QDockWidget>
+#include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QFile>
 #include <QFontComboBox>
@@ -81,6 +82,11 @@ public:
     void suivante()
     {
         if (m_i >= m_etapes.size() || m_erreurs > 0) {
+            if (!m_releves.isEmpty()) {
+                QFile f(m_sortie + QStringLiteral("/releves.json"));
+                if (f.open(QIODevice::WriteOnly))
+                    f.write(QJsonDocument(m_releves).toJson());
+            }
             std::printf("%s : %lld etape(s), %d erreur(s)\n", m_erreurs ? "ECHEC" : "OK", qlonglong(m_i), m_erreurs);
             std::fflush(stdout);
             for (QWidget *w : QApplication::topLevelWidgets())
@@ -501,6 +507,15 @@ private:
             capturer(o);
             return 60;
         }
+        if (q == QLatin1String("releve")) {
+            relever(o);
+            return 20;
+        }
+        if (q == QLatin1String("cliquer")) { // bouton de la fenêtre, trouvé par le début de sa bulle d'aide
+            if (auto *b = parBulle(o["bulle"].toString()))
+                b->click();
+            return o["ms"].toInt(150);
+        }
         erreur(QStringLiteral("commande inconnue : ") + q);
         return 0;
     }
@@ -515,6 +530,93 @@ private:
                           ty == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
             QApplication::sendEvent(w, &e);
         }
+    }
+
+    QAbstractButton *parBulle(const QString &debut)
+    {
+        for (auto *b : m_f->findChildren<QAbstractButton *>())
+            if (b->isVisible() && b->toolTip().startsWith(debut))
+                return b;
+        erreur(QStringLiteral("bouton introuvable : ") + debut);
+        return nullptr;
+    }
+
+    // --- tutoriels en vidéo : image nue de la fenêtre (avec la fenêtre de réglages ouverte), menus à part, et place de
+    // chaque élément à montrer, en pixels de l'image ; le montage (outils/formation/film.py) dessine curseur et surbrillance
+    void relever(const QJsonObject &o)
+    {
+        const QString nom = o["nom"].toString();
+        QVector<Menu> menus;
+        QAction *fin = nullptr;
+        if (o.contains("menu"))
+            menus = ouvrirMenu(o["menu"].toArray(), &fin);
+        QCoreApplication::processEvents();
+        QPixmap pm = m_f->grab();
+        const double e = pm.devicePixelRatio();
+        auto json = [e](const QRectF &r) { return QJsonArray{r.x() * e, r.y() * e, r.width() * e, r.height() * e}; };
+        QJsonObject res{{"image", nom + ".png"}};
+        QPointF decal;
+        QDialog *d = dialogue();
+        if (d) { // au milieu, avec une barre de titre
+            const int bt = 30;
+            const QRectF cadre(std::round((m_f->width() - d->width()) / 2.0), std::max(4.0, std::round((m_f->height() - d->height() - bt) / 2.0)),
+                               d->width(), d->height() + bt);
+            decal = cadre.topLeft() + QPointF(0, bt);
+            QPainter p(&pm);
+            p.fillRect(cadre, d->palette().color(QPalette::Window).darker(125));
+            p.setPen(d->palette().color(QPalette::WindowText));
+            p.drawText(QRectF(cadre.x() + 10, cadre.y(), cadre.width() - 20, bt), Qt::AlignVCenter | Qt::AlignLeft, d->windowTitle());
+            p.drawPixmap(decal, d->grab());
+            p.setPen(QPen(QColor(130, 130, 130), 1));
+            p.drawRect(cadre);
+            res["dialogue"] = json(cadre);
+        }
+        if (!pm.save(m_sortie + '/' + nom + ".png"))
+            erreur(QStringLiteral("image non écrite : ") + nom);
+        if (!menus.isEmpty()) {
+            const QString premier = o["menu"].toArray().at(0).toString();
+            for (QAction *a : m_f->menuBar()->actions())
+                if (sansEt(a->text()) == premier)
+                    res["titre_menu"] = json(QRectF(m_f->menuBar()->actionGeometry(a)).translated(m_f->menuBar()->mapTo(m_f, QPoint(0, 0))));
+            QJsonArray l;
+            for (int i = 0; i < menus.size(); ++i) {
+                const QString f = QStringLiteral("%1-menu%2.png").arg(nom).arg(i);
+                menus[i].menu->grab().save(m_sortie + '/' + f);
+                l.append(QJsonObject{{"image", f}, {"cadre", json(QRectF(QRect(menus[i].place, menus[i].menu->size())))},
+                                     {"choisi", json(QRectF(menus[i].menu->actionGeometry(menus[i].choisi)).translated(menus[i].place))}});
+            }
+            res["menus"] = l;
+        }
+        QJsonObject cibles;
+        const QJsonObject voulues = o["cibles"].toObject();
+        for (auto it = voulues.begin(); it != voulues.end(); ++it) {
+            const QJsonObject m = it.value().toObject();
+            const QString q = m["quoi"].toString(QStringLiteral("reglage"));
+            auto de = [](QWidget *w, QWidget *base) { return QRectF(QPointF(w->mapTo(base, QPoint(0, 0))), QSizeF(w->size())); };
+            QRectF r;
+            if (q == QLatin1String("ok") && d) {
+                if (auto *b = d->findChild<QDialogButtonBox *>())
+                    r = de(b->button(QDialogButtonBox::Ok), d).translated(decal);
+            } else if (q == QLatin1String("bulle")) {
+                if (auto *b = parBulle(m["bulle"].toString()))
+                    r = de(b, m_f);
+            } else if (q == QLatin1String("projet")) { // une ligne du panneau PROJET
+                if (auto *dock = m_f->findChild<QDockWidget *>(QStringLiteral("projet")))
+                    if (auto *l = qobject_cast<QListWidget *>(dock->widget()))
+                        for (int i = 0; i < l->count(); ++i)
+                            if (l->item(i)->text().contains(m["nom"].toString()))
+                                r = QRectF(l->visualItemRect(l->item(i)) & l->viewport()->rect()).translated(l->viewport()->mapTo(m_f, QPoint(0, 0)));
+            } else if (q == QLatin1String("reglage") && m["groupe"].toString().isEmpty() && d) {
+                r = place(m, d).translated(decal);
+            } else {
+                r = place(m, m_f);
+            }
+            if (r.isEmpty())
+                erreur(QStringLiteral("place introuvable : ") + it.key());
+            cibles[it.key()] = json(r);
+        }
+        res["cibles"] = cibles;
+        m_releves[nom] = res;
     }
 
     // --- images
@@ -674,6 +776,7 @@ private:
     PanneauProprietes *m_panneau;
     QString m_sortie;
     QJsonArray m_etapes;
+    QJsonObject m_releves;
     qsizetype m_i = 0;
     int m_erreurs = 0;
 };
