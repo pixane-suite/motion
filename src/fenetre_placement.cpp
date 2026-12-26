@@ -12,6 +12,7 @@
 #include "panneau_projet.h"
 #include "visionneuse.h"
 
+#include <QComboBox>
 #include <QScreen>
 #include <QGuiApplication>
 #include <QDockWidget>
@@ -159,7 +160,11 @@ void Fenetre::creerMenuPlacement(QMenu *calque)
     const bool entre = QSettings().value("aligner/entre_calques", false).toBool();
     for (int i = 0; i < 2; ++i) {
         QAction *a = al->addAction(i ? tr("Les calques choisis entre eux") : tr("Par rapport à la composition"), this,
-                                   [i] { QSettings().setValue("aligner/entre_calques", i == 1); });
+                                   [this, i] {
+                                       QSettings().setValue("aligner/entre_calques", i == 1);
+                                       for (auto *l : findChildren<QComboBox *>(QStringLiteral("aligner_sur")))
+                                           l->setCurrentIndex(i);
+                                   });
         a->setCheckable(true);
         a->setChecked(entre == (i == 1));
         g->addAction(a);

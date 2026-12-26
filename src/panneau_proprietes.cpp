@@ -1286,6 +1286,7 @@ void PanneauProprietes::remplir()
             f->addRow(w);
             if (d->choisis().size() > 1) {
                 auto *sur = new QComboBox;
+                sur->setObjectName(QStringLiteral("aligner_sur"));   // suit aussi le menu Calque > Aligner
                 sur->addItems({tr("Par rapport à la composition"), tr("Les calques choisis entre eux")});
                 sur->setCurrentIndex(QSettings().value("aligner/entre_calques", false).toBool() ? 1 : 0);
                 connect(sur, &QComboBox::currentIndexChanged, this, [](int i) { QSettings().setValue("aligner/entre_calques", i == 1); });
