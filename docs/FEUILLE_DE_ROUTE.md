@@ -196,3 +196,8 @@ Ce qui manquait encore (le reste est déjà dans les étapes 3 à 5) :
 ## Idées notées en passant
 
 - Panneau PROPRIÉTÉS plus étroit que son contenu à la largeur de départ (boutons coupés à droite) : à revoir
+
+## Après les leçons vidéo (accord de Christophe, 26/12/2026)
+
+- [ ] **Calculer un passage d'avance** : un bouton calcule la zone de travail, puis elle se lit sans saccade ; barre des
+  images prêtes sur la ligne de temps (aujourd'hui : 400 images en mémoire, effacées à chaque changement)
