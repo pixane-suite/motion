@@ -146,6 +146,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 ## Corrections
 
 - Panneau PROPRIÉTÉS plus vif : ses icônes ne sont plus redessinées à chaque changement.
+- Aperçu réduit et exportation rapide en plus petit : plus de trait sombre sur le bord du bas ou de droite.
 - Fermer pendant un aperçu calculé d'avance ne plante plus.
 - Images par seconde : une valeur impossible (texte « nan », projet abîmé) est refusée ; elle rendait la composition inutilisable.
 - Assistant IA : ne modifie plus le projet pendant qu'une fenêtre de réglages est ouverte (cela pouvait faire planter) ; il est prévenu.

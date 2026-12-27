@@ -4536,6 +4536,29 @@ int main(int argc, char **argv)
         verifier(Rendu::memeImage(pm, cm, 2.0, 1.96) && !Rendu::memeImage(pm, cm, 3.0, 2.96), "même image : valeurs des expressions comparées");
     }
 
+    // --- taille réduite qui ne tombe pas juste : pas de trait sombre au bord (vu par l'assistant le 26/12/2026)
+    for (const QSize &s : {QSize(1920, 1080), QSize(1080, 1920)}) {
+        Projet pb;
+        Composition cb;
+        cb.id = "bord";
+        cb.largeur = s.width();
+        cb.hauteur = s.height();
+        cb.duree = 2;
+        cb.fond = Qt::black;
+        Calque blanc = nouveauCalque(Genre::Couleur, cb);
+        blanc.couleur = Qt::white;
+        cb.calques = {blanc};
+        Rendu rb;
+        const QImage b = rb.image(pb, cb, 0, 1400.0 / 1920);     // 787,5
+        int sombre = 255;
+        for (int y = 0; y < b.height(); ++y)
+            sombre = std::min(sombre, qRed(b.pixel(b.width() - 1, y)));
+        for (int x = 0; x < b.width(); ++x)
+            sombre = std::min(sombre, qRed(b.pixel(x, b.height() - 1)));
+        verifier(b.size() == (s.width() > s.height() ? QSize(1400, 788) : QSize(788, 1400)) && sombre > 250,
+                 QStringLiteral("aperçu réduit : bord net (%1)").arg(sombre).toUtf8().constData());
+    }
+
     std::printf("ERREURS : %s\n", erreurs ? QByteArray::number(erreurs).constData() : "aucune");
     return erreurs ? 1 : 0;
 }

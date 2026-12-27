@@ -209,7 +209,7 @@ Ce qui manquait encore (le reste est déjà dans les étapes 3 à 5) :
 - [ ] Commande « Placer derrière » (un texte passe derrière un pont, une personne…)
 - [ ] Masque attaché à un suivi de mouvement ; masque « ligne » (deux points + épaisseur) pour les objets fins
 - [ ] Animation « Effet de vitesse » ; flou radial : zone nette protégée ; matière : relief selon la taille du texte
-- [ ] À vérifier : ligne sombre en bas de l'aperçu réduit (hauteur arrondie)
+- [x] Ligne sombre en bas de l'aperçu réduit (hauteur arrondie) : corrigée le 27/12/2026 (aussi l'exportation rapide réduite)
 
 ## Exportation plus rapide (constaté le 26/12/2026, à confirmer par Christophe)
 

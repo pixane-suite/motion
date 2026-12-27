@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace motion {
 
@@ -1650,6 +1651,17 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
         q.drawImage(partie.isEmpty() ? QPoint(0, 0) : partie.topLeft(), img);
     }
     --profondeur;
+    // taille réduite qui ne tombe pas juste (787,5 lignes) : la dernière ligne ou colonne, couverte en partie, laissait voir
+    // le fond (trait sombre au bord) ; elle reprend sa voisine
+    if (taille.height() > 1 && taille.height() - c.hauteur * echelle > 1e-6)
+        std::memcpy(res.scanLine(taille.height() - 1), res.constScanLine(taille.height() - 2), size_t(res.bytesPerLine()));
+    if (taille.width() > 1 && taille.width() - c.largeur * echelle > 1e-6) {
+        const size_t o = size_t(res.depth() / 8);
+        for (int y = 0; y < taille.height(); ++y) {
+            uchar *fin = res.scanLine(y) + o * size_t(taille.width() - 1);
+            std::memcpy(fin, fin - o, o);
+        }
+    }
     return res;
 }
 
