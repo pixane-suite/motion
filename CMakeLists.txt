@@ -21,6 +21,8 @@ set(PIXANE_COEUR
     src/agencement.cpp src/agencement.h
     src/integres.cpp src/integres.h
     src/effets.cpp src/effets.h
+    src/effets_plus.cpp src/effets_plus.h
+    src/prereglages.cpp src/prereglages.h
     src/rendu.cpp src/rendu.h
     src/exportation.cpp src/exportation.h src/calcul_images.h
     src/media.cpp src/media.h
@@ -97,7 +99,7 @@ add_executable(PixaneMotion WIN32
     src/dialogue_suivi.cpp src/dialogue_suivi.h
     src/vue_schema.cpp src/vue_schema.h
     src/panneau_projet.cpp src/panneau_projet.h
-    src/fenetre_placement.cpp src/fenetre_outils.cpp src/essai_placement.cpp
+    src/fenetre_placement.cpp src/fenetre_outils.cpp src/essai_placement.cpp src/essai_galerie.cpp
     src/assistant.cpp src/assistant.h src/pilote_assistant.cpp src/pilote_assistant.h src/pastille_couleur.h
     src/file_export.cpp src/file_export.h
     src/lecture_son.cpp src/lecture_son.h
@@ -105,6 +107,7 @@ add_executable(PixaneMotion WIN32
     src/rapport.cpp src/rapport.h
     src/avance_rendu.cpp src/avance_rendu.h
     src/apercu_pret.cpp src/apercu_pret.h
+    src/galerie.cpp src/galerie.h
     src/occupation.cpp src/occupation.h src/carte_ia.h
     src/tutos_captures.cpp src/tutos_captures.h
     ressources/ressources.qrc
@@ -153,6 +156,13 @@ target_link_libraries(pixane_mcp PRIVATE Qt6::Core Qt6::Network)
 add_dependencies(PixaneMotion pixane_mcp)
 
 # essais automatiques
+add_executable(essai_prereglages tests/essai_prereglages.cpp)
+target_link_libraries(essai_prereglages PRIVATE pixane_motion_coeur Qt6::Gui)
+target_include_directories(essai_prereglages PRIVATE src)
+if(MSVC)
+    target_compile_options(essai_prereglages PRIVATE /utf-8)
+    target_compile_definitions(essai_prereglages PRIVATE _USE_MATH_DEFINES NOMINMAX)
+endif()
 add_executable(essai_coeur tests/essai_coeur.cpp)
 target_link_libraries(essai_coeur PRIVATE pixane_motion_coeur Qt6::Gui)
 target_include_directories(essai_coeur PRIVATE src)

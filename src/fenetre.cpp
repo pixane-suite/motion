@@ -24,6 +24,7 @@
 #include "import_svg.h"
 #include "psd.h"
 #include "animations_pretes.h"
+#include "galerie.h"
 #include "auto_anim.h"
 #include "scripts.h"
 #include "page_web.h"
@@ -1104,6 +1105,11 @@ void Fenetre::creerMenus()
         });
         m_doc->clesChoisies.clear();
         emit m_doc->selectionChange();
+    });
+    action(anim, tr("Effets et préréglages (galerie)…"), QKeySequence(QStringLiteral("Ctrl+G")), [this] { Galerie(m_doc, this).exec(); });
+    action(anim, tr("Garder les effets du calque comme préréglage…"), {}, [this] {
+        if (Galerie::garder(this, m_doc))
+            statusBar()->showMessage(tr("Préréglage gardé : il est dans la galerie, famille « Mes préréglages »."), 6000);
     });
     action(anim, tr("Animer automatiquement (affiche, PSD)"), {}, [this] { animerAuto(); });
     {

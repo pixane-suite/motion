@@ -199,7 +199,11 @@ int main(int argc, char *argv[])
         Document *d = fenetre->document();
         auto etat = [](const motion::Projet &x) { return QJsonDocument(x.versJson()).toJson(QJsonDocument::Compact); };
         Singe::Prises p;
-        p.etat = [d, etat] { return etat(d->projet); };
+        p.etat = [d] {      // la composition ouverte n'est pas une modification : Rétablir rouvre celle où il se passe quelque chose
+            QJsonObject o = d->projet.versJson();
+            o.remove("active");
+            return QJsonDocument(o).toJson(QJsonDocument::Compact);
+        };
         p.annuler = [d] { const bool x = d->historique.canUndo(); d->historique.undo(); return x; };
         p.refaire = [d] { const bool x = d->historique.canRedo(); d->historique.redo(); return x; };
         p.controle = [d, etat]() -> QString {
@@ -207,9 +211,11 @@ int main(int argc, char *argv[])
             const qsizetype i = j.indexOf("null");   // un nombre impossible (nan, infini) s'enregistre « null »
             return i > 0 && !j.first(i).endsWith("\"valeur\":") && QByteArray("[,:").contains(j[i - 1]) ? QStringLiteral("nombre impossible : ") + QString::fromUtf8(j.mid(std::max<qsizetype>(0, i - 90), 120)) : QString();
         };
-        p.relire = [etat](const QByteArray &j) -> QString {
+        p.relire = [](const QByteArray &j) -> QString {
             QString err;
-            const QByteArray k = etat(motion::Projet::depuisJson(QJsonDocument::fromJson(j).object(), &err));
+            QJsonObject relu = motion::Projet::depuisJson(QJsonDocument::fromJson(j).object(), &err).versJson();
+            relu.remove("active");
+            const QByteArray k = QJsonDocument(relu).toJson(QJsonDocument::Compact);
             return k == j ? QString() : err + Singe::ecart(j, k);
         };
         p.vue = fenetre->visionneuse();
@@ -253,6 +259,8 @@ int main(int argc, char *argv[])
         fenetre->essaiTextes(e);
         std::_Exit(0);
     }
+    if (const QString e = qEnvironmentVariable("PIXANE_ESSAI_GALERIE"); !e.isEmpty())   // galerie : tout poser, tout annuler
+        std::_Exit(fenetre->essaiGalerie(e) ? 1 : 0);
     if (const QString e = qEnvironmentVariable("PIXANE_ESSAI_OPTIONS"); !e.isEmpty()) {   // barre d'options
         QApplication::processEvents();
         std::_Exit(fenetre->essaiOptions(e) ? 1 : 0);

@@ -1,6 +1,7 @@
 #include "scripts.h"
 
 #include "animations_pretes.h"
+#include "prereglages.h"
 #include "effets.h"
 
 #include <QCoreApplication>
@@ -131,6 +132,34 @@ public:
         for (const auto &a : l)
             noms << QString::fromUtf8(a.nom);
         erreur(trm("animation inconnue : %1 (%2)").arg(nom, noms.join(", ")));
+    }
+    // préréglage de la galerie (nom français ou anglais, ou identifiant) sur un calque, ou une liste de calques ; « t » :
+    // milieu d'une transition. Rend l'id du calque créé (transition, fond, ambiance sans calque), sinon ''.
+    Q_INVOKABLE QString prereglage(const QString &nom, const QJSValue &calques = QJSValue(), const QJSValue &t = QJSValue())
+    {
+        Composition *c = comp();
+        if (!c)
+            return {};
+        QStringList ids;
+        if (calques.isArray())
+            for (int i = 0; i < std::min(10000, calques.property(QStringLiteral("length")).toInt()); ++i)
+                ids << calques.property(quint32(i)).toString();
+        else if (calques.isString() && !calques.toString().isEmpty())
+            ids << calques.toString();
+        for (const QString &id : std::as_const(ids))
+            if (!calque(id))
+                return {};
+        for (const Prereglage &p : prereglages())
+            if (p.id.compare(nom, Qt::CaseInsensitive) == 0 || QString::fromUtf8(p.nom).compare(nom, Qt::CaseInsensitive) == 0
+                || QCoreApplication::translate("motion", p.nom).compare(nom, Qt::CaseInsensitive) == 0) {
+                const double ici = t.isNumber() && std::isfinite(t.toNumber()) ? t.toNumber() : m_t;
+                QString nouveau;
+                if (!poserPrereglage(*c, ids, p, ici, &nouveau))
+                    erreur(trm("ce préréglage se pose sur un calque qui accepte des effets : %1").arg(nom));
+                return nouveau;
+            }
+        erreur(trm("préréglage inconnu : %1").arg(nom));
+        return {};
     }
     Q_INVOKABLE QJSValue valeur(const QString &id, const QString &prop, const QJSValue &t = QJSValue())
     {

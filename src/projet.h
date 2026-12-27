@@ -111,7 +111,7 @@ struct Marqueur {
     QString nom;
     QColor couleur{255, 196, 0};
 };
-QJsonArray marqueursVersJson(const QVector<Marqueur> &m);
+QJsonArray marqueursVersJson(QVector<Marqueur> m);
 struct Calque;
 struct Composition;
 // Décale dans le temps un calque (source, partie visible, images clés, modulateurs) ou toute une composition (ses

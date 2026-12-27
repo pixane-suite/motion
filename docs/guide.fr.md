@@ -244,6 +244,7 @@ Ce que le script peut faire, avec l'objet `motion` (un calque est désigné par 
 | `motion.dupliquer(calque)` / `motion.supprimer(calque)` | copie / enlève un calque |
 | `motion.decaler(calque, secondes)` | tout le calque plus tard (clés comprises) |
 | `motion.comportement(calque, nom, temps?)` | ajoute un comportement (`Flotter`, `Battement`…) |
+| `motion.prereglage(nom, [calques], temps?)` | pose un préréglage de la galerie (`Or massif`, `Flash blanc`…) |
 | `motion.choisir([calques])` | calques choisis à la fin |
 | `motion.ecrire(texte)` | message affiché à la fin |
 | `motion.projetJson()` / `motion.remplacerProjet(objet)` | tout le projet (format .pixmot), pour les cas avancés |
@@ -941,6 +942,28 @@ ordinaires** (position, échelle, rotation, opacité) : on les retrouve dans la 
 changer leur vitesse. Les clés déjà là pendant l'animation sont remplacées, les autres sont gardées. Pour les textes,
 les animations lettre par lettre restent dans PROPRIÉTÉS > Animation du texte.
 
+## Galerie d'effets et de préréglages
+
+**Animation > Effets et préréglages (galerie)…** (**Ctrl+G**, ou le bouton **Galerie…** à côté de *Ajouter un effet*)
+montre tous les effets et 75 préréglages en **vignettes animées**, rangés par famille à gauche. La recherche regarde
+partout, avec ou sans accents. Double-clic ou **Poser** :
+
+- **Entrées**, **Sorties** : au début ou à la fin des calques choisis ;
+- **Transitions** : mettez la tête de lecture sur la coupe entre deux plans ; un calque d'effets est créé au-dessus,
+  centré sur elle ;
+- **Ambiances de couleur** : sur les calques choisis ; si aucun n'est choisi, un calque d'effets colore toute la
+  composition ;
+- **Styles de titre** : sur un texte, un logo ou une forme ;
+- **Fonds animés** : un nouveau calque, tout en dessous.
+
+Ce ne sont que des effets et des images clés ordinaires : tout se modifie ensuite dans PROPRIÉTÉS, et s'annule d'un
+Ctrl+Z.
+
+- **Ajouter aux favoris** : retrouvés dans la famille *Favoris*.
+- **Garder les effets du calque choisi…** (aussi menu Animation > **Garder les effets du calque comme préréglage…**) :
+  vos réglages et leurs images clés deviennent un préréglage, dans *Mes préréglages*. Un fichier `.pixpre` par
+  préréglage : il se copie sur un autre ordinateur (dossier `prereglages`, à côté des sauvegardes automatiques).
+
 ## Marqueurs et zone de travail
 
 Les **marqueurs** sont des repères nommés dans le temps (un couplet, un refrain, une coupe, un coup de batterie) :
@@ -1049,6 +1072,14 @@ le **duplicateur** (Copies) fait office de répéteur.
 - **Ajouter un effet** (PROPRIÉTÉS) : flou gaussien, flou directionnel, ombre portée, lueur, luminosité et contraste,
   teinte, remplir d'une couleur, inverser les couleurs, noir et blanc, mosaïque, vignette, grain. Chaque réglage
   s'anime. Les effets s'appliquent dans l'ordre (▲ ▼ pour le changer), **Actif** les coupe sans les perdre.
+- 25 effets de plus, à voir dans la **galerie** (Ctrl+G) :
+  - **Flou et netteté** : Netteté, Flou d'objectif (points lumineux), Diorama (effet maquette) ;
+  - **Styles** : Vieux film, Cassette vidéo, Écran cathodique, Hologramme, Aquarelle, Dessin au crayon, Bande dessinée,
+    Contours de l'image, Gaufrage, Écran à LED ;
+  - **Couleurs** : Postériser, Garder une seule couleur ;
+  - **Générer** : Caractères et pluie de code, Métal liquide, Champ d'étoiles, Aurore boréale, Couleurs qui coulent ;
+  - **Distorsion** : Verre (dépoli, cannelé, briques), Surface de l'eau, Onde de choc ;
+  - **Transitions** : Balayage, Tranches.
 - Effets pour les matières et les transformations :
   - **Bruit fractal** (doux, turbulent, crêtes) : nuages, fumée, brume, textures. **Évolution** le fait bouger sur
     place (animez-la), **Défilement** le fait glisser ; mode **Transparence** pour une fumée ou une brume, mode
@@ -1232,6 +1263,7 @@ pixane-motion-export "Bandeau.pixmot" -o "C:\Rendus\bandeau.mov" --tableau invit
 | I, O | Début, fin du calque choisi |
 | Maj+I, Maj+O | Commencer, finir le calque à la tête de lecture |
 | Ctrl+Maj+E | Au centre exact de la composition |
+| Ctrl+G | Galerie d'effets et de préréglages |
 | Flèches, Maj+flèches (image) | Déplacer d'un pixel, de dix |
 | Ctrl+R, Ctrl+Maj+A | Règles et repères, accrochage |
 | Ctrl+Z, Ctrl+Y ou Ctrl+Maj+Z | Annuler, rétablir |

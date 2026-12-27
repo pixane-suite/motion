@@ -116,6 +116,11 @@ QByteArray svg(const QString &nom, const QString &couleur, const QString &accent
 
 QIcon icone(const QString &nom, const QString &couleur, const QString &accent, int taille)
 {
+    // PROPRIÉTÉS est refait à chaque changement : une icône n'est dessinée qu'une fois
+    static QHash<QString, QIcon> faites;
+    const QString cle = nom + QLatin1Char('|') + couleur + QLatin1Char('|') + accent + QLatin1Char('|') + QString::number(taille);
+    if (const auto it = faites.constFind(cle); it != faites.constEnd())
+        return *it;
     QSvgRenderer rendu(svg(nom, couleur, accent));
     // plusieurs tailles nettes : icônes réglables (Affichage > Taille des icônes), taille de l'interface et
     // mise à l'échelle de Windows peuvent se cumuler
@@ -132,6 +137,7 @@ QIcon icone(const QString &nom, const QString &couleur, const QString &accent, i
         p.end();
         ic.addPixmap(pm);
     }
+    faites.insert(cle, ic);
     return ic;
 }
 

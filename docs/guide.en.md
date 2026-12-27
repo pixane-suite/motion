@@ -236,6 +236,7 @@ are in French):
 | `motion.dupliquer(layer)` / `motion.supprimer(layer)` | copies / removes a layer |
 | `motion.decaler(layer, seconds)` | the whole layer later (keys included) |
 | `motion.comportement(layer, name, time?)` | adds a behaviour (by its French name: `Flotter`, `Battement`…) |
+| `motion.prereglage(name, [layers], time?)` | applies a preset of the gallery (by its French name: `Or massif`, `Flash blanc`…) |
 | `motion.choisir([layers])` | layers chosen at the end |
 | `motion.ecrire(text)` | message shown at the end |
 | `motion.projetJson()` / `motion.remplacerProjet(object)` | the whole project (.pixmot format), for advanced cases |
@@ -907,6 +908,25 @@ keyframes** (position, scale, rotation, opacity): you find them in the timeline 
 Keys already there during the animation are replaced, the others are kept. For texts, letter-by-letter animations
 stay in PROPERTIES > Text animation.
 
+## Gallery of effects and presets
+
+**Animation > Effects and presets (gallery)…** (**Ctrl+G**, or the **Gallery…** button next to *Add an effect*) shows
+every effect and 75 presets as **animated thumbnails**, sorted by family on the left. The search looks everywhere, with
+or without accents. Double-click or **Apply**:
+
+- **Entrances**, **Exits**: at the start or the end of the chosen layers;
+- **Transitions**: put the playhead on the cut between two shots; an effects layer is created above, centred on it;
+- **Color moods**: on the chosen layers; if none is chosen, an effects layer colours the whole composition;
+- **Title styles**: on a text, a logo or a shape;
+- **Animated backgrounds**: a new layer, at the very bottom.
+
+They are only ordinary effects and keyframes: everything can then be changed in PROPERTIES, and undone with one Ctrl+Z.
+
+- **Add to favorites**: found again in the *Favorites* family.
+- **Keep the effects of the chosen layer…** (also in the Animation menu): your settings and their keyframes become a
+  preset, in *My presets*. One `.pixpre` file per preset: it can be copied to another computer (`prereglages` folder,
+  next to the automatic backups).
+
 ## Markers and work area
 
 **Markers** are named marks in time (a verse, a chorus, a cut, a drum hit):
@@ -1013,6 +1033,15 @@ a repeater.
 - **Add an effect** (PROPERTIES): Gaussian blur, directional blur, drop shadow, glow, brightness and contrast, tint,
   fill with a colour, invert colours, black and white, mosaic, vignette, grain. Every setting can be animated.
   Effects apply in order (▲ ▼ to change it); **On** turns one off without losing it.
+- 25 more effects, to see in the **gallery** (Ctrl+G):
+  - **Blur and sharpen**: Sharpness, Lens blur (light spots), Diorama (miniature effect);
+  - **Stylize**: Old film, Video tape, CRT screen, Hologram, Watercolor, Pencil drawing, Comic book, Picture outlines
+    (line drawing), Emboss (raised picture), LED screen;
+  - **Colours**: Posterize (few colors), Keep a single color;
+  - **Generate**: Characters (picture in letters, code rain), Liquid metal, Star field, Northern lights, Flowing
+    colors (background);
+  - **Distortion**: Glass (frosted, fluted, blocks), Water surface, Shock wave;
+  - **Transitions**: Wipe (blinds, iris, clock…), Sliding slices.
 - Effects for textures and transformations:
   - **Fractal noise** (soft, turbulent, ridges): clouds, smoke, mist, textures. **Evolution** makes it move in place
     (animate it), **Scroll** makes it slide; **Transparency** mode for smoke or mist, **Blend** mode to dirty or wear
@@ -1192,6 +1221,7 @@ pixane-motion-export "Lower third.pixmot" -o "C:\Renders\lower.mov" --csv guests
 | I, O | Start, end of the selected layer |
 | Shift+I, Shift+O | Start, end the layer at the playhead |
 | Ctrl+Shift+E | Exact center of the composition |
+| Ctrl+G | Gallery of effects and presets |
 | Arrows, Shift+arrows (image) | Move by one pixel, by ten |
 | Ctrl+R, Ctrl+Shift+A | Rulers and guides, snapping |
 | Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z | Undo, redo |

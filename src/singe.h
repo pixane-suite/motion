@@ -107,7 +107,7 @@ private:
             "install|télécharg|mise à jour|mises à jour|github|signaler|rapport|claude|codex|gemini|lm studio|brancher|débrancher|éteindre|teindre|"
             "quitter|redémarr|relancer|wiki|site|page web de|licence|traduire|moteur ia|dossier des|ouvrir le dossier|montrer dans|"
             "explorateur|police|^vider|modules openfx|plugins|pixane photo|pixane motion|micro|voix off|enregistrer l'écran|capture|réinitialiser les réglages|"
-            "taille de l'interface|langue|assistant|soutenir|journal de"),
+            "supprimer ce préréglage|taille de l'interface|langue|assistant|soutenir|journal de"),
             QRegularExpression::CaseInsensitiveOption);
         return r.match(t).hasMatch();
     }

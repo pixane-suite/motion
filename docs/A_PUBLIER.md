@@ -4,6 +4,10 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Nouveautés
 
+- **Galerie d'effets et de préréglages** (Ctrl+G) : 75 préréglages (entrées, sorties, transitions, ambiances, styles de titre, fonds animés) et tous
+  les effets en vignettes animées, recherche, favoris, vos propres préréglages (.pixpre) ; aussi par script et par l'assistant IA.
+- **25 nouveaux effets** : netteté, flou d'objectif, diorama, vieux film, cassette vidéo, écran cathodique, hologramme, aquarelle, crayon, bande
+  dessinée, écran à LED, caractères et pluie de code, verre, eau, onde de choc, métal liquide, étoiles, aurore boréale, couleurs qui coulent…
 - **Barre d'options** sous la barre d'outils : elle change selon l'outil ou le calque choisi (texte, forme, masque, plume, pinceau, rotation,
   ancrage, zoom, position) ; avec Rectangle et Ellipse, on choisit entre un masque et une nouvelle forme. EN : *Options bar*.
 - **Règle du temps** plus claire : secondes numérotées et demi-secondes marquées d'un trait ; en agrandissant, les images apparaissent
@@ -141,6 +145,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Corrections
 
+- Panneau PROPRIÉTÉS plus vif : ses icônes ne sont plus redessinées à chaque changement.
 - Fermer pendant un aperçu calculé d'avance ne plante plus.
 - Images par seconde : une valeur impossible (texte « nan », projet abîmé) est refusée ; elle rendait la composition inutilisable.
 - Assistant IA : ne modifie plus le projet pendant qu'une fenêtre de réglages est ouverte (cela pouvait faire planter) ; il est prévenu.

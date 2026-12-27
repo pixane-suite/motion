@@ -100,6 +100,8 @@ const QHash<QString, QString> &commandes()
         {"Animation/Suivre un mouvement de la vidéo…", R"(<circle cx="12" cy="12" r="6"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/><circle stroke="A" cx="12" cy="12" r="1.5"/>)"},
         {"Animation/Suivre la caméra 3D de la vidéo…", R"(<path d="M12 12V3.5M12 12l7.5 4.5M12 12l-7.5 4.5"/><path stroke="A" d="M10 5.5l2-2 2 2M17 18.2l2.5-1.7-.6-2.8M5.1 13.7l-.6 2.8 2.5 1.7"/>)"},
         {"Animation/Caler les images clés choisies sur les temps de la musique", R"(<path stroke="A" d="M7 3.5l3.5 3.5L7 10.5 3.5 7z"/><path d="M13 20v-9l7-2v9"/><circle cx="11" cy="20" r="2"/><circle cx="18" cy="18" r="2"/>)"},
+        {"Animation/Effets et préréglages (galerie)…", R"(<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><path stroke="A" d="M17 13l1.1 2.900 2.900 1.100-2.900 1.100L17 21l-1.100-2.900L13 17l2.900-1.100z"/>)"},
+        {"Animation/Garder les effets du calque comme préréglage…", R"(<rect x="3.5" y="5.500" width="12" height="14" rx="1.5"/><path d="M6.500 5.500V3.500h12a1.500 1.500 0 0 1 1.500 1.500v11"/><path stroke="A" d="M9.500 9l1 2.500 2.500 1-2.500 1-1 2.500-1-2.500-2.500-1 2.500-1z"/>)"},
         {"Animation/Animer automatiquement (affiche, PSD)", R"(<rect x="3" y="3" width="11" height="14" rx="1.5"/><path stroke="A" d="M13 21l7-7M19 8l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/>)"},
         {"Animation/Image clé précédente", "=cle_prec"},
         {"Animation/Image clé suivante", "=cle_suiv"},

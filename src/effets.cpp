@@ -1,4 +1,5 @@
 #include "effets.h"
+#include "effets_plus.h"
 #include "eclatement.h"
 #include "ofx_hote.h"
 #include "particules.h"
@@ -259,6 +260,7 @@ const QVector<DescriptionEffet> &catalogueEffets()
     v += effetsParticules();
     v += effetsIncrustation();
     v += effetsEtalonnage();
+    v += effetsPlus();
     v += ofx::descriptions();   // modules OpenFX trouvés sur l'ordinateur
     return v;
     }();
@@ -2181,6 +2183,8 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle, doubl
         etalonner(img, e, t);
     } else if (estIncrustation(ty)) {
         incruster(img, e, t, echelle);
+    } else if (estEffetPlus(ty)) {
+        appliquerEffetPlus(img, e, t, echelle);
     } else if (estParticules(ty)) {
         dessinerParticules(img, e, t, echelle);
     } else if (ty == "bruit") {

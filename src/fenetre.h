@@ -126,6 +126,7 @@ public:
     int essaiApercu(const QString &projet, const QString &image);
     int essaiPlacement(const QString &dossier);   // essais (essai_placement.cpp)
     void essaiTextes(const QString &fichier);
+    int essaiGalerie(const QString &dossier); // essais (PIXANE_ESSAI_GALERIE)
     int essaiOptions(const QString &dossier); // essais (PIXANE_ESSAI_OPTIONS)
     int essaiBarre(const QString &image); // essais (PIXANE_ESSAI_BARRE) : nombre d'erreurs
 private:

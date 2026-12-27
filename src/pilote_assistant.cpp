@@ -2,6 +2,7 @@
 
 #include "agencement.h"
 #include "animations_pretes.h"
+#include "prereglages.h"
 #include "document.h"
 #include "dossiers.h"
 #include "effets.h"
@@ -344,6 +345,9 @@ void PiloteAssistant::creerOutils()
     outil("add_effect", "Adds an effect (list_effects); its settings are then effetN/… properties.",
           schema({{"layer", calque}, {"effect", texte("Type or name")}}, {"layer", "effect"}), true);
     outil("remove_effect", "Removes an effect of a layer.", schema({{"layer", calque}, {"index", nombre("0 = first effect")}}, {"layer", "index"}), true);
+    outil("list_presets", "Ready-made looks of the gallery (apply_preset): entrances, exits, transitions, color moods, title styles, animated backgrounds.", schema({}), false);
+    outil("apply_preset", "Applies a preset of the gallery (list_presets). Transitions and backgrounds create their own layer; the others need layers.",
+          schema({{"preset", texte("Its name or id")}, {"layers", calques}, {"time", temps}}, {"preset"}), true);
     outil("apply_animation", "Applies a ready-made animation (list_animations).",
           schema({{"layer", calque}, {"animation", texte("Its name")}, {"duration", nombre("Seconds (default 1)")}, {"time", temps}}, {"layer", "animation"}), true);
     outil("duplicate_layer", "Duplicates a layer.", schema({{"layer", calque}}, {"layer"}), true);
@@ -466,6 +470,12 @@ Reponse PiloteAssistant::outil(const QString &nom, const QJsonObject &a)
         QStringList l;
         for (const auto &x : animationsPretes())
             l << QString::fromUtf8(x.nom);
+        return Reponse::ok(l.join(QLatin1Char('\n')));
+    }
+    if (nom == "list_presets") {
+        QStringList l;
+        for (const auto &x : prereglages())
+            l << QStringLiteral("%1 = %2 (%3)").arg(x.id, QString::fromUtf8(x.nom), QString::fromUtf8(x.famille));
         return Reponse::ok(l.join(QLatin1Char('\n')));
     }
     if (nom == "list_effects") {
@@ -738,6 +748,9 @@ Reponse PiloteAssistant::outil(const QString &nom, const QJsonObject &a)
                                                          .arg(id, js(a["effect"])));
     if (nom == "remove_effect")
         return script(tr("enlever un effet de « %1 »").arg(n), QStringLiteral("motion.supprimerEffet(%1, %2);").arg(id).arg(a["index"].toInt()));
+    if (nom == "apply_preset")
+        return script(tr("préréglage « %1 »").arg(a["preset"].toString()), QStringLiteral("const n = motion.prereglage(%1, %2, %3); if (n) motion.ecrire('Layer id: ' + n);")
+                          .arg(js(a["preset"]), js(a["layers"].isArray() ? a["layers"] : QJsonValue(QJsonArray()))).arg(ts));
     if (nom == "apply_animation")
         return script(tr("animer « %1 »").arg(n), QStringLiteral("motion.animation(%1, %2, %3, %4);")
                                                       .arg(id, js(a["animation"])).arg(std::max(0.05, a["duration"].toDouble(1))).arg(ts));

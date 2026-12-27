@@ -640,8 +640,10 @@ void decalerComposition(Composition &c, double dt)
         x += dt;
 }
 
-QJsonArray marqueursVersJson(const QVector<Marqueur> &m)
+QJsonArray marqueursVersJson(QVector<Marqueur> m)
 {
+    // un marqueur déplacé garde sa place dans la liste : rangés par temps, comme à la lecture
+    std::stable_sort(m.begin(), m.end(), [](const Marqueur &x, const Marqueur &y) { return x.temps < y.temps; });
     QJsonArray a;
     for (const Marqueur &x : m) {
         QJsonObject o{{"temps", x.temps}, {"nom", x.nom}, {"couleur", x.couleur.name()}};

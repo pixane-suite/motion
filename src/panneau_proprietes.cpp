@@ -1,4 +1,5 @@
 #include "panneau_proprietes.h"
+#include "galerie.h"
 
 #include "glisseur.h"
 #include "installation_polices.h"
@@ -2017,6 +2018,12 @@ void PanneauProprietes::remplir()
         QTimer::singleShot(0, chercher, [chercher] { chercher->setFocus(); });
     });
     bEffet->setMenu(menu);
+    auto *bGalerie = new QPushButton(tr("Galerie…"));
+    bGalerie->setToolTip(tr("Tous les effets et préréglages, avec des vignettes animées (Ctrl+G)"));
+    connect(bGalerie, &QPushButton::clicked, this, [this, d] {
+        // après ce clic : poser un effet refait ce panneau, et ce bouton avec lui
+        QTimer::singleShot(0, this, [this, d] { Galerie(d, window()).exec(); });
+    });
     auto *bMasque = new QPushButton(tr("Ajouter un masque"));
     auto *mm = new QMenu(bMasque);
     auto ajouterMasque = [this, d, id](bool ellipse) {
@@ -2042,6 +2049,7 @@ void PanneauProprietes::remplir()
     mm->addAction(tr("Ellipse"), this, [ajouterMasque] { ajouterMasque(true); });
     bMasque->setMenu(mm);
     h->addWidget(bEffet);
+    h->addWidget(bGalerie);
     h->addWidget(bMasque);
     m_pile->addWidget(ajouts);
     {
