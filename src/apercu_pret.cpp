@@ -53,6 +53,7 @@ ApercuPret::ApercuPret(QObject *parent) : QObject(parent)
 
 ApercuPret::~ApercuPret()
 {
+    blockSignals(true);
     arreter();
     ramasser(true);
 }

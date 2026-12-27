@@ -13,6 +13,7 @@
 #include "pastille_couleur.h"
 #include "scripts.h"
 
+#include <QApplication>
 #include <QBuffer>
 #include <QDesktopServices>
 #include <QDir>
@@ -396,6 +397,10 @@ Reponse PiloteAssistant::executer(const QString &nom, const QJsonObject &args)
     for (const QJsonValue &r : it->schema["required"].toArray())
         if (!args.contains(r.toString()))
             return Reponse::echec(QStringLiteral("Missing argument: ") + r.toString());
+    // une fenêtre de Pixane est ouverte (réglages, question) : elle se sert du projet tel qu'il est
+    if (const QWidget *fen = QApplication::activeModalWidget(); fen && it->modifie)
+        return Reponse::echec(QStringLiteral("A window is open in Pixane Motion: \"%1\". Nothing was done: ask the user to close it, then call this tool again.")
+                                  .arg(fen->windowTitle()));
     Document *d = m_f->document();
     const Projet avant = d->projet;
     const int etapes = d->historique.index();

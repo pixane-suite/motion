@@ -238,6 +238,9 @@ Fenetre::~Fenetre()
     // le fil de lecture d'avance se sert du projet : arrêté avant que la fenêtre ne détruise quoi que ce soit
     m_minuterie->stop();
     m_vue->lecture(false);
+    // aperçu calculé d'avance : arrêté ici, sans prévenir une ligne de temps déjà détruite
+    m_vue->pret().disconnect(this);
+    m_vue->pret().arreter();
 }
 
 void Fenetre::creerPanneaux()
@@ -670,7 +673,7 @@ void Fenetre::exporterPage()
     for (QString x : etapes->text().split(QRegularExpression(QStringLiteral("[;\\s]+")), Qt::SkipEmptyParts)) {
         bool ok = false;
         const double t = x.replace(QLatin1Char(','), QLatin1Char('.')).toDouble(&ok);
-        if (ok)
+        if (ok && std::isfinite(t))
             rp.etapes << t;
     }
 
@@ -1822,7 +1825,8 @@ void Fenetre::reglagesComposition(bool nouvelle)
     base.nom = nom->text().trimmed().isEmpty() ? base.nom : nom->text().trimmed();
     base.largeur = largeur->value();
     base.hauteur = hauteur->value();
-    base.ips = std::clamp(ips->currentText().replace(',', '.').toDouble(), 1.0, 240.0);
+    if (const double v = ips->currentText().replace(',', '.').toDouble(); std::isfinite(v) && v > 0)   // « nan » se lit comme un nombre
+        base.ips = std::clamp(v, 1.0, 240.0);
     base.duree = duree->value();
     base.fond = transparente->isChecked() ? QColor(Qt::transparent) : fond;
     if (nouvelle)

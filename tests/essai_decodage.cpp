@@ -69,7 +69,7 @@ int main(int argc, char **argv)
 
     // mêmes images, aussi en sautant et en reculant
     int erreurs = 0;
-    for (double t : {debut + 0.5, debut + 2.0, debut + 1.0, debut - 5.0, debut + 0.04}) {
+    for (double t : {debut + 0.5, debut + 2.0, debut + 1.0, std::max(0.0, debut - 5.0), debut + 0.04}) {
         const QImage a = gpu.image(video, t), b = cpu.image(video, t);
         const double e = ecart(a, b);
         const bool ok = e < 2.5;

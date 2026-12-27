@@ -131,6 +131,9 @@ private:
     }
     void defaut(const QString &t)
     {
+        if (m_vus.contains(t.left(24)) && ++m_defauts)   // le même, encore : une fois suffit
+            return;
+        m_vus << t.left(24);
         ++m_defauts;
         noter(QStringLiteral("DEFAUT ") + t);
         std::printf("DEFAUT (pas %d) %s\n", m_pas, t.toUtf8().constData());
@@ -153,10 +156,21 @@ private:
         return m;
     }
 
+    void respirer()
+    {
+        m_respire = true;
+        QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+        m_respire = false;
+    }
+
     void pas()
     {
         if (m_fin)
             return;
+        if (m_respire && !QApplication::activeModalWidget() && !QApplication::activePopupWidget()) {                             // pas de geste au milieu d'un autre
+            QTimer::singleShot(5, this, &Singe::pas);
+            return;
+        }
         ++m_pas;
         PROCESS_MEMORY_COUNTERS_EX pm{};
         GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&pm), sizeof pm);
@@ -215,7 +229,7 @@ private:
             ++faits;
         if (!n(3))
             return;                                 // parfois l'histoire continue d'ici
-        QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+        respirer();
         for (int i = 0; i < faits; ++i)
             m_p.refaire();
         if (const QByteArray apres = m_p.etat(); apres != avant)
@@ -317,11 +331,11 @@ private:
                 evenementSouris(w, QEvent::MouseMove, p, Qt::NoButton, b, m);
                 if (!n(25) && w) {
                     noter(QStringLiteral("  annuler pendant le geste"));
-                    if (m_p.annuler)
+                    if (m_p.annuler && !QApplication::activeModalWidget())   // une fenêtre ouverte empêche Ctrl+Z
                         m_p.annuler();
                 }
                 if (!n(6))
-                    QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+                    respirer();
             }
             evenementSouris(w, QEvent::MouseButtonRelease, p, b, Qt::NoButton, m);
         } else {
@@ -563,12 +577,12 @@ private:
     Prises m_p;
     QRandomGenerator m_h;
     QElapsedTimer m_duree;
-    QStringList m_fichiers;
+    QStringList m_fichiers, m_vus;
     QString m_dossier;
     FILE *m_journal = nullptr;
     QPointer<QWidget> m_derniere;
     quint32 m_graine = 0;
     int m_secondes = 60, m_pas = 0, m_defauts = 0, m_pasFenetre = 0, m_pasMenu = 0;
     double m_memoire = 0;
-    bool m_fin = false;
+    bool m_fin = false, m_respire = false;
 };

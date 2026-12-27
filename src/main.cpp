@@ -205,7 +205,7 @@ int main(int argc, char *argv[])
         p.controle = [d, etat]() -> QString {
             const QByteArray j = etat(d->projet);
             const qsizetype i = j.indexOf("null");   // un nombre impossible (nan, infini) s'enregistre « null »
-            return i > 0 && QByteArray("[,:").contains(j[i - 1]) ? QStringLiteral("nombre impossible : ") + QString::fromUtf8(j.mid(std::max<qsizetype>(0, i - 90), 120)) : QString();
+            return i > 0 && !j.first(i).endsWith("\"valeur\":") && QByteArray("[,:").contains(j[i - 1]) ? QStringLiteral("nombre impossible : ") + QString::fromUtf8(j.mid(std::max<qsizetype>(0, i - 90), 120)) : QString();
         };
         p.relire = [etat](const QByteArray &j) -> QString {
             QString err;

@@ -2066,7 +2066,7 @@ Projet Projet::depuisJson(const QJsonObject &recu, QString *erreur)
         c.nom = x["nom"].toString();
         c.largeur = x["largeur"].toInt(1920);
         c.hauteur = x["hauteur"].toInt(1080);
-        c.ips = x["ips"].toDouble(30);
+        c.ips = std::clamp(x["ips"].toDouble(30), 1.0, 240.0);
         c.duree = x["duree"].toDouble(10);
         c.fond = QColor(x["fond"].toString("#000000"));
         c.profondeur = std::clamp(x["profondeur"].toInt(8), 8, 32) >= 32 ? 32 : x["profondeur"].toInt(8) >= 16 ? 16 : 8;

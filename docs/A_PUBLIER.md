@@ -141,6 +141,9 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Corrections
 
+- Fermer pendant un aperçu calculé d'avance ne plante plus.
+- Images par seconde : une valeur impossible (texte « nan », projet abîmé) est refusée ; elle rendait la composition inutilisable.
+- Assistant IA : ne modifie plus le projet pendant qu'une fenêtre de réglages est ouverte (cela pouvait faire planter) ; il est prévenu.
 - Dispositions : un panneau détaché ne peut plus revenir vide quand on change de disposition.
 - Un clic sur une image clé, quand plusieurs sont choisies, la choisit **elle seule** (Suppr effaçait toutes les autres aussi) ; la glisser les déplace toujours ensemble.
 - **Ctrl + glisser un carré** du chemin : les deux poignées sortent à la même longueur (celle d'en face restait minuscule, la courbe était bosselée).
