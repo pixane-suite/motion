@@ -46,6 +46,9 @@
 #include <QMouseEvent>
 #include <QWheelEvent>
 
+#include "ecran_essais.h"
+#include "singe.h"
+
 #include <clocale>
 #include <memory>
 
@@ -87,6 +90,7 @@ int main(int argc, char *argv[])
     jb::demarrer(L"Pixane Motion", PIXANE_VERSION);
     jb::detail(false);   // le mode dépannage repart éteint à chaque démarrage (et après une relance)
     echelleInterface();
+    Singe::isoler();
     QApplication app(argc, argv);
     jb::installerQt();
     motion::journalFFmpeg();
@@ -173,6 +177,7 @@ int main(int argc, char *argv[])
     FenetresTravail::installer();
     puissance::demarrer(); // niveau choisi dans les Préférences, pour pixane-ia
     auto fenetre = std::make_unique<Fenetre>();
+    surEcranEssais(fenetre.get());
     if (tutoscaptures::demande())   // fabrication des tutoriels : hors de l'écran, se photographie puis se ferme
         tutoscaptures::preparer(fenetre.get());
     fenetre->show();
@@ -190,6 +195,27 @@ int main(int argc, char *argv[])
         });
     QObject::connect(&unique, &InstanceUnique::demande, fenetre.get(), &Fenetre::ouvrirDemande, Qt::QueuedConnection);
     fenetre->demarrerAvec(demandes);
+    if (Singe::demande()) {   // crash test (singe.h)
+        Document *d = fenetre->document();
+        auto etat = [](const motion::Projet &x) { return QJsonDocument(x.versJson()).toJson(QJsonDocument::Compact); };
+        Singe::Prises p;
+        p.etat = [d, etat] { return etat(d->projet); };
+        p.annuler = [d] { const bool x = d->historique.canUndo(); d->historique.undo(); return x; };
+        p.refaire = [d] { const bool x = d->historique.canRedo(); d->historique.redo(); return x; };
+        p.controle = [d, etat]() -> QString {
+            const QByteArray j = etat(d->projet);
+            const qsizetype i = j.indexOf("null");   // un nombre impossible (nan, infini) s'enregistre « null »
+            return i > 0 && QByteArray("[,:").contains(j[i - 1]) ? QStringLiteral("nombre impossible : ") + QString::fromUtf8(j.mid(std::max<qsizetype>(0, i - 90), 120)) : QString();
+        };
+        p.relire = [etat](const QByteArray &j) -> QString {
+            QString err;
+            const QByteArray k = etat(motion::Projet::depuisJson(QJsonDocument::fromJson(j).object(), &err));
+            return k == j ? QString() : err + Singe::ecart(j, k);
+        };
+        p.vue = fenetre->visionneuse();
+        p.ligne = fenetre->ligneTemps();
+        new Singe(fenetre.get(), p);
+    }
     // essais : PIXANE_ESSAI_FENETRES=<fichier> : attente consultable, boutons des fenêtres, puis quitte
     if (const QString e = qEnvironmentVariable("PIXANE_ESSAI_FENETRES"); !e.isEmpty())
         QTimer::singleShot(2500, fenetre.get(), [f = fenetre.get(), e] { FenetresTravail::essayer(f, e); });
@@ -226,6 +252,10 @@ int main(int argc, char *argv[])
         QApplication::processEvents();
         fenetre->essaiTextes(e);
         std::_Exit(0);
+    }
+    if (const QString e = qEnvironmentVariable("PIXANE_ESSAI_OPTIONS"); !e.isEmpty()) {   // barre d'options
+        QApplication::processEvents();
+        std::_Exit(fenetre->essaiOptions(e) ? 1 : 0);
     }
     // essais : PIXANE_ESSAI_BARRE=<png> : barre d'outils personnalisable, puis quitte
     if (qEnvironmentVariableIsSet("PIXANE_ESSAI_BARRE")) {

@@ -80,6 +80,65 @@ int LigneTemps::largeurNoms() const
     return QFontMetrics(font()).horizontalAdvance(QLatin1Char('M')) * 22 + 70;
 }
 
+// Règle du temps. De base : chaque seconde a son nombre, chaque demi-seconde un trait court. Plus près : des images entre
+// les deux, numérotées dès qu'il y a la place, jusqu'à une par une ; plus loin : un nombre toutes les 2, 5, 10 s…
+QVector<LigneTemps::Graduation> LigneTemps::graduations(double pxSeconde, double ips, double debut, double fin, int chiffre)
+{
+    QVector<Graduation> l;
+    if (pxSeconde <= 0 || ips <= 0 || fin <= debut)
+        return l;
+    constexpr double SERRE = 5;                      // pixels entre deux traits, au moins
+    const int n = std::max(1, int(std::lround(ips)));
+    const double pxImage = pxSeconde / ips;
+    int nombres = 1, traits = 0, imagesNombre = n, imagesTrait = 0;   // secondes ; images
+    if (pxSeconde < chiffre * 6) {                   // « 0:00 » ne tient pas à chaque seconde
+        const int pas[] = {2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600};
+        nombres = 3600;
+        for (int s : pas)
+            if (s * pxSeconde >= chiffre * 6) {
+                nombres = s;
+                break;
+            }
+        for (int s : {1, 5, 10, 30, 60, 300, 600})
+            if (s < nombres && nombres % s == 0 && s * pxSeconde >= SERRE) {
+                traits = s;
+                break;
+            }
+    } else {
+        // parts d'une seconde qui s'emboîtent (30 images/s : 15, 5, 1) : rien ne disparaît en agrandissant
+        for (int d = n % 2 == 0 ? n / 2 : n;;) {
+            if (d < n && d * pxImage >= chiffre * 9)      // « 0:00:00 »
+                imagesNombre = d;
+            else if (d < n && d * pxImage >= SERRE && pxSeconde >= chiffre * 15)
+                imagesTrait = d;
+            if (d == 1)
+                break;
+            int f = 2;
+            while (d % f)
+                ++f;
+            d /= f;
+        }
+    }
+    const int pas = traits ? traits : nombres;
+    for (qint64 s = qint64(std::floor(std::max(0.0, debut) / pas)) * pas; s <= fin; s += pas) {
+        const QString seconde = QStringLiteral("%1:%2").arg(s / 60).arg(s % 60, 2, 10, QLatin1Char('0'));
+        const bool grand = s % nombres == 0;
+        l.append({double(s), grand ? 0 : 1, !grand ? QString() : imagesNombre < n ? seconde + QStringLiteral(":00") : seconde});
+        if (nombres > 1)
+            continue;
+        const bool demi = pxSeconde / 2 >= SERRE;
+        if (demi && !(n % 2 == 0 && n / 2 % imagesNombre == 0 && imagesNombre < n))
+            l.append({s + 0.5, 1, {}});              // seulement un trait
+        const int petit = imagesTrait ? imagesTrait : imagesNombre;
+        for (int k = petit; k < n; k += petit) {
+            const bool nomme = k % imagesNombre == 0;
+            if (nomme || k * 2 != n)
+                l.append({s + k / ips, nomme ? 1 : 2, nomme ? seconde + QStringLiteral(":%1").arg(k, 2, 10, QLatin1Char('0')) : QString()});
+        }
+    }
+    return l;
+}
+
 int LigneTemps::hauteurRegle() const
 {
     return QFontMetrics(font()).height() + 12;
@@ -503,26 +562,20 @@ void LigneTemps::paintEvent(QPaintEvent *)
     p.setPen(bordure);
     p.drawLine(0, hr - 1, W, hr - 1);
     p.drawLine(ln - 1, 0, ln - 1, H);
-    // pas des graduations : au moins 70 px entre deux nombres
-    const double pas[] = {1.0 / c->ips, 2.0 / c->ips, 5.0 / c->ips, 10.0 / c->ips, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300};
-    double g = 300;
-    for (double s : pas)
-        if (s * m_pxSeconde >= 70) {
-            g = s;
-            break;
-        }
-    p.setPen(discret);
-    const double t0 = std::floor(m_debutVue / g) * g;
-    for (double s = t0; xDe(s) < W; s += g) {
-        const double x = xDe(s);
+    // graduations : traits, et nombres des plus grands
+    QColor pale(discret);
+    pale.setAlpha(120);
+    const int chiffre = p.fontMetrics().horizontalAdvance(QLatin1Char('0'));
+    for (const Graduation &g : graduations(m_pxSeconde, c->ips, m_debutVue, tDe(W), chiffre)) {
+        const double x = xDe(g.temps);
         if (x < ln)
             continue;
-        p.drawLine(QPointF(x, hr - 6), QPointF(x, hr - 1));
-        const int min = int(s / 60), sec = int(std::fmod(s, 60));
-        const int img = int(std::round((s - std::floor(s)) * c->ips));
-        const QString txt = g < 1 ? QStringLiteral("%1:%2.%3").arg(min).arg(sec, 2, 10, QLatin1Char('0')).arg(img, 2, 10, QLatin1Char('0'))
-                                  : QStringLiteral("%1:%2").arg(min).arg(sec, 2, 10, QLatin1Char('0'));
-        p.drawText(QPointF(x + 3, hr - 8), txt);
+        p.setPen(g.rang == 2 ? pale : discret);
+        p.drawLine(QPointF(x, hr - (g.rang == 0 ? 12 : g.rang == 1 ? 7 : 4)), QPointF(x, hr - 1));
+        if (!g.nombre.isEmpty()) {
+            p.setPen(discret);
+            p.drawText(QPointF(x + 3, hr - 8), g.nombre);
+        }
     }
     // temps de la musique (Composition > Trouver le rythme) : petits traits sur la règle
     if (!c->temps_rythme.isEmpty()) {

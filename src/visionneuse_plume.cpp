@@ -40,6 +40,45 @@ void Visionneuse::setPlume(bool oui)
     m_pointPlume = -1;
     setCursor(oui ? Qt::CrossCursor : Qt::ArrowCursor);
     update();
+    emit plumeChange();
+}
+
+Visionneuse::EtatPlume Visionneuse::etatPlume() const
+{
+    EtatPlume e;
+    const CiblePlume c = ciblePlume();
+    e.prop = c.prop;
+    e.enCours = m_dessinePlume;
+    const Trace t = tracePlume(c);
+    if (m_sousPlume >= 0 && m_sousPlume < t.size()) {
+        e.point = m_pointPlume >= 0 && m_pointPlume < t[m_sousPlume].points.size();
+        e.ferme = t[m_sousPlume].ferme;
+    }
+    return e;
+}
+
+void Visionneuse::commanderPlume(CommandePlume c)
+{
+    const int s = m_sousPlume, i = m_pointPlume;
+    if (c == CommandePlume::Finir || c == CommandePlume::Enlever) {      // comme Entrée et Suppr dans l'image
+        QKeyEvent e(QEvent::KeyPress, c == CommandePlume::Finir ? Qt::Key_Return : Qt::Key_Delete, Qt::NoModifier);
+        plumeTouche(&e);
+    } else if (c == CommandePlume::Fermer) {
+        ecrirePlume(tr("Fermer le tracé"), [s](Trace &x) {
+            if (s >= 0 && s < x.size() && x[s].points.size() >= 2)
+                x[s].ferme = !x[s].ferme;
+        }, true);
+        m_dessinePlume = false;
+    } else {
+        ecrirePlume(tr("Point lisse / angle vif"), [s, i](Trace &x) {
+            if (s >= 0 && s < x.size() && i >= 0 && i < x[s].points.size())
+                rendreLisse(x[s], i);
+        }, false);
+    }
+    m_doc->finGeste();
+    oublier();
+    update();
+    emit plumeChange();
 }
 
 Visionneuse::CiblePlume Visionneuse::ciblePlume() const
@@ -340,6 +379,7 @@ bool Visionneuse::plumeRelache()
     m_doc->finGeste();
     oublier();
     update();
+    emit plumeChange();
     return true;
 }
 
@@ -352,6 +392,7 @@ bool Visionneuse::plumeTouche(QKeyEvent *e)
             m_pointPlume = -1;
         m_dessinePlume = false;
         update();
+        emit plumeChange();
         return true;
     }
     if ((e->key() == Qt::Key_Delete || e->key() == Qt::Key_Backspace) && m_pointPlume >= 0 && ciblePlume().ok()) {

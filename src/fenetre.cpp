@@ -88,6 +88,7 @@
 #include <QSettings>
 #include <cstdio>
 #include <QToolBar>
+#include "barre_options.h"
 #include "barre_perso.h"
 #include <QFile>
 #include <QSignalBlocker>
@@ -114,7 +115,7 @@ QString codeTemps(double t, double ips)
     const qint64 n = qint64(std::floor(t * ips + 0.5));
     const int i = int(std::round(ips));
     const qint64 s = n / std::max(1, i);
-    return QStringLiteral("%1:%2:%3.%4")
+    return QStringLiteral("%1:%2:%3:%4")
         .arg(s / 3600)
         .arg((s / 60) % 60, 2, 10, QLatin1Char('0'))
         .arg(s % 60, 2, 10, QLatin1Char('0'))
@@ -227,6 +228,7 @@ Fenetre::Fenetre()
         restoreGeometry(g);
     if (const QByteArray s = QSettings().value("fenetre/panneaux").toByteArray(); !s.isEmpty())
         restoreState(s);
+    m_options->seuleSurSaLigne();
     surveillerPanneaux();
     suivreApercuPret();
 }
@@ -832,6 +834,13 @@ void Fenetre::creerBarre()
     });
     addToolBar(Qt::TopToolBarArea, m_barre);
     remplirBarre();
+    m_options = new BarreOptions(m_doc, m_vue, this);
+    addToolBarBreak(Qt::TopToolBarArea);
+    addToolBar(Qt::TopToolBarArea, m_options);
+    connect(m_montrerOptions, &QAction::toggled, m_options, &QWidget::setVisible);
+    connect(m_options->toggleViewAction(), &QAction::toggled, m_montrerOptions, &QAction::setChecked);
+    connect(m_options, &BarreOptions::alignementDemande, this, &Fenetre::aligner);
+    connect(m_options, &BarreOptions::reglagesCompositionDemandes, this, [this] { reglagesComposition(false); });
 }
 
 void Fenetre::remplirBarre()
@@ -1227,6 +1236,9 @@ void Fenetre::creerMenus()
     QMenu *affichage = menuBar()->addMenu(tr("A&ffichage"));
     affichage->addAction(tr("Personnaliser la barre d'outils…"), this, [this] { personnaliserBarre(); })
         ->setToolTip(tr("Choisir les commandes de la barre du haut (aussi par clic droit sur la barre)"));
+    m_montrerOptions = affichage->addAction(tr("Barre d'options (réglages de l'outil ou du calque choisi)"));
+    m_montrerOptions->setCheckable(true);
+    m_montrerOptions->setChecked(true);
     affichage->addSeparator();
     {
         QAction *seul = affichage->addAction(tr("Feuille d'exposition : seulement les propriétés animées"));

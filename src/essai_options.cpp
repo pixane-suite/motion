@@ -1,0 +1,326 @@
+// Essais (jamais lancés sans leur variable) : barre d'options (PIXANE_ESSAI_OPTIONS=<dossier des images>).
+#include "barre_options.h"
+#include "document.h"
+#include "fenetre.h"
+#include "ligne_temps.h"
+#include "trace.h"
+#include "visionneuse.h"
+
+#include <QApplication>
+#include <QComboBox>
+#include <QDir>
+#include <QDoubleSpinBox>
+#include <QFontComboBox>
+#include <QLabel>
+#include <QMap>
+#include <QMouseEvent>
+#include <QScreen>
+#include <QThread>
+#include <QToolButton>
+
+#include <cstdio>
+
+using namespace motion;
+
+int Fenetre::essaiOptions(const QString &dossier)
+{
+    int erreurs = 0;
+    auto verifier = [&](bool ok, const QString &quoi) {
+        std::printf("%s %s\n", ok ? "OK     " : "ÉCHEC  ", quoi.toUtf8().constData());
+        std::fflush(stdout);
+        erreurs += !ok;
+    };
+    auto calme = [] {
+        for (int i = 0; i < 6; ++i) {
+            QApplication::processEvents();
+            QThread::msleep(15);
+        }
+    };
+    QDir().mkpath(dossier);
+    auto photo = [&](const QString &nom) {
+        calme();
+        m_options->grab().save(dossier + QLatin1Char('/') + nom + QStringLiteral(".png"));
+        if (nom == QLatin1String("texte") || nom == QLatin1String("plume-masque"))
+            grab().save(dossier + QStringLiteral("/fenetre-") + nom + QStringLiteral(".png"));
+    };
+    auto champ = [&](const char *nom) -> QDoubleSpinBox * {
+        for (auto *s : m_options->findChildren<QDoubleSpinBox *>(QString::fromLatin1(nom)))
+            if (s->isVisibleTo(m_options))
+                return s;
+        return nullptr;
+    };
+    auto bouton = [&](const QString &texte) -> QToolButton * {
+        for (auto *b : m_options->findChildren<QToolButton *>())
+            if (b->isVisibleTo(m_options) && (b->text() == texte || b->toolTip() == texte))
+                return b;
+        return nullptr;
+    };
+    auto souris = [&](QEvent::Type t, QPointF p, Qt::MouseButtons b) {
+        QMouseEvent e(t, p, m_vue->mapToGlobal(p), t == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton, b, Qt::NoModifier);
+        QApplication::sendEvent(m_vue, &e);
+    };
+    auto tirer = [&](double x0, double y0, double x1, double y1) {   // parts de la composition
+        const QRectF c = m_vue->cadreComposition();
+        const QPointF a(c.x() + c.width() * x0, c.y() + c.height() * y0), b(c.x() + c.width() * x1, c.y() + c.height() * y1);
+        souris(QEvent::MouseMove, a, Qt::NoButton);
+        souris(QEvent::MouseButtonPress, a, Qt::LeftButton);
+        souris(QEvent::MouseMove, (a + b) / 2, Qt::LeftButton);
+        souris(QEvent::MouseMove, b, Qt::LeftButton);
+        souris(QEvent::MouseButtonRelease, b, Qt::NoButton);
+        calme();
+    };
+    auto k = [&] { return m_doc->calqueChoisi(); };
+    auto outil = [&](const char *nom) { commande(QStringLiteral("Affichage/Outils de la souris/") + QString::fromUtf8(nom))->trigger(); calme(); };
+
+    if (!m_doc->comp()) {
+        m_doc->nouveauProjet();
+        assurerComposition();
+    }
+    resize(1500, 920);
+    calme();
+    if (QGuiApplication::screens().size() > 1)
+        verifier(screen() != QGuiApplication::primaryScreen(), "fenêtre d'essai sur l'écran 2");
+    m_doc->choisirListe({});
+    photo("rien");
+    const int hauteur = m_options->height(), y = m_vue->mapTo(this, QPoint()).y();
+    verifier(m_options->isVisible() && m_options->y() > m_barre->y(), "sous la barre d'outils, sur sa ligne");
+
+    nouveauCalque(int(Genre::Texte));
+    calme();
+    photo("texte");
+    verifier(champ("option_taille_texte_0") && champ("option_taille_texte_0")->value() == k()->taille_texte.a1(0), "texte choisi : sa taille est affichée");
+    champ("option_taille_texte_0")->setValue(80);
+    verifier(k()->taille_texte.a1(0) == 80, "taille changée depuis la barre");
+    auto *police = m_options->findChild<QFontComboBox *>("option_police");
+    police->setCurrentFont(QFont("Georgia"));
+    verifier(k()->police == QLatin1String("Georgia"), "police changée");
+    const bool gras = k()->gras;
+    bouton(BarreOptions::tr("Gras"))->click();
+    verifier(k()->gras != gras, "gras");
+    bouton(BarreOptions::tr("Texte à droite"))->click();
+    verifier(k()->alignement == 2, "texte à droite");
+    const int etapes = m_doc->historique.index();
+    bouton(BarreOptions::tr("Contour"))->click();
+    calme();
+    verifier(k()->contourner && champ("option_epaisseur"), "contour : son épaisseur apparaît");
+    m_doc->historique.undo();
+    calme();
+    verifier(!k()->contourner && !champ("option_epaisseur") && m_doc->historique.index() == etapes, "annuler : la barre suit");
+    // valeur animée : une image clé au temps courant
+    m_doc->basculerAnimation(k()->id, "rotation");
+    m_doc->allerA(1);
+    calme();
+    champ("option_rotation_0")->setValue(45);
+    m_doc->allerA(0);
+    calme();
+    verifier(k()->rotation.cles.size() == 2 && std::abs(champ("option_rotation_0")->value()) < 0.01, "valeur animée : image clé posée, la barre suit le temps");
+    m_doc->allerA(1);
+    calme();
+    verifier(std::abs(champ("option_rotation_0")->value() - 45) < 0.01, "valeur au temps 1 s : 45°");
+    m_doc->allerA(0);
+    // deux calques choisis
+    const QString un = k()->id;
+    nouveauCalque(int(Genre::Texte));
+    const QString deux = k()->id;
+    m_doc->choisirListe({un, deux});
+    calme();
+    champ("option_taille_texte_0")->setValue(64);
+    verifier(m_doc->comp()->calque(un)->taille_texte.a1(0) == 64 && m_doc->comp()->calque(deux)->taille_texte.a1(0) == 64, "deux textes choisis : réglés ensemble");
+    photo("deux-textes");
+
+    // rectangle : masque d'office, nouvelle forme au choix, avec l'allure réglée
+    m_doc->choisir(deux);
+    outil("Rectangle : masque, ou nouvelle forme");
+    photo("rectangle-masque");
+    int n = int(m_doc->comp()->calques.size());
+    tirer(0.2, 0.2, 0.5, 0.6);
+    verifier(m_doc->comp()->calque(deux)->masques.size() == 1 && m_doc->comp()->calques.size() == n, "rectangle d'office : un masque sur le calque choisi");
+    auto *quoi = m_options->findChild<QComboBox *>("option_dessiner");
+    quoi->setCurrentIndex(2);
+    emit quoi->activated(2);
+    calme();
+    bouton(BarreOptions::tr("Contour"))->click();
+    calme();
+    champ("option_epaisseur")->setValue(9);
+    champ("option_arrondi")->setValue(30);
+    photo("rectangle-forme");
+    tirer(0.5, 0.3, 0.8, 0.7);
+    verifier(m_doc->comp()->calques.size() == n + 1 && k()->genre == Genre::Forme && k()->contourner && k()->epaisseur.a1(0) == 9 && k()->arrondi.a1(0) == 30,
+             "« Une nouvelle forme » : une forme, avec l'allure réglée");
+    tirer(0.1, 0.1, 0.3, 0.3);
+    verifier(m_doc->comp()->calques.size() == n + 2 && k()->masques.isEmpty(), "une deuxième forme de suite (pas un masque)");
+    quoi->setCurrentIndex(1);
+    emit quoi->activated(1);
+    m_doc->choisirListe({});
+    calme();
+    tirer(0.6, 0.1, 0.8, 0.3);
+    verifier(m_doc->comp()->calques.size() == n + 2, "« Un masque » sans calque choisi : rien n'est créé");
+    photo("rectangle-sans-calque");
+    m_vue->dessiner = Visionneuse::Dessiner::Auto;
+
+    outil("Choisir et déplacer");
+    m_doc->choisir(m_doc->comp()->calques.first().id);
+    photo("forme");
+    outil("Zoom : agrandir une partie de l'image");
+    photo("zoom");
+    bouton(QStringLiteral("100 %"))->click();
+    verifier(std::abs(m_vue->zoom() - 1) < 1e-9, "zoom 100 %");
+    bouton(BarreOptions::tr("Toute la composition dans la fenêtre"))->click();
+    outil("Rotation : tourner le calque choisi");
+    photo("rotation");
+    bouton(QStringLiteral("+90°"))->click();
+    verifier(std::abs(k()->rotation.a1(0) - 90) < 0.01, "+90°");
+    bouton(BarreOptions::tr("Remettre droit"))->click();
+    verifier(std::abs(k()->rotation.a1(0)) < 0.01, "remettre droit");
+    outil("Point d'ancrage : le déplacer dans l'image");
+    photo("ancrage");
+    auto *neuf = m_options->findChild<QWidget *>("option_neuf_points");
+    const QRectF avant = m_doc->rendu.contenu(m_doc->projet, *k(), 0);
+    const QPointF coin = Rendu::matrice(*m_doc->comp(), *k(), 0).map(avant.topLeft());
+    QMouseEvent clic(QEvent::MouseButtonPress, QPointF(2, 2), neuf->mapToGlobal(QPointF(2, 2)), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(neuf, &clic);
+    verifier(std::abs(k()->ancrage.valeur[0] - avant.left()) < 0.5 && std::abs(k()->ancrage.valeur[1] - avant.top()) < 0.5
+                 && QLineF(Rendu::matrice(*m_doc->comp(), *k(), 0).map(avant.topLeft()), coin).length() < 0.5,
+             "ancrage dans le coin, le calque ne bouge pas");
+    outil("Choisir et déplacer");
+
+    // plume : trois points, fermer, point lisse, enlever
+    QAction *plume = commande(QStringLiteral("Animation/Plume : tracés libres et masques"));
+    m_doc->choisirListe({});
+    plume->trigger();
+    calme();
+    photo("plume-rien");
+    n = int(m_doc->comp()->calques.size());
+    for (const QPointF &p : {QPointF(0.2, 0.8), QPointF(0.4, 0.55), QPointF(0.6, 0.8)})
+        tirer(p.x(), p.y(), p.x(), p.y());
+    verifier(m_doc->comp()->calques.size() == n + 1 && m_vue->etatPlume().enCours, "plume : tracé commencé");
+    photo("plume-trace");
+    bouton(BarreOptions::tr("Fermer le tracé"))->click();
+    calme();
+    verifier(decoderTrace(k()->chemin.valeur).value(0).ferme && !m_vue->etatPlume().enCours, "Fermer le tracé");
+    bouton(BarreOptions::tr("Lisse / angle vif"))->click();
+    calme();
+    verifier(!decoderTrace(k()->chemin.valeur)[0].points.last().sortie.isNull(), "point lisse");
+    bouton(BarreOptions::tr("Enlever le point"))->click();
+    calme();
+    verifier(decoderTrace(k()->chemin.valeur)[0].points.size() == 2 && !bouton(BarreOptions::tr("Enlever le point")), "point enlevé, le bouton s'en va");
+    m_doc->choisir(deux);
+    calme();
+    photo("plume-masque");
+    bouton(BarreOptions::tr("Inverser"))->click();
+    verifier(m_doc->comp()->calque(deux)->masques[0].inverse, "masque inversé");
+    bouton(BarreOptions::tr("Nouvelle forme à part"))->click();
+    calme();
+    verifier(!k(), "nouvelle forme à part : plus de calque choisi");
+    plume->trigger();
+
+    nouveauCalque(int(Genre::Dessin));
+    calme();
+    photo("dessin");
+    bouton(BarreOptions::tr("Gomme"))->click();
+    verifier(k()->gomme, "gomme");
+    nouveauCalque(int(Genre::Camera));
+    photo("camera");
+    nouveauCalque(int(Genre::Couleur));
+    photo("autre");
+    verifier(m_options->height() == hauteur && m_vue->mapTo(this, QPoint()).y() == y, "même hauteur pour tous les outils : l'image ne bouge pas");
+    champ("option_opacite_0")->setValue(40);
+    verifier(k()->opacite.a1(0) == 40, "opacité");
+    bouton(BarreOptions::tr("Aligner à gauche"))->click();
+    calme();
+    resize(900, 700);
+    calme();
+    m_doc->choisir(un);
+    calme();
+    auto *suite = m_options->findChild<QToolButton *>("qt_toolbar_ext_button");
+    verifier(suite && suite->isVisible(), "fenêtre étroite, texte choisi : la flèche de la suite se voit");
+    grab().save(dossier + QStringLiteral("/fenetre-etroite.png"));
+    if (suite)
+        suite->click();
+    for (int i = 0; i < 6; ++i)
+        calme();
+    grab().save(dossier + QStringLiteral("/fenetre-etroite-suite.png"));
+    verifier(champ("option_opacite_0") && champ("option_opacite_0")->isVisible(), "la flèche montre la suite");
+    if (suite)
+        suite->click();
+    for (int i = 0; i < 6; ++i)
+        calme();
+    const int avec = minimumSizeHint().width();
+    m_options->hide();
+    calme();
+    verifier(minimumSizeHint().width() == avec, QStringLiteral("la barre n'élargit pas la fenêtre (%1 ; sans elle %2)").arg(avec).arg(minimumSizeHint().width()));
+    m_options->show();
+    photo("etroite");
+    // disposition d'avant la barre : elle garde sa ligne
+    resize(1500, 920);
+    m_options->hide();
+    removeToolBar(m_options);
+    const QByteArray ancien = saveState();
+    addToolBar(Qt::TopToolBarArea, m_options);
+    m_options->show();
+    poserDisposition(ancien);
+    calme();
+    verifier(m_options->isVisible() && m_options->y() > m_barre->y(), "disposition enregistrée avant cette barre : elle reste, sur sa ligne");
+    m_montrerOptions->setChecked(false);
+    calme();
+    verifier(!m_options->isVisible(), "menu Affichage : barre cachée");
+    m_montrerOptions->setChecked(true);
+    calme();
+    verifier(m_options->isVisible(), "menu Affichage : barre remontrée");
+    // règle du temps : de base, secondes numérotées et demi-secondes en trait ; plus près, les images ; plus loin, moins de nombres
+    for (const double ips : {24.0, 25.0, 30.0, 29.97, 50.0, 60.0}) {
+        auto regle = [&](double px) { return LigneTemps::graduations(px, ips, 0, 60, 7); };
+        int nombres = 0, demis = 0, autres = 0;
+        for (const auto &g : regle(80)) {
+            const double f = g.temps - std::floor(g.temps);
+            f < 1e-9 && !g.nombre.isEmpty() ? ++nombres : std::abs(f - 0.5) < 0.02 && g.nombre.isEmpty() ? ++demis : ++autres;
+        }
+        bool juste = nombres >= 60 && demis >= 60 && !autres;
+        int avant = 0;
+        QString pourquoi;
+        for (double px = 2; px <= 4000; px *= 1.1) {
+            const auto l = regle(px);
+            QMap<double, bool> places;
+            for (const auto &g : l)
+                places[g.temps] = places.value(g.temps) || !g.nombre.isEmpty();
+            double precedent = -1, dernier = -1;
+            for (auto it = places.cbegin(); it != places.cend(); ++it) {
+                if (precedent >= 0 && (it.key() - precedent) * px < 2.4)
+                    pourquoi = QStringLiteral("traits collés à %1 px/s").arg(px);
+                precedent = it.key();
+                if (it.value()) {
+                    if (dernier >= 0 && (it.key() - dernier) * px < 40)
+                        pourquoi = QStringLiteral("nombres serrés à %1 px/s").arg(px);
+                    dernier = it.key();
+                }
+            }
+            if (places.size() != l.size())
+                pourquoi = QStringLiteral("graduation en double à %1 px/s").arg(px);
+            if (places.size() < avant)
+                pourquoi = QStringLiteral("moins de détails en agrandissant à %1 px/s").arg(px);
+            avant = int(places.size());
+        }
+        verifier(juste && pourquoi.isEmpty() && avant >= 60 * std::floor(ips), QStringLiteral("règle du temps à %1 images/s %2").arg(ips).arg(pourquoi));
+    }
+    {
+        QStringList noms;
+        for (const auto &g : LigneTemps::graduations(4000, 30, 4, 5, 7))
+            noms << g.nombre;
+        verifier(noms.contains(QStringLiteral("0:04:20")) && noms.contains(QStringLiteral("0:04:00")), "de près : 0:04:20 (minutes : secondes : images)");
+    }
+    m_doc->comp()->ips = 30;
+    for (int i = 0; i < 6; ++i) {
+        m_ligne->toutVoir();
+        m_ligne->zoomer(std::pow(2.2, i - 1), m_ligne->xTemps(0));
+        calme();
+        m_ligne->viewport()->grab(QRect(0, 0, m_ligne->viewport()->width(), 60)).save(dossier + QStringLiteral("/regle%1.png").arg(i));
+    }
+    m_doc->fermerProjet();
+    calme();
+    verifier(m_options->isVisible(), "projet fermé : sans plantage");
+    photo("ferme");
+    m_doc->historique.setClean();
+    std::printf("\n%s (%d erreur(s))\n", erreurs ? "ÉCHEC" : "TOUT EST JUSTE", erreurs);
+    std::fflush(stdout);
+    return erreurs;
+}

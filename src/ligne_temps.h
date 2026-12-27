@@ -25,6 +25,8 @@ class LigneTemps : public QAbstractScrollArea
 {
     Q_OBJECT
 public:
+    struct Graduation { double temps; int rang; QString nombre; };   // rang : 0 grand trait, 1 moyen, 2 petit
+    static QVector<Graduation> graduations(double pxSeconde, double ips, double debut, double fin, int chiffre);
     explicit LigneTemps(Document *doc, QWidget *parent = nullptr);
 
     void zoomer(double facteur, double ancreX = -1); // ancreX : position (pixels) qui reste en place ; sinon la tête

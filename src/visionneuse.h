@@ -57,10 +57,21 @@ public:
     enum class Outil { Choisir, Main, Zoom, Rotation, Ancrage, Rectangle, Ellipse };
     void setOutil(Outil o);
     Outil outil() const { return m_outil; }
+    // rectangle et ellipse : ce qu'on dessine (d'office un masque s'il y a un calque choisi), et l'allure d'une nouvelle forme
+    enum class Dessiner { Auto, Masque, Forme };
+    Dessiner dessiner = Dessiner::Auto;
+    bool dessineMasque() const;          // ce que ferait l'outil maintenant
+    motion::Calque styleForme;           // remplir, contour, couleurs, épaisseur, arrondi de la prochaine forme
+    // plume : ce que la barre d'options peut proposer, et ses commandes
+    struct EtatPlume { QString prop; bool enCours = false, point = false, ferme = false; };
+    EtatPlume etatPlume() const;         // prop : « chemin » ou « masqueN/chemin » (vide : une nouvelle forme)
+    enum class CommandePlume { Fermer, Finir, Lisse, Enlever };
+    void commanderPlume(CommandePlume c);
 
 signals:
     void zoomChange(double z);
     void outilChange();
+    void plumeChange();                  // plume prise ou rangée, point choisi
     void message(const QString &t);
 
 protected:

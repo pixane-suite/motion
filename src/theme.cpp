@@ -113,6 +113,8 @@ QMenu::separator { height: 1px; background: @bordure; margin: 4px 8px; }
 
 /* barres d'outils */
 QToolBar { background: @fond; border: none; spacing: 4px; padding: 4px; }
+QToolBar QToolButton[cadre="true"] { border: 1px solid @bordure; }
+QToolBar QToolButton[cadre="true"]:checked { border: 1px solid @accent; }
 QToolBar::separator { background: @bordure; width: 1px; height: 1px; margin: 6px; }
 QToolButton { background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 5px; }
 QToolButton:hover { background: @survol; }

@@ -20,6 +20,8 @@ using namespace motion;
 
 Visionneuse::Visionneuse(Document *doc, QWidget *parent) : QWidget(parent), m_doc(doc)
 {
+    styleForme.genre = Genre::Forme;
+    styleForme.couleur = QColor(255, 201, 74);
     setMouseTracking(true);
     setMinimumSize(200, 120);
     connect(&m_tickEnreg, &QTimer::timeout, this, &Visionneuse::imageEnregistree);
@@ -657,16 +659,25 @@ QPointF Visionneuse::coinZone(QPointF souris, Qt::KeyboardModifiers m) const
     return m_depart + QPointF(d.x() < 0 ? -c : c, d.y() < 0 ? -c : c);
 }
 
+bool Visionneuse::dessineMasque() const
+{
+    const Calque *k = m_doc->comp() ? m_doc->calqueChoisi() : nullptr;
+    return dessiner != Dessiner::Forme && k && k->genre != Genre::Son && k->genre != Genre::Camera && k->genre != Genre::Lumiere &&
+           k->genre != Genre::Nul;
+}
+
 void Visionneuse::dessinerDansImage(const QRectF &ecran, bool ellipse)
 {
     const Composition *c = m_doc->comp();
     if (!c || ecran.width() < 4 || ecran.height() < 4)
         return emit message(tr("Tirez dans l'image pour tracer (Maj : carré ou cercle)."));
     const QRectF r = vue().inverted().mapRect(ecran);
-    const Calque *k = m_doc->calqueChoisi();
+    const Calque *k = dessiner == Dessiner::Forme ? nullptr : m_doc->calqueChoisi();
+    if (dessiner == Dessiner::Masque && !dessineMasque())
+        return emit message(tr("Choisissez d'abord le calque qui recevra le masque."));
     if (k && (k->verrou || k->trois_d))
         return emit message(k->verrou ? tr("Ce calque est verrouillé.") : tr("Calque 3D : ajoutez son masque dans PROPRIÉTÉS."));
-    if (k && k->genre != Genre::Son && k->genre != Genre::Camera && k->genre != Genre::Lumiere && k->genre != Genre::Nul) {
+    if (dessineMasque()) {
         const QTransform inv = Rendu::matrice(*c, *k, m_doc->temps()).inverted();
         const QPointF zero = inv.map(QPointF(0, 0));
         Trace tr0 = ellipse ? traceEllipse(r) : traceRectangle(r);
@@ -692,9 +703,16 @@ void Visionneuse::dessinerDansImage(const QRectF &ecran, bool ellipse)
     n.forme = ellipse ? GenreForme::Ellipse : GenreForme::Rectangle;
     n.taille_forme.valeur = {r.width(), r.height()};
     n.position.valeur = {r.center().x(), r.center().y()};
+    n.remplir = styleForme.remplir;
+    n.couleur = styleForme.couleur;
+    n.contourner = styleForme.contourner;
+    n.couleur_contour = styleForme.couleur_contour;
+    n.epaisseur.valeur = styleForme.epaisseur.valeur;
+    n.arrondi.valeur = styleForme.arrondi.valeur;
     m_doc->modifier(tr("Nouvelle forme"), [&](Projet &pj) { pj.composition(pj.active)->calques.prepend(n); });
     m_doc->choisir(n.id);
-    emit message(tr("Nouvelle forme. Avec un calque choisi, ce serait un masque."));
+    if (dessiner == Dessiner::Auto)
+        emit message(tr("Nouvelle forme. Avec un calque choisi, ce serait un masque."));
 }
 
 void Visionneuse::tirerAncrage(QPointF ecran, bool libre)

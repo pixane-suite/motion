@@ -33,6 +33,22 @@ commandes des menus, à droite celles de la barre dans l'ordre ; **Ajouter →**
 **Monter / Descendre**, **Ajouter un séparateur**, **Par défaut**. Le choix est gardé, même en changeant de langue.
 Chaque commande a sa propre icône : la barre ne montre que les icônes, le nom s'affiche en passant la souris dessus.
 
+**Barre d'options** (juste en dessous) : les réglages courants de l'outil en main ou du calque choisi. Elle change toute seule :
+
+- **texte** : police, taille, gras, italique, alignement, espacement, couleur, contour ;
+- **forme** : taille, remplissage, contour et son épaisseur, coins arrondis ;
+- **tout calque visible** : position, échelle, angle, opacité, alignement dans l'image ;
+- **outils Rectangle et Ellipse** : dessiner **un masque** ou **une nouvelle forme** (d'office : un masque si un calque est choisi) ;
+  la prochaine forme prend les couleurs, le contour et les coins réglés là ;
+- **plume** : fermer le tracé, terminer, point lisse ou angle vif, enlever un point ; sur un masque : inverser, bord adouci ;
+- **pinceau** (calque de dessin) : épaisseur, douceur, couleur, gomme ;
+- **Zoom et Main** : ajuster, 50, 100, 200 % ; **Rotation** : angle exact, quarts de tour, remettre droit ; **Point d'ancrage** :
+  coordonnées et neuf places toutes prêtes.
+
+Plusieurs calques de la même sorte choisis sont réglés ensemble. Une valeur animée reçoit une image clé au temps affiché. Dans une
+fenêtre étroite, la flèche au bout de la barre montre la suite. **Affichage > Barre d'options** la cache ; le panneau PROPRIÉTÉS
+garde tous les réglages.
+
 **Panneaux** : tirez un titre pour déplacer un panneau, le détacher ou l'empiler sur un autre. **Affichage > Dispositions des
 panneaux** : **Enregistrer la disposition…**, la reprendre d'un clic, ou revenir à la **Disposition de départ**.
 
@@ -437,6 +453,8 @@ pour le lire, puis envoyez-le vous-même (courriel, messagerie, ou joint à une 
 - **Tirer une valeur** à la souris, à gauche ou à droite, la change (Maj : dix fois plus vite ; Ctrl : plus précis). Un clic simple permet de
   l'écrire.
 - **Coins d'un calque**, dans l'image : la taille garde ses proportions ; avec **Ctrl**, largeur et hauteur changent séparément.
+- **Règle du temps** : chaque seconde est numérotée, chaque demi-seconde marquée d'un trait. En agrandissant (Ctrl + roulette), les
+  images apparaissent entre les deux, jusqu'à une par une : 0:04:20 veut dire 4 secondes et 20 images.
 - **Choisir plusieurs calques** dans la ligne de temps : clic sur le premier, **Maj + clic** sur le dernier (tous ceux entre les
   deux) ; **Ctrl + clic** en ajoute ou en retire un.
 - **Plusieurs calques choisis** : une valeur changée dans Transformation (ou l'opacité) change pour tous. Pour la position, seulement en

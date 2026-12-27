@@ -3,6 +3,7 @@
 #include "fenetre.h"
 
 #include "agencement.h"
+#include "barre_options.h"
 #include "document.h"
 #include "icones.h"
 #include "langue.h"
@@ -542,6 +543,7 @@ void Fenetre::poserDisposition(const QByteArray &etat)
         if (d->isFloating())
             d->setFloating(false);
     restoreState(etat);
+    m_options->seuleSurSaLigne();
     ramenerPanneaux();
 }
 

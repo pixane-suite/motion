@@ -32,6 +32,21 @@ toolbar…** (or right-click the bar): on the left all the menu commands, on the
 kept, even when changing language. Each command has its own icon: the bar only shows icons, the name appears when the
 mouse goes over it.
 
+**Options bar** (just below): the everyday settings of the current tool or the selected layer. It changes by itself:
+
+- **text**: font, size, bold, italic, alignment, spacing, color, stroke;
+- **shape**: size, fill, stroke and its width, rounded corners;
+- **any visible layer**: position, scale, angle, opacity, alignment in the picture;
+- **Rectangle and Ellipse tools**: draw **a mask** or **a new shape** (automatic: a mask if a layer is selected); the next shape
+  gets the colors, stroke and corners set here;
+- **pen**: close the path, finish, smooth point or corner, remove a point; on a mask: invert, feather;
+- **brush** (drawing layer): size, softness, color, eraser;
+- **Zoom and Hand**: fit, 50, 100, 200%; **Rotation**: exact angle, quarter turns, straighten; **Anchor point**: coordinates and
+  nine ready-made places.
+
+Several selected layers of the same kind are changed together. An animated value gets a keyframe at the current time. In a narrow
+window, the arrow at the end of the bar shows the rest. **View > Options bar** hides it; the PROPERTIES panel keeps every setting.
+
 **Panels**: drag a title to move a panel, detach it or stack it on another. **View > Panel layouts**: **Save the layout…**, get it
 back in one click, or return to the **Starting layout**.
 
@@ -419,6 +434,8 @@ messaging, or attached to an Issue on GitHub).
 - **Reset** (in Transform, or the Layer menu): everything, or a single value.
 - **Drag a value** left or right with the mouse to change it (Shift: ten times faster; Ctrl: more precise). A simple click lets you type it.
 - **Corners of a layer**, in the image: the size keeps its proportions; with **Ctrl**, width and height change separately.
+- **Time ruler**: every second is numbered, every half second has a tick. Zoom in (Ctrl + wheel) and the frames appear in between,
+  down to every single one: 0:04:20 means 4 seconds and 20 frames.
 - **Selecting several layers** in the timeline: click the first one, **Shift + click** the last one (all those in between);
   **Ctrl + click** adds or removes one.
 - **Several layers selected**: a value changed in Transform (or the opacity) changes for all of them. For the position, only the width or the

@@ -88,6 +88,8 @@ void LectureSon::preparer()
     }
     m_sortie = std::make_unique<QAudioSink>(sortie, f);
     m_sortie->setBufferSize(FREQUENCE_SON * (m_entiers ? 4 : 8) / 10);   // 0,1 s : son en phase avec l'image
+    if (qEnvironmentVariableIsSet("PIXANE_ESSAI_SINGE"))   // crash test : muet
+        m_sortie->setVolume(0);
 }
 
 void LectureSon::demarrer(const Projet &p, const QString &idComp, double t)

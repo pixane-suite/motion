@@ -80,8 +80,8 @@ add_executable(PixaneMotion WIN32
     src/polices_chaud.cpp src/polices_chaud.h src/installation_polices.cpp src/installation_polices.h
     src/preferences.cpp src/preferences.h
     src/signature_maj.cpp src/signature_maj.h
-    src/main.cpp
-    src/fenetre.cpp src/fenetre.h
+    src/main.cpp src/singe.h
+    src/fenetre.cpp src/fenetre.h src/barre_options.cpp src/barre_options.h src/essai_options.cpp src/glisseur.h
     src/document.cpp src/document.h
     src/visionneuse.cpp src/visionneuse.h src/visionneuse_plume.cpp
     src/ligne_temps.cpp src/ligne_temps.h

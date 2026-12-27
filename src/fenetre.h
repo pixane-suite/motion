@@ -111,6 +111,8 @@ private:
     QByteArray m_dispositionDefaut;
     // barre d'outils personnalisable (barre_perso.h, comme dans Pixane Video)
     class QToolBar *m_barre = nullptr;
+    QAction *m_montrerOptions = nullptr;
+    class BarreOptions *m_options = nullptr;   // réglages de l'outil ou du calque choisi (barre_options.h)
     QStringList m_barreDefaut;
     void creerBarre();
     void remplirBarre();
@@ -124,6 +126,7 @@ public:
     int essaiApercu(const QString &projet, const QString &image);
     int essaiPlacement(const QString &dossier);   // essais (essai_placement.cpp)
     void essaiTextes(const QString &fichier);
+    int essaiOptions(const QString &dossier); // essais (PIXANE_ESSAI_OPTIONS)
     int essaiBarre(const QString &image); // essais (PIXANE_ESSAI_BARRE) : nombre d'erreurs
 private:
     void creerPanneaux();
