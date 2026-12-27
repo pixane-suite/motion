@@ -199,6 +199,9 @@ int main(int argc, char *argv[])
         QApplication::processEvents();
         std::_Exit(fenetre->essaiPlacement(e) ? 1 : 0);
     }
+    // essais : PIXANE_ESSAI_APERCU=<projet>|<image png> : lecture mesurée avant et après le calcul d'avance
+    if (const QStringList e = qEnvironmentVariable("PIXANE_ESSAI_APERCU").split(QLatin1Char('|')); e.size() == 2)
+        std::_Exit(fenetre->essaiApercu(e[0], e[1]));
     // essais : PIXANE_ESSAI_ECRANS=x,y,l,h (PROJET détaché là, puis fermé), « brutal:x,y,l,h » (arrêt sans fermer) ou « lire »
     if (const QString e = qEnvironmentVariable("PIXANE_ESSAI_ECRANS"); !e.isEmpty()) {
         auto *d = fenetre->findChild<QDockWidget *>("projet");

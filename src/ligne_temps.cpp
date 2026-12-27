@@ -554,6 +554,14 @@ void LigneTemps::paintEvent(QPaintEvent *)
         if (xb < W)
             p.fillRect(QRectF(xb, hr, W - xb, H - hr), voile);
     }
+    if (plagesPretes) {
+        p.setPen(Qt::NoPen);
+        for (const auto &[a, b] : plagesPretes()) {
+            const double xa = std::max<double>(xDe(a / c->ips), ln), xb = std::min<double>(xDe(b / c->ips), W);
+            if (xb > xa)
+                p.fillRect(QRectF(xa, hr - 4, std::max(1.0, xb - xa), 3), QColor(0x2e, 0xb8, 0x5c));
+        }
+    }
     // marqueurs de la composition : fanion en haut de la règle, nom à côté, trait fin sur les pistes
     for (const Marqueur &mq : c->marqueurs) {
         const double x = xDe(mq.temps);

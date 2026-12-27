@@ -63,6 +63,21 @@ void Visionneuse::setZoom(double z)
 void Visionneuse::oublier()
 {
     m_cache.clear();
+    m_pret.verifier(m_doc->projet);
+}
+
+QVector<QPair<qint64, qint64>> Visionneuse::plagesPretes() const
+{
+    return m_pret.plages(m_doc->projet.active, m_qualite);
+}
+
+void Visionneuse::calculerDAvance()
+{
+    if (const Composition *c = m_doc->comp()) {
+        const qint64 a = qint64(std::floor(c->debutZone() * c->ips + 0.5));
+        const qint64 b = qint64(std::ceil(c->finZone() * c->ips - 1e-6));
+        m_pret.demarrer(m_doc->projet, m_doc->projet.active, a, std::max(a + 1, b), m_qualite);
+    }
 }
 
 void Visionneuse::lecture(bool oui)
@@ -91,7 +106,8 @@ void Visionneuse::lecture(bool oui)
     if (qEnvironmentVariableIsSet("PIXANE_SANS_AVANCE"))   // essais : comparer avec le calcul dans la fenêtre
         return;
     m_avance.demarrer(m_doc->projet, m_doc->projet.active, qint64(c->image(m_doc->temps())), m_qualite,
-                      [r = &m_doc->rendu](const QString &f, double t) { return r->imageVideo(f, t); });
+                      [r = &m_doc->rendu](const QString &f, double t) { return r->imageVideo(f, t); },
+                      [this, id = m_doc->projet.active, q = m_qualite](qint64 n) { return m_pret.image(id, q, n); });
 }
 
 QTransform Visionneuse::vue() const
@@ -125,6 +141,16 @@ QImage Visionneuse::imageCourante()
     if (!c)
         return {};
     const qint64 n = qint64(c->image(m_doc->temps()));
+    if (const QImage pret = m_pret.image(m_doc->projet.active, m_qualite, n); !pret.isNull()) {
+        QImage img;
+        if (m_avance.actif())           // le fil de lecture suit, pour la suite pas encore calculée
+            m_avance.prendre(n, img);
+        if (m_joue && n != m_numeroMontre) {
+            m_numeroMontre = n;
+            ++m_montrees;
+        }
+        return m_derniere = pret;
+    }
     if (m_avance.actif()) {             // lecture : image prête, sinon la précédente (jamais de calcul ici)
         QImage img;
         qint64 numero = -1;

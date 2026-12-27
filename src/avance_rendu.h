@@ -12,6 +12,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -21,9 +22,10 @@ class AvanceRendu
 public:
     ~AvanceRendu();
     // Démarre (ou redémarre, projet modifié) le calcul à partir de l'image n° « premiere ».
+    // « prete » : image déjà calculée d'avance (nulle : à calculer).
     // « video » : lecteurs de vidéo à partager (ceux de l'aperçu, déjà ouverts au bon endroit).
     void demarrer(const motion::Projet &p, const QString &idComp, qint64 premiere, double echelle,
-                  motion::SourceVideo video = {});
+                  motion::SourceVideo video = {}, std::function<QImage(qint64)> prete = {});
     void arreter();
     bool actif() const { return m_fil.joinable(); }
     // Image à montrer pour l'image n° n : elle-même si elle est prête, sinon la plus récente déjà prête avant elle
@@ -48,4 +50,5 @@ private:
     double m_ips = 25;
     double m_dureeRendu = 0;            // ms par image (moyenne glissante) : où viser quand le calcul est en retard
     bool m_stop = false;
+    std::function<QImage(qint64)> m_prete;
 };

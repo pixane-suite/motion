@@ -118,8 +118,10 @@ private:
 public:
     void unSeulOutil(const QString &chemin, bool oui);   // plume, marionnette ou enregistrement : les autres outils se rangent
     void retenirInterface();        // place de la fenêtre et des panneaux
+    void poserDisposition(const QByteArray &etat);
     void ramenerPanneaux();         // panneau détaché hors de tout écran
     void surveillerPanneaux();
+    int essaiApercu(const QString &projet, const QString &image);
     int essaiPlacement(const QString &dossier);   // essais (essai_placement.cpp)
     void essaiTextes(const QString &fichier);
     int essaiBarre(const QString &image); // essais (PIXANE_ESSAI_BARRE) : nombre d'erreurs
@@ -175,6 +177,9 @@ private:
     FileExport *m_file;
     class QDockWidget *m_dockFile, *m_dockProps = nullptr;
     QLabel *m_temps;
+    void suivreApercuPret();
+    void basculerApercuPret();      // calculer la zone de travail d'avance, ou arrêter ce calcul
+    QToolButton *m_apercuPret;
     QToolButton *m_lecture;
     QComboBox *m_qualite;
     QTimer *m_minuterie;

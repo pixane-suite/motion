@@ -35,6 +35,7 @@
 #include <QSettings>
 #include <QStatusBar>
 #include <QTimer>
+#include <QToolButton>
 #include <QUrl>
 
 using namespace motion;
@@ -442,6 +443,46 @@ void Fenetre::dropEvent(QDropEvent *e)
     }, Qt::QueuedConnection);
 }
 
+// --- aperçu calculé d'avance
+
+void Fenetre::basculerApercuPret()
+{
+    ApercuPret &p = m_vue->pret();
+    if (p.enCours()) {
+        p.arreter();
+        dire(tr("Calcul arrêté : les images déjà prêtes sont gardées."), 6000);
+        return;
+    }
+    if (!m_doc->comp())
+        return;
+    m_vue->calculerDAvance();
+    if (p.enCours() && p.total() == 0)
+        dire(tr("Aperçu déjà prêt : Espace pour le lire."), 6000);
+}
+
+void Fenetre::suivreApercuPret()
+{
+    ApercuPret *p = &m_vue->pret();
+    m_ligne->plagesPretes = [this] { return m_vue->plagesPretes(); };
+    connect(p, &ApercuPret::change, this, [this, p] {
+        if (p->enCours() != m_apercuPret->property("en_cours").toBool()) {
+            m_apercuPret->setProperty("en_cours", p->enCours());
+            m_apercuPret->setIcon(icones::icone(p->enCours() ? "arret" : "apercu_pret"));
+        }
+        if (p->enCours() && p->total() > 0)
+            dire(tr("Aperçu calculé d'avance : %1 images sur %2 (Maj+Espace pour arrêter)").arg(p->faites()).arg(p->total()), 2000);
+        m_ligne->viewport()->update();
+    });
+    connect(p, &ApercuPret::fini, this, [this, p](bool complet) {
+        if (complet)
+            dire(tr("Aperçu prêt : Espace pour le lire sans saccade."), 8000);
+        else
+            dire(tr("Mémoire presque pleine : %1 images prêtes sur %2. Choisissez une qualité d'aperçu plus basse ou une zone de travail plus courte.")
+                     .arg(p->faites()).arg(p->total()), 15000);
+    });
+    connect(m_qualite, &QComboBox::currentIndexChanged, m_ligne->viewport(), qOverload<>(&QWidget::update));
+}
+
 // --- dispositions des panneaux
 
 // place de la fenêtre et des panneaux, détachés compris : retrouvée au prochain lancement
@@ -494,18 +535,28 @@ void Fenetre::surveillerPanneaux()
     t->start(qEnvironmentVariableIsSet("PIXANE_ESSAI_ECRANS") ? 500 : 10000);
 }
 
+void Fenetre::poserDisposition(const QByteArray &etat)
+{
+    // un panneau détaché est d'abord remis : sinon Qt peut le laisser vide quand il revient en onglet
+    for (QDockWidget *d : findChildren<QDockWidget *>())
+        if (d->isFloating())
+            d->setFloating(false);
+    restoreState(etat);
+    ramenerPanneaux();
+}
+
 void Fenetre::creerMenuDispositions(QMenu *affichage)
 {
     m_dispositionDefaut = saveState();
     QMenu *m = affichage->addMenu(tr("Dispositions des panneaux"));
     connect(m, &QMenu::aboutToShow, this, [this, m] {
         m->clear();
-        m->addAction(tr("Disposition de départ"), this, [this] { restoreState(m_dispositionDefaut); ramenerPanneaux(); });
+        m->addAction(tr("Disposition de départ"), this, [this] { poserDisposition(m_dispositionDefaut); });
         QSettings r;
         r.beginGroup("dispositions");
         const QStringList noms = r.childKeys();
         for (const QString &n : noms)
-            m->addAction(n, this, [this, n] { restoreState(QSettings().value("dispositions/" + n).toByteArray()); ramenerPanneaux(); });
+            m->addAction(n, this, [this, n] { poserDisposition(QSettings().value("dispositions/" + n).toByteArray()); });
         m->addSeparator();
         m->addAction(tr("Enregistrer la disposition…"), this, [this] {
             bool ok = false;

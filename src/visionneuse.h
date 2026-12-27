@@ -2,6 +2,7 @@
 // souris), trajectoire de la position animée, zoom à la roulette, déplacement de la vue avec le bouton du milieu.
 #pragma once
 
+#include "apercu_pret.h"
 #include "avance_rendu.h"
 #include <QElapsedTimer>
 #include <QTimer>
@@ -32,6 +33,11 @@ public:
     void oublier();                      // vider le cache des images (projet changé)
     void lecture(bool oui);              // lecture : images calculées d'avance dans un fil à part
     QImage imageCourante();
+    int imagesMontrees() const { return m_montrees; }   // depuis le début de la lecture
+    ApercuPret &pret() { return m_pret; }
+    // images calculées d'avance de la composition affichée, à la qualité affichée : suites [début, fin[
+    QVector<QPair<qint64, qint64>> plagesPretes() const;
+    void calculerDAvance();              // la zone de travail, à la qualité affichée
     // mode « enregistrer un mouvement » : appuyer sur un calque lance le temps, la position suit la souris
     void setEnregistrement(bool oui);
     bool enregistrement() const { return m_modeEnreg; }
@@ -88,6 +94,7 @@ private:
     QPointF m_souris = {-1, -1};         // souris au-dessus de la vue, sinon négatif
     QPointF m_decalage;                  // décalage de la vue (pixels écran)
     QHash<qint64, QImage> m_cache;       // image n° -> rendu
+    ApercuPret m_pret;                   // passage calculé d'avance (avant m_avance, qui s'en sert)
     AvanceRendu m_avance;                // pendant la lecture
     QImage m_derniere;                   // dernière image montrée pendant la lecture
     QElapsedTimer m_horlogeLecture;

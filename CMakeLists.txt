@@ -22,7 +22,7 @@ set(PIXANE_COEUR
     src/integres.cpp src/integres.h
     src/effets.cpp src/effets.h
     src/rendu.cpp src/rendu.h
-    src/exportation.cpp src/exportation.h
+    src/exportation.cpp src/exportation.h src/calcul_images.h
     src/media.cpp src/media.h
     src/suivi.cpp src/suivi.h
     src/rythme.cpp src/rythme.h
@@ -104,6 +104,7 @@ add_executable(PixaneMotion WIN32
     src/journal_bord_qt.cpp src/journal_bord_qt.h
     src/rapport.cpp src/rapport.h
     src/avance_rendu.cpp src/avance_rendu.h
+    src/apercu_pret.cpp src/apercu_pret.h
     src/occupation.cpp src/occupation.h src/carte_ia.h
     src/tutos_captures.cpp src/tutos_captures.h
     ressources/ressources.qrc

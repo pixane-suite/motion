@@ -4,6 +4,8 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Nouveautés
 
+- **Aperçu calculé d'avance** (Maj+Espace, bouton éclair) : la zone de travail est calculée, puis se lit sans saccade ; barre verte des images
+  prêtes sur la règle ; s'arrête avant de remplir la mémoire. EN : *Preview rendered ahead*.
 - Quatre effets : **Transformer** (zoom, rotation, déplacement avec flou de mouvement), **Secousse**, **Carreaux**, **Exposition** ;
   bords **en miroir**, répétés ou étirés (aussi pour Turbulence et Vagues) : transitions de clips sans bandes noires.
 - **Maj + clic** dans la ligne de temps : tous les calques entre le premier choisi et celui-ci.
@@ -135,6 +137,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Corrections
 
+- Dispositions : un panneau détaché ne peut plus revenir vide quand on change de disposition.
 - Un clic sur une image clé, quand plusieurs sont choisies, la choisit **elle seule** (Suppr effaçait toutes les autres aussi) ; la glisser les déplace toujours ensemble.
 - **Ctrl + glisser un carré** du chemin : les deux poignées sortent à la même longueur (celle d'en face restait minuscule, la courbe était bosselée).
 - Entourer des images clés à la souris peut commencer dans l'**espace vide** sous les calques de la ligne de temps.

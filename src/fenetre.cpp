@@ -188,6 +188,8 @@ Fenetre::Fenetre()
         QSettings().setValue("apercu/qualite", m_qualite->currentData().toDouble());
     });
     h->addWidget(m_qualite);
+    m_apercuPret = bouton("apercu_pret", tr("Calculer l'aperçu d'avance : la zone de travail se lit ensuite sans saccade (Maj+Espace)"),
+                          [this] { basculerApercuPret(); });
     bouton("ajuster", tr("Toute la composition dans la fenêtre"), [this] { m_vue->ajuster(); });
     v->addWidget(barre);
     setCentralWidget(centre);
@@ -226,6 +228,7 @@ Fenetre::Fenetre()
     if (const QByteArray s = QSettings().value("fenetre/panneaux").toByteArray(); !s.isEmpty())
         restoreState(s);
     surveillerPanneaux();
+    suivreApercuPret();
 }
 
 Fenetre::~Fenetre()
@@ -1008,6 +1011,9 @@ void Fenetre::creerMenus()
     action(comp, tr("Fin de la zone de travail ici"), QKeySequence(QStringLiteral("N")), [this] { zoneTravail(1); });
     action(comp, tr("Zone de travail : toute la composition"), {}, [this] { zoneTravail(2); });
     action(comp, tr("Raccourcir la composition à la zone de travail"), {}, [this] { zoneTravail(3); });
+    comp->addSeparator();
+    action(comp, tr("Calculer l'aperçu d'avance"), QKeySequence(QStringLiteral("Shift+Space")), [this] { basculerApercuPret(); });
+    action(comp, tr("Effacer l'aperçu calculé"), {}, [this] { m_vue->pret().vider(); });
 
     QMenu *calque = menuBar()->addMenu(tr("C&alque"));
     QMenu *nouveau = calque->addMenu(tr("Nouveau"));

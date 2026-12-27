@@ -2104,5 +2104,13 @@
  "Un carreau sur deux en miroir": "Mirror every other tile",
  "Exposition": "Exposure",
  "Exposition (diaphragmes)": "Exposure (stops)",
- "Gamma": "Gamma"
+ "Gamma": "Gamma",
+    "Calculer l'aperçu d'avance : la zone de travail se lit ensuite sans saccade (Maj+Espace)": "Render the preview ahead: the work area then plays smoothly (Shift+Space)",
+    "Calculer l'aperçu d'avance": "Render the preview ahead",
+    "Effacer l'aperçu calculé": "Clear the rendered preview",
+    "Calcul arrêté : les images déjà prêtes sont gardées.": "Rendering stopped: the frames already ready are kept.",
+    "Aperçu déjà prêt : Espace pour le lire.": "Preview already ready: press Space to play it.",
+    "Aperçu calculé d'avance : %1 images sur %2 (Maj+Espace pour arrêter)": "Rendering the preview ahead: %1 frames of %2 (Shift+Space to stop)",
+    "Aperçu prêt : Espace pour le lire sans saccade.": "Preview ready: press Space to play it smoothly.",
+    "Mémoire presque pleine : %1 images prêtes sur %2. Choisissez une qualité d'aperçu plus basse ou une zone de travail plus courte.": "Memory almost full: %1 frames ready of %2. Choose a lower preview quality or a shorter work area."
 }

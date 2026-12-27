@@ -907,6 +907,18 @@ mouse); the rest of the timeline is dimmed. **Playback** loops inside the area, 
 (selected by default). **Composition > Work area: whole composition** removes it; **Trim the composition to the work
 area** cuts what is before and after (layers, keyframes and markers are moved forward accordingly).
 
+### Rendering the preview ahead
+
+Does a heavy composition skip frames during playback? **Composition > Render the preview ahead** (**Shift+Space**, or the lightning
+button below the picture) renders every frame of the work area, then **Space** plays them smoothly.
+
+- The **green bar** at the bottom of the ruler shows the frames that are ready. You can keep working during the rendering.
+- **Shift+Space** again stops it: the ready frames are kept, and the rendering resumes where it was next time.
+- As soon as the picture changes (a layer, an effect, a value…), the rendered preview is forgotten. Moving the playhead, choosing a
+  layer or changing the work area does not clear it.
+- It is kept in memory: when memory is almost full, the rendering stops and says so. Choose a lower **preview quality** (Half takes
+  four times less room) or a shorter area. **Clear the rendered preview** frees the memory.
+
 Composition markers are kept in the **Lottie** export (a web page can play only one part).
 
 ## Expressions
@@ -1137,6 +1149,7 @@ pixane-motion-export "Lower third.pixmot" -o "C:\Renders\lower.mov" --csv guests
 | Alt+← / Alt+→ | Previous / next keyframe |
 | M, Shift+M | Composition marker, marker on the selected layer |
 | Ctrl+Alt+← / Ctrl+Alt+→ | Previous / next marker |
+| Shift+Space | Render the preview of the work area ahead (or stop it) |
 | B, N | Work area start, end at the playhead |
 | Alt + drag diamonds | Stretch / squeeze keyframes |
 | Ctrl+C, Ctrl+V | Copy, paste (keyframes at the playhead, or layers) |

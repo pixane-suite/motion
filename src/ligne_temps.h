@@ -5,6 +5,8 @@
 // clic droit sur un losange = vitesse ; glisser un nom = changer l'ordre ; Ctrl+roulette = zoom du temps.
 #pragma once
 
+#include <functional>
+
 #include <QAbstractScrollArea>
 #include <QVector>
 
@@ -36,6 +38,8 @@ public:
     QRectF rectCalque(const QString &id, const QString &prop = {}) const; // prop : la ligne d'une de ses valeurs
     double xTemps(double t) const { return xDe(t); }
     int basRegle() const { return hauteurRegle(); }
+    // images de l'aperçu calculées d'avance : suites [début, fin[, en vert au bas de la règle
+    std::function<QVector<QPair<qint64, qint64>>()> plagesPretes;
 
     void renommer(const QString &id = {});    // écrire le nom sur la ligne (vide : le calque choisi)
 

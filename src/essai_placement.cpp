@@ -19,6 +19,7 @@
 #include <QApplication>
 #include <QComboBox>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QDockWidget>
 #include <QDoubleSpinBox>
 #include <QDropEvent>
@@ -49,6 +50,42 @@
 #include <cstdio>
 
 using namespace motion;
+
+// PIXANE_ESSAI_APERCU=<projet>|<image png> : lecture avant et après le calcul d'avance, images montrées par seconde
+int Fenetre::essaiApercu(const QString &projet, const QString &image)
+{
+    auto attendre = [](int ms) {
+        QElapsedTimer c;
+        c.start();
+        while (c.elapsed() < ms)
+            QApplication::processEvents(QEventLoop::AllEvents, 5);
+    };
+    if (!ouvrirFichier(projet))
+        return 1;
+    m_qualite->setCurrentIndex(0);
+    attendre(500);
+    auto lire = [&](const char *quoi) {
+        m_doc->allerA(m_doc->comp()->debutZone());
+        lireOuPause();
+        attendre(4000);
+        const int n = m_vue->imagesMontrees();
+        lireOuPause();
+        std::printf("%s : %.1f images par seconde (voulu : %.0f)\n", quoi, n / 4.0, m_doc->comp()->ips);
+        std::fflush(stdout);
+    };
+    lire("avant");
+    QElapsedTimer c;
+    c.start();
+    basculerApercuPret();
+    attendre(1500);
+    grab().save(QString(image).replace(".png", "-calcul.png"));
+    while (m_vue->pret().enCours())
+        attendre(50);
+    std::printf("calcul : %d images en %.1f s\n", m_vue->pret().faites(), c.elapsed() / 1000.0);
+    lire("apres");
+    grab().save(image);
+    return 0;
+}
 
 int Fenetre::essaiPlacement(const QString &dossier)
 {
@@ -178,6 +215,8 @@ int Fenetre::essaiPlacement(const QString &dossier)
     };
     tirer({5, cadre.center().y()}, ecran(560, 500));
     verifier(m_doc->comp()->reperes_v.size() == 1 && presque(m_doc->comp()->reperes_v[0], 560, 2 / z), "repère vertical tiré de la règle");
+    if (m_doc->comp()->reperes_v.size() != 1 || !presque(m_doc->comp()->reperes_v[0], 560, 2 / z))
+        std::printf("  %d repères, x = %.2f, zoom %.3f, vue %dx%d\n", int(m_doc->comp()->reperes_v.size()), m_doc->comp()->reperes_v.value(0), z, m_vue->width(), m_vue->height());
     tirer({cadre.center().x(), 5}, ecran(500, 200));
     verifier(m_doc->comp()->reperes_h.size() == 1, "repère horizontal tiré de la règle");
     for (const Calque &k : std::as_const(m_doc->comp()->calques))
@@ -602,6 +641,99 @@ int Fenetre::essaiPlacement(const QString &dossier)
         if (b->text() == tr("Tout refuser"))
             b->click();
     verifier(m_doc->comp()->calques.size() == calques0 && m_doc->comp()->calque(a)->position.cles.isEmpty(), "assistant : tout refuser remet le projet");
+
+    // --- dispositions : un panneau détaché puis remis ne revient pas vide
+    {
+        auto *p = findChild<QDockWidget *>("proprietes");
+        auto rien = [this] {                             // un groupe d'onglets dont aucun n'est montré
+            for (QDockWidget *d : findChildren<QDockWidget *>()) {
+                if (d->isHidden() || d->isFloating())
+                    continue;
+                bool vu = !d->visibleRegion().isEmpty();
+                for (QDockWidget *x : tabifiedDockWidgets(d))
+                    vu |= !x->visibleRegion().isEmpty();
+                if (!vu)
+                    return true;
+            }
+            return false;
+        };
+        const QByteArray un = saveState();
+        p->setFloating(true);
+        attendre(200);
+        const QByteArray deux = saveState();
+        bool vide = false;
+        for (int n = 0; n < 4; ++n) {
+            poserDisposition(un);
+            attendre(200);
+            vide |= rien() || p->isFloating();
+            poserDisposition(deux);
+            attendre(200);
+            vide |= !p->isFloating();
+        }
+        poserDisposition(un);
+        attendre(200);
+        verifier(!vide && !rien(), "dispositions changées plusieurs fois : aucun panneau vide");
+    }
+
+    // --- aperçu calculé d'avance
+    {
+        ApercuPret &pret = m_vue->pret();
+        const QString id = m_doc->projet.active;
+        const double q = m_vue->qualite();
+        auto finir = [&] { for (int n = 0; n < 200 && pret.enCours(); ++n) attendre(50); return !pret.enCours(); };
+        m_doc->modifier("zone", [](Projet &p) { p.composition(p.active)->zone_debut = 1; p.composition(p.active)->zone_fin = 2; });
+        const int ips = int(std::round(m_doc->comp()->ips));
+        QAction *aCalculer = commande(QStringLiteral("Composition/Calculer l'aperçu d'avance"));
+        verifier(aCalculer, "aperçu d'avance : dans le menu");
+        if (aCalculer)
+            aCalculer->trigger();
+        verifier(pret.enCours() && finir(), "aperçu d'avance : calculé");
+        const auto pl = m_vue->plagesPretes();
+        verifier(pl.size() == 1 && pl[0] == qMakePair(qint64(ips), qint64(2 * ips)), "aperçu d'avance : toute la zone, rien d'autre");
+        Rendu seul;
+        verifier(pret.image(id, q, ips + 3) == seul.image(m_doc->projet, *m_doc->comp(), (ips + 3.0) / ips, q), "aperçu d'avance : même image que le calcul normal");
+        m_doc->allerA(1.2);
+        attendre(200);
+        const QImage regle = m_ligne->viewport()->grab().toImage();
+        int verts = 0;
+        for (int x = 0; x < regle.width(); ++x)
+            verts += regle.pixelColor(x, int((m_ligne->basRegle() - 3) * regle.devicePixelRatio())) == QColor(0x2e, 0xb8, 0x5c);
+        verifier(verts > 10, "aperçu d'avance : barre verte sur la règle");
+        lireOuPause();
+        attendre(600);
+        lireOuPause();
+        verifier(m_vue->plagesPretes().size() == 1, "aperçu d'avance : lu, toujours prêt");
+        m_doc->modifier("zone", [](Projet &p) { p.composition(p.active)->zone_fin = 3; });
+        verifier(m_vue->plagesPretes().size() == 1, "aperçu d'avance : changer la zone ne l'efface pas");
+        m_vue->calculerDAvance();
+        verifier(pret.total() == ips && finir() && m_vue->plagesPretes().value(0).second == 3 * ips, "aperçu d'avance : complété, sans tout refaire");
+        m_vue->setQualite(q / 2);
+        verifier(m_vue->plagesPretes().isEmpty(), "aperçu d'avance : pas servi pour une autre qualité");
+        m_vue->setQualite(q);
+        verifier(!m_vue->plagesPretes().isEmpty(), "aperçu d'avance : retrouvé à sa qualité");
+        m_doc->modifier("opacité", [&](Projet &p) { p.composition(p.active)->fond = QColor(1, 2, 3); });
+        verifier(m_vue->plagesPretes().isEmpty(), "aperçu d'avance : oublié dès que l'image change");
+        // une image par vingtième de seconde bouge : la mémoire permise n'en tient que cinq
+        m_doc->modifier("bouge", [&](Projet &p) {
+            Calque *k = nullptr;
+            for (Calque &x : p.composition(p.active)->calques)
+                if (x.id == a)
+                    k = &x;
+            k->rotation.cles = {ImageCle{0, {0}}, ImageCle{4, {300}}};
+        });
+        pret.limite = qint64(5.5 * seul.image(m_doc->projet, *m_doc->comp(), 1, q).sizeInBytes());
+        m_vue->calculerDAvance();
+        verifier(finir() && pret.memoirePleine() && pret.faites() == 5, "aperçu d'avance : s'arrête avant de remplir la mémoire");
+        pret.limite = 0;
+        m_vue->calculerDAvance();
+        pret.arreter();
+        m_vue->calculerDAvance();
+        verifier(!pret.enCours() || finir(), "aperçu d'avance : arrêté puis repris");
+        verifier(m_vue->plagesPretes().value(0).second == 3 * ips, "aperçu d'avance : complet après la reprise");
+        pret.vider();
+        while (m_doc->historique.canUndo() && m_doc->historique.undoText() != QString() && QStringList{"zone", "opacité", "bouge"}.contains(m_doc->historique.undoText()))
+            m_doc->historique.undo();
+    }
 
     // --- composition dans une autre, fermer
     const QString premiere = m_doc->projet.active;

@@ -35,7 +35,7 @@ On avance par étapes ; chaque étape donne un logiciel qui marche. [x] = fait, 
       carte), images sautées non converties ; flou (et ombre) sur tous les cœurs
 - [x] Lecture fluide : images calculées d'avance dans un fil à part (lecteurs vidéo partagés), image la plus récente
       montrée si le calcul est en retard ; fluidité notée dans le journal à chaque arrêt
-- [ ] Plus tard : plusieurs fils de calcul d'avance (compositions très lourdes en pleine qualité : environ 7 i/s),
+- [x] Plusieurs fils de calcul (aperçu calculé d'avance, 27/12/2026) ; avant : plusieurs fils de calcul d'avance (compositions très lourdes en pleine qualité : environ 7 i/s),
       effets par la carte graphique
 - [x] Pixane Video ouvre les .pixmot sur sa ligne de temps (calculés en ProRes 4444, « Mettre à jour depuis Pixane Motion »)
 - [x] Aide intégrée (guide, F1, licence, éléments tiers, À propos), recherche de mise à jour signée (reprise de
@@ -199,7 +199,7 @@ Ce qui manquait encore (le reste est déjà dans les étapes 3 à 5) :
 
 ## Après les leçons vidéo (accord de Christophe, 26/12/2026)
 
-- [ ] **Calculer un passage d'avance** : un bouton calcule la zone de travail, puis elle se lit sans saccade ; barre des
+- [x] **Calculer un passage d'avance** (fait le 27/12/2026) : un bouton calcule la zone de travail, puis elle se lit sans saccade ; barre des
   images prêtes sur la ligne de temps (aujourd'hui : 400 images en mémoire, effacées à chaque changement)
 
 ## Retours de l'assistant de Motion (26/12/2026, proposés, ordre à confirmer)

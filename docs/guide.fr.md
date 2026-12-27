@@ -15,7 +15,7 @@ de travail ne sont supprimés que si vous le demandez ; vos projets et vos expor
   **qualité de l'aperçu** (pleine, moitié, quart : plus rapide) et le bouton qui remet toute la composition dans la
   fenêtre. Pendant la lecture, les images suivantes sont calculées d'avance, à côté : la fenêtre reste libre et le son
   continue ; si une composition est trop lourde pour le temps réel, des images sont sautées (baissez alors la qualité
-  de l'aperçu).
+  de l'aperçu, ou calculez le passage d'avance : voir « Calculer l'aperçu d'avance »).
 - **PROJET** (à gauche) : les compositions du projet (double-clic pour en ouvrir une) et les médias importés
   (double-clic pour en refaire un calque).
 - **PROPRIÉTÉS** (à droite) : tout ce qui se règle sur le calque choisi.
@@ -942,6 +942,18 @@ et l'**exportation** propose « Zone de travail » (choisie d'office). **Composi
 composition** l'enlève ; **Raccourcir la composition à la zone de travail** coupe ce qui est avant et après (calques,
 images clés et marqueurs sont avancés d'autant).
 
+### Calculer l'aperçu d'avance
+
+Une composition trop lourde saute des images à la lecture ? **Composition > Calculer l'aperçu d'avance** (**Maj+Espace**, ou le
+bouton éclair sous l'image) calcule toutes les images de la zone de travail, puis **Espace** les lit sans saccade.
+
+- La **barre verte** au bas de la règle montre les images prêtes. On peut continuer à travailler pendant le calcul.
+- Encore **Maj+Espace** l'arrête : les images prêtes sont gardées, et le calcul reprend où il en était la fois suivante.
+- Dès que l'image change (un calque, un effet, une valeur…), l'aperçu calculé est oublié. Déplacer la tête de lecture, choisir un
+  calque ou changer la zone de travail ne l'efface pas.
+- Il est gardé en mémoire : si elle est presque pleine, le calcul s'arrête et le dit. Choisissez alors une **qualité d'aperçu** plus
+  basse (Moitié prend quatre fois moins de place) ou une zone plus courte. **Effacer l'aperçu calculé** libère la mémoire.
+
 Les marqueurs de la composition sont gardés dans l'exportation **Lottie** (une page web peut jouer une seule partie).
 
 ## Expressions
@@ -1176,6 +1188,7 @@ pixane-motion-export "Bandeau.pixmot" -o "C:\Rendus\bandeau.mov" --tableau invit
 | Alt+← / Alt+→ | Image clé précédente / suivante |
 | M, Maj+M | Marqueur de composition, marqueur sur le calque choisi |
 | Ctrl+Alt+← / Ctrl+Alt+→ | Marqueur précédent / suivant |
+| Maj+Espace | Calculer d'avance l'aperçu de la zone de travail (ou arrêter ce calcul) |
 | B, N | Début, fin de la zone de travail à la tête de lecture |
 | Alt + glisser des losanges | Étirer / resserrer les images clés |
 | Ctrl+C, Ctrl+V | Copier, coller (images clés à la tête de lecture, ou calques) |

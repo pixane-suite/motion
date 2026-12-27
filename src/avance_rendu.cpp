@@ -14,7 +14,8 @@ AvanceRendu::~AvanceRendu()
     arreter();
 }
 
-void AvanceRendu::demarrer(const Projet &p, const QString &idComp, qint64 premiere, double echelle, SourceVideo video)
+void AvanceRendu::demarrer(const Projet &p, const QString &idComp, qint64 premiere, double echelle, SourceVideo video,
+                           std::function<QImage(qint64)> prete)
 {
     arreter();
     m_projet = p;
@@ -30,6 +31,7 @@ void AvanceRendu::demarrer(const Projet &p, const QString &idComp, qint64 premie
         m_rendu = std::make_unique<Rendu>();
     m_rendu->oublierImages();           // images fixes : peut-être modifiées sur le disque
     m_rendu->video = std::move(video);
+    m_prete = std::move(prete);
     m_pretes.clear();
     m_dureeRendu = 0;
     m_courante = m_suivante = ((premiere % m_total) + m_total) % m_total;
@@ -116,7 +118,9 @@ void AvanceRendu::travailler()
             n = m_suivante;
         }
         const auto debut = std::chrono::steady_clock::now();
-        const QImage img = m_rendu->image(m_projet, *c, double(n) / c->ips, m_echelle);
+        QImage img = m_prete ? m_prete(n) : QImage();
+        if (img.isNull())
+            img = m_rendu->image(m_projet, *c, double(n) / c->ips, m_echelle);
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - debut).count();
         std::lock_guard v(m_verrou);
         m_dureeRendu = m_dureeRendu <= 0 ? ms : m_dureeRendu * 0.7 + ms * 0.3;
