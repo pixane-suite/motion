@@ -15,7 +15,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 - **Texte animé : doser l'élan** de chaque lettre, mot ou ligne (deux réglages « Douceur ») et préréglage **Mot par mot, avec élan**. EN : *Text animation: ease of each side, preset “Word by word, with momentum”*.
 - **Barre d'options** sous la barre d'outils : elle change selon l'outil ou le calque choisi (texte, forme, masque, plume, pinceau, rotation,
   ancrage, zoom, position) ; avec Rectangle et Ellipse, on choisit entre un masque et une nouvelle forme. EN : *Options bar*.
-- **Règle du temps** plus claire : secondes numérotées et demi-secondes marquées d'un trait ; en agrandissant, les images apparaissent
+- **Règle du temps** plus claire : secondes numérotées (nombre au-dessus de son trait) et demi-secondes marquées d'un trait ; en agrandissant, les images apparaissent
   jusqu'à une par une ; temps écrits 0:04:20. EN : *Clearer time ruler*.
 - **Aperçu calculé d'avance** (Maj+Espace, bouton éclair) : la zone de travail est calculée, puis se lit sans saccade ; barre verte des images
   prêtes sur la règle ; s'arrête avant de remplir la mémoire. EN : *Preview rendered ahead*.

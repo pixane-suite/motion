@@ -436,7 +436,7 @@ messaging, or attached to an Issue on GitHub).
 - **Reset** (in Transform, or the Layer menu): everything, or a single value.
 - **Drag a value** left or right with the mouse to change it (Shift: ten times faster; Ctrl: more precise). A simple click lets you type it.
 - **Corners of a layer**, in the image: the size keeps its proportions; with **Ctrl**, width and height change separately.
-- **Time ruler**: every second is numbered, every half second has a tick. Zoom in (Ctrl + wheel) and the frames appear in between,
+- **Time ruler**: every second is numbered (the number sits above its tick), every half second has a tick. Zoom in (Ctrl + wheel) and the frames appear in between,
   down to every single one: 0:04:20 means 4 seconds and 20 frames.
 - **Selecting several layers** in the timeline: click the first one, **Shift + click** the last one (all those in between);
   **Ctrl + click** adds or removes one.

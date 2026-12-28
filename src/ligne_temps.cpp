@@ -91,11 +91,11 @@ QVector<LigneTemps::Graduation> LigneTemps::graduations(double pxSeconde, double
     const int n = std::max(1, int(std::lround(ips)));
     const double pxImage = pxSeconde / ips;
     int nombres = 1, traits = 0, imagesNombre = n, imagesTrait = 0;   // secondes ; images
-    if (pxSeconde < chiffre * 6) {                   // « 0:00 » ne tient pas à chaque seconde
+    if (pxSeconde < chiffre * 7) {                   // « 0:00 » ne tient pas à chaque seconde
         const int pas[] = {2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600};
         nombres = 3600;
         for (int s : pas)
-            if (s * pxSeconde >= chiffre * 6) {
+            if (s * pxSeconde >= chiffre * 7) {
                 nombres = s;
                 break;
             }
@@ -107,7 +107,7 @@ QVector<LigneTemps::Graduation> LigneTemps::graduations(double pxSeconde, double
     } else {
         // parts d'une seconde qui s'emboîtent (30 images/s : 15, 5, 1) : rien ne disparaît en agrandissant
         for (int d = n % 2 == 0 ? n / 2 : n;;) {
-            if (d < n && d * pxImage >= chiffre * 9)      // « 0:00:00 »
+            if (d < n && d * pxImage >= chiffre * 10)      // « 0:00:00 »
                 imagesNombre = d;
             else if (d < n && d * pxImage >= SERRE && pxSeconde >= chiffre * 15)
                 imagesTrait = d;
@@ -141,7 +141,7 @@ QVector<LigneTemps::Graduation> LigneTemps::graduations(double pxSeconde, double
 
 int LigneTemps::hauteurRegle() const
 {
-    return QFontMetrics(font()).height() + 12;
+    return QFontMetrics(font()).height() + 14;   // nombres en haut, traits dessous
 }
 
 // Forme d'onde du son d'un calque dans sa barre : crêtes (par centième de seconde) prises dans la partie de la source
@@ -562,7 +562,8 @@ void LigneTemps::paintEvent(QPaintEvent *)
     p.setPen(bordure);
     p.drawLine(0, hr - 1, W, hr - 1);
     p.drawLine(ln - 1, 0, ln - 1, H);
-    // graduations : traits, et nombres des plus grands
+    // graduations : traits en bas, nombres centrés au-dessus de leur trait (celui du début reste dans la règle)
+    const int basNombres = p.fontMetrics().height() + 1;
     QColor pale(discret);
     pale.setAlpha(120);
     const int chiffre = p.fontMetrics().horizontalAdvance(QLatin1Char('0'));
@@ -571,10 +572,11 @@ void LigneTemps::paintEvent(QPaintEvent *)
         if (x < ln)
             continue;
         p.setPen(g.rang == 2 ? pale : discret);
-        p.drawLine(QPointF(x, hr - (g.rang == 0 ? 12 : g.rang == 1 ? 7 : 4)), QPointF(x, hr - 1));
+        p.drawLine(QPointF(x, hr - (g.rang == 0 ? 11 : g.rang == 1 ? 7 : 4)), QPointF(x, hr - 1));
         if (!g.nombre.isEmpty()) {
             p.setPen(discret);
-            p.drawText(QPointF(x + 3, hr - 8), g.nombre);
+            const double l = p.fontMetrics().horizontalAdvance(g.nombre);
+            p.drawText(QPointF(std::max(x - l / 2, ln + 2.0), 1 + p.fontMetrics().ascent()), g.nombre);
         }
     }
     // temps de la musique (Composition > Trouver le rythme) : petits traits sur la règle
@@ -586,7 +588,7 @@ void LigneTemps::paintEvent(QPaintEvent *)
             const double x = xDe(c->temps_rythme[i]);
             if (x < ln || x > W)
                 continue;
-            p.drawLine(QPointF(x, 0), QPointF(x, i % 4 == 0 ? 7 : 4));
+            p.drawLine(QPointF(x, basNombres), QPointF(x, basNombres + (i % 4 == 0 ? 7 : 4)));
         }
     }
     // zone de travail : bande au bas de la règle ; dehors, les pistes sont un peu voilées
@@ -646,15 +648,15 @@ void LigneTemps::paintEvent(QPaintEvent *)
             p.drawText(r, Qt::AlignLeft | Qt::AlignTop, mq.nom);
         }
     }
-    // tête de lecture
+    // tête de lecture : sous les nombres, pour ne pas les cacher
     const double xt = xDe(t);
     if (xt >= ln) {
         p.setPen(QPen(accent, 1.5));
-        p.drawLine(QPointF(xt, 0), QPointF(xt, H));
+        p.drawLine(QPointF(xt, basNombres), QPointF(xt, H));
         p.setBrush(accent);
         p.setPen(Qt::NoPen);
-        p.drawPolygon(QPolygonF{QPointF(xt - 6, 0), QPointF(xt + 6, 0), QPointF(xt + 6, hr - 10), QPointF(xt, hr - 4),
-                                QPointF(xt - 6, hr - 10)});
+        p.drawPolygon(QPolygonF{QPointF(xt - 6, basNombres), QPointF(xt + 6, basNombres), QPointF(xt + 6, hr - 8), QPointF(xt, hr - 2),
+                                QPointF(xt - 6, hr - 8)});
     }
 }
 
