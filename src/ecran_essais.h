@@ -25,23 +25,33 @@ protected:
             auto *w = static_cast<QWidget *>(o);
             const Qt::WindowType genre = w->windowType();
             QScreen *e = second();
-            if (e && w->isWindow() && (genre == Qt::Window || genre == Qt::Dialog || genre == Qt::Tool)
-                && !e->geometry().contains(w->frameGeometry().center())) {
-                const QRect z = e->availableGeometry();
-                QRect r(QPoint(), w->size());
-                r.moveCenter(z.center());
-                w->move(std::max(z.left(), r.left()), std::max(z.top(), r.top()));
+            if (e && w->isWindow() && (genre == Qt::Window || genre == Qt::Dialog || genre == Qt::Tool)) {
+                // place toujours fixée : sinon Windows recentre lui-même un dialogue sur l'écran principal
+                QPoint p = w->pos();
+                if (!e->geometry().contains(w->frameGeometry().center())) {
+                    const QRect z = e->availableGeometry();
+                    QRect r(QPoint(), w->size());
+                    r.moveCenter(z.center());
+                    p = {std::max(z.left(), r.left()), std::max(z.top(), r.top())};
+                }
+                w->move(p);
             }
         }
         return QObject::eventFilter(o, ev);
     }
 };
 
-inline void surEcranEssais(QWidget *f)
+// l'écran des essais, ou rien : vraie utilisation, un seul écran, ou essai qui choisit lui-même (PIXANE_ESSAI_ECRANS)
+inline QScreen *ecranEssais()
 {
     if (qEnvironmentVariableIsEmpty("PIXANE_REGLAGES") || qEnvironmentVariableIsSet("PIXANE_ESSAI_ECRANS"))
-        return;
-    if (QScreen *e = FiltreEcranEssais::second()) {
+        return nullptr;
+    return FiltreEcranEssais::second();
+}
+
+inline void surEcranEssais(QWidget *f)
+{
+    if (QScreen *e = ecranEssais()) {
         f->move(e->availableGeometry().topLeft());
         qApp->installEventFilter(new FiltreEcranEssais(qApp));
     }
