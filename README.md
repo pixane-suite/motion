@@ -1,56 +1,70 @@
+<p align="center"><img src="ressources/pixane-motion-256.png" alt="Pixane Motion" width="128"></p>
+
 # Pixane Motion
 
 **Français** · [English](README.en.md)
 
 Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logiciels gratuits qui se ressemblent et partagent le même moteur IA. Pixane Motion est le troisième, après [Pixane Photo](https://github.com/pixane-suite/photo) et [Pixane Video](https://github.com/pixane-suite/video).
 
-> [!WARNING]
-> **Tout début du développement (0.1).** Pixane Motion s'ouvre, anime, lit vidéos et sons, enregistre ses projets et exporte, mais beaucoup de fonctions manquent. La première version finie portera le numéro **1.0.0**.
+> [!NOTE]
+> **Première version publiée, et encore en cours.** Pixane Motion anime, compose et exporte du début à la fin, mais des fonctions arrivent, d'autres peuvent changer, et il peut rester des défauts. La version **1.0.0** sera la première version complète. Gardez une copie de vos fichiers importants, et n'hésitez pas à signaler ce qui ne va pas (voir plus bas).
 
-Logiciel **d'animation et d'effets** gratuit pour Windows : titres animés, bandeaux, pochettes et clips musicaux, vidéos pour les réseaux sociaux, habillage de vidéos, effets visuels. Interface en français et en anglais. Les animations faites dans Pixane Motion pourront être posées dans [Pixane Video](https://github.com/pixane-suite/video).
+Logiciel **d'animation et d'effets** gratuit pour Windows : titres animés, bandeaux, pochettes et clips musicaux, vidéos pour les réseaux sociaux, habillage de vidéos, effets visuels. Interface en français et en anglais. Les modèles de titres faits dans Pixane Motion se posent et se règlent dans [Pixane Video](https://github.com/pixane-suite/video).
 
 > **L'IA de Pixane Motion travaille sur votre ordinateur, pas en ligne dans le cloud.** Un service payant, qui calcule sur de gros serveurs, sera souvent plus rapide : un peu d'attente, c'est le compromis que Pixane vous propose. En échange, c'est gratuit et vos vidéos restent chez vous. Plus votre ordinateur est puissant, surtout la **carte graphique**, moins il faut attendre.
 
-## Ce que Pixane Motion sait déjà faire
+## Ce que Pixane Motion sait faire
 
-**Projets et compositions**
-- Projets **.pixmot**, plusieurs compositions par projet, Annuler / Rétablir sans limite
-- Formats tout prêts (HD, 4K, 720p, vertical pour les réseaux sociaux, carré, 4:5) ou taille libre, images par seconde, durée, fond
-
-**Calques**
-- Texte (police, gras, italique, alignement, contour), formes (rectangle à coins arrondis, ellipse, polygone, étoile), couleur unie, images
-- **Vidéos** (MP4, MOV, MKV, WebM, AVI, MXF…, transparence gardée) et **sons** (WAV, MP3, FLAC, M4A…), volume animable, son pendant la lecture
-- **Objet nul** et **parent / enfant** : un calque suit les mouvements d'un autre
-- **Calque d'effets** (agit sur tout ce qui est dessous), **compositions imbriquées** (précomposer)
+**Projets et calques**
+- Projets **.pixmot** : plusieurs compositions, Annuler / Rétablir, sauvegarde automatique et récupération après un plantage
+- Texte, formes, tracés à la **plume**, images, **vidéos** et **sons**, objets nuls, calques d'effets, compositions imbriquées, parent / enfant
+- **Import SVG** et **Lottie** en calques modifiables, **PSD en calques**, objets 3D **glTF** ; tracer les contours d'un logo
+- **Dessin image par image**, peinture et tampon sur une vidéo
 
 **Animation**
-- **Images clés** sur toutes les valeurs (position, échelle, rotation, opacité, taille, coins, contour, réglages des effets et des masques)
-- **Vitesse** : linéaire, douce, démarrage ou arrivée doux, rebond, élastique, maintien
-- **Trajectoire** visible dans l'image ; déplacer, agrandir et tourner à la souris
-- **Tracé qui se dessine** (début et fin du tracé), **flou de mouvement**
+- **Images clés** sur toutes les valeurs, éditeur de courbes, trajectoires en arc, flou de mouvement
+- **Texte animé** lettre par lettre, mot par mot ou ligne par ligne ; polices variables ; texte sur un tracé
+- **Animations prêtes à l'emploi**, comportements sans images clés, **expressions**, scripts, animation **au rythme de la musique**
+- **Marionnette** et squelette, duplicateur, enregistrement d'un mouvement à la souris
 
-**Compositing**
-- **Masques** (inverser, adoucir, agrandir, ajouter / soustraire / intersection)
-- **Caches** par le calque du dessus (transparence ou luminosité)
-- **Modes de fusion** (produit, écran, incrustation, addition, différence…)
-- **12 effets** : flou gaussien et directionnel, ombre portée, lueur, luminosité et contraste, teinte, remplir, inverser, noir et blanc, mosaïque, vignette, grain
+**Effets et image**
+- **86 effets** et **75 préréglages**, dans une **galerie** (Ctrl+G) de vignettes animées ; modules **OpenFX** d'autres éditeurs
+- **Particules** : feu, fumée, neige, pluie, étincelles, désintégration…
+- **Étalonnage** (roues, courbes, LUT .cube), **fond vert**, masques, caches, modes de fusion, styles de calque, couleurs 16 et 32 bits
+
+**3D et suivi**
+- Calques 3D, caméra, profondeur de champ, **lumières et ombres**, **relief en volume**
+- **Suivre un mouvement**, stabiliser, coller une image sur un écran qui bouge, **retrouver la caméra 3D** d'une vidéo
+
+**Intelligence artificielle, sur votre PC**
+- **Détourer** ou **enlever un élément** d'une vidéo (avec le moteur IA de la Suite, installé avec Pixane Video)
+- **Piloter Pixane Motion par un assistant IA** (Claude, Codex, Gemini CLI, LM Studio…) : décoché au départ, chaque changement peut être gardé ou refusé
 
 **Exportation**
-- **63 formats**, avec le son : MP4 (H.264, H.265, AV1) calculé par la carte graphique, **ProRes 4444 et WebM avec transparence**, ProRes, DNxHR, CineForm, formats sans perte, GIF, PNG et WebP animés, suites d'images (PNG, TIFF, OpenEXR, DPX…), anciens formats (DVD, WMV), son seul (WAV, MP3, AAC, FLAC, Opus…)
-- **File d'exportation** en arrière-plan : on continue à travailler pendant le calcul
-- Exporter l'image affichée
+- **100 formats** : MP4 (H.264, H.265, AV1), **ProRes 4444 et WebM avec transparence**, formats sans perte, GIF, suites d'images (PNG, TIFF, OpenEXR…), son seul
+- **File d'exportation** en arrière-plan : pause, reprise, refaire, modifier, éteindre l'ordinateur à la fin
+- **Page web interactive**, **Lottie**, modèles de titres pour Pixane Video, rendu en ligne de commande et en série (CSV)
 
 **Confort**
-- Interface en **français** et en **anglais**, thème clair ou sombre, même apparence que toute la Suite Pixane
-- Ligne de temps avec barres, rognage, losanges à glisser, zoom du temps ; aperçu en pleine qualité, moitié ou quart
+- Interface en **français** et en **anglais**, traduisible par chacun dans sa langue ; thème clair ou sombre, même apparence que toute la Suite
+- **Modèles prêts à l'emploi** : bandeaux, titres, logo animé, transitions
+- **Mises à jour signées par l'auteur** et vérifiées avant d'être installées ; journal sans rien de personnel et **Signaler un bug**
 
-Ce qui vient ensuite ( éditeur de courbes, plume, animation du texte lettre par lettre, expressions, 3D et caméra, suivi de mouvement, détourage par l'IA, particules…) est dans la [feuille de route](docs/FEUILLE_DE_ROUTE.md).
+![Pixane Motion : une composition 3D, la ligne de temps et le panneau PROPRIÉTÉS](docs/images/capture-fr.png)
 
-![Pixane Motion : un carré animé avec sa trajectoire, panneau PROPRIÉTÉS à droite](docs/images/capture-fr.png)
+## Télécharger
+
+**[Pixane Motion pour Windows](../../releases)** : Windows 10 ou 11, 64 bits ; installateur `Pixane-Motion-Setup-<version>-64bits.exe`, environ 39 Mo. Rien d'autre n'est téléchargé pendant l'installation.
+
+Pixane Motion a été testé sur une **RTX 3060 Ti (8 Go) avec 32 Go de mémoire vive**. Il n'a pas encore été essayé sur beaucoup d'autres ordinateurs : votre avis compte.
+
+> **Message « Windows a protégé votre ordinateur » :** Pixane Motion est gratuit et n'est pas signé avec un certificat payant. Windows affiche donc ce message tant que le programme n'est pas assez connu. Cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**. Vérifiez que le fichier vient bien de cette page ; son empreinte SHA-256 est donnée avec chaque version.
+
+Pour demander une fonction ou signaler un problème : ouvrez une [« Issue »](../../issues) ; pour une question, les [Discussions](../../discussions).
 
 ## Guide
 
-Le guide complet est dans [`docs/guide.fr.md`](docs/guide.fr.md) (anglais : [`docs/guide.en.md`](docs/guide.en.md)). Les tutoriels arriveront avec les premières versions utilisables.
+Le guide complet est dans [`docs/guide.fr.md`](docs/guide.fr.md) (anglais : [`docs/guide.en.md`](docs/guide.en.md)), et dans le logiciel avec une recherche : **Aide**, ou F1 pour les raccourcis. La suite prévue est dans la [feuille de route](docs/FEUILLE_DE_ROUTE.md).
 
 ## À l'origine de ce projet
 

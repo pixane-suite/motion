@@ -1,56 +1,70 @@
+<p align="center"><img src="ressources/pixane-motion-256.png" alt="Pixane Motion" width="128"></p>
+
 # Pixane Motion
 
 [Français](README.md) · **English**
 
 Part of the **[Pixane Suite](https://github.com/pixane-suite)**: free programs that look alike and share the same AI engine. Pixane Motion is the third one, after [Pixane Photo](https://github.com/pixane-suite/photo) and [Pixane Video](https://github.com/pixane-suite/video).
 
-> [!WARNING]
-> **Very early development (0.1).** Pixane Motion opens, animates, plays video and sound, saves its projects and exports, but many features are missing. The first finished version will be numbered **1.0.0**.
+> [!NOTE]
+> **First published version, still in progress.** Pixane Motion animates, composites and exports from start to finish, but features are still coming, others may change, and defects may remain. Version **1.0.0** will be the first complete one. Keep a copy of your important files, and please report anything that goes wrong (see below).
 
-Free **animation and effects** software for Windows: animated titles, lower thirds, music covers and music videos, social media videos, video branding, visual effects. Interface in French and English. Animations made in Pixane Motion will be usable in [Pixane Video](https://github.com/pixane-suite/video).
+Free **animation and effects** software for Windows: animated titles, lower thirds, music covers and music videos, social media videos, video branding, visual effects. Interface in French and English. Title templates made in Pixane Motion can be placed and adjusted in [Pixane Video](https://github.com/pixane-suite/video).
 
 > **The AI in Pixane Motion works on your computer, not online in the cloud.** A paid service, computing on large servers, will often be faster: a little waiting is the trade-off Pixane offers you. In return, it is free and your videos stay with you. The more powerful your computer, above all the **graphics card**, the less you wait.
 
-## What Pixane Motion can already do
+## What Pixane Motion can do
 
-**Projects and compositions**
-- **.pixmot** projects, several compositions per project, unlimited Undo / Redo
-- Ready-made formats (HD, 4K, 720p, vertical for social media, square, 4:5) or any size, frames per second, duration, background
-
-**Layers**
-- Text (font, bold, italic, alignment, stroke), shapes (rectangle with rounded corners, ellipse, polygon, star), solid colour, images
-- **Videos** (MP4, MOV, MKV, WebM, AVI, MXF…, transparency kept) and **sounds** (WAV, MP3, FLAC, M4A…), animatable volume, sound during playback
-- **Null object** and **parent / child**: a layer follows the movement of another
-- **Effects layer** (acts on everything below), **nested compositions** (precompose)
+**Projects and layers**
+- **.pixmot** projects: several compositions, Undo / Redo, automatic backup and recovery after a crash
+- Text, shapes, **pen** paths, images, **videos** and **sounds**, null objects, effects layers, nested compositions, parent / child
+- **SVG** and **Lottie** import as editable layers, **layered PSD**, **glTF** 3D objects; trace the outlines of a logo
+- **Frame-by-frame drawing**, painting and clone stamp on a video
 
 **Animation**
-- **Keyframes** on every value (position, scale, rotation, opacity, size, corners, stroke, effect and mask settings)
-- **Speed**: linear, easy ease, ease in or out, overshoot, elastic, hold
-- **Motion path** visible in the image; move, scale and rotate with the mouse
-- **Self-drawing stroke** (trim start and end), **motion blur**
+- **Keyframes** on every value, graph editor, curved motion paths, motion blur
+- **Animated text** letter by letter, word by word or line by line; variable fonts; text on a path
+- **Ready-made animations**, behaviours without keyframes, **expressions**, scripts, animation **to the beat of the music**
+- **Puppet** and skeleton, duplicator, recording a movement with the mouse
 
-**Compositing**
-- **Masks** (invert, feather, expand, add / subtract / intersect)
-- **Track mattes** from the layer above (alpha or luma)
-- **Blend modes** (multiply, screen, overlay, add, difference…)
-- **12 effects**: Gaussian and directional blur, drop shadow, glow, brightness and contrast, tint, fill, invert, black and white, mosaic, vignette, grain
+**Effects and picture**
+- **86 effects** and **75 presets**, in a **gallery** (Ctrl+G) of animated thumbnails; **OpenFX** modules from other publishers
+- **Particles**: fire, smoke, snow, rain, sparks, disintegration…
+- **Colour grading** (wheels, curves, .cube LUTs), **green screen**, masks, mattes, blend modes, layer styles, 16 and 32-bit colours
+
+**3D and tracking**
+- 3D layers, camera, depth of field, **lights and shadows**, **solid relief**
+- **Track a movement**, stabilise, stick an image on a moving screen, **recover the 3D camera** of a video
+
+**Artificial intelligence, on your PC**
+- **Cut out** or **remove an object** from a video (with the AI engine of the Suite, installed with Pixane Video)
+- **Drive Pixane Motion with an AI assistant** (Claude, Codex, Gemini CLI, LM Studio…): off by default, every change can be kept or refused
 
 **Export**
-- **63 formats**, with sound: MP4 (H.264, H.265, AV1) computed by the graphics card, **ProRes 4444 and WebM with transparency**, ProRes, DNxHR, CineForm, lossless formats, animated GIF, PNG and WebP, image sequences (PNG, TIFF, OpenEXR, DPX…), older formats (DVD, WMV), sound only (WAV, MP3, AAC, FLAC, Opus…)
-- Background **export queue**: keep working while it computes
-- Export the displayed frame
+- **100 formats**: MP4 (H.264, H.265, AV1), **ProRes 4444 and WebM with transparency**, lossless formats, GIF, image sequences (PNG, TIFF, OpenEXR…), sound only
+- Background **export queue**: pause, resume, redo, edit, shut the computer down at the end
+- **Interactive web page**, **Lottie**, title templates for Pixane Video, command-line and batch rendering (CSV)
 
 **Comfort**
-- Interface in **French** and **English**, light or dark theme, same look as the whole Pixane Suite
-- Timeline with bars, trimming, draggable diamonds, time zoom; preview at full, half or quarter quality
+- Interface in **French** and **English**, anyone can translate it into their language; light or dark theme, same look as the whole Suite
+- **Ready-made templates**: lower thirds, titles, animated logo, transitions
+- **Updates signed by the author** and checked before being installed; log with nothing personal and **Report a bug**
 
-What comes next ( graph editor, pen tool, per-letter text animation, expressions, 3D and camera, motion tracking, AI rotoscoping, particles…) is in the [roadmap](docs/FEUILLE_DE_ROUTE.md) (in French).
+![Pixane Motion: a 3D composition, the timeline and the PROPERTIES panel](docs/images/capture-en.png)
 
-![Pixane Motion: an animated square with its motion path, PROPERTIES panel on the right](docs/images/capture-en.png)
+## Download
+
+**[Pixane Motion for Windows](../../releases)**: Windows 10 or 11, 64-bit; installer `Pixane-Motion-Setup-<version>-64bits.exe`, about 39 MB. Nothing else is downloaded during installation.
+
+Pixane Motion was tested on an **RTX 3060 Ti (8 GB) with 32 GB of RAM**. It has not been tried on many other computers yet: your feedback matters.
+
+> **"Windows protected your PC" message:** Pixane Motion is free and not signed with a paid certificate. Windows therefore shows this message until the program is well known enough. Click **More info**, then **Run anyway**. Check that the file really comes from this page; its SHA-256 fingerprint is given with each version.
+
+To request a feature or report a problem: open an [Issue](../../issues); for a question, the [Discussions](../../discussions).
 
 ## Guide
 
-The full guide is in [`docs/guide.en.md`](docs/guide.en.md) (French: [`docs/guide.fr.md`](docs/guide.fr.md)). Tutorials will come with the first usable versions.
+The full guide is in [`docs/guide.en.md`](docs/guide.en.md) (French: [`docs/guide.fr.md`](docs/guide.fr.md)), and in the program with a search: **Help**, or F1 for the shortcuts. What is planned next is in the [roadmap](docs/FEUILLE_DE_ROUTE.md) (in French).
 
 ## How this project started
 
