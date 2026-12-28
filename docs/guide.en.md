@@ -1,4 +1,4 @@
-*Version 0.1.0 — **development version, not finished yet**: many features are still missing.*
+*Version 0.1.0 — **first version, still in progress**: features are still coming, and defects may remain.*
 
 ## Installing
 

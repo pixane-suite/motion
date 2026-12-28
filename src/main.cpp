@@ -178,7 +178,7 @@ int main(int argc, char *argv[])
     puissance::demarrer(); // niveau choisi dans les Préférences, pour pixane-ia
     auto fenetre = std::make_unique<Fenetre>();
     surEcranEssais(fenetre.get());
-    if (tutoscaptures::demande())   // fabrication des tutoriels : hors de l'écran, se photographie puis se ferme
+    if (tutoscaptures::demande())   // fabrication des tutoriels : sur l'écran 2, se photographie puis se ferme
         tutoscaptures::preparer(fenetre.get());
     fenetre->show();
     if (tutoscaptures::demande())

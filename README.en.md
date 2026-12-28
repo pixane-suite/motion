@@ -64,7 +64,7 @@ To request a feature or report a problem: open an [Issue](../../issues); for a q
 
 ## Guide
 
-The full guide is in [`docs/guide.en.md`](docs/guide.en.md) (French: [`docs/guide.fr.md`](docs/guide.fr.md)), and in the program with a search: **Help**, or F1 for the shortcuts. What is planned next is in the [roadmap](docs/FEUILLE_DE_ROUTE.md) (in French).
+The illustrated guide and the [frequently asked questions](../../wiki/Frequently-asked-questions) are in the **[Pixane Motion wiki](../../wiki/Home-English)**. The guide is also in the program, with a search: **Help**, or F1 for the shortcuts. What is planned next is in the [roadmap](docs/FEUILLE_DE_ROUTE.md) (in French).
 
 ## How this project started
 
@@ -87,7 +87,7 @@ Windows, Visual Studio Build Tools 2022, CMake, Qt 6.10 (msvc2022_64). Tool path
 | `src` | The program (C++ / Qt) |
 | `ressources` | Logo, languages (`langues/en.json`), licence image |
 | `docs` | Guide, roadmap, release notes |
-| `outils` | Logo, translation check |
+| `outils` | Logo, translation check, wiki and its pictures |
 | `tests` | Automatic tests |
 
 ## Helpers

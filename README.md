@@ -64,7 +64,7 @@ Pour demander une fonction ou signaler un problème : ouvrez une [« Issue »](.
 
 ## Guide
 
-Le guide complet est dans [`docs/guide.fr.md`](docs/guide.fr.md) (anglais : [`docs/guide.en.md`](docs/guide.en.md)), et dans le logiciel avec une recherche : **Aide**, ou F1 pour les raccourcis. La suite prévue est dans la [feuille de route](docs/FEUILLE_DE_ROUTE.md).
+Le guide illustré et les [questions fréquentes](../../wiki/Questions-frequentes) sont dans le **[wiki de Pixane Motion](../../wiki/Home)**. Le guide est aussi dans le logiciel, avec une recherche : **Aide**, ou F1 pour les raccourcis. La suite prévue est dans la [feuille de route](docs/FEUILLE_DE_ROUTE.md).
 
 ## À l'origine de ce projet
 
@@ -87,7 +87,7 @@ Windows, Visual Studio Build Tools 2022, CMake, Qt 6.10 (msvc2022_64). Les chemi
 | `src` | Le programme (C++ / Qt) |
 | `ressources` | Logo, langues (`langues/en.json`), image de la licence |
 | `docs` | Guide, feuille de route, notes de version |
-| `outils` | Logo, vérification des traductions |
+| `outils` | Logo, vérification des traductions, wiki et ses images |
 | `tests` | Essais automatiques |
 
 ## Aidants
