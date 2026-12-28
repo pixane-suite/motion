@@ -240,6 +240,22 @@ bool texteAnime(const Calque &k)
     return false;
 }
 
+// Élan d'une unité : v de 0 (texte normal) à 1 (effet plein), chaque bout doux (> 0) ou vif (< 0), en %.
+static double elanSelection(double v, double plein, double normal)
+{
+    if (v <= 0 || v >= 1)
+        return v;
+    const double h = std::clamp(plein / 100, -1.0, 1.0), b = std::clamp(normal / 100, -1.0, 1.0);
+    const double x1 = std::max(0.0, b), y1 = std::max(0.0, -b), x2 = 1 - std::max(0.0, h), y2 = 1 - std::max(0.0, -h);
+    double s0 = 0, s1 = 1;              // courbe de Bézier (0,0) (x1,y1) (x2,y2) (1,1), toujours croissante en x
+    for (int i = 0; i < 40; ++i) {
+        const double s = (s0 + s1) / 2, q = 1 - s;
+        (3 * q * q * s * x1 + 3 * q * s * s * x2 + s * s * s < v ? s0 : s1) = s;
+    }
+    const double s = (s0 + s1) / 2, q = 1 - s;
+    return 3 * q * q * s * y1 + 3 * q * s * s * y2 + s * s * s;
+}
+
 double partSelection(const AnimTexte &a, double r, int n, double t)
 {
     const double dec = a.decalage.a1(t);
@@ -263,6 +279,10 @@ double partSelection(const AnimTexte &a, double r, int n, double t)
         if (a.entier)
             v = v >= 0.5 ? 1 : 0;
     }
+    // les deux douceurs, si elles servent, remplacent « Mouvement doux »
+    const double plein = a.douceur_plein.a1(t), normal = a.douceur_normal.a1(t);
+    if (plein != 0 || normal != 0 || !a.douceur_plein.cles.isEmpty() || !a.douceur_normal.cles.isEmpty())
+        return elanSelection(v, plein, normal);
     if (a.doux)
         v = v * v * (3 - 2 * v);
     return v;

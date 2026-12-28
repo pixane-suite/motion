@@ -2422,5 +2422,9 @@
  "Éclats (la lumière va et vient)": "Flicker (the light comes and goes)",
  "Choisir toutes les images clés des calques choisis": "Select all keyframes of the selected layers",
  "%1 images clés choisies": "%1 keyframes selected",
- "Aucune image clé dans les calques choisis.": "No keyframe in the selected layers."
+ "Aucune image clé dans les calques choisis.": "No keyframe in the selected layers.",
+ "Douceur, effet plein": "Ease, full effect",
+ "Douceur, texte normal": "Ease, normal text",
+ "Mot par mot, avec élan": "Word by word, with momentum",
+ "L'élan de chaque lettre, mot ou ligne : 100 = très doux, 0 = régulier, -100 = vif. « Effet plein » : le côté où le texte est caché ou déplacé ; « texte normal » : le côté où il est à sa place. Remplacent « Mouvement doux ».": "The momentum of each letter, word or line: 100 = very smooth, 0 = steady, -100 = brisk. “Full effect”: the side where the text is hidden or moved; “normal text”: the side where it is in place. They replace “Smooth movement”."
 }

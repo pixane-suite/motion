@@ -1595,6 +1595,12 @@ void PanneauProprietes::remplir()
         f->addRow(nomParamTexte("debut"), ligneValeur(id, pre + "debut", {}, 1, -1000, 1000, 1, QStringLiteral(" %")));
         f->addRow(nomParamTexte("fin"), ligneValeur(id, pre + "fin", {}, 1, -1000, 1000, 1, QStringLiteral(" %")));
         f->addRow(nomParamTexte("decalage"), ligneValeur(id, pre + "decalage", {}, 1, -1000, 1000, 1, QStringLiteral(" %")));
+        for (const char *p : {"douceur_plein", "douceur_normal"}) {
+            QWidget *l = ligneValeur(id, pre + QLatin1String(p), {}, 1, -100, 100, 1, QStringLiteral(" %"));
+            l->setToolTip(tr("L'élan de chaque lettre, mot ou ligne : 100 = très doux, 0 = régulier, -100 = vif. « Effet plein » : le côté "
+                             "où le texte est caché ou déplacé ; « texte normal » : le côté où il est à sa place. Remplacent « Mouvement doux »."));
+            f->addRow(nomParamTexte(QLatin1String(p)), l);
+        }
         f->addRow(nomParamTexte("position"), ligneValeur(id, pre + "position", {}, 2, -100000, 100000, 1, {}));
         f->addRow(nomParamTexte("echelle"), ligneValeur(id, pre + "echelle", {}, 2, -100000, 100000, 1, QStringLiteral(" %")));
         f->addRow(nomParamTexte("rotation"), ligneValeur(id, pre + "rotation", {}, 1, -100000, 100000, 1, QStringLiteral("°")));

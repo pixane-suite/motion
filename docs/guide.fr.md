@@ -571,7 +571,7 @@ ou sur une de ses images clés).
 Sur un calque de texte, le bouton **Animer le texte** (en bas des PROPRIÉTÉS) ajoute une animation :
 
 - **Entrée** ou **Sortie** puis un préréglage : fondu lettre par lettre, machine à écrire, lettres qui montent,
-  qui tombent, qui tournent, zoom, flou de cinéma, lettres au hasard, glissé depuis la gauche, mot par mot, ligne
+  qui tombent, qui tournent, zoom, flou de cinéma, lettres au hasard, glissé depuis la gauche, mot par mot (avec ou sans élan), ligne
   par ligne. L'entrée part de la tête de lecture (ou du début du calque) et dure au plus 1,5 s ; la sortie finit à
   la fin du calque. Déplacez ou modifiez ensuite ses images clés comme les autres ;
 - **Animation vide** : à régler soi-même.
@@ -584,6 +584,11 @@ chevauchant), triangle, arrondie, **vague** (répétée sur tout le texte : l'é
 longueur de la vague ; animez le **Décalage** pour qu'elle coure). **Ordre** : du début, de la fin, du milieu vers les bords, au hasard (avec un
 **tirage** à changer). **Mouvement doux** adoucit le départ et l'arrivée de chaque lettre ; **Unités entières**
 prend une lettre entièrement ou pas du tout. Plusieurs animations s'additionnent.
+
+**Douceur, effet plein** et **Douceur, texte normal** (de -100 à 100 %, animables) dosent l'élan de chaque lettre, mot ou
+ligne : 100 = très doux, 0 = régulier, -100 = vif. « Effet plein » est le côté où le texte est caché ou déplacé, « texte
+normal » celui où il est à sa place. Pour une arrivée vive qui se pose en douceur : -50 et 100. Elles remplacent
+« Mouvement doux » dès qu'une des deux n'est pas à 0. Le préréglage **Mot par mot, avec élan** les utilise.
 
 **Expression** (sous les cases) : une petite formule donne la part de chaque unité, en % : `textIndex` (son numéro,
 1, 2…), `textTotal` (leur nombre), `selectorValue` (la valeur de la forme), `time`, et tout ce que permettent les

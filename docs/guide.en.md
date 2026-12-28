@@ -564,6 +564,11 @@ between Start and End gives the wave length; animate the **Offset** to make it r
 from the middle outwards, random (with a **draw** to change). **Smooth movement** eases the start and end of each
 letter; **Whole units** takes a letter entirely or not at all. Several animations add up.
 
+**Ease, full effect** and **Ease, normal text** (from -100 to 100 %, can be animated) set the momentum of each letter, word
+or line: 100 = very smooth, 0 = steady, -100 = brisk. “Full effect” is the side where the text is hidden or moved, “normal
+text” the side where it is in place. For a brisk arrival that settles gently: -50 and 100. They replace **Smooth
+movement** as soon as one of them is not 0. The preset **Word by word, with momentum** uses them.
+
 **Expression** (under the check boxes): a small formula gives the share of each unit, in %: `textIndex` (its number,
 1, 2…), `textTotal` (how many), `selectorValue` (the value of the shape), `time`, and everything expressions allow
 (`wiggle`, `random`…). For example `50 + 50 * Math.sin(time * 4 - textIndex * 0.6)`: an endless running wave;

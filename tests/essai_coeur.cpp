@@ -257,6 +257,29 @@ int main(int argc, char **argv)
         verifier(partSelection(m, 0, 4, 0) == 1 && partSelection(m, 3, 4, 0) == 1, "texte : rampe avant = tout pris (caché)");
         m.decalage.valeur = {100};
         verifier(partSelection(m, 0, 4, 0) == 0, "texte : rampe après = rien de pris (visible)");
+        // douceur de chaque côté : sans effet à 0, bornes gardées, toujours dans le même sens, côté normal étiré par 100
+        {
+            AnimTexte e;
+            e.forme = FormeSelection::Montee;
+            e.doux = false;
+            auto part = [&](double x) { e.decalage.valeur = {50 - x * 100}; return partSelection(e, 0, 1, 0); };
+            verifier(std::abs(part(0.3) - 0.3) < 1e-9, "douceur : 0 et 0 = régulier");
+            e.douceur_plein.valeur = {-50};
+            e.douceur_normal.valeur = {100};
+            bool croit = true;
+            for (int i = 1; i <= 100; ++i)
+                croit = croit && part(i / 100.0) >= part((i - 1) / 100.0) - 1e-9;
+            verifier(croit && part(0) == 0 && part(1) == 1, "douceur : de 0 à 1, sans revenir en arrière");
+            verifier(part(0.2) < 0.03 && part(0.9) < 0.8, "douceur : arrivée très douce, départ vif");
+            e.douceur_plein.valeur = {100};
+            verifier(std::abs(part(0.2) + part(0.8) - 1) < 1e-6 && std::abs(part(0.4) + part(0.6) - 1) < 1e-6 && part(0.8) > 0.9, "douceur : 100 des deux côtés = symétrique");
+            Composition c0;
+            c0.id = "douceur";
+            Calque kd = nouveauCalque(Genre::Texte, c0);
+            kd.animations_texte = {preregTexte(nombrePreregTexte() - 1, true, 0, 1, 100)};
+            verifier(kd.animations_texte[0].unite == UniteTexte::Mot && kd.animations_texte[0].douceur_plein.a1(0) == -50 &&
+                         kd.animations_texte[0].douceur_normal.a1(0) == 100, "préréglage : mot par mot, avec élan");
+        }
 
         Composition ct;
         ct.id = "texte";

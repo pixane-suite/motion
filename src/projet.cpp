@@ -785,7 +785,7 @@ QVector<Propriete *> Duplicateur::proprietes()
 QVector<Propriete *> AnimTexte::proprietes()
 {
     return {&debut, &fin, &decalage, &position, &echelle, &rotation, &opacite, &flou, &couleur, &force_couleur,
-            &opacite_remplir, &opacite_contour, &graisse};
+            &opacite_remplir, &opacite_contour, &douceur_plein, &douceur_normal, &graisse};
 }
 
 QVector<const Propriete *> AnimTexte::proprietes() const
@@ -1113,6 +1113,7 @@ QString nomParamTexte(const QString &id)
         {"opacite", N_("Opacité")}, {"flou", N_("Flou")}, {"couleur", N_("Couleur")},
         {"force_couleur", N_("Force de la couleur")}, {"opacite_remplir", N_("Opacité du remplissage")},
         {"opacite_contour", N_("Opacité du contour")}, {"graisse", N_("Graisse")},
+        {"douceur_plein", N_("Douceur, effet plein")}, {"douceur_normal", N_("Douceur, texte normal")},
     };
     const auto i = noms.constFind(id);
     return i == noms.constEnd() ? id : tr(i.value());
@@ -1125,6 +1126,7 @@ struct Prereg {
     OrdreTexte ordre;
     bool machine;                       // machine à écrire : lettre entière, sans adoucir
     double dx, dy, ech, rot, op, flou;  // distances en tailles de texte
+    double plein = 0, normal = 0;       // douceur de chaque côté, en %
 };
 const Prereg PREREGS[] = {
     {N_("Fondu lettre par lettre"), UniteTexte::Lettre, OrdreTexte::Normal, false, 0, 0, 100, 0, 0, 0},
@@ -1138,6 +1140,7 @@ const Prereg PREREGS[] = {
     {N_("Glissé depuis la gauche"), UniteTexte::Lettre, OrdreTexte::Normal, false, -1.5, 0, 100, 0, 0, 0.08},
     {N_("Mot par mot"), UniteTexte::Mot, OrdreTexte::Normal, false, 0, 0.4, 100, 0, 0, 0},
     {N_("Ligne par ligne"), UniteTexte::Ligne, OrdreTexte::Normal, false, 0, 0.5, 100, 0, 0, 0},
+    {N_("Mot par mot, avec élan"), UniteTexte::Mot, OrdreTexte::Normal, false, 0, 1, 100, 0, 0, 0, -50, 100},
 };
 } // namespace
 
@@ -1260,6 +1263,8 @@ AnimTexte preregTexte(int n, bool entree, double t0, double duree, double taille
     a.echelle.valeur = {g.ech, g.ech};
     a.rotation.valeur = {g.rot};
     a.flou.valeur = {g.flou * taille};
+    a.douceur_plein.valeur = {g.plein};
+    a.douceur_normal.valeur = {g.normal};
     if (g.machine) {                    // sélection nette qui avance : chaque lettre apparaît d'un coup
         a.forme = FormeSelection::Carre;
         a.entier = true;

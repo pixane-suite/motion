@@ -206,6 +206,9 @@ struct AnimTexte {
     Propriete force_couleur{QStringLiteral("force_couleur"), {0}};  // %
     Propriete opacite_remplir{QStringLiteral("opacite_remplir"), {100}};   // % : remplissage seul (contour gardé)
     Propriete opacite_contour{QStringLiteral("opacite_contour"), {100}};   // % : contour seul
+    // élan de chaque unité, de -100 (vif) à 100 (doux) : du côté où l'effet est plein, et du côté où le texte est normal
+    Propriete douceur_plein{QStringLiteral("douceur_plein"), {0}};
+    Propriete douceur_normal{QStringLiteral("douceur_normal"), {0}};
     Propriete graisse{QStringLiteral("graisse"), {0}};                     // ajoutée (police variable)
 
     QVector<Propriete *> proprietes();

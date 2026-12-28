@@ -12,6 +12,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   bords). EN : *Scribble, Light leaks*.
 - **Tracer les contours…** (menu Calque) : un dessin, un logo ou un texte devient une forme à animer, ou un masque. EN : *Trace outlines*.
 - **Choisir toutes les images clés** des calques choisis (Ctrl+Alt+A). EN : *Select all keyframes*.
+- **Texte animé : doser l'élan** de chaque lettre, mot ou ligne (deux réglages « Douceur ») et préréglage **Mot par mot, avec élan**. EN : *Text animation: ease of each side, preset “Word by word, with momentum”*.
 - **Barre d'options** sous la barre d'outils : elle change selon l'outil ou le calque choisi (texte, forme, masque, plume, pinceau, rotation,
   ancrage, zoom, position) ; avec Rectangle et Ellipse, on choisit entre un masque et une nouvelle forme. EN : *Options bar*.
 - **Règle du temps** plus claire : secondes numérotées et demi-secondes marquées d'un trait ; en agrandissant, les images apparaissent
