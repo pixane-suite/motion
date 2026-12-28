@@ -95,6 +95,8 @@ const QHash<QString, QString> &commandes()
         {"Calque/Nouveau/Particules/Désintégration (le calque part en poussière)", R"(<rect x="3" y="6" width="7" height="12" rx="1"/>)" POINT("13", "8") POINT("14", "12.5") POINT("13", "16.5") POINT("17", "10") POINT("17.5", "15") POINT("20.5", "7.5") POINT("21", "13")},
         // Animation
         {"Animation/Image clé ici (propriétés animées du calque)", "=cle"},
+        {"Animation/Choisir toutes les images clés des calques choisis", R"(<path d="M7 7l3.500 3.500L7 14l-3.500-3.500zM17 7l3.500 3.500L17 14l-3.500-3.500z"/><path stroke="A" stroke-dasharray="2.500 2.500" d="M1.500 3.500h21v14h-21z"/>)"},
+        {"Calque/Tracer les contours…", R"(<path d="M12 5.5c-3.5 0-6 2.4-6 5.6 0 2.200 1.500 3.600 1.500 5.400 0 1.300 1 2 2.200 2h4.600c1.200 0 2.200-.7 2.200-2 0-1.800 1.500-3.200 1.500-5.400 0-3.200-2.500-5.600-6-5.600z"/><path stroke="A" stroke-dasharray="2.500 2.500" d="M12 2.500c-5 0-9 3.500-9 8.400 0 4 2 5 2 7.500 0 1.900 1.500 3.100 3.500 3.100h7c2 0 3.500-1.200 3.500-3.100 0-2.500 2-3.500 2-7.500 0-4.900-4-8.400-9-8.400z"/>)"},
         {"Animation/Détourer un élément de la vidéo (IA)…", R"(<circle cx="12" cy="8.5" r="3.5"/><path d="M5.5 20.5a6.5 6.5 0 0 1 13 0"/><rect stroke="A" x="2.5" y="2.5" width="19" height="19" rx="2" stroke-dasharray="2.5 2.5"/>)"},
         {"Animation/Enlever un élément de la vidéo (IA)…", R"(<path d="M9.5 3.5 16 7v7l-6.5 3.5L3 14V7z"/><path d="M3 7l6.5 3.5L16 7M9.5 10.5v7"/><path stroke="A" d="M15.5 15.5l5 5M20.5 15.5l-5 5"/>)"},
         {"Animation/Suivre un mouvement de la vidéo…", R"(<circle cx="12" cy="12" r="6"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/><circle stroke="A" cx="12" cy="12" r="1.5"/>)"},

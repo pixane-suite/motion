@@ -19,6 +19,10 @@ QRectF placeCalque(Rendu &r, const Projet &p, const Composition &c, const Calque
 void pousserCalque(const Composition &c, Calque &k, double t, QPointF d);
 // point d'ancrage en q (repère du calque) ; la position suit : l'image ne bouge pas (calques 2D)
 void deplacerAncrage(const Composition &c, Calque &k, double t, QPointF q);
+// un autre parent (vide : aucun) : le calque garde sa place à l'écran au temps t (calques 2D) ; refusé (faux) si ce parent
+// est le calque lui-même ou l'un de ses enfants
+bool changerParent(const Composition &c, Calque &k, const QString &parent, double t);
+bool descendDe(const Composition &c, const QString &id, const QString &ancetre);   // vrai aussi pour id = ancetre
 // aligne les calques sur la composition, ou entre eux (surChoix : sur le rectangle qui les entoure tous)
 int alignerCalques(Rendu &r, Projet &p, const QStringList &ids, Bord b, bool surChoix, double t);
 // même espace entre les calques ; les deux du bord ne bougent pas (au moins trois calques)

@@ -1,6 +1,7 @@
 // Fenêtre principale : placer (aligner, répartir, ajuster, réinitialiser), renommer, étiquettes, remplacer un fichier,
 // fermer le projet, dispositions des panneaux, fichiers glissés dans la fenêtre.
 #include "fenetre.h"
+#include "dialogue_contours.h"
 
 #include "agencement.h"
 #include "barre_options.h"
@@ -201,6 +202,14 @@ void Fenetre::creerMenuPlacement(QMenu *calque)
     }
     calque->addAction(tr("Commencer le calque ici"), this, [this] { borner(false); })->setShortcut(QKeySequence(QStringLiteral("Shift+I")));
     calque->addAction(tr("Finir le calque ici"), this, [this] { borner(true); })->setShortcut(QKeySequence(QStringLiteral("Shift+O")));
+    calque->addSeparator();
+    calque->addAction(tr("Tracer les contours…"), this, [this] {
+        const Calque *k = m_doc->calqueChoisi();
+        if (!k || k->genre == Genre::Son || k->genre == Genre::Nul || k->genre == Genre::Camera || k->genre == Genre::Lumiere ||
+            k->genre == Genre::Ajustement || k->genre == Genre::Modele)
+            return dire(tr("Choisissez d'abord un calque qui montre une image : dessin, logo, texte, photo ou vidéo."));
+        DialogueContours(m_doc, k->id, this).exec();
+    });
 }
 
 void Fenetre::dire(const QString &t, int ms) { statusBar()->showMessage(t, ms); }

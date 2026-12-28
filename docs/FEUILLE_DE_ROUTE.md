@@ -215,3 +215,8 @@ Ce qui manquait encore (le reste est déjà dans les étapes 3 à 5) :
 
 - [x] Une composition qui contient une vidéo est calculée image après image (2 cœurs sur 16) : calculer d'avance, à plusieurs, les
   compositions imbriquées et calques sans vidéo (227 effets de particules dans l'exemple), ou un lecteur de vidéo par fil
+
+## Leçons 18 à 20 (28/12/2026)
+
+- [x] Gribouillage, fuites de lumière, tracer les contours, choisir toutes les images clés, parent sans saut (28/12/2026)
+- [ ] Garder le calcul de l'IA (détourage, élément enlevé) avec le projet : aujourd'hui dans le dossier de travail, perdu sur un autre ordinateur

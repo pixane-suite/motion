@@ -98,7 +98,8 @@ panneaux** : **Enregistrer la disposition…**, la reprendre d'un clic, ou reven
 - **Forme** (Ctrl+Maj+F) : rectangle (coins arrondis), ellipse, polygone, étoile (nombre de branches, creux) ;
   remplissage et contour.
 - **Couleur unie** : un aplat de la taille choisie.
-- **Objet nul** : invisible, il sert de **parent** pour guider d'autres calques.
+- **Objet nul** : invisible, il sert de **parent** pour guider d'autres calques. Un calque garde sa place à l'écran
+  quand on lui choisit (ou retire) un parent.
 - **Calque d'effets** : ses effets s'appliquent à tout ce qui est en dessous de lui.
 
 **Fichier > Importer…** (Ctrl+I) pose une **image** comme calque (ramenée à la taille de la composition si elle est
@@ -882,6 +883,17 @@ vidéo quand il s'y voit, sinon **inventé** d'après ce qui l'entoure (modèle 
 remet l'élément. Même moteur IA de la Suite que le détourage ; les modèles sont téléchargés par « Enlever un texte »
 dans Pixane Video. Sur un décor très uni ou à motifs réguliers, de petites traces peuvent rester.
 
+## Tracer les contours d'un dessin, d'un logo, d'un texte
+
+**Calque > Tracer les contours…** transforme le bord du calque choisi en tracé, à modifier à la plume :
+
+- **Résultat** : une **nouvelle forme** posée exactement sur le dessin (animez **Fin du tracé** : le trait se dessine
+  tout seul), ou un **masque** sur le calque ;
+- **D'après** : la transparence (dessin, logo, texte) ou la lumière (photo, dessin sur fond uni), avec un **seuil** ;
+- **Simplifier** : plus grand, moins de points ; les petites taches sont laissées de côté ; **Inverser** : le reste.
+
+Le trait de couleur montre le résultat avant de valider.
+
 ## Suivre un mouvement de la vidéo
 
 Pour poser un titre sur un bâtiment dans une vue aérienne, ou faire suivre une flèche à une voiture :
@@ -1072,12 +1084,16 @@ le **duplicateur** (Copies) fait office de répéteur.
 - **Ajouter un effet** (PROPRIÉTÉS) : flou gaussien, flou directionnel, ombre portée, lueur, luminosité et contraste,
   teinte, remplir d'une couleur, inverser les couleurs, noir et blanc, mosaïque, vignette, grain. Chaque réglage
   s'anime. Les effets s'appliquent dans l'ordre (▲ ▼ pour le changer), **Actif** les coupe sans les perdre.
-- 25 effets de plus, à voir dans la **galerie** (Ctrl+G) :
+- 27 effets de plus, à voir dans la **galerie** (Ctrl+G) :
   - **Flou et netteté** : Netteté, Flou d'objectif (points lumineux), Diorama (effet maquette) ;
   - **Styles** : Vieux film, Cassette vidéo, Écran cathodique, Hologramme, Aquarelle, Dessin au crayon, Bande dessinée,
     Contours de l'image, Gaufrage, Écran à LED ;
+    **Gribouillage** : le bord du calque, son intérieur en hachures, ou les deux, en traits à la main qui bougent
+    (désordre, nombre de passages, cadence) ; animez **Fin du tracé** de 0 à 100 % : le dessin se fait tout seul ;
   - **Couleurs** : Postériser, Garder une seule couleur ;
-  - **Générer** : Caractères et pluie de code, Métal liquide, Champ d'étoiles, Aurore boréale, Couleurs qui coulent ;
+  - **Générer** : Caractères et pluie de code, Métal liquide, Champ d'étoiles, Aurore boréale, Couleurs qui coulent,
+    **Fuites de lumière** (lumière chaude qui entre par les bords, comme dans un vieil appareil ; sur un calque
+    d'effets, elle éclaire toute la vidéo) ;
   - **Distorsion** : Verre (dépoli, cannelé, briques), Surface de l'eau, Onde de choc ;
   - **Transitions** : Balayage, Tranches.
 - Effets pour les matières et les transformations :
@@ -1233,6 +1249,7 @@ pixane-motion-export "Bandeau.pixmot" -o "C:\Rendus\bandeau.mov" --tableau invit
 | Origine / Fin | Début / fin de la composition |
 | K | Image clé ici |
 | F9 | Vitesse douce sur les images clés choisies |
+| Ctrl+Alt+A | Choisir toutes les images clés des calques choisis |
 | U | Feuille d'exposition (propriétés animées seules) |
 | Alt+← / Alt+→ | Image clé précédente / suivante |
 | M, Maj+M | Marqueur de composition, marqueur sur le calque choisi |

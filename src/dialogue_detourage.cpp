@@ -103,7 +103,10 @@ DialogueDetourage::DialogueDetourage(Document *doc, const QString &idVideo, bool
                                          "L'IA le retrouve ensuite dans toutes les images du calque : le reste devient transparent."));
     aide->setWordWrap(true);
     v->addWidget(aide);
-    m_vue = new CadreSurImage(doc->rendu.imageVideo(m_fichier, m_seconde));
+    const QImage image = doc->rendu.imageVideo(m_fichier, m_seconde);
+    m_vue = new CadreSurImage(image);
+    m_vue->setObjectName("image");
+    m_vue->setProperty("proportion", image.isNull() ? 1.0 : double(image.width()) / image.height());
     v->addWidget(m_vue, 1);
     m_inverse = new QCheckBox(enlever ? tr("L'élément bouge (l'IA le suit ; sinon le cadre reste en place)")
                                       : tr("Enlever l'élément (garder le reste)"));

@@ -44,6 +44,7 @@ set(PIXANE_COEUR
     src/relief.cpp src/relief.h
     src/modele3d.cpp src/modele3d.h
     src/trace.cpp src/trace.h
+    src/contours.cpp src/contours.h
     src/expressions.cpp src/expressions.h
     src/animations_pretes.cpp src/animations_pretes.h
     src/eclatement.cpp src/eclatement.h
@@ -79,6 +80,7 @@ add_executable(PixaneMotion WIN32
     src/aide.cpp src/aide.h
     src/dossiers.cpp src/dossiers.h
     src/dialogue_detourage.cpp src/dialogue_detourage.h
+    src/dialogue_contours.cpp src/dialogue_contours.h
     src/polices_chaud.cpp src/polices_chaud.h src/installation_polices.cpp src/installation_polices.h
     src/preferences.cpp src/preferences.h
     src/signature_maj.cpp src/signature_maj.h

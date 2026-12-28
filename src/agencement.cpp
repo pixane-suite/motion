@@ -1,5 +1,8 @@
 #include "agencement.h"
 
+#include <cmath>
+#include <functional>
+
 #include <QFileInfo>
 #include <QTransform>
 
@@ -132,6 +135,58 @@ int ajusterCalques(Rendu &r, Projet &p, const QStringList &ids, Ajustement a, do
         ++n;
     }
     return n;
+}
+
+bool descendDe(const Composition &c, const QString &id, const QString &ancetre)
+{
+    QString x = id;
+    for (int n = 0; !x.isEmpty() && n < 64; ++n) {
+        if (x == ancetre)
+            return true;
+        const Calque *k = c.calque(x);
+        x = k ? k->parent : QString();
+    }
+    return false;
+}
+
+bool changerParent(const Composition &c, Calque &k, const QString &parent, double t)
+{
+    if (descendDe(c, parent, k.id))
+        return false;
+    if (parent == k.parent)
+        return true;
+    const Calque *avant = c.calque(k.parent), *apres = c.calque(parent);
+    if (k.trois_d || (avant && avant->trois_d) || (apres && apres->trois_d)) {   // en 3D : pas de compensation
+        k.parent = parent;
+        return true;
+    }
+    const QTransform de = avant ? Rendu::matrice(c, *avant, t) : QTransform(), vers = apres ? Rendu::matrice(c, *apres, t) : QTransform();
+    k.parent = parent;
+    bool ok = false;
+    const QTransform m = de * vers.inverted(&ok);           // ancien repère -> nouveau
+    if (!ok)
+        return true;                                        // parent réduit à rien : rien à garder
+    const double tour = std::atan2(m.m12(), m.m11()) * 180 / M_PI;
+    const double sx = std::hypot(m.m11(), m.m12()), sy = sx > 1e-12 ? m.determinant() / sx : 1;
+    auto partout = [](Propriete &p, const std::function<void(QVector<double> &)> &f) {
+        f(p.valeur);
+        for (ImageCle &x : p.cles)
+            f(x.valeur);
+    };
+    partout(k.position, [&](QVector<double> &v) {
+        if (v.size() >= 2) {
+            const QPointF q = m.map(QPointF(v[0], v[1]));
+            v[0] = q.x(), v[1] = q.y();
+        }
+    });
+    const QTransform lin(m.m11(), m.m12(), m.m21(), m.m22(), 0, 0);
+    for (ImageCle &x : k.position.cles)                     // poignées de la trajectoire : tournées et mises à l'échelle
+        x.tan_entree = lin.map(x.tan_entree), x.tan_sortie = lin.map(x.tan_sortie);
+    if (std::abs(tour) > 1e-9)
+        partout(k.rotation, [&](QVector<double> &v) { if (!v.isEmpty()) v[0] += tour; });
+    if (std::abs(sx - 1) > 1e-9 || std::abs(sy - 1) > 1e-9)
+        partout(k.echelle, [&](QVector<double> &v) { if (v.size() >= 2) v[0] *= sx, v[1] *= sy; });
+    return true;
 }
 
 void deplacerAncrage(const Composition &c, Calque &k, double t, QPointF q)

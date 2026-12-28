@@ -1,5 +1,7 @@
 #include "effets_plus.h"
 
+#include "contours.h"
+
 #include <QFont>
 #include <QFontMetricsF>
 #include <QPainter>
@@ -126,6 +128,19 @@ QVector<DescriptionEffet> effetsPlus()
           {"sens", N_("Sens"), {0}, 0, 1, false, {N_("Horizontales"), N_("Verticales")}},
           {"genre", N_("Genre"), {0}, 0, 2, false, {N_("Une sur deux"), N_("L'une après l'autre"), N_("Au hasard")}},
           {"obturateur", N_("Flou de mouvement (%)"), {40}, 0, 100}, variante}},
+        {"gribouillage", N_("Gribouillage (traits à la main)"), N_("Styles"),
+         {{"genre", N_("Genre"), {0}, 0, 2, false, {N_("Le bord"), N_("L'intérieur, en hachures"), N_("Le bord et l'intérieur")}},
+          {"dessous", N_("Le calque dessous"), {0}, 0, 1, false, {N_("Caché : les traits seuls"), N_("Gardé")}},
+          {"couleur", N_("Couleur"), {255, 255, 255}, 0, 255, true}, {"epaisseur", N_("Épaisseur des traits"), {6}, 0.5, 200},
+          {"passages", N_("Nombre de passages"), {3}, 1, 12}, {"desordre", N_("Désordre"), {12}, 0, 500},
+          {"cadence", N_("Traits qui bougent (fois par seconde)"), {8}, 0, 60},
+          {"espacement", N_("Écart des hachures"), {22}, 2, 1000}, {"angle", N_("Angle des hachures"), {45}, -3600, 3600},
+          {"debut", N_("Début du tracé"), {0}, 0, 100}, {"fin", N_("Fin du tracé"), {100}, 0, 100}, variante}},
+        {"fuite_lumiere", N_("Fuites de lumière"), N_("Générer"),
+         {{"couleur1", N_("Couleur 1"), {255, 120, 40}, 0, 255, true}, {"couleur2", N_("Couleur 2"), {255, 40, 110}, 0, 255, true},
+          {"intensite", N_("Intensité"), {90}, 0, 400}, {"largeur", N_("Largeur (%)"), {45}, 1, 200},
+          {"cote", N_("Côté"), {0}, 0, 4, false, {N_("Gauche et droite"), N_("Gauche"), N_("Droite"), N_("Haut"), N_("Bas")}},
+          {"eclats", N_("Éclats (la lumière va et vient)"), {60}, 0, 100}, {"vitesse", N_("Vitesse"), {100}, -2000, 2000}, variante}},
     };
 }
 
@@ -1171,6 +1186,181 @@ void appliquerEffetPlus(QImage &img, const Effet &e, double t, double echelle)
                 c = c + (vert ? s.lireVide(X, Y - q) : s.lireVide(X - q, Y));
             }
             return versPixel(c * (1.f / m));
+        });
+    } else if (ty == "gribouillage") {
+        const int genre = choix("genre"), passages = std::clamp(choix("passages"), 1, 12);
+        const float ep = std::max(0.3f, px("epaisseur")), amp = px("desordre");
+        const float a0 = std::min(pc("debut"), pc("fin")), a1 = std::max(pc("debut"), pc("fin"));
+        const int32_t image = entier(t * v("cadence") + 1e-6);       // les traits changent d'un coup, comme redessinés
+        const Coul c = coul("couleur");
+        OptionsContours o;
+        o.tolerance = std::max(0.5, 0.8 * echelle);
+        o.aireMin = std::max(4.0, 40 * echelle * echelle);
+        o.nombreMax = 200;
+        const QVector<QPolygonF> cs = contoursImage(img, o);
+        const QImage forme = img.copy();
+        if (choix("dessous") == 0)
+            img.fill(Qt::transparent);
+        if (cs.isEmpty() || a1 <= a0)
+            return;
+        QRectF boite;
+        for (const QPolygonF &q : cs)
+            boite |= q.boundingRect();
+        // écart d'un point : un bruit attaché au dessin (il suit le calque), un autre à chaque passage et à chaque image
+        auto bouge = [&](const QPointF &p, int passage) {
+            const double x = (p.x() - boite.x()) / (46 * echelle), y = (p.y() - boite.y()) / (46 * echelle);
+            const uint32_t g = graine * 977u + uint32_t(passage) * 131u + uint32_t(image) * 7919u;
+            const float k = amp * (passage ? 1.f : 0.6f);
+            return p + QPointF((bruits(x, y, 0.5, g, 2) - 0.5f) * 2 * k, (bruits(x, y, 0.5, g + 51u, 2) - 0.5f) * 2 * k);
+        };
+        QPainter q(&img);
+        q.setRenderHint(QPainter::Antialiasing);
+        const QColor teinte = QColor::fromRgbF(borne(c.r), borne(c.g), borne(c.b));
+        // une ligne brisée dont on ne dessine que la partie [a, b] (en longueur) ; par morceaux : bien plus rapide
+        auto tracer = [&](const QPolygonF &l, double a, double b, double trait) {
+            if (l.size() < 2 || b <= a)
+                return;
+            q.setPen(QPen(teinte, trait, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            std::vector<double> d(size_t(l.size()), 0);
+            for (int i = 1; i < l.size(); ++i)
+                d[size_t(i)] = d[size_t(i) - 1] + std::hypot(l[i].x() - l[i - 1].x(), l[i].y() - l[i - 1].y());
+            const double L = d.back(), da = a * L, db = b * L;
+            auto en = [&](int i, double s) {
+                const double e = d[size_t(i)] - d[size_t(i) - 1];
+                return l[i - 1] + (l[i] - l[i - 1]) * (e > 1e-9 ? std::clamp((s - d[size_t(i) - 1]) / e, 0.0, 1.0) : 0);
+            };
+            QPolygonF m;
+            for (int i = 1; i < l.size(); ++i) {
+                if (d[size_t(i)] < da || d[size_t(i) - 1] > db)
+                    continue;
+                if (m.isEmpty())
+                    m << en(i, da);
+                m << en(i, db);
+                if (m.size() >= 120) {
+                    q.drawPolyline(m);
+                    m = QPolygonF{m.last()};
+                }
+            }
+            if (m.size() > 1)
+                q.drawPolyline(m);
+        };
+        if (genre != 0) {                                  // hachures : un seul trait qui va et vient dans la forme
+            const double ang = std::fmod(double(v("angle")), 360.0) * M_PI / 180;
+            const QPointF u(std::cos(ang), std::sin(ang)), n(-u.y(), u.x()), centre = boite.center();
+            const double demi = std::hypot(boite.width(), boite.height()) / 2 + 1;
+            const double pas = std::max({double(px("espacement")), 1.5, demi / 1500});
+            const double saut = std::max(1.0, 3 * echelle), long_ = std::max(6.0, 24 * echelle);
+            const Source s(forme);
+            QVector<QPolygonF> traits;
+            QPolygonF cours;
+            bool retour = false;
+            for (double y = -demi; y <= demi; y += pas, retour = !retour) {
+                QVector<QPair<QPointF, QPointF>> bouts;
+                bool dedans = false;
+                QPointF debut, avant;
+                for (double x = -demi; x <= demi + saut; x += saut) {
+                    const QPointF p = centre + u * (retour ? -x : x) + n * y;
+                    const bool la = x <= demi && p.x() >= 0 && p.y() >= 0 && p.x() < W && p.y() < H && qAlpha(s.pixel(int(p.x()), int(p.y()))) > 127;
+                    if (la && !dedans)
+                        debut = p;
+                    if (!la && dedans)
+                        bouts << qMakePair(debut, avant);
+                    dedans = la;
+                    avant = p;
+                }
+                for (const auto &[a, b] : bouts) {
+                    if (!cours.isEmpty() && std::hypot(cours.last().x() - a.x(), cours.last().y() - a.y()) > pas * 3) {
+                        traits << cours;
+                        cours.clear();
+                    }
+                    const int k = std::clamp(int(std::hypot(b.x() - a.x(), b.y() - a.y()) / long_) + 1, 1, 400);
+                    for (int i = 0; i <= k; ++i)
+                        cours << bouge(a + (b - a) * (double(i) / k), 20);
+                }
+            }
+            if (!cours.isEmpty())
+                traits << cours;
+            double total = 0, fait = 0;
+            std::vector<double> lon;
+            for (const QPolygonF &l : traits) {
+                double d = 0;
+                for (int i = 1; i < l.size(); ++i)
+                    d += std::hypot(l[i].x() - l[i - 1].x(), l[i].y() - l[i - 1].y());
+                lon.push_back(d);
+                total += d;
+            }
+            for (int i = 0; i < traits.size(); ++i) {
+                const double d = lon[size_t(i)];
+                if (d > 1e-6)
+                    tracer(traits[i], std::clamp((a0 * total - fait) / d, 0.0, 1.0), std::clamp((a1 * total - fait) / d, 0.0, 1.0), ep * 0.8);
+                fait += d;
+            }
+        }
+        if (genre != 1)
+            for (const QPolygonF &f : cs) {
+                // points réguliers le long du contour, depuis son coin en haut à gauche ; un peu plus d'un tour
+                int dep = 0;
+                for (int i = 1; i < f.size(); ++i)
+                    if (f[i].x() + f[i].y() < f[dep].x() + f[dep].y())
+                        dep = i;
+                const double pas = std::max(2.0, 9 * echelle);
+                QPolygonF tour;
+                for (int i = 0; i < f.size(); ++i) {
+                    const QPointF a = f[(dep + i) % f.size()], b = f[(dep + i + 1) % f.size()];
+                    const int k = std::clamp(int(std::hypot(b.x() - a.x(), b.y() - a.y()) / pas) + 1, 1, 4000);
+                    for (int j = 0; j < k; ++j)
+                        tour << a + (b - a) * (double(j) / k);
+                }
+                const int n = int(tour.size()), plus = std::max(1, n / 25);
+                for (int p = 0; p < passages; ++p) {
+                    QPolygonF l;
+                    for (int i = 0; i <= n + plus; ++i)
+                        l << bouge(tour[i % n], i > n ? p + 40 : p);
+                    tracer(l, a0, a1, ep * (p ? 0.45 + 0.35 * hasard(p, 3, graine) : 1.0));
+                }
+            }
+    } else if (ty == "fuite_lumiere") {
+        const Coul c1 = coul("couleur1"), c2 = coul("couleur2");
+        const float in = pc("intensite"), la = std::max(0.01f, pc("largeur")), ecl = pc("eclats");
+        const int cote = choix("cote");
+        const double T = t * v("vitesse") / 100;
+        const bool couche = cote >= 3;                     // haut ou bas : la bande est couchée
+        const int nl = couche ? w : h;
+        // le long du bord : force et largeur de la lumière, qui respire
+        struct Bande { float f[2], l[2], m[2]; };
+        std::vector<Bande> bs(size_t(std::max(1, nl)));
+        for (int q = 0; q < 2; ++q) {
+            const uint32_t g = graine * 31u + uint32_t(q) * 501u;
+            const float va = mixf(1.f, marche(0.32f, 0.68f, bruit(T * 1.7, q * 4.0, 0.5, g)) * 1.5f, ecl);
+            for (int i = 0; i < nl; ++i) {
+                const double y = double(i) / std::max(1, nl);
+                bs[size_t(i)].f[q] = va * marche(0.12f, 0.75f, bruits(y * 1.5 + T * 0.12, T * 0.33, q, g + 7, 2));
+                bs[size_t(i)].l[q] = la * (0.45f + 1.0f * bruit(y * 2.1 - T * 0.2, T * 0.45, q + 3.0, g + 19));
+                bs[size_t(i)].m[q] = bruit(y * 1.9 + 5, T * 0.4, q + 8.0, g + 29);
+            }
+        }
+        const bool gauche = cote == 0 || cote == 1 || cote == 3, droite = cote == 0 || cote == 2 || cote == 4;
+        chaquePixel(img, [&](int x, int y, QRgb p) {
+            const float u = couche ? (y + 0.5f) / H : (x + 0.5f) / W;
+            const Bande &b = bs[size_t(couche ? x : y)];
+            float r = 0, g = 0, bl = 0;
+            for (int q = 0; q < 2; ++q) {
+                if (!(q ? droite : gauche))
+                    continue;
+                const float d = (q ? 1 - u : u) / b.l[q];
+                if (d > 3)
+                    continue;
+                const float f = b.f[q] * std::exp(-d * d * 1.8f) * in;
+                const Coul c = melange(c1, c2, borne(b.m[q] * 0.7f + d * 0.45f));
+                const float blanc = borne(1 - d * 2.2f) * 0.45f;       // le cœur est presque blanc
+                r += f * mixf(c.r, 1, blanc);
+                g += f * mixf(c.g, 1, blanc);
+                bl += f * mixf(c.b, 1, blanc);
+            }
+            r = borne(r) * 255, g = borne(g) * 255, bl = borne(bl) * 255;
+            const C4 c = c4(p);
+            const float a = std::max({r, g, bl});
+            return versPixel(C4{c.r + r * (1 - c.r / 255), c.g + g * (1 - c.g / 255), c.b + bl * (1 - c.b / 255), c.a + a * (1 - c.a / 255)});
         });
     }
 }

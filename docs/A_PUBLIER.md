@@ -8,6 +8,10 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
   les effets en vignettes animées, recherche, favoris, vos propres préréglages (.pixpre) ; aussi par script et par l'assistant IA.
 - **25 nouveaux effets** : netteté, flou d'objectif, diorama, vieux film, cassette vidéo, écran cathodique, hologramme, aquarelle, crayon, bande
   dessinée, écran à LED, caractères et pluie de code, verre, eau, onde de choc, métal liquide, étoiles, aurore boréale, couleurs qui coulent…
+- **Gribouillage** et **Fuites de lumière** : deux effets de plus (traits à la main qui se dessinent et tremblent ; lumière chaude par les
+  bords). EN : *Scribble, Light leaks*.
+- **Tracer les contours…** (menu Calque) : un dessin, un logo ou un texte devient une forme à animer, ou un masque. EN : *Trace outlines*.
+- **Choisir toutes les images clés** des calques choisis (Ctrl+Alt+A). EN : *Select all keyframes*.
 - **Barre d'options** sous la barre d'outils : elle change selon l'outil ou le calque choisi (texte, forme, masque, plume, pinceau, rotation,
   ancrage, zoom, position) ; avec Rectangle et Ellipse, on choisit entre un masque et une nouvelle forme. EN : *Options bar*.
 - **Règle du temps** plus claire : secondes numérotées et demi-secondes marquées d'un trait ; en agrandissant, les images apparaissent
@@ -145,6 +149,7 @@ Pas encore publié : le dépôt est privé (décision du 09/12/2026).
 
 ## Corrections
 
+- Choisir ou retirer un **parent** : le calque garde sa place à l'écran (il sautait) ; un calque ne peut plus avoir l'un de ses enfants pour parent.
 - Panneau PROPRIÉTÉS plus vif : ses icônes ne sont plus redessinées à chaque changement.
 - Aperçu réduit et exportation rapide en plus petit : plus de trait sombre sur le bord du bas ou de droite.
 - Fermer pendant un aperçu calculé d'avance ne plante plus.

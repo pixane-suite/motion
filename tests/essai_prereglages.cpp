@@ -147,7 +147,7 @@ int main(int argc, char **argv)
     const int passes = argc > 2 ? atoi(argv[2]) : 60;
     const QVector<DescriptionEffet> plus = effetsPlus();
     const QImage photo = paysage(960, 540), mots = titre(960, 540);
-    verifier(plus.size() == 25, QStringLiteral("25 effets (%1)").arg(plus.size()));
+    verifier(plus.size() == 27, QStringLiteral("27 effets (%1)").arg(plus.size()));
     verifier(prereglages().size() == 75, QStringLiteral("75 préréglages (%1)").arg(prereglages().size()));
     // aucun doublon : types d'effets, noms, identifiants
     {

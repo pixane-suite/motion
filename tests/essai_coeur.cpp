@@ -27,6 +27,8 @@
 #include "relief.h"
 #include "modele3d.h"
 #include "trace.h"
+#include "contours.h"
+#include "agencement.h"
 #include "expressions.h"
 #include "animations_pretes.h"
 #include "import_lottie.h"
@@ -2872,6 +2874,64 @@ int main(int argc, char **argv)
     }
 
     // ---- plume : tracés de Bézier, formes libres, masques, modificateurs
+    {   // choisir un parent : le calque ne bouge pas à l'écran ; jamais son propre enfant
+        Composition c;
+        c.largeur = 1000, c.hauteur = 600, c.duree = 4, c.ips = 25;
+        Calque nul = nouveauCalque(Genre::Nul, c), k = nouveauCalque(Genre::Forme, c);
+        nul.position.valeur = {300, 200};
+        nul.rotation.valeur = {30};
+        nul.echelle.valeur = {200, 200};
+        k.position.ajouterCle(0, {500, 100});
+        k.position.ajouterCle(2, {700, 400});
+        k.rotation.valeur = {15};
+        c.calques << nul << k;
+        const QTransform a0 = Rendu::matrice(c, c.calques[1], 0), a2 = Rendu::matrice(c, c.calques[1], 2);
+        bool ok = changerParent(c, c.calques[1], nul.id, 0);
+        auto pres = [](const QTransform &x, const QTransform &y) {
+            const QPointF e = x.map(QPointF(50, 20)) - y.map(QPointF(50, 20)), g = x.map(QPointF()) - y.map(QPointF());
+            return std::hypot(e.x(), e.y()) < 0.01 && std::hypot(g.x(), g.y()) < 0.01;
+        };
+        verifier(ok && pres(a0, Rendu::matrice(c, c.calques[1], 0)) && pres(a2, Rendu::matrice(c, c.calques[1], 2)), "parent choisi : le calque reste en place");
+        verifier(!changerParent(c, c.calques[0], k.id, 0) && c.calques[0].parent.isEmpty(), "parent refuse : son propre enfant");
+        ok = changerParent(c, c.calques[1], {}, 0);
+        verifier(ok && pres(a0, Rendu::matrice(c, c.calques[1], 0)), "parent retire : le calque reste en place");
+    }
+    {   // tracer les contours : un anneau donne deux contours fermés, à leur place, avec les bonnes surfaces
+        QImage im(400, 300, QImage::Format_ARGB32_Premultiplied);
+        im.fill(Qt::transparent);
+        QPainter q(&im);
+        q.setRenderHint(QPainter::Antialiasing);
+        QPainterPath an;
+        an.addEllipse(QPointF(200, 150), 100, 100);
+        an.addEllipse(QPointF(200, 150), 60, 60);
+        q.fillPath(an, Qt::white);
+        q.end();
+        OptionsContours o;
+        o.tolerance = 0.5;
+        const auto l = contoursImage(im, o);
+        const QRectF b = l.isEmpty() ? QRectF() : l[0].boundingRect();
+        verifier(l.size() == 2 && std::abs(b.width() - 200) < 2 && std::abs(b.center().x() - 200) < 1, "contours d'un anneau : deux, a leur place");
+        const QRectF c = cheminTrace(traceContours(im, o)).boundingRect();
+        verifier(std::abs(c.width() - 200) < 3 && std::abs(c.height() - 200) < 3, "contours lisses : meme taille");
+        o.inverser = true;
+        verifier(contoursImage(im, o).size() == 3, "contours inverses : le bord de l'image en plus");
+        o = {};
+        o.aireMin = 1e6;
+        verifier(contoursImage(im, o).isEmpty() && contoursImage(QImage(), {}).isEmpty(), "rien a tracer : pas de contour");
+        // le calque seul : ni sa place, ni son echelle, ni ses effets ne changent le trace
+        Projet p;
+        Composition cc;
+        cc.id = QStringLiteral("x");
+        cc.largeur = 640, cc.hauteur = 360, cc.duree = 2, cc.ips = 25;
+        Calque k = nouveauCalque(Genre::Forme, cc);
+        k.position.valeur = {500, 40};
+        k.echelle.valeur = {30, 30};
+        QRectF place;
+        const QImage seul = imageDuCalque(p, k, 0, &place);
+        Rendu r;
+        verifier(!seul.isNull() && place.contains(r.contenu(p, k, 0)) && contoursImage(seul, {}).size() == 1, "le calque seul, sans sa transformation");
+    }
+
     {
         auto aire = [](const QPainterPath &ch) {
             QImage im(600, 600, QImage::Format_ARGB32_Premultiplied);

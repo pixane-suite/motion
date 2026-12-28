@@ -1219,6 +1219,24 @@ void Fenetre::creerMenus()
         });
         m_doc->clesChoisies = choisies;
     });
+    action(anim, tr("Choisir toutes les images clés des calques choisis"), QKeySequence(QStringLiteral("Ctrl+Alt+A")), [this] {
+        const Composition *c = m_doc->comp();
+        m_doc->clesChoisies.clear();
+        for (const QString &id : m_doc->choisis()) {
+            const Calque *k = c ? c->calque(id) : nullptr;
+            if (!k)
+                continue;
+            Calque copie = *k;                      // (la liste des propriétés demande un calque modifiable)
+            for (const Propriete *p : copie.toutesProprietes())
+                for (int i = 0; i < p->cles.size(); ++i)
+                    if (const RefCle r{id, p->id, i}; trouverPropriete(copie, r.prop) == p)
+                        m_doc->clesChoisies << r;
+        }
+        if (auto *l = findChild<LigneTemps *>())
+            l->viewport()->update();
+        const int n = int(m_doc->clesChoisies.size());
+        statusBar()->showMessage(n ? tr("%1 images clés choisies").arg(n) : tr("Aucune image clé dans les calques choisis."), 5000);
+    });
     QMenu *vitesse = anim->addMenu(tr("Vitesse des images clés choisies"));
     const QList<QPair<QString, Vitesse>> vitesses = {
         {tr("Linéaire"), Vitesse::Lineaire}, {tr("Douce (entrée et sortie)"), Vitesse::Douce},

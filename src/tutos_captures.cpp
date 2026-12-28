@@ -445,6 +445,18 @@ private:
                 erreur(QStringLiteral("élément absent : ") + o["nom"].toString());
                 return 0;
             }
+            if (o.contains("en")) { // image d'une fenêtre (suivi, détourage) : "en" [x, y] en fractions de l'image, "geste"
+                const double pr = std::max(0.01, w->property("proportion").toDouble());
+                const QSizeF s = QSizeF(pr, 1).scaled(w->size(), Qt::KeepAspectRatio);
+                const QPointF p((w->width() - s.width()) / 2 + o["en"].toArray().at(0).toDouble() * s.width(),
+                                (w->height() - s.height()) / 2 + o["en"].toArray().at(1).toDouble() * s.height());
+                const QString g = o["geste"].toString();
+                const auto ty = g == QLatin1String("appui") ? QEvent::MouseButtonPress : g == QLatin1String("lache") ? QEvent::MouseButtonRelease : QEvent::MouseMove;
+                QMouseEvent e(ty, p, w->mapToGlobal(p), ty == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                              ty == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton, Qt::NoModifier);
+                QApplication::sendEvent(w, &e);
+                return o["ms"].toInt(60);
+            }
             const QPointF a(o["x"].toDouble() * w->width(), w->height() / 2.0), b(o["vers"].toDouble(o["x"].toDouble()) * w->width(), a.y());
             for (const auto &[ty, p] : {std::pair(QEvent::MouseButtonPress, a), std::pair(QEvent::MouseMove, b), std::pair(QEvent::MouseButtonRelease, b)}) {
                 QMouseEvent e(ty, p, w->mapToGlobal(p), ty == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
@@ -467,11 +479,23 @@ private:
             placeDans(d, o["texte"].toString(), &it, &b);
             if (it)
                 it->treeWidget()->setCurrentItem(it);
-            else if (b)
-                b->click();
+            else if (b)                     // après cette étape : le calcul d'une fenêtre peut garder la main
+                QTimer::singleShot(0, b, [b] { b->click(); });
             else
                 erreur(QStringLiteral("absent de la fenêtre : ") + o["texte"].toString());
             return 200;
+        }
+        if (q == QLatin1String("attendre")) { // calcul de l'IA ou suivi : jusqu'à ce que la fenêtre se ferme
+            if (!dialogue()) {
+                m_attente = 0;
+                return 400;
+            }
+            if (++m_attente > o["max"].toInt(400) * 2) {
+                erreur(QStringLiteral("la fenêtre ne se ferme pas"));
+                return 0;
+            }
+            --m_i;
+            return 500;
         }
         if (q == QLatin1String("poser")) {
             poser(o);
@@ -582,6 +606,17 @@ private:
             if (!k)
                 return 0;
             const QString id = k->id;
+            if (o.contains("sous")) {       // juste sous un autre calque
+                const Calque *s = calque(o["sous"].toString());
+                if (!s)
+                    return 0;
+                const QString ids = s->id;
+                tirer({140, m_ligne->rectCalque(id).center().y()}, {140, m_ligne->rectCalque(ids).bottom() - 1});
+                const Composition *c = m_doc->comp();
+                if (c->indice(id) != c->indice(ids) + 1)
+                    erreur(QStringLiteral("calque mal placé"));
+                return 80;
+            }
             tirer({140, m_ligne->rectCalque(id).center().y()}, {140, m_ligne->rectCalque(m_doc->comp()->calques.first().id).top() + 2});
             if (m_doc->comp()->calques.first().id != id)
                 erreur(QStringLiteral("calque pas monté"));
@@ -611,7 +646,8 @@ private:
             return 80;
         }
         if (q == QLatin1String("importer")) {
-            m_f->importerFichiers({o["fichier"].toString()});
+            // un dessin SVG pose une question (image ou formes) : la suite y répond
+            QTimer::singleShot(0, m_f, [f = m_f, n = o["fichier"].toString()] { f->importerFichiers({n}); });
             return 900;
         }
         if (q == QLatin1String("projet")) { // double-clic sur une ligne du panneau PROJET
@@ -797,6 +833,8 @@ private:
         if (q == QLatin1String("palette")) { // couleur d'une fenêtre de réglages (« Fond »), choisie dans la palette
             const Reglage r = reglage(o);
             QPointer<QAbstractButton> b = qobject_cast<QAbstractButton *>(r.champ);
+            if (!b && r.champ)              // couleur à côté d'une liste (dégradé)
+                b = r.champ->findChild<QPushButton *>();
             if (b)
                 QTimer::singleShot(0, b, [b] { b->click(); });
             else
@@ -1217,6 +1255,7 @@ private:
     QJsonArray m_etapes;
     QJsonObject m_releves;
     qsizetype m_i = 0;
+    int m_attente = 0;         // demi-secondes passées à attendre une fenêtre
     int m_erreurs = 0;
 };
 

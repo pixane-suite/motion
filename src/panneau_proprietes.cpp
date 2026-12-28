@@ -670,15 +670,17 @@ void PanneauProprietes::remplir()
         auto *parent = new QComboBox;
         parent->addItem(tr("(aucun)"), QString());
         for (const Calque &x : comp->calques)
-            if (x.id != id)
+            if (!descendDe(*comp, x.id, id))        // ni lui-même, ni ses enfants
                 parent->addItem(x.nom, x.id);
         parent->setCurrentIndex(std::max(0, parent->findData(k.parent)));
         parent->setToolTip(tr("Le calque suit les mouvements, l'échelle et la rotation de son parent"));
         connect(parent, &QComboBox::currentIndexChanged, this, [d, id, parent] {
             const QString p = parent->currentData().toString();
-            surCalque(d, tr("Choisir le parent"), id, [&](Calque &k) {
-                // garder la place à l'écran : la position est recalculée dans le repère du nouveau parent
-                k.parent = p;
+            const double t = d->temps();
+            d->modifier(tr("Choisir le parent"), [&](Projet &pj) {
+                Composition *c = pj.composition(pj.active);
+                if (const int i = c ? c->indice(id) : -1; i >= 0)
+                    changerParent(*c, c->calques[i], p, t);   // il garde sa place à l'écran
             });
         });
         f->addRow(tr("Parent"), parent);

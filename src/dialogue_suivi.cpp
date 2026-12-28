@@ -125,6 +125,8 @@ DialogueSuivi::DialogueSuivi(Document *doc, const QString &idVideo, QWidget *par
     m_aide->setWordWrap(true);
     v->addWidget(m_aide);
     m_vue = new ImageAPointer(m_image);
+    m_vue->setObjectName("image");
+    m_vue->setProperty("proportion", m_image.isNull() ? 1.0 : double(m_image.width()) / m_image.height());
     v->addWidget(m_vue, 1);
 
     auto *f = new QFormLayout;

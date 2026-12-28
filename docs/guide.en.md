@@ -93,7 +93,8 @@ back in one click, or return to the **Starting layout**.
 - **Shape** (Ctrl+Shift+F): rectangle (rounded corners), ellipse, polygon, star (number of points, inner depth);
   fill and stroke.
 - **Solid colour**: a flat colour of the chosen size.
-- **Null object**: invisible, it is used as a **parent** to guide other layers.
+- **Null object**: invisible, it is used as a **parent** to guide other layers. A layer keeps its place on screen when
+  you choose (or remove) its parent.
 - **Effects layer**: its effects apply to everything below it.
 
 **File > Import…** (Ctrl+I) adds an **image** as a layer (scaled down to the composition size if it is larger).
@@ -849,6 +850,18 @@ shows there, otherwise **made up** from its surroundings (LaMa model, Apache 2.0
 brings the object back. Same Suite AI engine as the cut-out; the models are downloaded by "Remove a text" in Pixane
 Video. On a very plain or regularly patterned background, small traces may remain.
 
+## Trace the outlines of a drawing, a logo, a text
+
+**Layer > Trace outlines…** turns the edge of the chosen layer into a path you can edit with the pen:
+
+- **Result**: a **new shape** placed exactly on the drawing (animate **Path end**: the stroke draws itself), or a
+  **mask** on the layer;
+- **Based on**: transparency (drawing, logo, text) or brightness (photo, drawing on a plain background), with a
+  **threshold**;
+- **Simplify**: larger means fewer points; small spots are left out; **Invert**: everything else.
+
+The coloured line shows the result before you confirm.
+
 ## Track motion in the video
 
 To put a title on a building in an aerial shot, or make an arrow follow a car:
@@ -1033,13 +1046,16 @@ a repeater.
 - **Add an effect** (PROPERTIES): Gaussian blur, directional blur, drop shadow, glow, brightness and contrast, tint,
   fill with a colour, invert colours, black and white, mosaic, vignette, grain. Every setting can be animated.
   Effects apply in order (▲ ▼ to change it); **On** turns one off without losing it.
-- 25 more effects, to see in the **gallery** (Ctrl+G):
+- 27 more effects, to see in the **gallery** (Ctrl+G):
   - **Blur and sharpen**: Sharpness, Lens blur (light spots), Diorama (miniature effect);
   - **Stylize**: Old film, Video tape, CRT screen, Hologram, Watercolor, Pencil drawing, Comic book, Picture outlines
-    (line drawing), Emboss (raised picture), LED screen;
+    (line drawing), Emboss (raised picture), LED screen; **Scribble**: the edge of the layer, its inside hatched, or
+    both, in moving hand-drawn strokes (messiness, number of passes, rate); animate **Path end** from 0 to 100 %: the
+    drawing draws itself;
   - **Colours**: Posterize (few colors), Keep a single color;
   - **Generate**: Characters (picture in letters, code rain), Liquid metal, Star field, Northern lights, Flowing
-    colors (background);
+    colors (background), **Light leaks** (warm light coming in from the edges, as in an old camera; on an effects
+    layer, it lights the whole video);
   - **Distortion**: Glass (frosted, fluted, blocks), Water surface, Shock wave;
   - **Transitions**: Wipe (blinds, iris, clock…), Sliding slices.
 - Effects for textures and transformations:
@@ -1191,6 +1207,7 @@ pixane-motion-export "Lower third.pixmot" -o "C:\Renders\lower.mov" --csv guests
 | Home / End | Start / end of the composition |
 | K | Keyframe here |
 | F9 | Easy ease on the chosen keyframes |
+| Ctrl+Alt+A | Select all keyframes of the selected layers |
 | U | Dope sheet (animated properties only) |
 | Alt+← / Alt+→ | Previous / next keyframe |
 | M, Shift+M | Composition marker, marker on the selected layer |

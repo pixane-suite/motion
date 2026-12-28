@@ -1,4 +1,4 @@
-// 25 effets de plus (27/12/2026) : netteté, objectifs, vieux écrans, dessin, eau, fonds animés, balayages.
+// 27 effets de plus (27 et 28/12/2026) : gribouillage, fuites de lumière, netteté, objectifs, vieux écrans, dessin, eau, fonds animés, balayages.
 #pragma once
 
 #include "effets.h"
