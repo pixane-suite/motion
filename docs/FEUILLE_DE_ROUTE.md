@@ -220,3 +220,11 @@ Ce qui manquait encore (le reste est déjà dans les étapes 3 à 5) :
 
 - [x] Gribouillage, fuites de lumière, tracer les contours, choisir toutes les images clés, parent sans saut (28/12/2026)
 - [ ] Garder le calcul de l'IA (détourage, élément enlevé) avec le projet : aujourd'hui dans le dossier de travail, perdu sur un autre ordinateur
+
+## Packs et contenu à télécharger, pour toute la Suite (accord de Christophe pour le noter, 28/12/2026 ; pour plus tard)
+
+- [ ] Pixane Motion accepte les **packs Pixane** (.pixpack), comme Pixane Video : LUT, vidéos d'effets, images, animations Lottie, modèles.
+- [ ] Fenêtre **« Contenu à télécharger »**, la même dans les trois logiciels : liste avec image, taille et licence, boutons **Installer** et
+  **Retirer** ; le logiciel range tout au bon endroit ; packs **signés** comme les mises à jour.
+- Principe : nos effets restent **dans** les logiciels (ils ne pèsent presque rien, et un projet s'ouvre pareil partout) ; seul le contenu lourd
+  se télécharge à part.
