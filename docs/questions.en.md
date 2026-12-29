@@ -5,7 +5,7 @@ No. Everything is computed on your PC, the AI too. The Internet is only used to 
 Pixane Motion is usable right now: it animates, composites and exports from start to finish. But features are still coming, others may change, and defects may remain. 1.0.0 will be the first complete version.
 
 ## Do I need to install Pixane Video?
-No, except for two features: **cutting out** and **removing an object** from a video with the AI. They use the AI engine of the Suite, installed with Pixane Video. Everything else works on its own.
+No. Even **cutting out** and **removing an object** from a video with the AI work without it: the AI engine comes with Pixane Motion, and its models (378 MB) are downloaded once, when you accept.
 
 ## Can I use my titles in Pixane Video?
 Yes: **File > Save as title template**, then place it in Pixane Video. The published values (text, colours, logo…) are adjusted there.

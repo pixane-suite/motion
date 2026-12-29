@@ -5,7 +5,7 @@ Non. Tout est calculé sur votre PC, l'IA aussi. Internet ne sert qu'à chercher
 Pixane Motion est utilisable dès maintenant : il anime, compose et exporte du début à la fin. Mais des fonctions arrivent, d'autres peuvent changer, et il peut rester des défauts. La 1.0.0 sera la première version complète.
 
 ## Faut-il installer Pixane Video ?
-Non, sauf pour deux fonctions : **détourer** et **enlever un élément** d'une vidéo par l'IA. Elles utilisent le moteur IA de la Suite, installé avec Pixane Video. Tout le reste marche seul.
+Non. Même **détourer** et **enlever un élément** d'une vidéo par l'IA marchent sans lui : le moteur IA est livré avec Pixane Motion, et ses modèles (378 Mo) sont téléchargés une fois, quand vous l'acceptez.
 
 ## Puis-je mettre mes titres dans Pixane Video ?
 Oui : **Fichier > Enregistrer comme modèle de titre**, puis posez-le dans Pixane Video. Les valeurs publiées (texte, couleurs, logo…) se règlent là-bas.

@@ -26,6 +26,16 @@ replaced by another compatible version.
   https://github.com/AcademySoftwareFoundation/openfx — pour charger les modules d'effets OpenFX / to load OpenFX
   effect plug-ins. « Copyright (c) 2025, OpenFX and contributors to the OpenFX project » ; texte complet de la
   licence BSD-3 / full BSD-3 licence text: openfx-LICENSE.txt.
+- ONNX Runtime 1.24.4 (Microsoft) — MIT — https://github.com/microsoft/onnxruntime — moteur IA « Détourer » et
+  « Enlever un élément » / AI engine to cut out or remove an object (onnxruntime*.dll) — onnxruntime.txt, onnxruntime-tiers.txt.
+- DirectML 1.15.4 (Microsoft) — licence Microsoft, redistribution permise avec les applications / Microsoft licence,
+  redistribution allowed with applications (DirectML.dll) — directml.txt.
+- OpenCV 4.14 — Apache-2.0 — https://opencv.org/ (opencv_*.dll) — opencv.txt ; libjpeg-turbo (IJG, BSD-3) — libjpeg-turbo.txt.
+- Modèles d'IA, pas livrés, téléchargés à la demande / AI models, not shipped, downloaded on request : PP-OCRv4 det
+  (PaddleOCR, Apache-2.0 ; https://huggingface.co/SWHL/RapidOCR) ; SAM 2.1 « tiny » (Meta, Apache-2.0 ;
+  https://huggingface.co/jax-image-tools/sam21-tiny-video-onnx) ; LaMa (Samsung AI Center, Apache-2.0 ;
+  https://huggingface.co/Carve/LaMa-ONNX), MODIFIÉ par Pixane pour la carte graphique / MODIFIED by Pixane for the
+  graphics card (DirectML) : taille fixe 512 × 512, produits de matrices en 4 dimensions / fixed size, 4-dimension products.
 - Bibliothèque d'exécution C++ de Microsoft (msvcp140.dll, vcruntime140*.dll…) : redistribuée comme le permet la
   licence de Visual Studio / redistributed as allowed by the Visual Studio licence.
 

@@ -11,13 +11,16 @@
 #include <QCryptographicHash>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QEventLoop>
 #include <QFileInfo>
 #include <QLabel>
+#include <QLocale>
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QProcess>
 #include <QProgressBar>
+#include <QProgressDialog>
 #include <QPushButton>
 #include <QVBoxLayout>
 
@@ -144,6 +147,53 @@ DialogueDetourage::~DialogueDetourage()
     }
 }
 
+bool telechargerModeles(QWidget *parent, const QVector<modelesia::Modele> &modeles, const QString &nom, const QString &licence)
+{
+    if (modelesia::installes(modeles))
+        return true;
+    QVector<modelesia::Modele> reste;
+    for (const modelesia::Modele &m : modeles)
+        if (!modelesia::installe(m))
+            reste << m;
+    const qint64 total = modelesia::taille(reste);
+    const QString titre = QObject::tr("Intelligence artificielle");
+    if (QMessageBox::question(parent, titre,
+                              QObject::tr("« %1 » demande des modèles d'intelligence artificielle (%2 ; %3). Ils sont téléchargés une seule "
+                                          "fois, pour toute la Suite Pixane ; ensuite, le calcul se fait sur cet ordinateur. Télécharger "
+                                          "maintenant ?")
+                                  .arg(nom, licence, QLocale().formattedDataSize(total, 0)))
+        != QMessageBox::Yes)
+        return false;
+    QProgressDialog avancement(QObject::tr("Téléchargement des modèles…"), QObject::tr("Annuler"), 0, 1000, parent);
+    avancement.setWindowModality(Qt::WindowModal);
+    avancement.setMinimumDuration(0);
+    qint64 fait = 0;
+    for (const modelesia::Modele &m : reste) {
+        TelechargementModele telechargement(m);
+        QEventLoop boucle;
+        bool reussi = false;
+        QString erreur;
+        QObject::connect(&telechargement, &TelechargementModele::progression, &avancement,
+                         [&](qint64 recu, qint64) { avancement.setValue(int(std::min<qint64>(999, (fait + recu) * 1000 / std::max<qint64>(1, total)))); });
+        QObject::connect(&telechargement, &TelechargementModele::fini, &boucle, [&](bool ok, const QString &e) {
+            reussi = ok;
+            erreur = e;
+            boucle.quit();
+        });
+        QObject::connect(&avancement, &QProgressDialog::canceled, &telechargement, &TelechargementModele::annuler);
+        telechargement.demarrer();
+        if (telechargement.enCours())
+            boucle.exec();
+        if (!reussi) {
+            if (!erreur.isEmpty())
+                QMessageBox::warning(parent, titre, QObject::tr("Le téléchargement a échoué :") + QLatin1Char('\n') + erreur);
+            return false;
+        }
+        fait += m.taille;
+    }
+    return true;
+}
+
 void DialogueDetourage::lancer()
 {
     const QRectF r = m_vue->cadre();
@@ -154,24 +204,15 @@ void DialogueDetourage::lancer()
     const QString programme = programmeIA();
     if (programme.isEmpty()) {
         QMessageBox::information(this, windowTitle(),
-                                 tr("Le détourage utilise le moteur IA de la Suite Pixane, installé avec Pixane Video "
-                                    "(programme « pixane-ia »). Installez Pixane Video, puis recommencez."));
+                                 tr("Le moteur IA de Pixane Motion (pixane-ia.exe) est introuvable : réinstallez Pixane Motion."));
         return;
     }
-    if (const QStringList manque = m_enlever ? modelesEffacementManquants() : QStringList(); !manque.isEmpty()) {
-        QMessageBox::information(this, windowTitle(),
-                                 tr("Il manque les modèles « Enlever un texte » de l'IA (%1). Dans Pixane Video, faites "
-                                    "une fois « Enlever un texte » : ils sont alors téléchargés pour toute la Suite.")
-                                     .arg(manque.join(QStringLiteral(", "))));
+    if (m_enlever && !telechargerModeles(this, {modelesia::reperageTexte(), modelesia::lama()}, tr("Enlever un élément"),
+                                   QStringLiteral("PP-OCRv4, LaMa, Apache 2.0")))
         return;
-    }
-    if (const QStringList manque = !m_enlever || m_inverse->isChecked() ? modelesSuiviManquants() : QStringList(); !manque.isEmpty()) {
-        QMessageBox::information(this, windowTitle(),
-                                 tr("Il manque les modèles « Suivre un élément » de l'IA (%1). Dans Pixane Video, faites "
-                                    "une fois « Suivre l'élément qui bouge » : ils sont alors téléchargés pour toute la Suite.")
-                                     .arg(manque.join(QStringLiteral(", "))));
+    if ((!m_enlever || m_inverse->isChecked())
+        && !telechargerModeles(this, modelesia::suivi(), tr("Suivre un élément"), QStringLiteral("SAM 2.1, Meta, Apache 2.0")))
         return;
-    }
     // un fichier par demande (même vidéo, même cadre, même durée : déjà calculé, relu aussitôt)
     const QString cle = QStringLiteral("%1|%2|%3|%4|%5,%6,%7,%8").arg(QFileInfo(m_fichier).absoluteFilePath()).arg(m_debut).arg(m_fin)
                             .arg(m_seconde).arg(r.left()).arg(r.top()).arg(r.right()).arg(r.bottom());
@@ -213,20 +254,37 @@ void DialogueDetourage::lancer()
     auto suite = [this, programme, args, texte](const char *option, const QString &valeur) {
         m_etat->setText(valeur.isEmpty() ? texte + QLatin1Char(' ') + tr("Finition en haute définition indisponible : le décor inventé sera plus flou.")
                                          : texte + QLatin1Char(' ') + tr("Puis une plus grosse IA redessine le décor inventé : cela peut durer plusieurs minutes."));
-        demarrer(programme, valeur.isEmpty() ? args : args + QStringList{QLatin1String(option) + valeur});
+        const QStringList a = valeur.isEmpty() ? args : args + QStringList{QLatin1String(option) + valeur};
+        if (!m_plaque.isEmpty())
+            m_secours = a; // Pixane Video plus ancien : « plaque= » inconnu, recommencer sans
+        demarrer(programme, a + m_plaque);
     };
-    auto flux = [this, &moteur, suite] {
-        moteur.preparer(this, [suite](const QString &v) { suite("affiner=", v); });
-    };
-    if (!moteuria::finitionPossible()) {
-        flux();
-        return;
-    }
-    moteur.preparerVideo(this, [suite, flux](const QString &v) {
-        if (v.isEmpty())
-            flux();
-        else
-            suite("video=", v);
+    // grand élément immobile : sur un plan fixe, le décor est inventé une seule fois et cette image sert à tout le plan ;
+    // pixane-ia vérifie que le plan convient, sinon la finition habituelle suit
+    // (« L'élément bouge » est coché d'origine : pixane-ia mesure s'il bouge vraiment)
+    const bool grand = r.width() * r.height() >= 0.04;
+    QString contour;
+    if (grand && !m_inverse->isChecked() && modelesia::installes(modelesia::suivi()))
+        contour = QStringLiteral("contour=%1|%2|%3").arg(dossierModelesIA(), QString::number(m_seconde, 'f', 4),
+                                                        QDir::toNativeSeparators(QDir(dossier).filePath(nom + QStringLiteral("-contour.masques"))));
+    m_secours.clear();
+    moteur.preparer(this, [this, &moteur, suite, grand, contour](const QString &flux) {
+        m_plaque.clear();
+        if (grand) {
+            m_plaque << QStringLiteral("plaque=") + (flux.isEmpty() ? QStringLiteral("-") : flux);
+            if (!contour.isEmpty())
+                m_plaque << contour;
+        }
+        if (!moteuria::finitionPossible()) {
+            suite("affiner=", flux);
+            return;
+        }
+        moteur.preparerVideo(this, [suite, flux](const QString &v) {
+            if (v.isEmpty())
+                suite("affiner=", flux);
+            else
+                suite("video=", v);
+        });
     });
 }
 
@@ -254,6 +312,18 @@ void DialogueDetourage::fini(int code)
     m_vue->setEnabled(true);
     FichierMasques f;
     FichierRetouches fr;
+    if (code == 2 && m_enlever && !m_secours.isEmpty()) { // 2 : demande refusée par pixane-ia (pas un arrêt)
+        const QStringList a = m_secours;
+        const QString programme = m_processus->program();
+        jb::ecrire(jb::Partie::IA, jb::Niveau::Info, "effacement : refait sans l'image unique (code %d)", code);
+        m_secours.clear();
+        m_processus->deleteLater();
+        m_bouton->setEnabled(false);
+        m_vue->setEnabled(false);
+        m_barre->show();
+        demarrer(programme, a);
+        return;
+    }
     if (code != 0 || !(m_enlever ? fr.ouvrir(m_sortie) : f.ouvrir(m_sortie))) {
         const QString sortie = QString::fromUtf8(m_processus->readAll()).trimmed();
         jb::ecrire(jb::Partie::IA, jb::Niveau::Erreur, "détourage IA en échec (code %d) : %s", code, qUtf8Printable(sortie));

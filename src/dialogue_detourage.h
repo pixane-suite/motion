@@ -2,6 +2,8 @@
 // moteur IA de la Suite le suit sur toute la durée du calque ; le résultat devient la transparence du calque vidéo.
 #pragma once
 
+#include "modeles_ia.h"
+
 #include <QDialog>
 #include <QImage>
 
@@ -12,6 +14,10 @@ class QProgressBar;
 class QPushButton;
 class QCheckBox;
 class CadreSurImage;
+
+// Modèles d'IA déjà là, sinon téléchargés maintenant si l'utilisateur le veut bien (une fois pour toute la Suite) ; false :
+// refusé, annulé ou en échec.
+bool telechargerModeles(QWidget *parent, const QVector<modelesia::Modele> &modeles, const QString &nom, const QString &licence);
 
 class DialogueDetourage : public QDialog
 {
@@ -36,4 +42,6 @@ private:
     QProgressBar *m_barre = nullptr;
     QPushButton *m_bouton = nullptr;
     QProcess *m_processus = nullptr;
+    QStringList m_plaque;  // options de l'image unique (grand élément, plan fixe)
+    QStringList m_secours; // mêmes demandes sans elles
 };

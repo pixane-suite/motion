@@ -81,6 +81,7 @@ add_executable(PixaneMotion WIN32
     src/dossiers.cpp src/dossiers.h
     src/dialogue_detourage.cpp src/dialogue_detourage.h
     src/moteur_ia.cpp src/moteur_ia.h
+    src/modeles_ia.cpp src/modeles_ia.h
     src/dialogue_contours.cpp src/dialogue_contours.h
     src/polices_chaud.cpp src/polices_chaud.h src/installation_polices.cpp src/installation_polices.h
     src/preferences.cpp src/preferences.h

@@ -102,6 +102,9 @@ french.TypeProjet=Projet Pixane Motion
 french.DesinstReglages=Supprimer aussi les réglages de Pixane Motion (langue, dossiers choisis, projets récents…), son dossier de travail et ses sauvegardes automatiques ?%n%nTes projets et tes exportations ne sont pas touchés.%n%nNon : les réglages resserviront si tu réinstalles Pixane Motion.
 french.AssistantIA=Brancher Pixane Motion aux assistants IA installés sur ce PC (Claude Code, Claude Desktop, Codex, Gemini CLI, LM Studio) : on peut alors lui demander une animation en quelques mots. Rien n'est téléchargé ; sans assistant installé, rien ne se passe.
 french.GroupeIA=Assistant IA (réglable ensuite dans Édition > Préférences > Intelligence artificielle) :
+french.ModelesIA=Télécharger les modèles pour détourer ou enlever un élément d'une vidéo (PP-OCRv4, LaMa et SAM 2.1, 378 Mo, licence Apache 2.0)
+french.GroupeModeles=Intelligence artificielle (modifiable ensuite dans Édition > Préférences ; déjà là si Pixane Video les a) :
+french.EchecModele=Un modèle d'intelligence artificielle n'a pas pu être téléchargé :%n%1%n%nL'installation continue ; il pourra être téléchargé plus tard dans Édition > Préférences.
 french.BranchementAssistants=Branchement aux assistants IA…
 english.DossierProtege=Windows does not allow Pixane Motion to write to "%1": it is a protected folder (like Program Files), and the installation is "for me only", without administrator rights.%n%nChoose another folder, for example:%n%2%n%nor run the installer again and choose "Install for all users".
 english.CreerIcone=Create a desktop icon
@@ -115,6 +118,9 @@ english.TypeProjet=Pixane Motion project
 english.DesinstReglages=Also delete Pixane Motion's settings (language, chosen folders, recent projects…), its work folder and its automatic backups?%n%nYour projects and exports are not touched.%n%nNo: the settings will be reused if you reinstall Pixane Motion.
 english.AssistantIA=Connect Pixane Motion to the AI assistants installed on this PC (Claude Code, Claude Desktop, Codex, Gemini CLI, LM Studio): you can then ask it for an animation in a few words. Nothing is downloaded; with no assistant installed, nothing happens.
 english.GroupeIA=AI assistant (can be changed later in Edit > Preferences > Artificial intelligence):
+english.ModelesIA=Download the models to cut out or remove an object from a video (PP-OCRv4, LaMa and SAM 2.1, 378 MB, Apache 2.0 licence)
+english.GroupeModeles=Artificial intelligence (can be changed later in Edit > Preferences; already there if Pixane Video has them):
+english.EchecModele=An artificial intelligence model could not be downloaded:%n%1%n%nInstallation continues; it can be downloaded later in Edit > Preferences.
 english.BranchementAssistants=Connecting to AI assistants…
 
 [Tasks]
@@ -123,6 +129,7 @@ Name: "desktopicon"; Description: "{cm:CreerIcone}"; GroupDescription: "{cm:Addi
 Name: "associer"; Description: "{cm:Associer}"; GroupDescription: "{cm:AdditionalIcons}"
 Name: "assistantia"; Description: "{cm:AssistantIA}"; GroupDescription: "{cm:GroupeIA}"
 #endif
+Name: "modelesia"; Description: "{cm:ModelesIA}"; GroupDescription: "{cm:GroupeModeles}"; Flags: unchecked
 Name: "taille100"; Description: "{cm:Taille100}"; GroupDescription: "{cm:TailleInterface}"; Flags: exclusive
 Name: "taille85"; Description: "{cm:Taille85}"; GroupDescription: "{cm:TailleInterface}"; Flags: exclusive unchecked
 Name: "taille125"; Description: "{cm:Taille125}"; GroupDescription: "{cm:TailleInterface}"; Flags: exclusive unchecked
@@ -183,6 +190,7 @@ Filename: "{app}\Pixane Motion.exe"; WorkingDir: "{app}"; Check: MiseAJour; Flag
 
 [Code]
 const
+  NombreModeles = 6;
   { Couleurs au format Inno Setup ($BBGGRR). }
   BannerColor = $33241D;      { bleu nuit de la Suite Pixane, RGB 29, 36, 51 }
   BannerLineColor = $2A6AF0;  { orange du logo de Pixane Motion, RGB 240, 106, 42 }
@@ -190,6 +198,8 @@ const
 
 var
   SupprimerReglages: Boolean;
+  PageTelechargement: TDownloadWizardPage;
+  ModeleTelecharge: array[0..5] of Boolean;
 
 { /MISEAJOUR : mise à jour lancée par Pixane Motion lui-même (Aide > Rechercher une mise à jour > Télécharger et
   installer), sans questions (/SILENT). La langue choisie depuis n'est pas remise, aucun modèle n'est téléchargé, et
@@ -294,9 +304,96 @@ begin
   if Result then DeleteFile(Essai);
 end;
 
+{ Modèles de « Détourer » et « Enlever un élément », dossier commun de la Suite (mêmes fichiers que Pixane Video). }
+procedure InfosModele(I: Integer; var Url, Nom, Empreinte: String; var Taille: Int64);
+var
+  Sam: String;
+begin
+  Sam := 'https://huggingface.co/jax-image-tools/sam21-tiny-video-onnx/resolve/3cb090d9d0b4c897281fdcac7765c0f3a888c49f/';
+  case I of
+    0: begin
+      Url := 'https://huggingface.co/SWHL/RapidOCR/resolve/main/PP-OCRv4/ch_PP-OCRv4_det_infer.onnx';
+      Nom := 'pp-ocrv4-det.onnx';
+      Empreinte := 'd2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9';
+      Taille := 4745517;
+    end;
+    1: begin
+      Url := 'https://github.com/pixane-suite/video/releases/download/modeles-ia/lama-pixane.onnx';
+      Nom := 'lama-pixane.onnx';
+      Empreinte := '7a89f9a4dccccc56ea7facb06416a4b51609f853cc4f5e1d8ffa14649e545098';
+      Taille := 208153167;
+    end;
+    2: begin
+      Url := Sam + 'vision_encoder.onnx';
+      Nom := 'suivi-vision.onnx';
+      Empreinte := '98311f41182f40c57cac2522180fff34b53931ce981412ddd8643ec27fb830e3';
+      Taille := 109497134;
+    end;
+    3: begin
+      Url := Sam + 'memory_attention.onnx';
+      Nom := 'suivi-attention.onnx';
+      Empreinte := 'afd5045a8fe48628d4da49a82b77351a43f7554f1f101a5052ab74aae69e3737';
+      Taille := 32364264;
+    end;
+    4: begin
+      Url := Sam + 'mask_decoder.onnx';
+      Nom := 'suivi-decodeur.onnx';
+      Empreinte := '6e75023b52586314ab1dcf5a49fb9731a983ffe2b7b2a419bd42cd2b2e77effa';
+      Taille := 17800545;
+    end;
+  else
+    begin
+      Url := Sam + 'memory_encoder.onnx';
+      Nom := 'suivi-memoire.onnx';
+      Empreinte := '3a97e8ba25180b39e938ab52a0c4d085007b25f3e919f5672d4ecbcdd2ab9ee3';
+      Taille := 5586836;
+    end;
+  end;
+end;
+
+function CheminModele(Nom: String): String;
+begin
+  Result := ExpandConstant('{localappdata}\Pixane\modeles\') + Nom;
+end;
+
+function ModeleDejaLa(Nom: String; Attendue: Int64): Boolean;
+var
+  Taille: Int64;
+begin
+  Result := FileSize64(CheminModele(Nom), Taille) and (Taille = Attendue);
+end;
+
 function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  I: Integer;
+  Url, Nom, Empreinte: String;
+  Taille: Int64;
 begin
   Result := True;
+  { cases des modèles d'IA cochées : téléchargement juste avant l'installation (empreinte vérifiée) ; un échec
+    n'arrête pas l'installation (boutons dans les Préférences) }
+  if CurPageID = wpReady then
+    for I := 0 to NombreModeles - 1 do
+    begin
+      InfosModele(I, Url, Nom, Empreinte, Taille);
+      if WizardIsTaskSelected('modelesia') and not MiseAJour and not ModeleDejaLa(Nom, Taille) then
+      begin
+        PageTelechargement.Clear;
+        PageTelechargement.Add(Url, Nom, Empreinte);
+        PageTelechargement.Show;
+        try
+          try
+            PageTelechargement.Download;
+            ModeleTelecharge[I] := True;
+          except
+            if not PageTelechargement.AbortedByUser then
+              MsgBox(FmtMessage(CustomMessage('EchecModele'), [GetExceptionMessage]), mbError, MB_OK);
+          end;
+        finally
+          PageTelechargement.Hide;
+        end;
+      end;
+    end;
   if (CurPageID = wpSelectDir) and not IsAdminInstallMode and not DossierInscriptible(WizardDirValue) then
   begin
     MsgBox(FmtMessage(CustomMessage('DossierProtege'), [WizardDirValue,
@@ -305,8 +402,26 @@ begin
   end;
 end;
 
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  I: Integer;
+  Url, Nom, Empreinte: String;
+  Taille: Int64;
+begin
+  if CurStep = ssPostInstall then
+    for I := 0 to NombreModeles - 1 do
+      if ModeleTelecharge[I] then
+      begin
+        InfosModele(I, Url, Nom, Empreinte, Taille);
+        ForceDirectories(ExtractFilePath(CheminModele(Nom)));
+        if not CopyFile(ExpandConstant('{tmp}\') + Nom, CheminModele(Nom), False) then
+          MsgBox(FmtMessage(CustomMessage('EchecModele'), [CheminModele(Nom)]), mbError, MB_OK);
+      end;
+end;
+
 procedure InitializeWizard;
 begin
+  PageTelechargement := CreateDownloadPage(SetupMessage(msgWizardPreparing), SetupMessage(msgPreparingDesc), nil);
   StyleBanner(WizardForm.MainPanel, WizardForm.Bevel1, WizardForm.WizardSmallBitmapImage,
     WizardForm.PageNameLabel, WizardForm.PageDescriptionLabel);
   if ActiveLanguage = 'english' then

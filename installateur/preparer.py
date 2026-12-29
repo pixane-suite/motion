@@ -20,6 +20,12 @@ VCPKG = Path(r"D:\dev-pixane\deps\vcpkg_installed\x64-windows\share")
 FFMPEG_SRC = Path(r"D:\dev-pixane\vcpkg\buildtrees\ffmpeg\src")
 VS = Path(r"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC")
 
+# moteur IA de « Détourer » et « Enlever un élément » : version allégée de celui de Pixane Video (mêmes sources, cible
+# pixane_ia_motion de son CMakeLists.txt), compilée par compiler.cmd de Pixane Video
+MOTEUR_IA = Path(r"D:\clone adobe premier\build\moteur-motion")
+ONNX = Path(r"D:\dev-pixane\onnx")
+VCPKG_IA = Path(r"D:\dev-pixane\deps-ia\vcpkg_installed\x64-windows\share")
+
 PROGRAMMES = ["Pixane Motion.exe", "pixane-motion-export.exe", "pixane-mcp.exe"]
 DOSSIERS_QT = ["generic", "iconengines", "imageformats", "multimedia", "networkinformation", "platforms", "styles", "tls"]
 # chargées par Qt pendant le fonctionnement (pas dans la liste des imports) : compilateur de shaders Direct3D
@@ -79,6 +85,12 @@ def main():
             depart.append(f)
     for f in (BUILD / "translations").glob("*.qm"):      # textes de Qt (Annuler, Oui, Non…) dans toutes les langues
         copier(f, SORTIE / f.relative_to(BUILD))
+    if not (MOTEUR_IA / "pixane-ia.exe").exists():
+        sys.exit("moteur IA introuvable : compiler d'abord Pixane Video (compiler.cmd)")
+    for f in MOTEUR_IA.iterdir():
+        if f.suffix in (".exe", ".dll"):
+            copier(f, SORTIE / f.name)
+    depart.append(MOTEUR_IA / "pixane-ia.exe")
     for dll in dll_utilisees(depart):
         copier(dll, SORTIE / dll.name)
 
@@ -97,6 +109,11 @@ def main():
     lic = SORTIE / "licences"
     copier(RACINE / "installateur" / "licences-tierces.txt", lic / "LISEZMOI - READ ME.txt")
     copier(RACINE / "tiers" / "openfx" / "LICENSE.txt", lic / "openfx-LICENSE.txt")   # en-têtes OpenFX (BSD-3)
+    copier(ONNX / "ort" / "LICENSE", lic / "onnxruntime.txt")          # moteur IA
+    copier(ONNX / "ort" / "ThirdPartyNotices.txt", lic / "onnxruntime-tiers.txt")
+    copier(ONNX / "dml" / "LICENSE.txt", lic / "directml.txt")
+    copier(VCPKG_IA / "opencv4" / "copyright", lic / "opencv.txt")
+    copier(VCPKG_IA / "libjpeg-turbo" / "copyright", lic / "libjpeg-turbo.txt")
     ff = sorted(FFMPEG_SRC.glob("*.clean"))
     for nom in ("COPYING.LGPLv2.1", "COPYING.LGPLv3", "COPYING.GPLv3"):
         copier(ff[-1] / nom, lic / (nom + ".txt"))

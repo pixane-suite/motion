@@ -1,4 +1,5 @@
 #include "preferences.h"
+#include "dialogue_detourage.h"
 #include "moteur_ia.h"
 
 #include "dossiers.h"
@@ -196,6 +197,29 @@ DialoguePreferences::DialoguePreferences(QWidget *parent) : QDialog(parent)
         });
         f->addRow(tr("Enlever un élément"), finition);
         f->addRow(QString(), note(tr("Pour « Enlever un élément » : une plus grosse IA (l'IA vidéo Wan VACE, sinon Flux Fill) refait ce qui n'est visible dans aucune image. Bien plus net, mais plusieurs minutes de calcul. Demande le moteur IA de la Suite avec ces modèles (installés depuis Pixane Photo ou Pixane Video) ; sans eux, ce réglage ne change rien.")));
+    }
+    {
+        // modèles de « Détourer » et « Enlever un élément » (communs à la Suite)
+        const QVector<modelesia::Modele> tous = QVector<modelesia::Modele>{modelesia::reperageTexte(), modelesia::lama()} + modelesia::suivi();
+        auto *ligne = new QWidget;
+        auto *h = new QHBoxLayout(ligne);
+        h->setContentsMargins(0, 0, 0, 0);
+        auto *etat = new QLabel;
+        auto *bouton = new QPushButton(tr("Télécharger…"));
+        auto montrer = [etat, bouton, tous] {
+            const bool la = modelesia::installes(tous);
+            etat->setText(la ? tr("Installés (%1)").arg(QLocale().formattedDataSize(modelesia::taille(tous), 0)) : tr("Pas installés"));
+            bouton->setVisible(!la);
+        };
+        connect(bouton, &QPushButton::clicked, this, [this, tous, montrer] {
+            telechargerModeles(this, tous, tr("Détourer") + QStringLiteral(", ") + tr("Enlever un élément"),
+                               QStringLiteral("PP-OCRv4, LaMa, SAM 2.1, Apache 2.0"));
+            montrer();
+        });
+        montrer();
+        h->addWidget(etat, 1);
+        h->addWidget(bouton);
+        f->addRow(tr("Modèles d'IA"), ligne);
     }
     {
         // pilotage par un assistant IA (protocole MCP, voir assistant.h)

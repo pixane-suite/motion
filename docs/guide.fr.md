@@ -875,9 +875,8 @@ Pour garder une personne ou un objet d'une vidéo sans fond vert (rotoscopie) :
 4. Dans PROPRIÉTÉS, groupe **Détourage (IA)** : **élargir / resserrer** le bord, **l'adoucir** (réglages animables),
    inverser, refaire avec un autre cadre, ou retirer.
 
-Le calcul est fait par le **moteur IA de la Suite Pixane**, installé avec **Pixane Video** (modèle SAM 2.1 de Meta,
-licence Apache 2.0, sur la carte graphique si possible). Les modèles sont téléchargés une fois pour toute la Suite,
-par « Suivre l'élément qui bouge » dans Pixane Video. Le résultat est gardé dans le dossier de travail : refaire le
+Le calcul est fait par le **moteur IA** livré avec Pixane Motion (modèle SAM 2.1 de Meta, licence Apache 2.0, sur la carte
+graphique si possible). Le modèle est téléchargé une seule fois pour toute la Suite, quand vous l'acceptez. Le résultat est gardé dans le dossier de travail : refaire le
 même détourage est immédiat.
 
 ### Enlever un élément de la vidéo (IA)
@@ -886,8 +885,13 @@ même détourage est immédiat.
 personne, un objet ou un logo : tracez un cadre autour, laissez cochée **L'élément bouge** s'il se déplace (l'IA le
 suit ; sinon le cadre reste en place), puis **Enlever**. Le décor derrière lui est **pris dans les autres images** de la
 vidéo quand il s'y voit, sinon **inventé** d'après ce qui l'entoure (modèle LaMa, licence Apache 2.0). **Retirer**
-remet l'élément. Même moteur IA de la Suite que le détourage ; les modèles sont téléchargés par « Enlever un texte »
-dans Pixane Video. Sur un décor très uni ou à motifs réguliers, de petites traces peuvent rester.
+remet l'élément. Le moteur IA est livré avec Pixane Motion ; ses modèles (PP-OCRv4, LaMa et SAM 2.1, 378 Mo, licence Apache 2.0)
+sont téléchargés une seule fois, quand vous l'acceptez : à l'installation, au premier usage ou dans **Préférences > Intelligence
+artificielle > Modèles d'IA**. Ils servent à toute la Suite. Sur un décor très uni ou à motifs réguliers, de petites traces peuvent rester.
+
+**Grand élément immobile et caméra fixe** (un monument, une affiche) : l'IA le voit toute seule. Le décor caché est alors inventé **une
+seule fois**, puis posé sur tout le plan : il ne tremble pas, et les voitures ou les passants qui étaient devant restent.
+Si la caméra bouge ou si le décor autour est vivant (mer, feuillage), la méthode habituelle est utilisée.
 
 Si le moteur IA de la Suite (ComfyUI, installé avec Pixane Photo) a les modèles **Wan VACE** ou **Flux Fill**, cette plus grosse
 IA **redessine ensuite le décor inventé**, plus net : le moteur démarre tout seul et le calcul dure plusieurs minutes. Pour s'en

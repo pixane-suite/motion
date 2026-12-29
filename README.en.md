@@ -37,7 +37,7 @@ Free **animation and effects** software for Windows: animated titles, lower thir
 - **Track a movement**, stabilise, stick an image on a moving screen, **recover the 3D camera** of a video
 
 **Artificial intelligence, on your PC**
-- **Cut out** or **remove an object** from a video (with the AI engine of the Suite, installed with Pixane Video)
+- **Cut out** or **remove an object** from a video (the AI engine comes with Pixane Motion)
 - **Drive Pixane Motion with an AI assistant** (Claude, Codex, Gemini CLI, LM Studio…): off by default, every change can be kept or refused
 
 **Export**

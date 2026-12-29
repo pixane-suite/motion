@@ -37,7 +37,7 @@ Logiciel **d'animation et d'effets** gratuit pour Windows : titres animés, band
 - **Suivre un mouvement**, stabiliser, coller une image sur un écran qui bouge, **retrouver la caméra 3D** d'une vidéo
 
 **Intelligence artificielle, sur votre PC**
-- **Détourer** ou **enlever un élément** d'une vidéo (avec le moteur IA de la Suite, installé avec Pixane Video)
+- **Détourer** ou **enlever un élément** d'une vidéo (moteur IA livré avec Pixane Motion)
 - **Piloter Pixane Motion par un assistant IA** (Claude, Codex, Gemini CLI, LM Studio…) : décoché au départ, chaque changement peut être gardé ou refusé
 
 **Exportation**

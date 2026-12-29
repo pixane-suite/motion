@@ -843,9 +843,8 @@ To keep a person or an object from a video without a green screen (rotoscoping):
 4. In PROPERTIES, **Cut-out (AI)** group: **expand / shrink** the edge, **feather** it (animatable settings), invert,
    redo with another box, or remove.
 
-The work is done by the **Pixane Suite AI engine**, installed with **Pixane Video** (Meta's SAM 2.1 model, Apache 2.0
-licence, on the graphics card when possible). The models are downloaded once for the whole Suite, by "Track the
-moving object" in Pixane Video. The result is kept in the work folder: redoing the same cut-out is instant.
+The work is done by the **AI engine** that comes with Pixane Motion (Meta's SAM 2.1 model, Apache 2.0 licence, on the
+graphics card when possible). The model is downloaded only once for the whole Suite, when you accept. The result is kept in the work folder: redoing the same cut-out is instant.
 
 ### Remove an object from the video (AI)
 
@@ -853,8 +852,13 @@ moving object" in Pixane Video. The result is kept in the work folder: redoing t
 thing or a logo: draw a box around it, leave **The object moves** ticked if it moves (the AI tracks it; otherwise the
 box stays in place), then **Remove**. The background behind it is **taken from the other frames** of the video when it
 shows there, otherwise **made up** from its surroundings (LaMa model, Apache 2.0 licence). **Remove** (next to Redo)
-brings the object back. Same Suite AI engine as the cut-out; the models are downloaded by "Remove a text" in Pixane
-Video. On a very plain or regularly patterned background, small traces may remain.
+brings the object back. The AI engine comes with Pixane Motion; its models (PP-OCRv4, LaMa and SAM 2.1, 378 MB, Apache
+2.0 licence) are downloaded only once, when you accept: during installation, on first use or in **Preferences > Artificial
+intelligence > AI models**. They serve the whole Suite. On a very plain or regularly patterned background, small traces may remain.
+
+**Large still object and fixed camera** (a monument, a poster): the AI notices it by itself. The hidden background is then made up
+**only once** and laid over the whole shot: it does not shake, and the cars or people that were in front stay. If the camera moves
+or the surroundings are alive (sea, foliage), the usual method is used.
 
 If the Suite AI engine (ComfyUI, installed with Pixane Photo) has the **Wan VACE** or **Flux Fill** models, this larger AI then
 **redraws the made-up background**, sharper: the engine starts by itself and the calculation takes several minutes. To do without it:
