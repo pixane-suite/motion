@@ -16,8 +16,8 @@ body:
     id: version
     attributes:
       label: Pixane Motion version / Version de Pixane Motion
-      description: "Help → About Pixane Motion / Aide → À propos de Pixane Motion. Example: 0.1.0"
-      placeholder: "0.1.0"
+      description: "Help → About Pixane Motion / Aide → À propos de Pixane Motion. Example: 0.1.1"
+      placeholder: "0.1.1"
     validations:
       required: true
   - type: dropdown
