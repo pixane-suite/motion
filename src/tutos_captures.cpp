@@ -845,6 +845,8 @@ private:
         if (q == QLatin1String("palette")) { // couleur d'une fenêtre de réglages (« Fond »), choisie dans la palette
             const Reglage r = reglage(o);
             QPointer<QAbstractButton> b = qobject_cast<QAbstractButton *>(r.champ);
+            if (o["voisin"].toBool() && r.champ) // couleur à côté d'une case (« Contour »)
+                b = r.champ->parentWidget()->findChild<QPushButton *>();
             if (!b && r.champ)              // couleur à côté d'une liste (dégradé)
                 b = r.champ->findChild<QPushButton *>();
             if (b)
@@ -1133,6 +1135,9 @@ private:
             if (m["chrono"].toBool())
                 if (const auto b = r.champ->findChildren<QToolButton *>(); !b.isEmpty())
                     return de(b[0]);
+            if (m["voisin"].toBool())
+                if (auto *b = r.champ->parentWidget()->findChild<QPushButton *>())
+                    return de(b);
             QRectF z = de(r.champ);
             if (r.etiquette)
                 z |= de(r.etiquette);
