@@ -107,7 +107,7 @@ plus grande).
 
 Dans la **ligne de temps** :
 - **affichage du temps** : clic droit sur la règle > **Affichage du temps** (ou Préférences > Affichage) : secondes et images
-  (0:00:02:12), **secondes** (1 – 1,50 – 2) ou numéro d'image ; le projet et les images clés ne changent pas ;
+  (sur la règle 1 s, 12 i, 1 s 12 i : « i » = images ; sous l'image 0:00:02:12), **secondes** (1 – 1,50 – 2) ou numéro d'image ; le projet et les images clés ne changent pas ;
 - le calque du **haut** est devant les autres ; **glisser son nom** vers le haut ou le bas change l'ordre ;
 - **◉** cache ou montre le calque, **S** (solo) ne montre que lui, le **cadenas** empêche de le modifier ;
 - **double-clic sur le nom** (ou **F2**) : renommer ; **clic droit** : renommer, couleur d'étiquette, remplacer le fichier, aligner…
@@ -459,7 +459,7 @@ pour le lire, puis envoyez-le vous-même (courriel, messagerie, ou joint à une 
   l'écrire.
 - **Coins d'un calque**, dans l'image : la taille garde ses proportions ; avec **Ctrl**, largeur et hauteur changent séparément.
 - **Règle du temps** : chaque seconde est numérotée (le nombre est au-dessus de son trait), chaque demi-seconde marquée d'un trait. En agrandissant (Ctrl + roulette), les
-  images apparaissent entre les deux, jusqu'à une par une : 0:04:20 veut dire 4 secondes et 20 images.
+  images apparaissent entre les deux, jusqu'à une par une : « 4 s 20 i » veut dire 4 secondes et 20 images.
 - **Choisir plusieurs calques** dans la ligne de temps : clic sur le premier, **Maj + clic** sur le dernier (tous ceux entre les
   deux) ; **Ctrl + clic** en ajoute ou en retire un.
 - **Plusieurs calques choisis** : une valeur changée dans Transformation (ou l'opacité) change pour tous. Pour la position, seulement en

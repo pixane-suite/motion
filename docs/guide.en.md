@@ -100,7 +100,8 @@ back in one click, or return to the **Starting layout**.
 **File > Import…** (Ctrl+I) adds an **image** as a layer (scaled down to the composition size if it is larger).
 
 In the **timeline**:
-- **time display**: right-click the ruler > **Time display** (or Preferences > Display): seconds and frames (0:00:02:12),
+- **time display**: right-click the ruler > **Time display** (or Preferences > Display): seconds and frames (on the ruler
+  1 s, 12 f, 1 s 12 f: "f" = frames; below the picture 0:00:02:12),
   **seconds** (1 – 1.50 – 2) or frame number; the project and the keyframes do not change;
 - the **top** layer is in front of the others; **drag its name** up or down to change the order;
 - **◉** hides or shows the layer, **S** (solo) shows only it, the **padlock** prevents changes;
@@ -440,7 +441,7 @@ messaging, or attached to an Issue on GitHub).
 - **Drag a value** left or right with the mouse to change it (Shift: ten times faster; Ctrl: more precise). A simple click lets you type it.
 - **Corners of a layer**, in the image: the size keeps its proportions; with **Ctrl**, width and height change separately.
 - **Time ruler**: every second is numbered (the number sits above its tick), every half second has a tick. Zoom in (Ctrl + wheel) and the frames appear in between,
-  down to every single one: 0:04:20 means 4 seconds and 20 frames.
+  down to every single one: "4 s 20 f" means 4 seconds and 20 frames.
 - **Selecting several layers** in the timeline: click the first one, **Shift + click** the last one (all those in between);
   **Ctrl + click** adds or removes one.
 - **Several layers selected**: a value changed in Transform (or the opacity) changes for all of them. For the position, only the width or the

@@ -51,6 +51,15 @@ QString seconde(double s, int decimales)
     return t;
 }
 
+QString secondeImages(qint64 s, int images)
+{
+    const QString i = images ? tr("%1 i").arg(images) : QString();
+    if (images && !s)
+        return i;
+    const QString t = tr("%1 s").arg(seconde(double(s), 0));
+    return images ? t + QLatin1Char(' ') + i : t;
+}
+
 QString compteur(double t, double ips)
 {
     const qint64 n = qint64(std::floor(t * ips + 0.5));

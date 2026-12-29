@@ -95,7 +95,7 @@ QVector<LigneTemps::Graduation> LigneTemps::graduations(double pxSeconde, double
     const int n = std::max(1, int(std::lround(ips)));
     const double pxImage = pxSeconde / ips;
     int nombres = 1, traits = 0, imagesNombre = n, imagesTrait = 0;   // secondes ; images
-    if (pxSeconde < chiffre * 7) {                   // « 0:00 » ne tient pas à chaque seconde
+    if (pxSeconde < chiffre * 7) {                   // « 1:15 s » ne tient pas à chaque seconde
         const int pas[] = {2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600};
         nombres = 3600;
         for (int s : pas)
@@ -128,7 +128,7 @@ QVector<LigneTemps::Graduation> LigneTemps::graduations(double pxSeconde, double
     } else {
         // parts d'une seconde qui s'emboîtent (30 images/s : 15, 5, 1) : rien ne disparaît en agrandissant
         for (int d = n % 2 == 0 ? n / 2 : n;;) {
-            if (d < n && d * pxImage >= chiffre * 10)      // « 0:00:00 »
+            if (d < n && d * pxImage >= chiffre * 11)      // « 1:15 s 12 i »
                 imagesNombre = d;
             else if (d < n && d * pxImage >= SERRE && pxSeconde >= chiffre * 15)
                 imagesTrait = d;
@@ -142,11 +142,10 @@ QVector<LigneTemps::Graduation> LigneTemps::graduations(double pxSeconde, double
     }
     const int pas = traits ? traits : nombres;
     for (qint64 s = qint64(std::floor(std::max(0.0, debut) / pas)) * pas; s <= fin; s += pas) {
-        const QString seconde = enSecondes ? temps_affiche::seconde(double(s), 0)
-                                           : QStringLiteral("%1:%2").arg(s / 60).arg(s % 60, 2, 10, QLatin1Char('0'));
+        const QString seconde = enSecondes ? temps_affiche::seconde(double(s), 0) : temps_affiche::secondeImages(s, 0);
         const bool numeros = facon == temps_affiche::Facon::Numero;
         const bool grand = s % nombres == 0;
-        l.append({double(s), grand ? 0 : 1, !grand ? QString() : numeros ? numero(double(s)) : imagesNombre < n && !enSecondes ? seconde + QStringLiteral(":00") : seconde});
+        l.append({double(s), grand ? 0 : 1, !grand ? QString() : numeros ? numero(double(s)) : seconde});
         if (nombres > 1)
             continue;
         const bool demi = pxSeconde / 2 >= SERRE;
@@ -156,7 +155,7 @@ QVector<LigneTemps::Graduation> LigneTemps::graduations(double pxSeconde, double
         for (int k = petit; k < n; k += petit) {
             const bool nomme = k % imagesNombre == 0;
             if (nomme || k * 2 != n)
-                l.append({s + k / ips, nomme ? 1 : 2, !nomme ? QString() : numeros ? numero(s + k / ips) : seconde + QStringLiteral(":%1").arg(k, 2, 10, QLatin1Char('0'))});
+                l.append({s + k / ips, nomme ? 1 : 2, !nomme ? QString() : numeros ? numero(s + k / ips) : temps_affiche::secondeImages(s, k)});
         }
     }
     return l;

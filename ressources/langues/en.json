@@ -2447,5 +2447,6 @@
  "Secondes (%1)": "Seconds (%1)",
  "Numéro d'image (60)": "Frame number (60)",
  "Secondes et images (0:00:02:12)": "Seconds and frames (0:00:02:12)",
- "Sur la règle de la ligne de temps et sous l'image. Aussi : clic droit sur la règle. Le projet et les images clés ne changent pas.": "On the timeline ruler and below the picture. Also: right-click the ruler. The project and the keyframes do not change."
+ "Sur la règle de la ligne de temps et sous l'image. Aussi : clic droit sur la règle. Le projet et les images clés ne changent pas.": "On the timeline ruler and below the picture. Also: right-click the ruler. The project and the keyframes do not change.",
+ "%1 i": "%1 f"
 }

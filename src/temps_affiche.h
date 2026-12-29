@@ -10,5 +10,6 @@ Facon facon();                 // choix de l'utilisateur (« affichage/temps »)
 void regler(Facon f);
 QString nom(Facon f);          // texte du choix, avec un exemple
 QString compteur(double t, double ips);                 // sous l'image
+QString secondeImages(qint64 s, int images);             // sur la règle : 1 s ; 12 i ; 1 s 12 i (jamais 0:00:01, pris pour 1 seconde)
 QString seconde(double s, int decimales);               // sur la règle : 1 ; 1,50 ; 1:15,50
 }

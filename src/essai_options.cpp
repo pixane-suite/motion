@@ -341,7 +341,10 @@ int Fenetre::essaiOptions(const QString &dossier)
         QStringList noms;
         for (const auto &g : LigneTemps::graduations(4000, 30, 4, 5, 7))
             noms << g.nombre;
-        verifier(noms.contains(QStringLiteral("0:04:20")) && noms.contains(QStringLiteral("0:04:00")), "de près : 0:04:20 (minutes : secondes : images)");
+        verifier(noms.contains(temps_affiche::secondeImages(4, 20)) && noms.contains(temps_affiche::secondeImages(4, 0)) && !noms.join(' ').contains(':'),
+                 "de près : 4 s 20 i");
+        verifier(temps_affiche::secondeImages(0, 12).startsWith("12 ") && temps_affiche::secondeImages(75, 0) == QLatin1String("1:15 s")
+                     && temps_affiche::secondeImages(0, 0) == QLatin1String("0 s"), "règle : 12 i, 1:15 s, 0 s");
     }
     {   // les deux autres façons d'écrire le temps
         const auto avantFacon = temps_affiche::facon();
