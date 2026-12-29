@@ -15,7 +15,7 @@ avec le numéro suivant.
 - « Enlever un élément de la vidéo (IA) » : le décor inventé est redessiné par une plus grosse IA (Wan VACE, sinon Flux Fill) quand le
   moteur IA de la Suite l'a, comme dans Pixane Video ; réglage dans Préférences > Intelligence artificielle.
 - « Enlever un élément » : grand élément immobile sur un plan à caméra fixe (monument, affiche) : décor inventé une seule fois puis posé sur
-  tout le plan, stable ; ce qui passe devant reste.
+  tout le plan, stable ; ce qui passe devant reste. Dans le ciel, les traînées d'avion et les fils coupés sont prolongés.
 - « Détourer » et « Enlever un élément » marchent **sans Pixane Video** : moteur IA livré avec Pixane Motion, modèles (378 Mo) téléchargés à la
   demande, à l'installation (case) ou dans les Préférences.
 

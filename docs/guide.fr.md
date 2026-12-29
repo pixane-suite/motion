@@ -890,7 +890,7 @@ sont téléchargés une seule fois, quand vous l'acceptez : à l'installation, a
 artificielle > Modèles d'IA**. Ils servent à toute la Suite. Sur un décor très uni ou à motifs réguliers, de petites traces peuvent rester.
 
 **Grand élément immobile et caméra fixe** (un monument, une affiche) : l'IA le voit toute seule. Le décor caché est alors inventé **une
-seule fois**, puis posé sur tout le plan : il ne tremble pas, et les voitures ou les passants qui étaient devant restent.
+seule fois**, puis posé sur tout le plan : il ne tremble pas, et les voitures ou les passants qui étaient devant restent. Dans le ciel, les traînées d'avion et les fils coupés par l'élément sont prolongés et avancent avec les vrais.
 Si la caméra bouge ou si le décor autour est vivant (mer, feuillage), la méthode habituelle est utilisée.
 
 Si le moteur IA de la Suite (ComfyUI, installé avec Pixane Photo) a les modèles **Wan VACE** ou **Flux Fill**, cette plus grosse
