@@ -10,6 +10,7 @@
 #include <QComboBox>
 #include <QDir>
 #include <QDoubleSpinBox>
+#include <QLineEdit>
 #include <QFontComboBox>
 #include <QLabel>
 #include <QMap>
@@ -88,6 +89,20 @@ int Fenetre::essaiOptions(const QString &dossier)
     nouveauCalque(int(Genre::Texte));
     calme();
     photo("texte");
+    {   // PROPRIÉTÉS : un nombre de quatre chiffres se lit en entier à côté des flèches
+        int vus = 0, coupes = 0;
+        for (auto *s : findChildren<QDoubleSpinBox *>())
+            if (s->property("compact").toBool() && s->isVisible()) {
+                ++vus;
+                auto *l = s->findChild<QLineEdit *>();
+                const QString long_ = QStringLiteral("-1500,") + QString(s->decimals(), QLatin1Char('0')) + s->suffix();
+                const int place = l->contentsRect().width() - 4, faut = l->fontMetrics().horizontalAdvance(long_);
+                coupes += place < faut;
+                if (place < faut)
+                    std::printf("        %s : %d pour %d, case %d (minimum %d)\n", long_.toUtf8().constData(), place, faut, s->width(), s->minimumWidth());
+            }
+        verifier(vus > 5 && !coupes, qPrintable(QStringLiteral("nombres entiers dans PROPRIÉTÉS (%1 cases, %2 coupées)").arg(vus).arg(coupes)));
+    }
     verifier(champ("option_taille_texte_0") && champ("option_taille_texte_0")->value() == k()->taille_texte.a1(0), "texte choisi : sa taille est affichée");
     champ("option_taille_texte_0")->setValue(80);
     verifier(k()->taille_texte.a1(0) == 80, "taille changée depuis la barre");

@@ -90,6 +90,15 @@ QPushButton *boutonCouleur(const QColor &c)
     return b;
 }
 
+// Case de nombre assez large pour « exemple » à côté des petites flèches (« compact » dans theme.cpp). La largeur se mesure avec
+// la police du thème, appliquée d'abord : sinon le dernier chiffre était rogné (1500,0).
+void largeurNombre(QDoubleSpinBox *s, const QString &exemple)
+{
+    s->setProperty("compact", true);
+    s->ensurePolished();
+    s->setMinimumWidth(s->fontMetrics().horizontalAdvance(exemple) + 28);
+}
+
 } // namespace
 
 PanneauProprietes::PanneauProprietes(Document *doc, QWidget *parent) : QScrollArea(parent), m_doc(doc)
@@ -329,8 +338,7 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
         s->setKeyboardTracking(false);
         {   // assez large pour « -0000,00 % » (selon les décimales et l'unité), cadre et marges du champ compris
             const QString exemple = QStringLiteral("-0000,") + QString(s->decimals(), QLatin1Char('0')) + unite;
-            s->setMinimumWidth(s->fontMetrics().horizontalAdvance(exemple) + 28);
-            s->setProperty("compact", true); // flèches étroites : le nombre reste entier (theme.cpp)
+            largeurNombre(s, exemple);
         }
         s->setAccelerated(true);
         new Glisseur(s, m_doc);
@@ -526,8 +534,7 @@ void PanneauProprietes::groupeModulateur(const QString &id, const QString &chemi
         s->setSuffix(suffixe);
         s->setKeyboardTracking(false);
         s->setAccelerated(true);
-        s->setMinimumWidth(s->fontMetrics().horizontalAdvance(QStringLiteral("-00000,0") + suffixe) + 28);
-        s->setProperty("compact", true);
+        largeurNombre(s, QStringLiteral("-00000,0") + suffixe);
         m_maj.append([s, lire, valeur] {
             if (const Modulateur *m = lire(); m && !s->hasFocus()) {
                 QSignalBlocker b(s);
@@ -1888,8 +1895,7 @@ void PanneauProprietes::remplir()
                         auto *s = new QDoubleSpinBox;
                         s->setRange(-1e7, 1e7);
                         s->setDecimals(2);
-                        s->setMinimumWidth(s->fontMetrics().horizontalAdvance(QStringLiteral("-00000.00")) + 28);
-                        s->setProperty("compact", true);
+                        largeurNombre(s, QStringLiteral("-00000.00"));
                         s->setValue(a[j].toDouble());
                         s->setKeyboardTracking(false);
                         champs.append(s);
