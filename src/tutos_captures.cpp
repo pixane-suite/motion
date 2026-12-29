@@ -196,6 +196,10 @@ private:
                 for (auto *b : w->findChildren<QAbstractButton *>())
                     if (b->text() == nom)
                         return {cadre, nullptr, b};
+                if (nom == QLatin1String("(alignement)"))  // liste sans nom, à côté de Gras et Italique
+                    for (auto *c : w->findChildren<QComboBox *>())
+                        if (c->count() == 3 && c->itemText(0) == QObject::tr("À gauche"))
+                            return {cadre, nullptr, c};
             }
         }
         return {};
