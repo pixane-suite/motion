@@ -124,6 +124,14 @@ protected:
     // menu du clic droit : gardé hors de l'écran, pour le relever comme les autres
     bool eventFilter(QObject *o, QEvent *e) override
     {
+        if (e->spontaneous()) // la vraie souris et le vrai clavier ne dérangent pas la leçon
+            switch (e->type()) {
+            case QEvent::MouseButtonPress: case QEvent::MouseButtonRelease: case QEvent::MouseButtonDblClick: case QEvent::MouseMove:
+            case QEvent::Wheel: case QEvent::KeyPress: case QEvent::KeyRelease: case QEvent::ShortcutOverride: case QEvent::ContextMenu:
+            case QEvent::Enter: case QEvent::HoverEnter: case QEvent::HoverMove:
+                return true;
+            default: break;
+            }
         if (e->type() == QEvent::Polish && m_attendMenu)
             if (auto *m = qobject_cast<QMenu *>(o); m && (!m_source || m->parentWidget() == m_source || m->parentWidget() == m_source->parentWidget())) {
                 m->setAttribute(Qt::WA_DontShowOnScreen);
@@ -173,6 +181,8 @@ private:
                 if (!ch)
                     ch = f->itemAt(i, QFormLayout::SpanningRole);
                 QWidget *w = ch ? ch->widget() : nullptr;
+                if (!w && ch && ch->layout() && ch->layout()->count()) // plusieurs éléments (« Police » et son bouton +) : le premier
+                    w = ch->layout()->itemAt(0)->widget();
                 if (!w)
                     continue;
                 if (auto *l = le ? qobject_cast<QLabel *>(le->widget()) : nullptr; l && l->text() == nom)
