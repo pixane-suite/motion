@@ -100,7 +100,8 @@ panneaux** : **Enregistrer la disposition…**, la reprendre d'un clic, ou reven
 - **Couleur unie** : un aplat de la taille choisie.
 - **Objet nul** : invisible, il sert de **parent** pour guider d'autres calques. Un calque garde sa place à l'écran
   quand on lui choisit (ou retire) un parent.
-- **Calque d'effets** : ses effets s'appliquent à tout ce qui est en dessous de lui.
+- **Calque d'effets** : ses effets s'appliquent à tout ce qui est en dessous de lui. Avec un **masque**, ils n'agissent que
+  dans le masque (flouter une plaque, éclaircir un visage…) ; son contour progressif adoucit le passage.
 
 **Fichier > Importer…** (Ctrl+I) pose une **image** comme calque (ramenée à la taille de la composition si elle est
 plus grande).
@@ -1102,7 +1103,7 @@ le **duplicateur** (Copies) fait office de répéteur.
 - **Ajouter un effet** (PROPRIÉTÉS) : flou gaussien, flou directionnel, ombre portée, lueur, luminosité et contraste,
   teinte, remplir d'une couleur, inverser les couleurs, noir et blanc, mosaïque, vignette, grain. Chaque réglage
   s'anime. Les effets s'appliquent dans l'ordre (▲ ▼ pour le changer), **Actif** les coupe sans les perdre.
-- 29 effets de plus, à voir dans la **galerie** (Ctrl+G) :
+- 30 effets de plus, à voir dans la **galerie** (Ctrl+G) :
   - **Flou et netteté** : Netteté, Flou d'objectif (points lumineux), Diorama (effet maquette) ;
   - **Styles** : Vieux film, Cassette vidéo, Écran cathodique, Hologramme, Aquarelle, Dessin au crayon, Bande dessinée,
     Contours de l'image, Gaufrage, Écran à LED ;
@@ -1152,6 +1153,9 @@ le **duplicateur** (Copies) fait office de répéteur.
   - **Exposition** : comme le diaphragme d'une caméra, +1 double la lumière ; animée de 4 à 0, un flash ;
   - **Sphère, loupe** (bombe le centre ; force négative : le pince ; **Bords** en miroir : aucun vide sur les côtés), **Miroir** (une moitié recopiée en reflet de
     l'autre, ligne tournée par l'angle), **Kaléidoscope** (parts en reflet autour d'un centre ; animez la rotation) ;
+  - **Reflet dans l'eau** : sous la **ligne d'eau** (en % de la hauteur), l'image d'au-dessus se reflète dans une eau qui bouge,
+    calme au loin et agitée devant. À poser sur un calque d'effets, au-dessus d'une ville, d'un logo, d'un titre. Réglez la
+    **taille des vagues**, la **déformation**, les reflets de lumière, la couleur de l'eau et la **vitesse** (0 : eau figée) ;
   - **Cylindre, anneau de texte** : le dessin du calque (un texte, un logo, une image) est répété et enroulé autour d'un cylindre en
     perspective. Animez **Rotation** de 0 à 360 pour un tour complet. **Nombre de copies** et **Espace** donnent la taille de
     l'anneau (les lettres ne sont jamais déformées), **Inclinaison** le montre d'en haut (négative) ou d'en bas. Pour qu'il tourne

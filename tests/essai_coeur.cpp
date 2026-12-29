@@ -4738,6 +4738,50 @@ int main(int argc, char **argv)
                  "lueur des zones claires : couleur choisie, et bord d'un calque transparent");
     }
 
+    {   // reflet dans l'eau : au-dessus de la ligne rien ne change, dessous l'image à l'envers, et l'eau bouge
+        auto essai = [](double t, double force) {
+            QImage im(400, 400, QImage::Format_ARGB32_Premultiplied);
+            im.fill(QColor(0, 0, 0));
+            for (int y = 120; y < 180; ++y)
+                for (int x = 100; x < 300; ++x)
+                    im.setPixelColor(x, y, QColor(255, 0, 0));
+            Effet e = nouvelEffet("reflet_eau");
+            e.param("horizon")->valeur = {50};
+            e.param("force")->valeur = {force};
+            e.param("teinte")->valeur = {0};
+            e.param("lumiere")->valeur = {0};
+            appliquerEffet(im, e, t, 1);
+            return im;
+        };
+        const QImage calme = essai(0, 0), a = essai(0, 40), b = essai(1, 40);
+        verifier(calme.pixelColor(200, 150).red() == 255 && calme.pixelColor(200, 250).red() == 255 && calme.pixelColor(200, 210).red() == 0 &&
+                     calme.pixelColor(200, 300).red() == 0, "reflet dans l'eau : l'image à l'envers sous la ligne d'eau");
+        verifier(a != b && a.copy(0, 0, 400, 200) == calme.copy(0, 0, 400, 200), "reflet dans l'eau : l'eau bouge, le dessus reste intact");
+    }
+    {   // calque d'effets avec un masque : l'effet n'agit que dedans, à moitié avec une opacité de 50 %
+        Projet pm;
+        Composition cm;
+        cm.largeur = cm.hauteur = 200;
+        Calque aj = nouveauCalque(Genre::Ajustement, cm), fond = nouveauCalque(Genre::Couleur, cm);
+        fond.couleur = QColor(200, 200, 200);
+        Effet e = nouvelEffet("inverser");
+        aj.effets = {e};
+        Masque mq;
+        const QTransform inv = Rendu::matrice(cm, aj, 0).inverted();
+        mq.chemin.valeur = encoderTrace(traceRectangle(inv.mapRect(QRectF(0, 0, 100, 200))));
+        mq.contour = {QStringLiteral("contour"), {0}};
+        mq.opacite = {QStringLiteral("opacite"), {100}};
+        mq.expansion = {QStringLiteral("expansion"), {0}};
+        aj.masques = {mq};
+        cm.calques = {aj, fond};
+        Rendu rm;
+        const QImage plein = rm.image(pm, cm, 0, 1);
+        cm.calques[0].opacite.valeur = {50};
+        const QImage demi = rm.image(pm, cm, 0, 1);
+        const QColor g = plein.pixelColor(50, 100), d = plein.pixelColor(150, 100), h = demi.pixelColor(50, 100);
+        verifier(std::abs(g.red() - 55) <= 1 && d.red() == 200 && g.alpha() == 255 && std::abs(h.red() - 127) <= 2 && h.alpha() >= 254,
+                 "calque d'effets avec un masque : l'effet n'agit que dedans");
+    }
     {   // cylindre : la copie de devant au centre, celle de derrière à l'envers, devant seul + derrière seul, tour complet
         auto essai = [](double rot, double faces, double inc, double copies = 2) {
             QImage im(800, 400, QImage::Format_ARGB32_Premultiplied);

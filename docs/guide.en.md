@@ -95,7 +95,8 @@ back in one click, or return to the **Starting layout**.
 - **Solid colour**: a flat colour of the chosen size.
 - **Null object**: invisible, it is used as a **parent** to guide other layers. A layer keeps its place on screen when
   you choose (or remove) its parent.
-- **Effects layer**: its effects apply to everything below it.
+- **Effects layer**: its effects apply to everything below it. With a **mask**, they only act inside the mask (blur a number
+  plate, brighten a face…); its feather softens the edge.
 
 **File > Import…** (Ctrl+I) adds an **image** as a layer (scaled down to the composition size if it is larger).
 
@@ -1064,7 +1065,7 @@ a repeater.
 - **Add an effect** (PROPERTIES): Gaussian blur, directional blur, drop shadow, glow, brightness and contrast, tint,
   fill with a colour, invert colours, black and white, mosaic, vignette, grain. Every setting can be animated.
   Effects apply in order (▲ ▼ to change it); **On** turns one off without losing it.
-- 29 more effects, to see in the **gallery** (Ctrl+G):
+- 30 more effects, to see in the **gallery** (Ctrl+G):
   - **Blur and sharpen**: Sharpness, Lens blur (light spots), Diorama (miniature effect);
   - **Stylize**: Old film, Video tape, CRT screen, Hologram, Watercolor, Pencil drawing, Comic book, Picture outlines
     (line drawing), Emboss (raised picture), LED screen; **Scribble**: the edge of the layer, its inside hatched, or
@@ -1115,6 +1116,9 @@ a repeater.
   - **Sphere, magnifier** (bulges the centre; negative strength: pinches it; mirrored **Edges**: no gap on the sides), **Mirror** (one half copied as a
     reflection of the other, line turned by the angle), **Kaleidoscope** (mirrored parts around a centre; animate the
     rotation);
+  - **Reflection in water**: below the **waterline** (in % of the height), the picture above is reflected in moving water, calm
+    far away and rougher in front. Put it on an effects layer, above a city, a logo, a title. Set the **wave size**, the
+    **distortion**, the light reflections, the water colour and the **speed** (0: still water);
   - **Cylinder, text ring**: the drawing of the layer (a text, a logo, a picture) is repeated and wrapped around a cylinder in
     perspective. Animate **Rotation** from 0 to 360 for a full turn. **Number of copies** and **Spacing** set the size of the
     ring (letters are never distorted), **Tilt** shows it from above (negative) or from below. To make it turn **around an

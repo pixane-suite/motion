@@ -1288,6 +1288,58 @@ QRectF Rendu::zoneCalque(const Projet &p, const Composition &c, const Calque &k,
         .mapRect(r.adjusted(-trait, -trait, trait, trait)).adjusted(-autour, -autour, autour, autour);
 }
 
+// Les masques d'un calque réunis (blanc : gardé), en coordonnées du calque ; image nulle : aucun masque qui découpe
+static QImage masquesReunis(const Calque &k, double t, const QSize &taille, const QTransform &m, double echelle)
+{
+    QImage masque = vide(taille);
+    bool premier = true;
+    for (int imq = 0; imq < k.masques.size(); ++imq) {
+        const Masque &mq = k.masques[imq];
+        if (texteSurTrace(k) && imq == k.trace_texte - 1)
+            continue;                            // tracé du texte : ne découpe pas le calque
+        const QPainterPath ch = mq.cheminA(t);
+        if (ch.isEmpty())
+            continue;
+        QImage un = vide(taille);
+        {
+            QPainter q(&un);
+            q.setRenderHint(QPainter::Antialiasing);
+            q.setTransform(m);
+            const double ex = mq.expansion.a1(t);
+            QColor blanc(255, 255, 255, std::clamp(int(mq.opacite.a1(t) * 2.55), 0, 255));
+            q.fillPath(ch, blanc);
+            if (ex > 0)
+                q.strokePath(ch, QPen(blanc, ex * 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            else if (ex < 0) {
+                q.setCompositionMode(QPainter::CompositionMode_DestinationOut);
+                q.strokePath(ch, QPen(Qt::white, -ex * 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            }
+        }
+        const double doux = mq.contour.a1(t) * echelle;
+        if (doux > 0)
+            flouter(un, doux, doux);
+        if (mq.inverse) {
+            QImage inv = vide(taille);
+            inv.fill(Qt::white);
+            QPainter q(&inv);
+            q.setCompositionMode(QPainter::CompositionMode_DestinationOut);
+            q.drawImage(0, 0, un);
+            q.end();
+            un = inv;
+        }
+        QPainter q(&masque);
+        if (premier || mq.mode == Masque::Mode::Ajouter)
+            q.setCompositionMode(QPainter::CompositionMode_SourceOver);
+        else if (mq.mode == Masque::Mode::Soustraire)
+            q.setCompositionMode(QPainter::CompositionMode_DestinationOut);
+        else
+            q.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+        q.drawImage(0, 0, un);
+        premier = false;
+    }
+    return premier ? QImage() : masque;
+}
+
 QImage Rendu::calque(const Projet &p, const Composition &c, const Calque &k, double t, double echelle, int profondeur, const QRect *zone)
 {
     const QSize taille = zone ? zone->size()
@@ -1312,57 +1364,9 @@ QImage Rendu::calque(const Projet &p, const Composition &c, const Calque &k, dou
             dessinerContenu(pt, p, k, t, echelle, profondeur);
         }
     }
-    // masques (en coordonnées du calque)
-    if (!k.masques.isEmpty()) {
-        QImage masque = vide(taille);
-        bool premier = true;
-        for (int imq = 0; imq < k.masques.size(); ++imq) {
-            const Masque &mq = k.masques[imq];
-            if (texteSurTrace(k) && imq == k.trace_texte - 1)
-                continue;                            // tracé du texte : ne découpe pas le calque
-            const QPainterPath ch = mq.cheminA(t);
-            if (ch.isEmpty())
-                continue;
-            QImage un = vide(taille);
-            {
-                QPainter q(&un);
-                q.setRenderHint(QPainter::Antialiasing);
-                q.setTransform(m);
-                const double ex = mq.expansion.a1(t);
-                QColor blanc(255, 255, 255, std::clamp(int(mq.opacite.a1(t) * 2.55), 0, 255));
-                q.fillPath(ch, blanc);
-                if (ex > 0)
-                    q.strokePath(ch, QPen(blanc, ex * 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-                else if (ex < 0) {
-                    q.setCompositionMode(QPainter::CompositionMode_DestinationOut);
-                    q.strokePath(ch, QPen(Qt::white, -ex * 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-                }
-            }
-            const double doux = mq.contour.a1(t) * echelle;
-            if (doux > 0)
-                flouter(un, doux, doux);
-            if (mq.inverse) {
-                QImage inv = vide(taille);
-                inv.fill(Qt::white);
-                QPainter q(&inv);
-                q.setCompositionMode(QPainter::CompositionMode_DestinationOut);
-                q.drawImage(0, 0, un);
-                q.end();
-                un = inv;
-            }
-            QPainter q(&masque);
-            if (premier || mq.mode == Masque::Mode::Ajouter)
-                q.setCompositionMode(QPainter::CompositionMode_SourceOver);
-            else if (mq.mode == Masque::Mode::Soustraire)
-                q.setCompositionMode(QPainter::CompositionMode_DestinationOut);
-            else
-                q.setCompositionMode(QPainter::CompositionMode_DestinationIn);
-            q.drawImage(0, 0, un);
-            premier = false;
-        }
-        if (!premier)
+    if (!k.masques.isEmpty())
+        if (const QImage masque = masquesReunis(k, t, taille, m, echelle); !masque.isNull())
             multiplierAlpha(img, masque, false, false);
-    }
     for (int ie = 0; ie < k.effets.size(); ++ie) {
         const Effet &e = k.effets[ie];
         if (e.type == QLatin1String("deplacement")) {
@@ -1615,6 +1619,27 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
             QImage dessous = res;
             for (const Effet &e : k.effets)
                 appliquerEffet(dessous, e, t, echelle, c.ips);   // (en 8 bits : la profondeur se perd sous ce calque)
+            if (!k.masques.isEmpty()) {            // un masque : les effets n'agissent que dedans
+                QImage masque = masquesReunis(k, t, res.size(), matrice(c, k, t) * QTransform::fromScale(echelle, echelle), echelle);
+                if (!masque.isNull()) {
+                    if (op < 1) {
+                        QPainter q(&masque);
+                        q.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+                        q.fillRect(masque.rect(), QColor(255, 255, 255, int(op * 255 + 0.5)));
+                    }
+                    {
+                        QPainter q(&dessous);
+                        q.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+                        q.drawImage(0, 0, masque);
+                    }
+                    QPainter q(&res);
+                    q.setCompositionMode(QPainter::CompositionMode_DestinationOut);
+                    q.drawImage(0, 0, masque);
+                    q.setCompositionMode(QPainter::CompositionMode_Plus);
+                    q.drawImage(0, 0, dessous);
+                    continue;
+                }
+            }
             QPainter q(&res);
             if (op >= 1 && res.format() != QImage::Format_ARGB32_Premultiplied)
                 q.setCompositionMode(QPainter::CompositionMode_Source);   // remplacé (pas posé par-dessus)

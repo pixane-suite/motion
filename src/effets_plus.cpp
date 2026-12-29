@@ -104,6 +104,11 @@ QVector<DescriptionEffet> effetsPlus()
          {{"taille", N_("Taille des vagues"), {160}, 4, 5000}, {"force", N_("Déformation"), {12}, 0, 500},
           {"lumiere", N_("Reflets de lumière"), {60}, 0, 300}, {"couleur", N_("Couleur de l'eau"), {30, 130, 180}, 0, 255, true},
           {"teinte", N_("Force de la couleur"), {20}, 0, 100}, {"vitesse", N_("Vitesse"), {100}, -2000, 2000}, variante}},
+        {"reflet_eau", N_("Reflet dans l'eau"), N_("Distorsion"),
+         {{"horizon", N_("Ligne d'eau (%)"), {60}, 0, 100}, {"taille", N_("Taille des vagues"), {60}, 4, 5000},
+          {"force", N_("Déformation"), {40}, 0, 1000}, {"lumiere", N_("Reflets de lumière"), {40}, 0, 300},
+          {"couleur", N_("Couleur de l'eau"), {12, 44, 84}, 0, 255, true}, {"teinte", N_("Force de la couleur"), {35}, 0, 100},
+          {"vitesse", N_("Vitesse"), {100}, -2000, 2000}, variante}},
         {"onde_choc", N_("Onde de choc"), N_("Distorsion"),
          {{"progression", N_("Progression"), {35}, 0, 100}, cx, cy, {"force", N_("Force"), {60}, -1000, 1000},
           {"largeur", N_("Largeur"), {120}, 2, 5000}, {"eclat", N_("Éclat"), {40}, 0, 300}}},
@@ -1036,6 +1041,38 @@ void appliquerEffetPlus(QImage &img, const Effet &e, double t, double echelle)
             // plus fortes par endroits, et une deuxième trame plus fine
             const float l = (std::pow(borne(1 - std::abs(n1 - n2) * 3.4f), 6.f) * marche(0.25f, 0.75f, n3) + 0.45f * std::pow(borne(1 - std::abs(n4 - n1) * 3.f), 6.f) * marche(0.4f, 0.8f, 1 - n3)) * lu * 190 * m, creux = (h0 / 1.85f - 0.5f) * 60 * m * borne(lu + te);
             return versPixel(C4{c.r + l + creux, c.g + l + creux, c.b + l + creux, c.a});
+        });
+    } else if (ty == "reflet_eau") {
+        // une étendue d'eau vue de côté : sous la ligne d'eau, l'image d'au-dessus à l'envers, déplacée par des vagues en
+        // perspective (serrées et calmes au loin, larges et fortes devant)
+        const float hz = pc("horizon") * H, ta = std::max(2.f, px("taille")), fo = px("force"), lu = pc("lumiere"), te = pc("teinte");
+        const Coul k = coul("couleur");
+        const double T = t * v("vitesse") / 100;
+        const float fond = std::max(1.f, H - hz);
+        const QImage copie = img.copy();
+        const Source s(copie);
+        chaquePixel(img, [&](int x, int y, QRgb p) {
+            const float sous = y + 0.5f - hz;
+            if (sous <= 0)
+                return p;
+            const float d = sous / fond, g = 0.07f + 0.93f * d;                       // g : grandeur des vagues à cette distance
+            const double X = (x - W / 2) / double(ta) / g * 0.42, Z = std::log(double(g)) * fond / ta * 2.2;
+            const float a = bruit(X + T * 0.25, Z + T * 0.7, T * 0.45, graine), b = bruit(X * 2.3 - T * 0.3, Z * 2.2 + T * 1.1, T * 0.8, graine + 31),
+                        e = bruit(X * 5.1 + T * 0.2, Z * 4.4 + T * 1.6, T * 1.2, graine + 67);
+            const float pente = (a - 0.5f) * 1.1f + (b - 0.5f) * 0.65f + (e - 0.5f) * 0.28f;
+            const float cote = bruit(X * 1.7 + 40, Z * 1.8 + T * 0.8, T * 0.6, graine + 113) - 0.5f;
+            const float bouge = fo * (0.12f + 0.88f * d);
+            // jamais plus bas que la ligne d'eau, ni plus haut que l'image : le reflet y revient en miroir
+            float yy = hz - std::abs(sous * std::min(1.f, hz / fond) + pente * bouge * 2.2f);
+            yy = std::clamp(std::abs(yy), 0.5f, std::max(0.5f, H - 0.5f));
+            const float xx = std::clamp(x + 0.5f + cote * bouge * 0.9f, 0.5f, W - 0.5f);
+            C4 c = s.lire(xx, yy);
+            const float m = c.a / 255, f = te * (0.55f + 0.45f * d);
+            c = c * (1 - f) + C4{k.r * 255 * m, k.g * 255 * m, k.b * 255 * m, c.a} * f;
+            // crêtes éclairées, creux plus sombres
+            const float crete = std::pow(borne((pente + 0.12f) * 1.6f), 3.f) * lu, creux = borne(-pente * 1.2f) * lu * 0.5f;
+            const float clair = (c.r + c.g + c.b) / 3 * 0.9f + (k.r + k.g + k.b) * 30 * m;
+            return versPixel(C4{(c.r + clair * crete) * (1 - creux), (c.g + clair * crete) * (1 - creux), (c.b + clair * crete) * (1 - creux), c.a});
         });
     } else if (ty == "onde_choc") {
         const float pr = pc("progression");

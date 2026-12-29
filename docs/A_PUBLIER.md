@@ -12,7 +12,8 @@ avec le numéro suivant.
   l'image) ; secondes et images (1 s 12 i, avant : 0:00:01:12) ; numéro d'image. **Demandé à la première ouverture**.
 - Effet « Sphère, loupe » : réglage **Bords** (vides, en miroir, répétés, étirés) : image pincée sans vide sur les côtés.
 - Effet **« Lueur des zones claires »** : ce qui est clair dans l'image rayonne (néons, traits, reflets) ; rayon, intensité, seuil, couleurs de
-  l'image ou couleur choisie. (README : 88 effets.)
+  l'image ou couleur choisie. (README : 89 effets.)
+- Effet **« Reflet dans l'eau »** : une ville, un logo ou un titre se reflètent dans une eau qui bouge, en perspective.
 - Effet **« Cylindre, anneau de texte »** : un texte, un logo ou une image enroulés autour d'un cylindre qui tourne, en perspective ; devant et
   derrière séparés, pour tourner autour d'un objet.
 - Effet « Transformer » : **Inclinaison** (l'image se penche), animable, avec le flou de mouvement.
@@ -31,6 +32,7 @@ avec le numéro suivant.
 
 ## Corrections
 
+- Masque dessiné sur un calque d'effets : les effets n'agissent maintenant que dans le masque (avant, il était ignoré).
 - Flou de mouvement sur une vidéo : la première image n'est plus sombre, et l'image de la vidéo n'est plus dédoublée.
 - Flou de mouvement d'un calque très rapide : lisse (avant, 8 images superposées laissaient voir des stries) ; il s'adapte à la vitesse.
 - Texte animé lettre par lettre : l'espacement est celui du texte simple (après « Ta », « Va », « To »…, une lettre était mal placée).
