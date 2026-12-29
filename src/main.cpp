@@ -26,6 +26,7 @@
 #include "file_export.h"
 #include "instance_unique.h"
 #include "langue.h"
+#include "temps_affiche.h"
 #include "theme.h"
 #include "tutos_captures.h"
 
@@ -34,6 +35,7 @@
 #include <QToolButton>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QFileInfo>
 #include <QSettings>
 #include <QTabWidget>
 #include <QComboBox>
@@ -195,6 +197,17 @@ int main(int argc, char *argv[])
         });
     QObject::connect(&unique, &InstanceUnique::demande, fenetre.get(), &Fenetre::ouvrirDemande, Qt::QueuedConnection);
     fenetre->demarrerAvec(demandes);
+    // jamais pendant un essai ou un tutoriel (PIXANE_REGLAGES) ; PIXANE_ESSAI_QUESTION=<image> : la question seule, puis quitte
+    if (const QString e = qEnvironmentVariable("PIXANE_ESSAI_QUESTION"); !e.isEmpty()) {
+        temps_affiche::demander(fenetre.get(), e);
+        const bool juste = QSettings().value("affichage/temps").toInt() == int(temps_affiche::Facon::Secondes) && QSettings().contains("affichage/temps");
+        temps_affiche::demander(fenetre.get(), QStringLiteral("inutile.png"));   // ne doit plus rien demander
+        std::printf("question %s, redemandée %s\n", juste ? "OK" : "ERREUR", QFileInfo::exists("inutile.png") ? "ERREUR" : "jamais");
+        std::fflush(stdout);
+        std::_Exit(juste ? 0 : 1);
+    } else if (qEnvironmentVariableIsEmpty("PIXANE_REGLAGES")) {
+        temps_affiche::demander(fenetre.get());
+    }
     if (Singe::demande()) {   // crash test (singe.h)
         Document *d = fenetre->document();
         auto etat = [](const motion::Projet &x) { return QJsonDocument(x.versJson()).toJson(QJsonDocument::Compact); };

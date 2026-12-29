@@ -4,10 +4,15 @@
 
 #include <QString>
 
+class QWidget;
+
 namespace temps_affiche {
 enum class Facon { Images, Secondes, Numero };
 Facon facon();                 // choix de l'utilisateur (« affichage/temps »)
 void regler(Facon f);
+// première ouverture : secondes ou secondes et images, au choix (rien n'est imposé) ; plus jamais ensuite.
+// image : la fenêtre photographiée là, pour les essais, puis « secondes » est choisi
+void demander(QWidget *parent, const QString &image = {});
 QString nom(Facon f);          // texte du choix, avec un exemple
 QString compteur(double t, double ips);                 // sous l'image
 QString secondeImages(qint64 s, int images);             // sur la règle : 1 s ; 12 i ; 1 s 12 i (jamais 0:00:01, pris pour 1 seconde)

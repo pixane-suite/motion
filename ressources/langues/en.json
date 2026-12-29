@@ -2448,5 +2448,11 @@
  "Numéro d'image (60)": "Frame number (60)",
  "Secondes et images (2 s 12 i)": "Seconds and frames (2 s 12 f)",
  "Sur la règle de la ligne de temps et sous l'image. Aussi : clic droit sur la règle. Le projet et les images clés ne changent pas.": "On the timeline ruler and below the picture. Also: right-click the ruler. The project and the keyframes do not change.",
- "%1 i": "%1 f"
+ "%1 i": "%1 f",
+ "Comment voulez-vous voir le temps ?": "How do you want to see the time?",
+ "En secondes : %1": "In seconds: %1",
+ "Le plus simple pour débuter.": "The easiest way to start.",
+ "En secondes et images : %1": "In seconds and frames: %1",
+ "5 secondes et 15 images : pour couper à l'image près.": "5 seconds and 15 frames: to cut on an exact frame.",
+ "Pour changer plus tard : clic droit sur la règle du temps, ou Préférences > Affichage.": "To change it later: right-click the time ruler, or Preferences > Display."
 }

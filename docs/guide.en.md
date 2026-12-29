@@ -100,8 +100,8 @@ back in one click, or return to the **Starting layout**.
 **File > Import…** (Ctrl+I) adds an **image** as a layer (scaled down to the composition size if it is larger).
 
 In the **timeline**:
-- **time display**: right-click the ruler > **Time display** (or Preferences > Display): **seconds** (1 – 1.50 – 2, at first),
-  **seconds and frames** (1 s, 12 f, 1 s 12 f: "f" = frames, to cut on an exact frame) or **frame number**; the project and the keyframes do not change;
+- **time display**: right-click the ruler > **Time display** (or Preferences > Display): **seconds** (1 – 1.50 – 2),
+  **seconds and frames** (1 s, 12 f, 1 s 12 f: "f" = frames, to cut on an exact frame) or **frame number**; Pixane Motion asks at first launch; the project and the keyframes do not change;
 - the **top** layer is in front of the others; **drag its name** up or down to change the order;
 - **◉** hides or shows the layer, **S** (solo) shows only it, the **padlock** prevents changes;
 - **double-click the name** (or **F2**): rename; **right-click**: rename, label color, replace the file, align…

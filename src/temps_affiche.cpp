@@ -1,8 +1,14 @@
 #include "temps_affiche.h"
+#include "icones.h"
 
+#include <QCommandLinkButton>
 #include <QCoreApplication>
+#include <QDialog>
+#include <QLabel>
 #include <QLocale>
 #include <QSettings>
+#include <QTimer>
+#include <QVBoxLayout>
 
 #include <algorithm>
 #include <cmath>
@@ -24,6 +30,50 @@ void regler(Facon f)
 {
     choix() = int(f);
     QSettings().setValue("affichage/temps", int(f));
+}
+
+void demander(QWidget *parent, const QString &image)
+{
+    if (QSettings().contains("affichage/temps"))
+        return;
+    QDialog d(parent);
+    d.setWindowTitle(QStringLiteral("Pixane Motion"));
+    auto *lay = new QVBoxLayout(&d);
+    const int e = d.fontMetrics().height();
+    lay->setContentsMargins(e * 3 / 2, e * 3 / 2, e * 3 / 2, e * 3 / 2);
+    lay->setSpacing(e * 2 / 3);
+    auto *titre = new QLabel(tr("Comment voulez-vous voir le temps ?"));
+    QFont f = titre->font();
+    f.setPointSizeF(f.pointSizeF() * 1.35);
+    f.setBold(true);
+    titre->setFont(f);
+    lay->addWidget(titre);
+    Facon choisie = Facon::Secondes;
+    auto bouton = [&](Facon quoi, const char *icone, const QString &texte, const QString &aide) {
+        auto *b = new QCommandLinkButton(texte, aide);
+        b->setIcon(icones::icone(icone, 22));
+        b->setAutoDefault(false);   // les deux à égalité : rien n'est poussé
+        b->setMinimumWidth(d.fontMetrics().horizontalAdvance(QLatin1Char('M')) * 34);
+        QObject::connect(b, &QPushButton::clicked, &d, [&d, &choisie, quoi] {
+            choisie = quoi;
+            d.accept();
+        });
+        lay->addWidget(b);
+    };
+    bouton(Facon::Secondes, "chrono", tr("En secondes : %1").arg(seconde(5.5, 2) + QStringLiteral(" s")), tr("Le plus simple pour débuter."));
+    bouton(Facon::Images, "cle", tr("En secondes et images : %1").arg(secondeImages(5, 15)), tr("5 secondes et 15 images : pour couper à l'image près."));
+    auto *note = new QLabel(tr("Pour changer plus tard : clic droit sur la règle du temps, ou Préférences > Affichage."));
+    note->setObjectName("discret");
+    note->setWordWrap(true);
+    lay->addWidget(note);
+    d.setFocus();
+    if (!image.isEmpty())
+        QTimer::singleShot(600, &d, [&d, image] {
+            d.grab().save(image);
+            d.accept();
+        });
+    d.exec();
+    regler(choisie);   // fenêtre fermée par la croix : secondes, sans redemander
 }
 
 QString nom(Facon f)
