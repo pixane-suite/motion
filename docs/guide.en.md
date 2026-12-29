@@ -1108,7 +1108,7 @@ a repeater.
   - **Edges** (Transform, Shake, Turbulence, Waves): what appears when the picture is moved: nothing (empty), the picture
     **mirrored** (the most discreet), repeated, or the last pixel stretched;
   - **Exposure**: like a camera stop, +1 doubles the light; animated from 4 to 0, a flash;
-  - **Sphere, magnifier** (bulges the centre; negative strength: pinches it), **Mirror** (one half copied as a
+  - **Sphere, magnifier** (bulges the centre; negative strength: pinches it; mirrored **Edges**: no gap on the sides), **Mirror** (one half copied as a
     reflection of the other, line turned by the angle), **Kaleidoscope** (mirrored parts around a centre; animate the
     rotation);
   - **Displacement map (by another layer)**: another layer of the composition (its **number** in the list, 1 at the

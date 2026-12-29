@@ -4638,6 +4638,28 @@ int main(int argc, char **argv)
         verifier(Rendu::memeImage(pm, cm, 2.0, 1.96) && !Rendu::memeImage(pm, cm, 3.0, 2.96), "même image : valeurs des expressions comparées");
     }
 
+    {   // sphère qui pince une image pleine : vide sur les côtés, sauf avec les bords en miroir
+        Projet ps;
+        Composition cs;
+        cs.id = "pince";
+        cs.largeur = 480;
+        cs.hauteur = 270;
+        cs.duree = 1;
+        cs.fond = Qt::black;
+        Calque b = nouveauCalque(Genre::Couleur, cs);
+        b.couleur = Qt::white;
+        Effet s = nouvelEffet(QStringLiteral("sphere"));
+        s.param("rayon")->valeur = {300};
+        s.param("force")->valeur = {-90};
+        b.effets = {s};
+        cs.calques = {b};
+        Rendu rs;
+        const int vide = qRed(rs.image(ps, cs, 0, 1).pixel(240, 12));
+        cs.calques[0].effets[0].param("bords")->valeur = {1};
+        const int plein = qRed(rs.image(ps, cs, 0, 1).pixel(240, 12));
+        verifier(vide < 5 && plein > 250, "sphère qui pince : bords en miroir sans vide");
+    }
+
     {   // flou de mouvement d'un trait fin très rapide : une bande continue, sans trous (8 images superposées en laissaient)
         Projet pf;
         Composition cf;

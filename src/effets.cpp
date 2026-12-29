@@ -157,7 +157,8 @@ const QVector<DescriptionEffet> &catalogueEffets()
            {N_("Luminosité"), N_("Rouge"), N_("Vert"), N_("Bleu"), N_("Transparence")}}}},
         {"sphere", N_("Sphère, loupe"), N_("Distorsion"),
          {{"centre_x", N_("Centre horizontal (%)"), {50}, -100, 200}, {"centre_y", N_("Centre vertical (%)"), {50}, -100, 200},
-          {"rayon", N_("Rayon"), {250}, 1, 10000}, {"force", N_("Force (− : pincer)"), {60}, -100, 100}}},
+          {"rayon", N_("Rayon"), {250}, 1, 10000}, {"force", N_("Force (− : pincer)"), {60}, -100, 100},
+          {"bords", N_("Bords"), {0}, 0, 3, false, {N_("Vides"), N_("En miroir"), N_("Répétés"), N_("Étirés")}}}},
         {"miroir", N_("Miroir"), N_("Distorsion"),
          {{"centre_x", N_("Centre horizontal (%)"), {50}, -100, 200}, {"centre_y", N_("Centre vertical (%)"), {50}, -100, 200},
           {"angle", N_("Angle de la ligne"), {0}, -3600, 3600}}},
@@ -1184,7 +1185,7 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle, doubl
                     sx = cx + dx / d * sd;
                     sy = cy + dy / d * sd;
                 }
-            });
+            }, int(val(e, "bords", t) + 0.5));
     } else if (ty == "exposition") {
         // comme un diaphragme : +1 double la lumière (calcul sur la lumière réelle, pas sur les valeurs de l'écran)
         const double m = std::pow(2.0, val(e, "exposition", t)), dec = val(e, "decalage", t) / 100, g = std::max(0.1, val(e, "gamma", t, 1));

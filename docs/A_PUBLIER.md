@@ -10,6 +10,7 @@ avec le numéro suivant.
 
 - Affichage du temps au choix (clic droit sur la règle, ou Préférences > Affichage) : secondes (1 – 1,50 – 2 ; 5,50 s sous
   l'image) ; secondes et images (1 s 12 i, avant : 0:00:01:12) ; numéro d'image. **Demandé à la première ouverture**.
+- Effet « Sphère, loupe » : réglage **Bords** (vides, en miroir, répétés, étirés) : image pincée sans vide sur les côtés.
 - PROPRIÉTÉS : petites flèches dans les champs de nombre (en plus de tirer la valeur ou de l'écrire).
 
 ## Optimisations

@@ -1146,7 +1146,7 @@ le **duplicateur** (Copies) fait office de répéteur.
   - **Bords** (Transformer, Secousse, Turbulence, Vagues) : ce qui apparaît quand l'image est déplacée : rien (vides),
     l'image **en miroir** (le plus discret), répétée, ou le dernier pixel étiré ;
   - **Exposition** : comme le diaphragme d'une caméra, +1 double la lumière ; animée de 4 à 0, un flash ;
-  - **Sphère, loupe** (bombe le centre ; force négative : le pince), **Miroir** (une moitié recopiée en reflet de
+  - **Sphère, loupe** (bombe le centre ; force négative : le pince ; **Bords** en miroir : aucun vide sur les côtés), **Miroir** (une moitié recopiée en reflet de
     l'autre, ligne tournée par l'angle), **Kaléidoscope** (parts en reflet autour d'un centre ; animez la rotation) ;
   - **Carte de déplacement (par un autre calque)** : un autre calque de la composition (son **numéro** dans la liste,
     1 en haut ; cachez-le avec l'œil) pousse les pixels : là où il est clair ils partent d'un côté, sombre de l'autre,
