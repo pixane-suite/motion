@@ -176,6 +176,9 @@ QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover, QSpinBox::down-butto
 QDoubleSpinBox::down-button:hover { background: @survol; }
 QSpinBox::up-arrow, QDoubleSpinBox::up-arrow { image: url("@haut"); width: 9px; height: 9px; }
 QSpinBox::down-arrow, QDoubleSpinBox::down-arrow { image: url("@bas"); width: 9px; height: 9px; }
+QDoubleSpinBox[compact="true"] { padding: 5px 16px 5px 5px; }
+QDoubleSpinBox[compact="true"]::up-button, QDoubleSpinBox[compact="true"]::down-button { width: 14px; }
+QDoubleSpinBox[compact="true"]::up-arrow, QDoubleSpinBox[compact="true"]::down-arrow { width: 8px; height: 8px; }
 
 /* curseur */
 QSlider::groove:horizontal { height: 4px; background: @pastille; border-radius: 2px; }

@@ -355,7 +355,7 @@ private:
         if (q == QLatin1String("taille")) {
             if (o.contains("ligne_min")) // vidéos : ligne de temps plus basse, image plus grande
                 m_ligne->setMinimumHeight(o["ligne_min"].toInt());
-            m_f->resize(o["l"].toInt(), o["h"].toInt());
+            o.contains("ligne_min") ? m_f->setFixedSize(o["l"].toInt(), o["h"].toInt()) : m_f->resize(o["l"].toInt(), o["h"].toInt()); // vidéos : la fenêtre garde sa taille, même tirée à la souris
             m_f->resizeDocks({m_f->findChild<QDockWidget *>("projet"), m_f->findChild<QDockWidget *>("proprietes")},
                              {o["projet"].toInt(190), o["proprietes"].toInt(440)}, Qt::Horizontal);
             m_f->resizeDocks({m_f->findChild<QDockWidget *>("ligne_temps")}, {o["ligne"].toInt(250)}, Qt::Vertical);
