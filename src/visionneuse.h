@@ -163,6 +163,7 @@ private:
     };
     CiblePlume ciblePlume() const;
     motion::Trace tracePlume(const CiblePlume &c) const;
+    int masqueEnTrace() const;           // masque en train d'être dessiné, pas encore fermé (-1 : aucun)
     QTransform reperePlume(const CiblePlume &c) const;   // calque -> écran
     void ecrirePlume(const QString &nom, const std::function<void(motion::Trace &)> &f, bool structure,
                      const QString &fusion = {});
@@ -172,6 +173,8 @@ private:
     bool plumeTouche(QKeyEvent *e);
     void dessinerPlume(QPainter &p);
     bool m_modePlume = false, m_dessinePlume = false;
+    QImage m_sansMasque;                 // l'image sans ce masque, montrée pendant qu'on le dessine
+    qint64 m_sansMasqueNumero = -1;
     QString m_calquePlume;
     int m_masquePlume = -1, m_sousPlume = -1, m_pointPlume = -1;
     enum class PrisePlume { Aucune, Point, Entree, Sortie, Nouveau } m_prisePlume = PrisePlume::Aucune;

@@ -1026,7 +1026,8 @@ keyframes. Expressions are not carried into the **Lottie** export (a warning say
 - **click the first point**: the path closes; **Enter** (or Esc): it stays open (a line);
 - with no layer chosen, the pen creates a "Free path" **shape** (filled, with an outline); if a free shape is chosen,
   a new click elsewhere adds **one more path** to the same shape; on another chosen layer (video, picture, text…),
-  the pen draws a **mask** of that layer.
+  the pen draws a **mask** of that layer. The whole layer stays visible while you place the points; the mask cuts it
+  when the path closes.
 
 To edit: **click a point** and drag it; its **handles** appear (drag them to bend; **Alt** to make them independent);
 **Alt + click** on a point makes it smooth or a sharp corner; **click on the path**: one more point; **Delete**:

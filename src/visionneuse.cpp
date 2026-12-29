@@ -65,6 +65,7 @@ void Visionneuse::setZoom(double z)
 void Visionneuse::oublier()
 {
     m_cache.clear();
+    m_sansMasque = {};
     m_pret.verifier(m_doc->projet);
 }
 
@@ -143,6 +144,16 @@ QImage Visionneuse::imageCourante()
     if (!c)
         return {};
     const qint64 n = qint64(c->image(m_doc->temps()));
+    if (const int mq = masqueEnTrace(); mq >= 0) {   // masque pas encore fermé : le calque reste entier sous les points
+        if (m_sansMasque.isNull() || m_sansMasqueNumero != n) {
+            Projet pj = m_doc->projet;
+            Composition *cc = pj.composition(pj.active);
+            cc->calques[cc->indice(m_calquePlume)].masques[mq].chemin = Propriete{QStringLiteral("chemin"), {}};
+            m_sansMasque = m_doc->rendu.image(pj, *cc, m_doc->temps(), m_qualite);
+            m_sansMasqueNumero = n;
+        }
+        return m_sansMasque;
+    }
     if (const QImage pret = m_pret.image(m_doc->projet.active, m_qualite, n); !pret.isNull()) {
         QImage img;
         if (m_avance.actif())           // le fil de lecture suit, pour la suite pas encore calculée

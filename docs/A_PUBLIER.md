@@ -21,5 +21,7 @@ avec le numéro suivant.
 
 ## Corrections
 
+- Plume : pendant qu'on dessine un masque, le calque reste visible en entier (il disparaissait dès le premier clic) ; il est découpé quand le
+  tracé se ferme.
 - PROPRIÉTÉS : les nombres s'affichent en entier à côté des petites flèches (Position montrait « 96 » pour 960).
 - Durées et autres champs en secondes : les flèches et la molette avancent de 0,1 s (0,5 s possible sans taper le nombre).

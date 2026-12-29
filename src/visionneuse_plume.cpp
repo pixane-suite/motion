@@ -95,6 +95,16 @@ Visionneuse::CiblePlume Visionneuse::ciblePlume() const
     return {k->id, QStringLiteral("masque%1/chemin").arg(i)};
 }
 
+int Visionneuse::masqueEnTrace() const
+{
+    const Composition *co = m_dessinePlume && !m_joue ? m_doc->comp() : nullptr;
+    const Calque *k = co ? co->calque(m_calquePlume) : nullptr;
+    if (!k || m_masquePlume < 0 || m_masquePlume >= k->masques.size() || !ciblePlume().prop.startsWith(QLatin1String("masque")))
+        return -1;
+    const Trace t = decoderTrace(k->masques[m_masquePlume].chemin.brut(m_doc->temps()));
+    return t.size() == 1 && !t[0].ferme ? m_masquePlume : -1;
+}
+
 Trace Visionneuse::tracePlume(const CiblePlume &c) const
 {
     const Composition *co = m_doc->comp();

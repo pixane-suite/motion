@@ -1064,7 +1064,8 @@ garde ses images clés. Les expressions ne passent pas dans l'exportation **Lott
 - **clic sur le premier point** : le tracé se ferme ; **Entrée** (ou Échap) : il reste ouvert (un trait) ;
 - sans calque choisi, la plume crée une **forme** « Tracé libre » (remplie, avec un contour) ; si une forme libre est
   choisie, un nouveau clic ailleurs ajoute un **tracé de plus** dans la même forme ; sur un autre calque choisi
-  (vidéo, image, texte…), la plume dessine un **masque** de ce calque.
+  (vidéo, image, texte…), la plume dessine un **masque** de ce calque. Le calque reste visible en entier pendant que
+  vous posez les points ; le masque le découpe quand le tracé se ferme.
 
 Pour modifier : **cliquez sur un point** et tirez-le ; ses **poignées** apparaissent (tirez-les pour courber ; **Alt**
 pour les rendre indépendantes) ; **Alt + clic** sur un point le rend lisse ou en angle vif ; **clic sur le tracé** :

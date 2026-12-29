@@ -209,6 +209,24 @@ int Fenetre::essaiOptions(const QString &dossier)
     photo("plume-masque");
     bouton(BarreOptions::tr("Inverser"))->click();
     verifier(m_doc->comp()->calque(deux)->masques[0].inverse, "masque inversé");
+    {   // un masque pas encore fermé ne cache rien ; fermé, il découpe
+        nouveauCalque(int(Genre::Couleur));
+        calme();
+        const QString fond = k()->id;
+        const QImage avant = m_vue->imageCourante();
+        for (const QPointF &p : {QPointF(0.2, 0.8), QPointF(0.4, 0.3), QPointF(0.6, 0.8)})
+            tirer(p.x(), p.y(), p.x(), p.y());
+        verifier(k()->masques.size() == 1 && m_vue->etatPlume().enCours && m_vue->imageCourante() == avant, "masque en cours de tracé : le calque reste entier");
+        bouton(BarreOptions::tr("Fermer le tracé"))->click();
+        calme();
+        verifier(m_vue->imageCourante() != avant, "masque fermé : le calque est découpé");
+        m_doc->modifier(QStringLiteral("essai"), [&](Projet &pj) {
+            Composition *cc = pj.composition(pj.active);
+            cc->calques.removeAt(cc->indice(fond));
+        });
+        m_doc->choisir(deux);
+        calme();
+    }
     bouton(BarreOptions::tr("Nouvelle forme à part"))->click();
     calme();
     verifier(!k(), "nouvelle forme à part : plus de calque choisi");
