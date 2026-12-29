@@ -302,6 +302,8 @@ int Fenetre::essaiOptions(const QString &dossier)
     m_montrerOptions->setChecked(true);
     calme();
     verifier(m_options->isVisible(), "menu Affichage : barre remontrée");
+    const auto facon0 = temps_affiche::facon();
+    temps_affiche::regler(temps_affiche::Facon::Images);
     // règle du temps : de base, secondes numérotées et demi-secondes en trait ; plus près, les images ; plus loin, moins de nombres
     for (const double ips : {24.0, 25.0, 30.0, 29.97, 50.0, 60.0}) {
         auto regle = [&](double px) { return LigneTemps::graduations(px, ips, 0, 60, 7); };
@@ -348,6 +350,7 @@ int Fenetre::essaiOptions(const QString &dossier)
     }
     {   // les deux autres façons d'écrire le temps
         const auto avantFacon = temps_affiche::facon();
+        verifier(facon0 == temps_affiche::Facon::Secondes, "au départ : temps en secondes");
         const auto noms = [](double px) {
             QStringList l;
             for (const auto &g : LigneTemps::graduations(px, 24, 0, 80, 7))
@@ -378,7 +381,7 @@ int Fenetre::essaiOptions(const QString &dossier)
         temps_affiche::regler(temps_affiche::Facon::Numero);
         verifier(noms(80).mid(0, 3) == QStringList({"0", "24", "48"}) && temps_affiche::compteur(2.5, 24) == QLatin1String("60"), "temps en numéros d'image");
         temps_affiche::regler(temps_affiche::Facon::Images);
-        verifier(temps_affiche::compteur(2.5, 24) == QLatin1String("0:00:02:12"), "temps en secondes et images");
+        verifier(temps_affiche::compteur(2.5, 24) == temps_affiche::secondeImages(2, 12), "temps en secondes et images");
         m_doc->comp()->ips = 24;
         for (int k = 0; k < 3; ++k) {
             temps_affiche::regler(temps_affiche::Facon(k));

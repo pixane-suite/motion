@@ -1,5 +1,5 @@
-// Façon d'écrire le temps (règle de la ligne de temps, compteur sous l'image) : secondes et images (0:00:02:12),
-// secondes (2,50 s) ou numéro d'image (60). Seulement l'affichage : le projet et les images clés ne changent pas.
+// Façon d'écrire le temps (règle de la ligne de temps, compteur sous l'image) : secondes (2,50 s, au départ :
+// le plus clair pour un débutant), secondes et images (2 s 12 i) ou numéro d'image (60). Seulement l'affichage : le projet et les images clés ne changent pas.
 #pragma once
 
 #include <QString>

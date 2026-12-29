@@ -8,8 +8,8 @@ avec le numéro suivant.
 
 ## Nouveautés
 
-- Affichage du temps au choix (clic droit sur la règle, ou Préférences > Affichage) : secondes et images, secondes (1 – 1,50 – 2) ou
-  numéro d'image. En secondes et images, la règle écrit 1 s, 12 i, 1 s 12 i (avant : 0:01:00, 0:00:12, 0:01:12).
+- Affichage du temps au choix (clic droit sur la règle, ou Préférences > Affichage) : secondes (1 – 1,50 – 2 ; 5,50 s sous
+  l'image), **maintenant au départ, plus clair pour un débutant** ; secondes et images (1 s 12 i, avant : 0:00:01:12) ; numéro d'image.
 - PROPRIÉTÉS : petites flèches dans les champs de nombre (en plus de tirer la valeur ou de l'écrire).
 
 ## Optimisations

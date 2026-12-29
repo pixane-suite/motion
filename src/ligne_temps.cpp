@@ -1180,7 +1180,7 @@ void LigneTemps::contextMenuEvent(QContextMenuEvent *e)
         })->setEnabled(c->aZone());
         m.addSeparator();
         QMenu *temps = m.addMenu(tr("Affichage du temps"));
-        for (const auto f : {temps_affiche::Facon::Images, temps_affiche::Facon::Secondes, temps_affiche::Facon::Numero}) {
+        for (const auto f : {temps_affiche::Facon::Secondes, temps_affiche::Facon::Images, temps_affiche::Facon::Numero}) {
             QAction *a = temps->addAction(temps_affiche::nom(f), this, [this, f] {
                 temps_affiche::regler(f);
                 viewport()->update();

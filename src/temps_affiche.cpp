@@ -13,7 +13,7 @@ QString tr(const char *texte) { return QCoreApplication::translate("TempsAffiche
 
 int &choix()
 {
-    static int c = std::clamp(QSettings().value("affichage/temps", 0).toInt(), 0, 2);
+    static int c = std::clamp(QSettings().value("affichage/temps", int(Facon::Secondes)).toInt(), 0, 2);
     return c;
 }
 }
@@ -34,7 +34,7 @@ QString nom(Facon f)
     case Facon::Numero:
         return tr("Numéro d'image (60)");
     default:
-        return tr("Secondes et images (0:00:02:12)");
+        return tr("Secondes et images (2 s 12 i)");
     }
 }
 
@@ -69,10 +69,6 @@ QString compteur(double t, double ips)
         return seconde(double(n) / ips, ips > 100 ? 3 : 2) + QStringLiteral(" s");
     const int i = std::max(1, int(std::round(ips)));
     const qint64 s = n / i;
-    return QStringLiteral("%1:%2:%3:%4")
-        .arg(s / 3600)
-        .arg((s / 60) % 60, 2, 10, QLatin1Char('0'))
-        .arg(s % 60, 2, 10, QLatin1Char('0'))
-        .arg(n % i, 2, 10, QLatin1Char('0'));
+    return secondeImages(s, int(n % i));   // 5 s 15 i : « 0:00:05:15 » se lisait comme des centièmes
 }
 }
