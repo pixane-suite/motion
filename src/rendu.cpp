@@ -1432,6 +1432,26 @@ static QVector<const Propriete *> valeursDe(const Calque &k)
     return l;
 }
 
+// Flou de mouvement : combien d'instants superposer. 8 suffisent à un mouvement lent ; plus vite, les bords et les détails
+// fins se verraient en double (stries) : un instant tous les 4 pixels parcourus, 48 au plus
+static int instantsFlou(const Composition &c, const Calque &k, const Calque &avant, const Composition &cAvant, double t, double duree,
+                        double echelle)
+{
+    bool ok = false;
+    const QTransform m = Rendu::matrice(c, k, t).inverted(&ok) * Rendu::matrice(cAvant, avant, t - duree);
+    if (!ok)
+        return 8;
+    double loin = 0;
+    for (const double x : {0.0, 0.5, 1.0})       // déplacement de ce qu'on voit, en neuf points de l'image
+        for (const double y : {0.0, 0.5, 1.0}) {
+            const QPointF a(x * c.largeur, y * c.hauteur), d = m.map(a) - a;
+            const double l = std::hypot(d.x(), d.y()) * echelle;
+            if (std::isfinite(l))
+                loin = std::max(loin, l);
+        }
+    return std::clamp(int(std::ceil(loin / 4)), 8, 48);
+}
+
 // Le calque donne-t-il la même image entre ces deux instants ? (le flou de mouvement est alors inutile) Dans le doute : non.
 static bool immobile(const Composition &c, const Calque &k, double t0, double t1)
 {
@@ -1592,13 +1612,18 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
         }
         QImage img;
         const bool flou = k.flou_mouvement && !immobile(c, k, t, t - 0.5 / c.ips);
+        int n = 1;
+        if (flou) {
+            const Composition &ca = compositionA(c, t - 0.5 / c.ips);
+            n = instantsFlou(c, k, ca.calques[i], ca, t, 0.5 / c.ips, echelle);
+        }
         // un petit calque n'occupe qu'une partie de l'image : le reste n'est ni calculé ni posé
         QRect partie;
         const QRect *zone = nullptr;
         if (zoneConnue(k) && (k.cache == Cache::Aucun || i == 0 || zoneConnue(c.calques[i - 1]))) {
             QRectF z;
-            for (int s = 0; s < (flou ? 8 : 1); ++s) {
-                const double ts = t - 0.5 / c.ips * s / 8;
+            for (int s = 0; s < n; ++s) {
+                const double ts = t - 0.5 / c.ips * s / n;
                 const Composition &cs = s ? compositionA(c, ts) : c;
                 z |= zoneCalque(p, cs, cs.calques[i], ts, echelle);
             }
@@ -1607,9 +1632,8 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
                 continue;                    // rien à voir dans l'image
             zone = &partie;
         }
-        if (flou) { // flou de mouvement : 8 instants sur une demi-image
+        if (flou) { // flou de mouvement : n instants sur une demi-image
             // vraie moyenne (les bords à demi transparents gardent leur épaisseur) : en 16 bits pour une image de 8 bits
-            const int n = 8;
             std::vector<quint16> total;
             QImage somme;
             for (int s = 0; s < n; ++s) {

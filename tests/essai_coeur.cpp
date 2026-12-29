@@ -4638,6 +4638,35 @@ int main(int argc, char **argv)
         verifier(Rendu::memeImage(pm, cm, 2.0, 1.96) && !Rendu::memeImage(pm, cm, 3.0, 2.96), "même image : valeurs des expressions comparées");
     }
 
+    {   // flou de mouvement d'un trait fin très rapide : une bande continue, sans trous (8 images superposées en laissaient)
+        Projet pf;
+        Composition cf;
+        cf.id = "file";
+        cf.largeur = 1920;
+        cf.hauteur = 200;
+        cf.ips = 25;
+        cf.duree = 2;
+        cf.fond = Qt::black;
+        Calque trait = nouveauCalque(Genre::Forme, cf);
+        trait.couleur = Qt::white;
+        trait.taille_forme.valeur = {12, 150};
+        trait.position.ajouterCle(0, {0, 100});
+        trait.position.ajouterCle(0.16, {1920, 100});             // 480 pixels par image, 240 pendant le flou
+        for (ImageCle &q : trait.position.cles)
+            q.interp = Interpolation::Lineaire;
+        trait.flou_mouvement = true;
+        cf.calques = {trait};
+        Rendu rf;
+        const QImage b = rf.image(pf, cf, 0.08, 1);
+        int creux = 255, plein = 0;
+        for (int x = 740; x < 940; ++x) {
+            creux = std::min(creux, qRed(b.pixel(x, 100)));
+            plein = std::max(plein, qRed(b.pixel(x, 100)));
+        }
+        printf("      (flou d'un trait rapide : de %d à %d)\n", creux, plein);
+        verifier(creux > 4 && plein < 40, "flou de mouvement rapide : continu, sans stries");
+    }
+
     // --- taille réduite qui ne tombe pas juste : pas de trait sombre au bord (vu par l'assistant le 26/12/2026)
     for (const QSize &s : {QSize(1920, 1080), QSize(1080, 1920)}) {
         Projet pb;
