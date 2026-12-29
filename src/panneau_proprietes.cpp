@@ -148,6 +148,8 @@ QString PanneauProprietes::signature() const
     s += QStringLiteral("|f%1%2%3").arg(k->degrade_remplir).arg(k->degrade_contour).arg(k->contour_ext);
     for (const QColor &c : {k->couleur2, k->couleur_contour, k->couleur_contour2, k->couleur_ext, k->couleur_relief})
         s += c.name(QColor::HexArgb);
+    // réglages qui apparaissent seulement quand la première valeur n'est plus à zéro
+    s += QStringLiteral("|z%1%2").arg(k->tirets.animee() || k->tirets.valeur.value(0) > 0).arg(k->zigzag.animee() || std::abs(k->zigzag.valeur.value(0)) > 1e-9);
     s += QStringLiteral("|tt%1%2").arg(k->trace_texte).arg(k->trace_inverse);
     s += QStringLiteral("|3%1%2%3%4").arg(k->trois_d).arg(k->profondeur_champ).arg(k->police_variable).arg(k->couleur_relief.isValid());
     s += QStringLiteral("|ia%1%2%3").arg(k->masque_ia).arg(k->masque_ia_inverse).arg(k->retouche_ia);

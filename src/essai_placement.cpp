@@ -569,6 +569,36 @@ int Fenetre::essaiPlacement(const QString &dossier)
     verifier(presque(m_doc->comp()->calque(a)->entree, 2, 1e-6) && presque(m_doc->comp()->calque(a)->sortie, 5 + 1.0 / c->ips, 1e-6), "commencer et finir le calque ici");
     m_doc->historique.undo();
     m_doc->historique.undo();
+    {
+        // « Tirets : écart » se montre dès que la longueur n'est plus à zéro
+        const QString avant = m_doc->choisi();
+        const int rang = m_doc->historique.index();
+        nouveauCalque(int(Genre::Forme));
+        const QString forme = m_doc->choisi();
+        m_doc->modifier(QStringLiteral("essai"), [&](Projet &p) {
+            for (Calque &k : p.composition(m_doc->comp()->id)->calques)
+                if (k.id == forme)
+                    k.contourner = true;
+        });
+        attendre();
+        auto montre = [&] {
+            for (auto *l : m_props->findChildren<QLabel *>())
+                if (l->text() == tr("Tirets : écart") && l->isVisible())
+                    return true;
+            return false;
+        };
+        const bool cache = !montre();
+        m_doc->modifier(QStringLiteral("essai"), [&](Projet &p) {
+            for (Calque &k : p.composition(m_doc->comp()->id)->calques)
+                if (k.id == forme)
+                    k.tirets.valeur = QVector<double>{5};
+        });
+        attendre();
+        verifier(cache && montre(), "tirets : l'écart apparaît avec la longueur");
+        m_doc->historique.setIndex(rang);
+        m_doc->choisir(avant);
+        attendre();
+    }
     m_doc->allerA(0);
     {
         // largeur et hauteur liées
