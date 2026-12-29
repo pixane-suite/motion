@@ -553,6 +553,8 @@ private:
         if (q == QLatin1String("couleur")) { // ouvre la palette, y met la couleur, valide
             const Reglage r = reglage(o);
             QPointer<QAbstractButton> b = qobject_cast<QAbstractButton *>(r.champ);
+            if (!b && r.champ) // couleur d'un effet : entre le chronomètre et le losange
+                b = r.champ->findChild<QPushButton *>();
             if (o["voisin"].toBool() && r.champ) { // bouton à côté de la case (« Contour »)
                 b = nullptr;
                 for (auto *x : r.champ->parentWidget()->findChildren<QPushButton *>())

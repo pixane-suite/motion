@@ -81,12 +81,19 @@ void surCalque(Document *d, const QString &titre, const QString &id, const std::
     }, fusion);
 }
 
+void teinter(QPushButton *b, const QColor &c)
+{
+    const QString style = QStringLiteral("QPushButton { background: %1; border: 1px solid #888; border-radius: 4px; "
+                                         "min-height: 1.4em; }").arg(c.name());
+    if (b->styleSheet() != style)
+        b->setStyleSheet(style);
+}
+
 QPushButton *boutonCouleur(const QColor &c)
 {
     auto *b = new QPushButton;
     b->setFixedWidth(b->fontMetrics().horizontalAdvance(QLatin1Char('M')) * 6);
-    b->setStyleSheet(QStringLiteral("QPushButton { background: %1; border: 1px solid #888; border-radius: 4px; "
-                                    "min-height: 1.4em; }").arg(c.name()));
+    teinter(b, c);
     return b;
 }
 
@@ -348,6 +355,12 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
         h->addWidget(s, 1);
         champs.append(s);
     }
+    QPushButton *couleur = nullptr;                         // « dims » 0 : une couleur (rouge, vert, bleu) au lieu de nombres
+    if (dims == 0) {
+        couleur = boutonCouleur(Qt::black);
+        h->addWidget(couleur);
+        h->addStretch(1);
+    }
     auto *prec = new QToolButton, *cle = new QToolButton, *suiv = new QToolButton;
     prec->setIcon(icones::icone("cle_prec", 16));
     cle->setIcon(icones::icone("cle", 16));
@@ -414,6 +427,19 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
         });
     for (auto *s : champs)
         connect(s, &QDoubleSpinBox::editingFinished, doc, &Document::finGeste);
+    auto enCouleur = [](const QVector<double> &v) {          // un rebond peut dépasser 0 ou 255
+        auto c = [&v](int i) { return int(std::clamp(v.value(i), 0.0, 255.0) + 0.5); };
+        return QColor(c(0), c(1), c(2));
+    };
+    if (couleur)
+        connect(couleur, &QPushButton::clicked, this, [this, doc, idCalque, idProp, lire, enCouleur] {
+            const Propriete *p = lire();
+            if (!p)
+                return;
+            const QColor n = QColorDialog::getColor(enCouleur(p->brut(doc->temps())), this, tr("Couleur"));
+            if (n.isValid())
+                doc->poserPropriete(idCalque, idProp, {double(n.red()), double(n.green()), double(n.blue())});
+        });
     connect(chrono, &QToolButton::clicked, this, [doc, idCalque, idProp] { doc->basculerAnimation(idCalque, idProp); });
     connect(cle, &QToolButton::clicked, this, [doc, idCalque, idProp, lire] {
         const Propriete *p = lire();
@@ -464,7 +490,8 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
         eff->setEnabled(p->animee());
         m.exec(pos);
     };
-    for (QWidget *x : QList<QWidget *>{w} + QList<QWidget *>(champs.cbegin(), champs.cend())) {
+    for (QWidget *x : QList<QWidget *>{w} + QList<QWidget *>(champs.cbegin(), champs.cend()) +
+                      (couleur ? QList<QWidget *>{couleur} : QList<QWidget *>{})) {
         x->setContextMenuPolicy(Qt::CustomContextMenu);
         connect(x, &QWidget::customContextMenuRequested, this, [menuLigne, x](const QPoint &p) { menuLigne(x, x->mapToGlobal(p)); });
     }
@@ -483,7 +510,7 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
     };
     connect(prec, &QToolButton::clicked, this, [aller] { aller(-1); });
     connect(suiv, &QToolButton::clicked, this, [aller] { aller(1); });
-    m_maj.append([doc, lire, champs, chrono, cle, prec, suiv, expr] {
+    m_maj.append([doc, lire, champs, couleur, enCouleur, chrono, cle, prec, suiv, expr] {
         const Propriete *p = lire();
         if (!p)
             return;
@@ -498,6 +525,8 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
             QSignalBlocker b(champs[d]);
             champs[d]->setValue(v.value(d));
         }
+        if (couleur)
+            teinter(couleur, enCouleur(v));
         chrono->setChecked(p->animee());
         const bool ici = p->cleA(doc->temps(), 0.5 / std::max(1.0, doc->comp()->ips)) >= 0;
         cle->setChecked(ici);
@@ -1855,15 +1884,7 @@ void PanneauProprietes::remplir()
             for (const DescriptionParam &p : de->params) {
                 const QString pid = QStringLiteral("effet%1/%2").arg(i).arg(p.id);
                 if (p.couleur) {
-                    const auto v = e.param(p.id) ? e.param(p.id)->valeur : p.defaut;
-                    const QColor c(int(v.value(0)), int(v.value(1)), int(v.value(2)));
-                    auto *b = boutonCouleur(c);
-                    connect(b, &QPushButton::clicked, this, [this, d, id, pid, c] {
-                        const QColor n = QColorDialog::getColor(c, this, tr("Couleur"));
-                        if (n.isValid())
-                            d->poserPropriete(id, pid, {double(n.red()), double(n.green()), double(n.blue())});
-                    });
-                    f->addRow(trm(p.nom), b);
+                    f->addRow(trm(p.nom), ligneValeur(id, pid, {}, 0, 0, 255, 1, {}));   // une couleur, animable
                 } else if (!p.choix.isEmpty()) {
                     auto *c = new QComboBox;
                     for (const char *x : p.choix)

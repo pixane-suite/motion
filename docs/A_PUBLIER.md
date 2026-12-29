@@ -15,6 +15,7 @@ avec le numéro suivant.
   l'image ou couleur choisie. (README : 90 effets.)
 - Texte : **Nombre animé (compteur)** : compte à rebours, chronomètre, pourcentage, prix… (« Plus que # jours »).
 - Formes : contour en **tirets** ou en points, animables, ajustés pour tomber juste sur un rond ou un rectangle.
+- Effets : la **couleur** d'un effet (teinte, contour, ombre, lueur…) s'anime comme une valeur : chronomètre, image clé, expression.
 - Fond vert : **Enlever les points isolés** (petites taches qui restent autour du sujet).
 - Effet **« Papier plié et froissé »** : plis, froissures, encre usée, papier qui change par à-coups (film photo par photo).
 - Effet **« Reflet dans l'eau »** : une ville, un logo ou un titre se reflètent dans une eau qui bouge, en perspective.

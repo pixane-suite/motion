@@ -506,6 +506,8 @@ A **keyframe** remembers a value at a moment; between two keyframes, Pixane Moti
 - The **◆** button sets a keyframe at the current time (or removes it if there is one); **‹ ›** go to the previous
   or next one. **Animation > Keyframe here** (K) sets one on all animated values of the layer.
 - Clicking the stopwatch again **stops the animation** (the value seen at that moment is kept).
+- The **colour of an effect** (tint, stroke, shadow, glow…) is animated the same way: stopwatch, then another colour at
+  another time. The swatch shows the colour at the current time.
 - In the timeline (layer unfolded), each keyframe is a **diamond**: click to choose it (Ctrl: add more), **drag**
   to change its time, drag a rectangle to choose several, **double-click** in a row to add one, **Del** to delete
   the chosen diamonds.

@@ -614,6 +614,31 @@ int Fenetre::essaiPlacement(const QString &dossier)
         });
         attendre();
         verifier(sans && ecriture(), "nombre animé : ses réglages apparaissent");
+        // couleur d'un effet : son chronomètre, ses images clés, et la case qui suit le temps
+        m_doc->modifier(QStringLiteral("essai"), [&](Projet &p) {
+            for (Calque &k : p.composition(m_doc->comp()->id)->calques)
+                if (k.id == nombre)
+                    k.effets.append(nouvelEffet(QStringLiteral("teinte")));
+        });
+        attendre();
+        const QString chemin = QStringLiteral("effet0/couleur");
+        auto ligne = [&] { return m_props->findChild<QWidget *>(QStringLiteral("valeur_") + chemin); };
+        auto couleur = [&] {
+            auto *b = ligne() ? ligne()->findChild<QPushButton *>() : nullptr;
+            return b ? b->styleSheet() : QString();
+        };
+        m_doc->allerA(0);
+        m_doc->poserPropriete(nombre, chemin, {255, 0, 0});
+        attendre();
+        if (auto *b = ligne() ? ligne()->findChild<QToolButton *>() : nullptr)
+            b->click();
+        m_doc->allerA(1);
+        m_doc->poserPropriete(nombre, chemin, {0, 0, 255});
+        attendre();
+        const bool bleu = couleur().contains(QLatin1String("#0000ff"));
+        m_doc->allerA(0);
+        attendre();
+        verifier(bleu && couleur().contains(QLatin1String("#ff0000")), "couleur d'un effet : images clés, la case suit le temps");
         m_doc->historique.setIndex(rang);
         m_doc->choisir(avant);
         attendre();

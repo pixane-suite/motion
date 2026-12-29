@@ -526,6 +526,8 @@ Une **image clé** retient une valeur à un moment ; entre deux images clés, Pi
 - Le bouton **◆** pose une image clé au temps courant (ou l'enlève s'il y en a une) ; **‹ ›** vont à la précédente
   ou à la suivante. **Animation > Image clé ici** (K) en pose une sur toutes les valeurs animées du calque.
 - Un nouveau clic sur le chronomètre **arrête l'animation** (la valeur vue à ce moment est gardée).
+- La **couleur d'un effet** (teinte, contour, ombre, lueur…) s'anime de la même façon : chronomètre, puis une autre
+  couleur à un autre moment. La case montre la couleur du moment où vous êtes.
 - Dans la ligne de temps (calque déplié), chaque image clé est un **losange** : clic pour le choisir (Ctrl : en
   ajouter), **glisser** pour changer son moment, rectangle à la souris pour en choisir plusieurs, **double-clic**
   dans une ligne pour en ajouter une, **Suppr** pour supprimer les losanges choisis.
