@@ -4660,6 +4660,28 @@ int main(int argc, char **argv)
         verifier(vide < 5 && plein > 250, "sphère qui pince : bords en miroir sans vide");
     }
 
+    {   // Transformer : inclinaison (45° : le haut d'un trait debout va vers la droite, le bas vers la gauche, le milieu reste)
+        Projet pi;
+        Composition ci;
+        ci.id = "penche";
+        ci.largeur = 480;
+        ci.hauteur = 270;
+        ci.duree = 1;
+        ci.fond = Qt::black;
+        Calque b = nouveauCalque(Genre::Forme, ci);
+        b.couleur = Qt::white;
+        b.taille_forme.valeur = {20, 200};
+        b.position.valeur = {240, 135};
+        Effet e = nouvelEffet(QStringLiteral("transformer"));
+        e.param("inclinaison")->valeur = {45};
+        b.effets = {e};
+        ci.calques = {b};
+        Rendu ri;
+        const QImage im = ri.image(pi, ci, 0, 1);
+        verifier(qRed(im.pixel(240, 135)) > 250 && qRed(im.pixel(300, 75)) > 250 && qRed(im.pixel(180, 195)) > 250 && qRed(im.pixel(240, 75)) < 5,
+                 "transformer : inclinaison");
+    }
+
     {   // flou de mouvement d'un trait fin très rapide : une bande continue, sans trous (8 images superposées en laissaient)
         Projet pf;
         Composition cf;

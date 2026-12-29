@@ -1137,7 +1137,7 @@ le **duplicateur** (Copies) fait office de répéteur.
   - **Aberration chromatique** : rouge et bleu décalés vers les bords, comme un objectif bon marché ou un « glitch » ;
   - **Étalonnage cinéma (chaud)** : lumières orangées, ombres bleu-vert, contraste en S ; **Force** pour le doser
     (sur un calque d'effets, il colore toute la vidéo).
-  - **Transformer** : zoom, rotation et déplacement de l'image, avec son propre **flou de mouvement** (obturateur en degrés :
+  - **Transformer** : zoom, rotation, inclinaison et déplacement de l'image, avec son propre **flou de mouvement** (obturateur en degrés :
     180 comme une caméra, 360 et plus pour un effet appuyé). Sur un calque d'effets, il bouge tout ce qui est dessous :
     un coup de zoom sur une coupe, par exemple ;
   - **Secousse** : la caméra tremble (amplitude, secousses par seconde, rotation, zoom), avec flou de mouvement ; animez

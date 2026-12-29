@@ -1099,7 +1099,7 @@ a repeater.
   - **Chromatic aberration**: red and blue shifted towards the edges, like a cheap lens or a glitch;
   - **Cinema grade (warm)**: orange highlights, teal shadows, S-curve contrast; **Amount** to dose it (on an
     adjustment layer, it colours the whole video).
-  - **Transform**: zoom, rotation and offset of the picture, with its own **motion blur** (shutter in degrees: 180 like a
+  - **Transform**: zoom, rotation, skew and offset of the picture, with its own **motion blur** (shutter in degrees: 180 like a
     camera, 360 and more for a strong effect). On an effects layer, it moves everything below: a zoom hit on a cut, for
     instance;
   - **Shake**: the camera shakes (amplitude, shakes per second, rotation, zoom), with motion blur; animate the amplitude

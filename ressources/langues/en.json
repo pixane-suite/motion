@@ -2454,5 +2454,6 @@
  "Le plus simple pour débuter.": "The easiest way to start.",
  "En secondes et images : %1": "In seconds and frames: %1",
  "5 secondes et 15 images : pour couper à l'image près.": "5 seconds and 15 frames: to cut on an exact frame.",
- "Pour changer plus tard : clic droit sur la règle du temps, ou Préférences > Affichage.": "To change it later: right-click the time ruler, or Preferences > Display."
+ "Pour changer plus tard : clic droit sur la règle du temps, ou Préférences > Affichage.": "To change it later: right-click the time ruler, or Preferences > Display.",
+ "Inclinaison (°)": "Skew (°)"
 }

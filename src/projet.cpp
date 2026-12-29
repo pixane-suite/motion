@@ -1998,7 +1998,7 @@ Calque calqueDepuis(const QJsonObject &o)
             for (const DescriptionParam &dp : de->params) {
                 if (const Propriete *q = x.param(dp.id))
                     range.append(*q);
-                else if (dp.id == QLatin1String("bords"))   // réglage ajouté le 26/12/2026 : comme avant (vides)
+                else if (dp.id == QLatin1String("bords") || dp.id == QLatin1String("inclinaison"))   // ajoutés après : comme avant
                     range.append({dp.id, dp.defaut});
             }
             for (const Propriete &q : std::as_const(x.params))

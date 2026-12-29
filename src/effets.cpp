@@ -68,6 +68,7 @@ const QVector<DescriptionEffet> &catalogueEffets()
           {"variante", N_("Variante"), {1}, 1, 1000}, {"bords", N_("Bords"), {0}, 0, 3, false, {N_("Vides"), N_("En miroir"), N_("Répétés"), N_("Étirés")}}}},
         {"transformer", N_("Transformer (zoom, rotation, déplacement)"), N_("Distorsion"),
          {{"echelle", N_("Échelle"), {100}, 1, 10000}, {"rotation", N_("Rotation"), {0}, -100000, 100000},
+          {"inclinaison", N_("Inclinaison (°)"), {0}, -80, 80},
           {"deplacement_x", N_("Déplacement horizontal"), {0}, -100000, 100000},
           {"deplacement_y", N_("Déplacement vertical"), {0}, -100000, 100000}, {"opacite", N_("Opacité"), {100}, 0, 100},
           {"centre_x", N_("Centre horizontal (%)"), {50}, -100, 200}, {"centre_y", N_("Centre vertical (%)"), {50}, -100, 200},
@@ -2053,6 +2054,7 @@ void appliquerEffet(QImage &img, const Effet &e, double t, double echelle, doubl
             QTransform m;
             m.translate(cx + val(e, "deplacement_x", tt) * echelle, cy + val(e, "deplacement_y", tt) * echelle);
             m.rotate(val(e, "rotation", tt));
+            m.shear(-std::tan(std::clamp(val(e, "inclinaison", tt), -80.0, 80.0) * M_PI / 180), 0);   // + : le haut va vers la droite
             m.scale(z, z);
             m.translate(-cx, -cy);
             return m;
