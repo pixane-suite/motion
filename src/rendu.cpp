@@ -567,7 +567,10 @@ QPainterPath partieChemin(const QPainterPath &c, double debut, double fin)
     for (int i = 0; i <= n; ++i) {
         const double pc = c.percentAtLength(L * (debut + (fin - debut) * i / n));
         const QPointF p = c.pointAtPercent(std::clamp(pc, 0.0, 1.0));
-        i ? r.lineTo(p) : r.moveTo(p);
+        if (!i)
+            r.moveTo(p);
+        else if (QLineF(r.currentPosition(), p).length() > 0.01)   // deux fois le même point : un gros rond avec des tirets
+            r.lineTo(p);
     }
     return r;
 }
@@ -1199,7 +1202,28 @@ void Rendu::dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, doub
         if (k.remplir && entier)
             pt.fillPath(c, remp);
         if (ep > 0)
-            pt.strokePath(partie, QPen(trait, ep, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        {
+            QPen plume(trait, ep, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+            if (const double lt = k.tirets.a1(t); lt > 0) {
+                double tir = lt, vide_ = std::max(0.5, k.tirets_ecart.a1(t));
+                if (k.forme != GenreForme::Trace) {        // forme fermée : un nombre entier de tirets, sans raccord visible
+                    const double tour = c.length(), nb = std::max(1.0, std::round(tour / (tir + vide_)));
+                    const double juste = tour > 0 ? tour / nb / (tir + vide_) : 1;
+                    tir *= juste;
+                    vide_ *= juste;
+                }
+                if (k.tirets_ronds) {                      // les bouts ronds dépassent d'une demi-épaisseur de chaque côté
+                    vide_ = tir + vide_;
+                    tir = std::max(0.01, tir - ep);
+                    vide_ = std::max(0.01, vide_ - tir);
+                }
+                plume.setDashPattern({tir / ep, vide_ / ep});       // (en épaisseurs de trait)
+                plume.setDashOffset(-k.tirets_decalage.a1(t) / ep);
+                plume.setCapStyle(k.tirets_ronds ? Qt::RoundCap : Qt::FlatCap);
+                plume.setJoinStyle(k.tirets_ronds ? Qt::RoundJoin : Qt::BevelJoin);
+            }
+            pt.strokePath(partie, plume);
+        }
         else if (k.remplir && !entier)            // sans contour : le remplissage se révèle le long du tracé
             pt.fillPath(partie, remp);
         break;

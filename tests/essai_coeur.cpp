@@ -3716,6 +3716,72 @@ int main(int argc, char **argv)
         verifier(proche(lu(i9), QColor(128, 255, 255), 1), "étalonnage : niveaux d'un seul canal");
     }
 
+    {   // texte : nombre animé ; forme : contour en tirets ; les deux relus du fichier
+        Projet pn;
+        Composition cn;
+        cn.largeur = cn.hauteur = 400;
+        cn.duree = 20;
+        Calque tx = nouveauCalque(Genre::Texte, cn);
+        tx.texte = "Plus que # jours";
+        tx.nombre_actif = true;
+        tx.nombre.ajouterCle(0, {10});
+        tx.nombre.ajouterCle(10, {0});
+        const QString proche = tx.texteA(2.6);
+        tx.nombre_arrondi = 1;
+        const QString haut = tx.texteA(2.6), juste = tx.texteA(3);
+        tx.nombre_arrondi = 2;
+        tx.nombre_chiffres = 2;
+        const QString bas = tx.texteA(2.6);
+        tx.texte = "5";
+        tx.nombre.cles.clear();
+        tx.nombre.valeur = {3725.5};
+        tx.nombre_format = 2;
+        const QString heures = tx.texteA(0);
+        tx.nombre_format = 1;
+        tx.nombre.valeur = {65};
+        const QString minutes = tx.texteA(0);
+        tx.nombre_format = 0;
+        tx.nombre_arrondi = 0;
+        tx.nombre_decimales = 2;
+        tx.nombre.valeur = {-3.14159};
+        const QString decimal = tx.texteA(0);
+        verifier(proche == "Plus que 7 jours" && haut == "Plus que 8 jours" && juste == "Plus que 7 jours" && bas == "Plus que 07 jours",
+                 "nombre animé : # remplacé, arrondis, chiffres au moins");
+        verifier(heures == "01:02:05" && minutes == "01:05" && decimal == "-03,14", "nombre animé : heures, minutes, décimales");
+        Calque fo = nouveauCalque(Genre::Forme, cn);
+        fo.forme = GenreForme::Ellipse;
+        fo.taille_forme.valeur = {300, 300};
+        fo.remplir = false;
+        fo.contourner = true;
+        fo.epaisseur.valeur = {20};
+        fo.tirets.valeur = {30};
+        fo.tirets_ecart.valeur = {30};
+        cn.calques = {fo};
+        pn.compositions = {cn};
+        pn.active = cn.id;
+        Rendu rn;
+        auto morceaux = [&](const QImage &im) {     // passages plein / vide en faisant le tour du rond
+            int n = 0;
+            bool avant = false;
+            for (int i = 0; i <= 3600; ++i) {
+                const double a = (i + 50) * M_PI / 1800;
+                const bool plein = qAlpha(im.pixel(int(200 + 150 * std::cos(a)), int(200 + 150 * std::sin(a)))) > 127 &&
+                                   qGray(im.pixel(int(200 + 150 * std::cos(a)), int(200 + 150 * std::sin(a)))) > 60;
+                n += i && plein != avant;
+                avant = plein;
+            }
+            return n / 2;
+        };
+        const QImage tir = rn.image(pn, pn.compositions[0], 0, 1);
+        pn.compositions[0].calques[0].tirets_ronds = true;
+        const QImage pts = rn.image(pn, pn.compositions[0], 0, 1);
+        std::printf("      (%d tirets, %d points)\n", morceaux(tir), morceaux(pts));
+        verifier(morceaux(tir) == 16 && morceaux(pts) == 16, "contour en tirets : 16 tirets entiers autour du rond");
+        pn.compositions[0].calques << tx;
+        const Projet rl = Projet::depuisJson(pn.versJson());
+        verifier(QJsonDocument(rl.versJson()).toJson() == QJsonDocument(pn.versJson()).toJson() && rl.compositions[0].calques[1].texteA(0) == decimal &&
+                     rl.compositions[0].calques[0].tirets_ronds, "nombre animé et tirets : relus du fichier");
+    }
     {   // incrustation : les points isolés partent, le sujet et ce qui le touche restent
         QImage im(200, 100, QImage::Format_ARGB32_Premultiplied);
         im.fill(QColor(0, 177, 64));

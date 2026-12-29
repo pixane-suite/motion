@@ -987,6 +987,42 @@ void PanneauProprietes::remplir()
             vertical->setChecked(k.texte_vertical);
             connect(vertical, &QCheckBox::toggled, this, [d, id](bool v) { surCalque(d, tr("Texte vertical"), id, [&](Calque &k) { k.texte_vertical = v; }); });
             f->addRow(vertical);
+            auto *compte = new QCheckBox(tr("Nombre animé (compteur)"));
+            compte->setToolTip(tr("Le signe # du texte devient un nombre que vous animez (« Plus que # jours ») ; sans #, tout le texte est le nombre"));
+            compte->setChecked(k.nombre_actif);
+            connect(compte, &QCheckBox::toggled, this, [d, id](bool v) {
+                surCalque(d, tr("Nombre animé (compteur)"), id, [&](Calque &k) {
+                    k.nombre_actif = v;
+                    k.nombre_virgule = tr(",", "séparateur des décimales");
+                });
+            });
+            f->addRow(compte);
+            if (k.nombre_actif) {
+                f->addRow(nomPropriete("nombre"), ligneValeur(id, "nombre", {}, 2, -1e9, 1e9, 1, {}));
+                auto liste = [&](const QString &titre, const QStringList &choix, int Calque::*champ) {
+                    auto *b = new QComboBox;
+                    b->addItems(choix);
+                    b->setCurrentIndex(k.*champ);
+                    connect(b, &QComboBox::currentIndexChanged, this, [d, id, champ, titre](int v) {
+                        surCalque(d, titre, id, [&](Calque &k) { k.*champ = v; });
+                    });
+                    f->addRow(titre, b);
+                };
+                liste(tr("Écriture"), {tr("Nombre"), tr("Minutes : secondes"), tr("Heures : minutes : secondes")}, &Calque::nombre_format);
+                liste(tr("Arrondi"), {tr("Au plus proche"), tr("Vers le haut (compte à rebours)"), tr("Vers le bas (chronomètre)")}, &Calque::nombre_arrondi);
+                auto entier = [&](const QString &titre, int mini, int maxi, int Calque::*champ) {
+                    auto *b = new QSpinBox;
+                    b->setRange(mini, maxi);
+                    b->setValue(k.*champ);
+                    connect(b, &QSpinBox::valueChanged, this, [d, id, champ, titre](int v) {
+                        surCalque(d, titre, id, [&](Calque &k) { k.*champ = v; }, titre);
+                    });
+                    f->addRow(titre, b);
+                };
+                if (k.nombre_format == 0)
+                    entier(tr("Décimales"), 0, 6, &Calque::nombre_decimales);
+                entier(tr("Chiffres au moins"), 1, 12, &Calque::nombre_chiffres);
+            }
             f->addRow(nomPropriete("taille_texte"), ligneValeur(id, "taille_texte", {}, 1, 1, 2000, 1, QStringLiteral(" px")));
             {
                 auto *large = new QSpinBox;
@@ -1146,6 +1182,15 @@ void PanneauProprietes::remplir()
                 f->addRow(nomPropriete("debut_trace"), ligneValeur(id, "debut_trace", {}, 1, 0, 100, 1, QStringLiteral(" %")));
                 f->addRow(nomPropriete("fin_trace"), ligneValeur(id, "fin_trace", {}, 1, 0, 100, 1, QStringLiteral(" %")));
                 f->addRow(nomPropriete("decalage_trace"), ligneValeur(id, "decalage_trace", {}, 1, -100000, 100000, 1, QStringLiteral(" %")));
+                f->addRow(nomPropriete("tirets"), ligneValeur(id, "tirets", {}, 1, 0, 10000, 1, QStringLiteral(" px")));
+                if (k.tirets.animee() || k.tirets.valeur.value(0) > 0) {
+                    f->addRow(nomPropriete("tirets_ecart"), ligneValeur(id, "tirets_ecart", {}, 1, 0.5, 10000, 1, QStringLiteral(" px")));
+                    f->addRow(nomPropriete("tirets_decalage"), ligneValeur(id, "tirets_decalage", {}, 1, -1e6, 1e6, 1, QStringLiteral(" px")));
+                    auto *ronds = new QCheckBox(tr("Bouts ronds (points)"));
+                    ronds->setChecked(k.tirets_ronds);
+                    connect(ronds, &QCheckBox::toggled, this, [d, id](bool v) { surCalque(d, tr("Bouts ronds (points)"), id, [&](Calque &k) { k.tirets_ronds = v; }); });
+                    f->addRow(ronds);
+                }
                 // dégradés du remplissage et du contour
                 auto ligneDegrade = [this, d, id, &f](const QString &titre, int genre, const QColor &c2, bool contour) {
                     auto *w = new QWidget;

@@ -377,8 +377,37 @@ static QString sansChampVide(const QString &s)
     return QString(s).remove(vides).remove(bords);
 }
 
+QString Calque::nombreA(double t) const
+{
+    const double v = nombre.a1(t), a = std::abs(v);
+    const double p = nombre_format ? 1 : std::pow(10.0, nombre_decimales);
+    // (1e-7 : une valeur calculée comme 3,0000000001 reste 3)
+    const double n = (nombre_arrondi == 1 ? (v < 0 ? std::floor(a * p + 1e-7) : std::ceil(a * p - 1e-7))
+                      : nombre_arrondi == 2 ? (v < 0 ? std::ceil(a * p - 1e-7) : std::floor(a * p + 1e-7)) : std::round(a * p)) / p;
+    const QString moins = v < 0 && n > 0 ? QStringLiteral("-") : QString();
+    if (nombre_format) {
+        const qint64 s = qint64(std::min(n, 1e12));
+        auto deux = [](qint64 x) { return QStringLiteral("%1").arg(x, 2, 10, QLatin1Char('0')); };
+        if (nombre_format == 2)
+            return moins + QStringLiteral("%1:%2:%3").arg(s / 3600, nombre_chiffres, 10, QLatin1Char('0')).arg(deux(s / 60 % 60), deux(s % 60));
+        return moins + QStringLiteral("%1:%2").arg(s / 60, nombre_chiffres, 10, QLatin1Char('0')).arg(deux(s % 60));
+    }
+    QString r = QString::number(n, 'f', nombre_decimales);
+    const int point = int(r.indexOf(QLatin1Char('.')));
+    const int entiers = point < 0 ? int(r.size()) : point;
+    if (point >= 0)
+        r.replace(point, 1, nombre_virgule);
+    return moins + QString(std::max(0, nombre_chiffres - entiers), QLatin1Char('0')) + r;
+}
+
 QString Calque::texteA(double t) const
 {
+    if (nombre_actif) {
+        Calque k = *this;
+        k.nombre_actif = false;
+        const QString s = k.texteA(t), n = nombreA(t);
+        return s.contains(QLatin1Char('#')) ? QString(s).replace(QLatin1Char('#'), n) : n;
+    }
     if (colonnes.isEmpty() || donnees.isEmpty() || !texte.contains('{'))
         return texte;
     const double l = std::clamp(ligne_donnees.a1(t), 1.0, double(donnees.size()));
@@ -739,6 +768,8 @@ QVector<Propriete *> Calque::proprietes()
     }
     if (genre == Genre::Texte)
         l << &taille_texte << &interlettre;
+    if (genre == Genre::Texte && nombre_actif)
+        l << &nombre;
     if (genre == Genre::Texte && trace_texte > 0)
         l << &marge_trace;
     if (genre == Genre::Texte && police_variable)
@@ -753,7 +784,9 @@ QVector<Propriete *> Calque::proprietes()
         if (forme == GenreForme::Etoile)
             l << &creux;
         l << &zigzag << &cretes << &tourbillon << &gonfler;
-        l << &debut_trace << &fin_trace << &decalage_trace;
+        l << &debut_trace << &fin_trace << &decalage_trace << &tirets;
+        if (tirets.animee() || tirets.valeur.value(0) > 0)
+            l << &tirets_ecart << &tirets_decalage;
         if (degrade_remplir || degrade_contour)
             l << &angle_degrade;
         if (contour_ext)
@@ -1083,7 +1116,8 @@ QString nomPropriete(const QString &id)
         {"rotation", N_("Rotation")}, {"opacite", N_("Opacité")}, {"taille_texte", N_("Taille du texte")},
         {"interlettre", N_("Espace entre les lettres")}, {"marge_trace", N_("Position sur le tracé")}, {"graisse", N_("Graisse")}, {"ligne_donnees", N_("Ligne des données")}, {"largeur_police", N_("Largeur des lettres")}, {"taille_forme", N_("Taille")}, {"arrondi", N_("Coins arrondis")},
         {"creux", N_("Creux de l'étoile")}, {"epaisseur", N_("Épaisseur du contour")}, {"debut_trace", N_("Début du tracé")},
-        {"decalage_trace", N_("Décalage du tracé")},
+        {"decalage_trace", N_("Décalage du tracé")}, {"tirets", N_("Tirets : longueur")}, {"tirets_ecart", N_("Tirets : écart")},
+        {"tirets_decalage", N_("Tirets : décalage")}, {"nombre", N_("Nombre")},
         {"position_z", N_("Profondeur (Z)")}, {"rotation_x", N_("Rotation X")}, {"rotation_y", N_("Rotation Y")},
         {"intensite", N_("Intensité")}, {"cible", N_("Point visé")}, {"cone", N_("Angle du cône")},
         {"cone_doux", N_("Bord du cône adouci")}, {"portee", N_("Portée")}, {"ombre_obscurite", N_("Obscurité de l'ombre")},
@@ -1633,6 +1667,12 @@ QJsonObject calqueJson(const Calque &k)
                                  {"interlettre", prop(k.interlettre)}, {"couleur", couleur(k.couleur)},
                                  {"contour", k.contourner}, {"couleur_contour", couleur(k.couleur_contour)},
                                  {"epaisseur", prop(k.epaisseur)}};
+        if (k.nombre_actif) {
+            QJsonObject x = o["texte"].toObject();
+            x["nombre"] = QJsonObject{{"valeur", prop(k.nombre)}, {"format", k.nombre_format}, {"arrondi", k.nombre_arrondi},
+                                      {"decimales", k.nombre_decimales}, {"chiffres", k.nombre_chiffres}, {"virgule", k.nombre_virgule}};
+            o["texte"] = x;
+        }
         if (k.largeur_max > 0) {
             QJsonObject x = o["texte"].toObject();
             x["largeur_max"] = k.largeur_max;
@@ -1689,6 +1729,12 @@ QJsonObject calqueJson(const Calque &k)
                                  {"couleur2", couleur(k.couleur2)}, {"couleur_contour2", couleur(k.couleur_contour2)},
                                  {"angle_degrade", prop(k.angle_degrade)}, {"contour_ext", k.contour_ext},
                                  {"couleur_ext", couleur(k.couleur_ext)}, {"epaisseur_ext", prop(k.epaisseur_ext)}};
+        if (k.tirets.animee() || k.tirets.valeur.value(0) > 0) {
+            QJsonObject x = o["forme"].toObject();
+            x["tirets"] = QJsonObject{{"longueur", prop(k.tirets)}, {"ecart", prop(k.tirets_ecart)},
+                                      {"decalage", prop(k.tirets_decalage)}, {"ronds", k.tirets_ronds}};
+            o["forme"] = x;
+        }
         break;
     default:
         break;
@@ -1836,6 +1882,15 @@ Calque calqueDepuis(const QJsonObject &o)
         k.alignement = x["alignement"].toInt(1);
         k.texte_vertical = x["vertical"].toBool();
         k.largeur_max = std::max(0.0, x["largeur_max"].toDouble());
+        if (const QJsonObject n = x["nombre"].toObject(); !n.isEmpty()) {
+            k.nombre_actif = true;
+            prop(k.nombre, n["valeur"]);
+            k.nombre_format = std::clamp(n["format"].toInt(), 0, 2);
+            k.nombre_arrondi = std::clamp(n["arrondi"].toInt(), 0, 2);
+            k.nombre_decimales = std::clamp(n["decimales"].toInt(), 0, 6);
+            k.nombre_chiffres = std::clamp(n["chiffres"].toInt(1), 1, 12);
+            k.nombre_virgule = n["virgule"].toString(QStringLiteral(",")).left(1);
+        }
         prop(k.interlettre, x["interlettre"]);
         k.trace_texte = std::max(0, x["trace"].toInt());
         k.trace_inverse = x["trace_inverse"].toBool();
@@ -1923,6 +1978,12 @@ Calque calqueDepuis(const QJsonObject &o)
         prop(k.debut_trace, x["debut_trace"]);
         prop(k.fin_trace, x["fin_trace"]);
         prop(k.decalage_trace, x["decalage_trace"]);
+        if (const QJsonObject y = x["tirets"].toObject(); !y.isEmpty()) {
+            prop(k.tirets, y["longueur"]);
+            prop(k.tirets_ecart, y["ecart"]);
+            prop(k.tirets_decalage, y["decalage"]);
+            k.tirets_ronds = y["ronds"].toBool();
+        }
         k.degrade_remplir = x["degrade_remplir"].toInt();
         k.degrade_contour = x["degrade_contour"].toInt();
         k.couleur2 = QColor(x["couleur2"].toString("#4f7cff"));

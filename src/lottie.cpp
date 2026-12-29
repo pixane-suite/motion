@@ -330,6 +330,8 @@ private:
             if (k.epaisseur.animee() || k.epaisseur_ext.animee())
                 avertir(tr("Bordure double animée : gardée à sa valeur du début"));
         }
+        if (k.contourner && (k.tirets.animee() || k.tirets.a1(t0) > 0))
+            avertir(tr("Contour en tirets : exporté en trait plein"));
         QJsonArray it;
         const bool coupe = k.debut_trace.animee() || k.fin_trace.animee() || k.decalage_trace.animee() ||
                            k.debut_trace.a1(t0) > 0 || k.fin_trace.a1(t0) < 100 || std::abs(k.decalage_trace.a1(t0)) > 0;

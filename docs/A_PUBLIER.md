@@ -13,6 +13,8 @@ avec le numéro suivant.
 - Effet « Sphère, loupe » : réglage **Bords** (vides, en miroir, répétés, étirés) : image pincée sans vide sur les côtés.
 - Effet **« Lueur des zones claires »** : ce qui est clair dans l'image rayonne (néons, traits, reflets) ; rayon, intensité, seuil, couleurs de
   l'image ou couleur choisie. (README : 89 effets.)
+- Texte : **Nombre animé (compteur)** : compte à rebours, chronomètre, pourcentage, prix… (« Plus que # jours »).
+- Formes : contour en **tirets** ou en points, animables, ajustés pour tomber juste sur un rond ou un rectangle.
 - Fond vert : **Enlever les points isolés** (petites taches qui restent autour du sujet).
 - Effet **« Reflet dans l'eau »** : une ville, un logo ou un titre se reflètent dans une eau qui bouge, en perspective.
 - Effet **« Cylindre, anneau de texte »** : un texte, un logo ou une image enroulés autour d'un cylindre qui tourne, en perspective ; devant et

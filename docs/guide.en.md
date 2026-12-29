@@ -1140,6 +1140,12 @@ a repeater.
     painting**: brush strokes; **Strobe**: the layer turns white, disappears or inverts in regular flashes.
   Change the **Variant** for another noise pattern.
 - **Motion blur**: a fast-moving layer becomes blurred in the direction of movement, as if filmed.
+- **Animated number (counter)** (texts): the **#** sign in the text becomes a number that you animate: "Only # days left", "# %".
+  Without #, the whole text is the number. **Format**: number, minutes : seconds, or hours : minutes : seconds. **Rounding** up for
+  a countdown, down for a stopwatch. **Minimum digits**: 2 gives 05. **Decimals**: 0 to 6.
+- **Dashes** (outline of a shape): **length** of each dash (0: solid line), **gap** between two dashes, **offset** (animate it: the
+  dashes move along). On a circle or a rectangle they are adjusted to fit exactly. **Round ends**: with a length equal to the
+  thickness, they are dots.
 - **Trim start / Trim end** (shapes): animate them from 0 to 100 % so that a stroke **draws itself**.
   **Trim offset**: the drawn part slides along the shape and goes round (animate from 0 to 100 %: a line running
   around a button).

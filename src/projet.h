@@ -319,7 +319,15 @@ struct Calque {
     QStringList colonnes;
     QVector<QStringList> donnees;
     Propriete ligne_donnees{QStringLiteral("ligne_donnees"), {1}};
-    QString texteA(double t) const;     // texte affiché (champs remplacés)
+    QString texteA(double t) const;     // texte affiché (champs remplacés, nombre animé)
+    // nombre animé : « # » dans le texte (ou tout le texte, sans « # ») est remplacé par la valeur du moment
+    bool nombre_actif = false;
+    Propriete nombre{QStringLiteral("nombre"), {0}};
+    int nombre_format = 0;              // 0 nombre, 1 minutes:secondes, 2 heures:minutes:secondes
+    int nombre_arrondi = 0;             // 0 au plus proche, 1 vers le haut (compte à rebours), 2 vers le bas (chronomètre)
+    int nombre_decimales = 0, nombre_chiffres = 1;    // chiffres au moins : 2 donne 05
+    QString nombre_virgule = QStringLiteral(",");
+    QString nombreA(double t) const;
     // calque de dessin : dessins image par image ; réglages du pinceau
     QVector<ImageDessin> dessins;       // triés par temps
     double epaisseur_pinceau = 8;
@@ -356,6 +364,10 @@ struct Calque {
     Propriete epaisseur{QStringLiteral("epaisseur"), {6}};
     Propriete debut_trace{QStringLiteral("debut_trace"), {0}};   // trait qui se dessine (0..100)
     Propriete fin_trace{QStringLiteral("fin_trace"), {100}};
+    // trait en tirets (pixels ; longueur 0 : trait plein) ; sur une forme fermée, ajustés pour tomber juste
+    Propriete tirets{QStringLiteral("tirets"), {0}}, tirets_ecart{QStringLiteral("tirets_ecart"), {20}},
+        tirets_decalage{QStringLiteral("tirets_decalage"), {0}};
+    bool tirets_ronds = false;
     Propriete decalage_trace{QStringLiteral("decalage_trace"), {0}};   // % : la partie tracée fait le tour
     // dégradés (0 aucun, 1 linéaire, 2 radial, 3 conique) du remplissage et du contour, vers une 2e couleur
     int degrade_remplir = 0, degrade_contour = 0;

@@ -1178,6 +1178,12 @@ le **duplicateur** (Copies) fait office de répéteur.
     **Stroboscope** : le calque devient blanc, disparaît ou s'inverse en éclairs réguliers.
   Changez la **Variante** pour un autre dessin du bruit.
 - **Flou de mouvement** : un calque qui bouge vite devient flou dans le sens du mouvement, comme filmé.
+- **Nombre animé (compteur)** (textes) : le signe **#** du texte devient un nombre que vous animez : « Plus que # jours », « # % ».
+  Sans #, tout le texte est le nombre. **Écriture** : nombre, minutes : secondes, ou heures : minutes : secondes. **Arrondi** vers
+  le haut pour un compte à rebours, vers le bas pour un chronomètre. **Chiffres au moins** : 2 donne 05. **Décimales** : 0 à 6.
+- **Tirets** (contour d'une forme) : **longueur** de chaque tiret (0 : trait plein), **écart** entre deux tirets, **décalage** (animez-le :
+  les tirets avancent). Sur un rond ou un rectangle, ils sont ajustés pour tomber juste. **Bouts ronds** : avec une longueur égale
+  à l'épaisseur, ce sont des points.
 - **Début du tracé / Fin du tracé** (formes) : animez-les de 0 à 100 % pour qu'un contour **se dessine**.
   **Décalage du tracé** : la partie tracée glisse le long de la forme et fait le tour (animez de 0 à 100 % : un trait
   qui tourne autour d'un bouton).
