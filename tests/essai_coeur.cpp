@@ -4682,6 +4682,39 @@ int main(int argc, char **argv)
                  "transformer : inclinaison");
     }
 
+    {   // flou de mouvement sur la toute première image d'une vidéo ou d'une composition : aussi claire que sans flou
+        Projet pv;
+        Composition dedans, cv;
+        dedans.id = "dedans";
+        cv.id = "dehors";
+        for (Composition *x : {&dedans, &cv}) {
+            x->largeur = 320;
+            x->hauteur = 180;
+            x->duree = 2;
+        }
+        cv.fond = Qt::black;
+        Calque b = nouveauCalque(Genre::Couleur, dedans);
+        b.couleur = Qt::white;
+        dedans.calques = {b};
+        Calque kv = nouveauCalque(Genre::Video, cv), kc = nouveauCalque(Genre::Composition, cv);
+        kv.fichier = "blanc.mp4";
+        kc.fichier = dedans.id;
+        pv.compositions = {dedans, cv};
+        Rendu rv;
+        rv.video = [](const QString &, double ts) {
+            QImage f(320, 180, QImage::Format_ARGB32_Premultiplied);
+            f.fill(Qt::white);
+            return ts < 0 ? QImage() : f;
+        };
+        int clair = 255;
+        for (Calque k : {kv, kc}) {
+            k.flou_mouvement = true;
+            cv.calques = {k};
+            clair = std::min(clair, qRed(rv.image(pv, cv, 0, 1).pixel(160, 90)));
+        }
+        verifier(clair > 250, "flou de mouvement : la première image d'une vidéo reste claire");
+    }
+
     {   // flou de mouvement d'un trait fin très rapide : une bande continue, sans trous (8 images superposées en laissaient)
         Projet pf;
         Composition cf;

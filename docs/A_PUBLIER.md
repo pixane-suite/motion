@@ -27,6 +27,7 @@ avec le numéro suivant.
 
 ## Corrections
 
+- Flou de mouvement sur une vidéo : la première image n'est plus sombre, et l'image de la vidéo n'est plus dédoublée.
 - Flou de mouvement d'un calque très rapide : lisse (avant, 8 images superposées laissaient voir des stries) ; il s'adapte à la vitesse.
 - Texte animé lettre par lettre : l'espacement est celui du texte simple (après « Ta », « Va », « To »…, une lettre était mal placée).
 - « Choisir toutes les images clés des calques choisis » (Ctrl + Alt + A) prend aussi celles des effets, des masques et des animations de

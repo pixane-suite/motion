@@ -996,6 +996,15 @@ QRectF Rendu::contenu(const Projet &p, const Calque &k, double t)
     }
 }
 
+// Pendant le calcul du flou de mouvement : l'instant de l'image filmée. La vidéo garde cette image-là (seul le calque bouge) :
+// un peu avant, elle n'a peut-être pas commencé (image presque noire) ou montre déjà l'image précédente (dédoublée).
+static thread_local const double *imageFilmee = nullptr;
+struct ImageFilmee {
+    const double *avant = imageFilmee;
+    explicit ImageFilmee(const double *t) { imageFilmee = t; }
+    ~ImageFilmee() { imageFilmee = avant; }
+};
+
 void Rendu::dessinerTexteAnime(QPainter &pt, const Calque &k, double t)
 {
     pt.setRenderHint(QPainter::Antialiasing);
@@ -1118,7 +1127,7 @@ void Rendu::dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, doub
         break;
     case Genre::Video:
         {
-            const double ts = k.tempsSource(t);
+            const double ts = k.tempsSource(imageFilmee ? *imageFilmee : t);
             QImage f = video ? video(k.fichier, ts) : m_videos.image(k.fichier, ts);
             if (!f.isNull() && !k.retouche_ia.isEmpty())
                 appliquerRetoucheIA(f, k.retouche_ia, ts);  // élément enlevé par l'IA
@@ -1145,6 +1154,9 @@ void Rendu::dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, doub
         if (const Composition *c = p.composition(k.fichier); c && profondeur < 16) {
             QImage img;
             double ts = k.tempsSource(t);
+            if (ts < 0 && imageFilmee && k.tempsSource(*imageFilmee) >= 0)   // flou de mouvement au tout début
+                ts = 0;
+            const ImageFilmee dedans(nullptr);
             if (!k.tempsModifie())             // début et fin protégés : seul le milieu s'étire
                 ts = c->tempsAjuste(ts, k.sortie - k.debut);
             if (k.reglages.isEmpty() || c->publiees.isEmpty()) {
@@ -1634,6 +1646,7 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
         }
         if (flou) { // flou de mouvement : n instants sur une demi-image
             // vraie moyenne (les bords à demi transparents gardent leur épaisseur) : en 16 bits pour une image de 8 bits
+            const ImageFilmee filmee(&t);
             std::vector<quint16> total;
             QImage somme;
             for (int s = 0; s < n; ++s) {
