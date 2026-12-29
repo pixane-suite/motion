@@ -48,5 +48,5 @@ avec le numéro suivant.
   tracé se ferme.
 - PROPRIÉTÉS : les nombres s'affichent en entier à côté des petites flèches (Position montrait « 96 » pour 960).
 - Durées et autres champs en secondes : les flèches et la molette avancent de 0,1 s (0,5 s possible sans taper le nombre).
-- Forme avec un contour : « Tirets : écart » (et les réglages du zigzag) apparaît tout de suite quand on règle la longueur ; avant, il fallait
+- Forme avec un contour : « Tirets : écart » (et les réglages du zigzag, du nombre animé et du temps) apparaît tout de suite quand on règle la longueur ; avant, il fallait
   choisir un autre calque et revenir.

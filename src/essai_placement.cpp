@@ -596,6 +596,25 @@ int Fenetre::essaiPlacement(const QString &dossier)
         attendre();
         verifier(cache && montre(), "tirets : l'écart apparaît avec la longueur");
         m_doc->historique.setIndex(rang);
+        // « Nombre animé » : ses réglages apparaissent dès que la case est cochée
+        nouveauCalque(int(Genre::Texte));
+        const QString nombre = m_doc->choisi();
+        attendre();
+        auto ecriture = [&] {
+            for (auto *l : m_props->findChildren<QLabel *>())
+                if (l->text() == tr("Écriture") && l->isVisible())
+                    return true;
+            return false;
+        };
+        const bool sans = !ecriture();
+        m_doc->modifier(QStringLiteral("essai"), [&](Projet &p) {
+            for (Calque &k : p.composition(m_doc->comp()->id)->calques)
+                if (k.id == nombre)
+                    k.nombre_actif = true;
+        });
+        attendre();
+        verifier(sans && ecriture(), "nombre animé : ses réglages apparaissent");
+        m_doc->historique.setIndex(rang);
         m_doc->choisir(avant);
         attendre();
     }
