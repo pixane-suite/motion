@@ -1,0 +1,14 @@
+// Façon d'écrire le temps (règle de la ligne de temps, compteur sous l'image) : secondes et images (0:00:02:12),
+// secondes (2,50 s) ou numéro d'image (60). Seulement l'affichage : le projet et les images clés ne changent pas.
+#pragma once
+
+#include <QString>
+
+namespace temps_affiche {
+enum class Facon { Images, Secondes, Numero };
+Facon facon();                 // choix de l'utilisateur (« affichage/temps »)
+void regler(Facon f);
+QString nom(Facon f);          // texte du choix, avec un exemple
+QString compteur(double t, double ips);                 // sous l'image
+QString seconde(double s, int decimales);               // sur la règle : 1 ; 1,50 ; 1:15,50
+}

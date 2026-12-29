@@ -8,6 +8,8 @@ avec le numéro suivant.
 
 ## Nouveautés
 
+- Affichage du temps au choix (clic droit sur la règle, ou Préférences > Affichage) : secondes et images, secondes (1 – 1,50 – 2) ou
+  numéro d'image.
 - PROPRIÉTÉS : petites flèches dans les champs de nombre (en plus de tirer la valeur ou de l'écrire).
 
 ## Optimisations

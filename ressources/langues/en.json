@@ -2442,5 +2442,10 @@
  "Modèles d'IA": "AI models",
  "Impossible d'écrire dans %1.": "Cannot write to %1.",
  "Disque plein ?": "Disk full?",
- "Le fichier reçu est abîmé (empreinte différente).": "The downloaded file is damaged (different fingerprint)."
+ "Le fichier reçu est abîmé (empreinte différente).": "The downloaded file is damaged (different fingerprint).",
+ "Affichage du temps": "Time display",
+ "Secondes (%1)": "Seconds (%1)",
+ "Numéro d'image (60)": "Frame number (60)",
+ "Secondes et images (0:00:02:12)": "Seconds and frames (0:00:02:12)",
+ "Sur la règle de la ligne de temps et sous l'image. Aussi : clic droit sur la règle. Le projet et les images clés ne changent pas.": "On the timeline ruler and below the picture. Also: right-click the ruler. The project and the keyframes do not change."
 }

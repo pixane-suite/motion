@@ -6,6 +6,7 @@
 #include "langue.h"
 #include "dialogue_traduire.h"
 #include "pages_options.h"
+#include "temps_affiche.h"
 #include "theme.h"
 #include "media.h"
 #include "puissance.h"
@@ -92,6 +93,12 @@ DialoguePreferences::DialoguePreferences(QWidget *parent) : QDialog(parent)
     f->addRow(tr("Taille de l'interface (en plus de celle de Windows)"), m_echelle);
     f->addRow(note(tr("La langue et la taille de l'interface changent au prochain démarrage de Pixane Motion ; le "
                       "reste, police et taille du texte comprises, tout de suite.")));
+    m_temps = new QComboBox;
+    for (const auto t : {temps_affiche::Facon::Images, temps_affiche::Facon::Secondes, temps_affiche::Facon::Numero})
+        m_temps->addItem(temps_affiche::nom(t), int(t));
+    m_temps->setCurrentIndex(int(temps_affiche::facon()));
+    f->addRow(tr("Affichage du temps"), m_temps);
+    f->addRow(note(tr("Sur la règle de la ligne de temps et sous l'image. Aussi : clic droit sur la règle. Le projet et les images clés ne changent pas.")));
 
     // ---- aperçu
     f = page(tr("Aperçu"));
@@ -377,6 +384,7 @@ void DialoguePreferences::enregistrer()
         r.setValue("echelle_interface", m_echelle->currentData());
         m_redemarrage = true;
     }
+    temps_affiche::regler(temps_affiche::Facon(m_temps->currentData().toInt()));
     r.setValue("apercu/qualite", m_qualite->currentData());
     r.setValue("decodage_materiel", m_materiel->isChecked());
     motion::Videos::utiliserMateriel(m_materiel->isChecked());

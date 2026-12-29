@@ -100,6 +100,8 @@ back in one click, or return to the **Starting layout**.
 **File > Import…** (Ctrl+I) adds an **image** as a layer (scaled down to the composition size if it is larger).
 
 In the **timeline**:
+- **time display**: right-click the ruler > **Time display** (or Preferences > Display): seconds and frames (0:00:02:12),
+  **seconds** (1 – 1.50 – 2) or frame number; the project and the keyframes do not change;
 - the **top** layer is in front of the others; **drag its name** up or down to change the order;
 - **◉** hides or shows the layer, **S** (solo) shows only it, the **padlock** prevents changes;
 - **double-click the name** (or **F2**): rename; **right-click**: rename, label color, replace the file, align…

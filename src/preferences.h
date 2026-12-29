@@ -21,7 +21,7 @@ private:
     void enregistrer();
     void remplirLangues(const QString &choix);
     bool m_traductionChargee = false; // traduction en essai chargée ou retirée
-    QComboBox *m_theme, *m_langue, *m_echelle, *m_qualite, *m_sauvegarde, *m_puissance;
+    QComboBox *m_theme, *m_langue, *m_echelle, *m_qualite, *m_sauvegarde, *m_puissance, *m_temps;
     QCheckBox *m_materiel, *m_majAuto, *m_assistant;
     QLineEdit *m_dossierClaude;
     QLineEdit *m_dossiers[4];

@@ -46,6 +46,7 @@ public:
     void renommer(const QString &id = {});    // écrire le nom sur la ligne (vide : le calque choisi)
 
 signals:
+    void affichageTempsChange();             // clic droit sur la règle : secondes et images, secondes, numéro d'image
     void menuCalqueDemande(const QPoint &p);
     void proprieteChoisie(const QString &idCalque, const QString &idProp);
 

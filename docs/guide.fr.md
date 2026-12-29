@@ -106,6 +106,8 @@ panneaux** : **Enregistrer la disposition…**, la reprendre d'un clic, ou reven
 plus grande).
 
 Dans la **ligne de temps** :
+- **affichage du temps** : clic droit sur la règle > **Affichage du temps** (ou Préférences > Affichage) : secondes et images
+  (0:00:02:12), **secondes** (1 – 1,50 – 2) ou numéro d'image ; le projet et les images clés ne changent pas ;
 - le calque du **haut** est devant les autres ; **glisser son nom** vers le haut ou le bas change l'ordre ;
 - **◉** cache ou montre le calque, **S** (solo) ne montre que lui, le **cadenas** empêche de le modifier ;
 - **double-clic sur le nom** (ou **F2**) : renommer ; **clic droit** : renommer, couleur d'étiquette, remplacer le fichier, aligner…

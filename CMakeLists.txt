@@ -90,7 +90,7 @@ add_executable(PixaneMotion WIN32
     src/fenetre.cpp src/fenetre.h src/barre_options.cpp src/barre_options.h src/essai_options.cpp src/glisseur.h
     src/document.cpp src/document.h
     src/visionneuse.cpp src/visionneuse.h src/visionneuse_plume.cpp
-    src/ligne_temps.cpp src/ligne_temps.h
+    src/ligne_temps.cpp src/ligne_temps.h src/temps_affiche.cpp src/temps_affiche.h
     src/editeur_courbes.cpp src/editeur_courbes.h
     src/panneau_proprietes.cpp src/panneau_proprietes.h
     src/theme.cpp src/theme.h

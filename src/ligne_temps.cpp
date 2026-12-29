@@ -4,6 +4,7 @@
 #include "document.h"
 #include "effets.h"
 #include "media.h"
+#include "temps_affiche.h"
 #include "theme.h"
 
 #include <QColorDialog>
@@ -88,6 +89,9 @@ QVector<LigneTemps::Graduation> LigneTemps::graduations(double pxSeconde, double
     if (pxSeconde <= 0 || ips <= 0 || fin <= debut)
         return l;
     constexpr double SERRE = 5;                      // pixels entre deux traits, au moins
+    const auto facon = temps_affiche::facon();
+    const bool enSecondes = facon == temps_affiche::Facon::Secondes;
+    const auto numero = [ips](double t) { return QString::number(std::llround(t * ips)); };
     const int n = std::max(1, int(std::lround(ips)));
     const double pxImage = pxSeconde / ips;
     int nombres = 1, traits = 0, imagesNombre = n, imagesTrait = 0;   // secondes ; images
@@ -104,6 +108,23 @@ QVector<LigneTemps::Graduation> LigneTemps::graduations(double pxSeconde, double
                 traits = s;
                 break;
             }
+    } else if (enSecondes) {
+        // 1 – 1,50 – 2, puis 1,10 – 1,20… : parts qui s'emboîtent (centièmes de seconde)
+        int centNombre = 100, centTrait = 0;
+        for (int d : {50, 10, 5, 1}) {
+            if (d * pxSeconde / 100 >= chiffre * 8)        // « 1:15,50 »
+                centNombre = d;
+            else if (d * pxSeconde / 100 >= SERRE)
+                centTrait = d;
+        }
+        const int petit = centTrait ? centTrait : centNombre;
+        const qint64 premier = qint64(std::floor(std::max(0.0, debut))) * 100;
+        for (qint64 k = premier; k <= qint64(std::floor(fin * 100 + 1e-6)); k += petit) {
+            const bool nomme = k % centNombre == 0;
+            l.append({k / 100.0, k % 100 == 0 ? 0 : nomme || k % 50 == 0 ? 1 : 2,
+                      nomme ? temps_affiche::seconde(k / 100.0, k % 100 ? 2 : 0) : QString()});
+        }
+        return l;
     } else {
         // parts d'une seconde qui s'emboîtent (30 images/s : 15, 5, 1) : rien ne disparaît en agrandissant
         for (int d = n % 2 == 0 ? n / 2 : n;;) {
@@ -121,9 +142,11 @@ QVector<LigneTemps::Graduation> LigneTemps::graduations(double pxSeconde, double
     }
     const int pas = traits ? traits : nombres;
     for (qint64 s = qint64(std::floor(std::max(0.0, debut) / pas)) * pas; s <= fin; s += pas) {
-        const QString seconde = QStringLiteral("%1:%2").arg(s / 60).arg(s % 60, 2, 10, QLatin1Char('0'));
+        const QString seconde = enSecondes ? temps_affiche::seconde(double(s), 0)
+                                           : QStringLiteral("%1:%2").arg(s / 60).arg(s % 60, 2, 10, QLatin1Char('0'));
+        const bool numeros = facon == temps_affiche::Facon::Numero;
         const bool grand = s % nombres == 0;
-        l.append({double(s), grand ? 0 : 1, !grand ? QString() : imagesNombre < n ? seconde + QStringLiteral(":00") : seconde});
+        l.append({double(s), grand ? 0 : 1, !grand ? QString() : numeros ? numero(double(s)) : imagesNombre < n && !enSecondes ? seconde + QStringLiteral(":00") : seconde});
         if (nombres > 1)
             continue;
         const bool demi = pxSeconde / 2 >= SERRE;
@@ -133,7 +156,7 @@ QVector<LigneTemps::Graduation> LigneTemps::graduations(double pxSeconde, double
         for (int k = petit; k < n; k += petit) {
             const bool nomme = k % imagesNombre == 0;
             if (nomme || k * 2 != n)
-                l.append({s + k / ips, nomme ? 1 : 2, nomme ? seconde + QStringLiteral(":%1").arg(k, 2, 10, QLatin1Char('0')) : QString()});
+                l.append({s + k / ips, nomme ? 1 : 2, !nomme ? QString() : numeros ? numero(s + k / ips) : seconde + QStringLiteral(":%1").arg(k, 2, 10, QLatin1Char('0'))});
         }
     }
     return l;
@@ -1156,6 +1179,17 @@ void LigneTemps::contextMenuEvent(QContextMenuEvent *e)
                 cc->zone_debut = cc->zone_fin = 0;
             });
         })->setEnabled(c->aZone());
+        m.addSeparator();
+        QMenu *temps = m.addMenu(tr("Affichage du temps"));
+        for (const auto f : {temps_affiche::Facon::Images, temps_affiche::Facon::Secondes, temps_affiche::Facon::Numero}) {
+            QAction *a = temps->addAction(temps_affiche::nom(f), this, [this, f] {
+                temps_affiche::regler(f);
+                viewport()->update();
+                emit affichageTempsChange();
+            });
+            a->setCheckable(true);
+            a->setChecked(temps_affiche::facon() == f);
+        }
         m.exec(e->globalPos());
         return;
     }

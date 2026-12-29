@@ -45,6 +45,7 @@
 #include "panneau_projet.h"
 #include "pilote_assistant.h"
 #include "panneau_proprietes.h"
+#include "temps_affiche.h"
 #include "theme.h"
 #include "visionneuse.h"
 
@@ -110,18 +111,6 @@
 using namespace motion;
 
 namespace {
-
-QString codeTemps(double t, double ips)
-{
-    const qint64 n = qint64(std::floor(t * ips + 0.5));
-    const int i = int(std::round(ips));
-    const qint64 s = n / std::max(1, i);
-    return QStringLiteral("%1:%2:%3:%4")
-        .arg(s / 3600)
-        .arg((s / 60) % 60, 2, 10, QLatin1Char('0'))
-        .arg(s % 60, 2, 10, QLatin1Char('0'))
-        .arg(n % std::max(1, i), 2, 10, QLatin1Char('0'));
-}
 
 QStringList extensionsImages()
 {
@@ -285,6 +274,7 @@ void Fenetre::creerPanneaux()
     m_props->setMinimumWidth(fontMetrics().horizontalAdvance(QLatin1Char('M')) * 26);
     m_dockProps = dock(tr("PROPRIÉTÉS"), "proprietes", m_props, Qt::RightDockWidgetArea);
     m_ligne = new LigneTemps(m_doc);
+    connect(m_ligne, &LigneTemps::affichageTempsChange, this, &Fenetre::majTemps);
     m_ligne->setMinimumHeight(fontMetrics().height() * 12);
     QDockWidget *dLigne = dock(tr("LIGNE DE TEMPS"), "ligne_temps", m_ligne, Qt::BottomDockWidgetArea);
     // courbes : un onglet à côté de la ligne de temps ; suit la valeur choisie dans la ligne de temps
@@ -1498,7 +1488,7 @@ void Fenetre::majTemps()
     const Composition *c = m_doc->comp();
     if (!c)
         return m_temps->clear();
-    m_temps->setText(codeTemps(m_doc->temps(), c->ips) + QStringLiteral("  /  ") + codeTemps(c->duree, c->ips));
+    m_temps->setText(temps_affiche::compteur(m_doc->temps(), c->ips) + QStringLiteral("  /  ") + temps_affiche::compteur(c->duree, c->ips));
 }
 
 void Fenetre::lireOuPause()
@@ -2623,6 +2613,8 @@ void Fenetre::preferences()
     const int i = m_qualite->findData(QSettings().value("apercu/qualite", 0.5).toDouble());
     if (i >= 0)
         m_qualite->setCurrentIndex(i);
+    majTemps();
+    m_ligne->viewport()->update();
     reglerSauvegardeAuto();
     m_assistant->majAssistant();
     if (d.redemarrage())

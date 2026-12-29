@@ -2,6 +2,7 @@
 #include "barre_options.h"
 #include "document.h"
 #include "effets.h"
+#include "temps_affiche.h"
 #include "fenetre.h"
 #include "ligne_temps.h"
 #include "trace.h"
@@ -341,6 +342,51 @@ int Fenetre::essaiOptions(const QString &dossier)
         for (const auto &g : LigneTemps::graduations(4000, 30, 4, 5, 7))
             noms << g.nombre;
         verifier(noms.contains(QStringLiteral("0:04:20")) && noms.contains(QStringLiteral("0:04:00")), "de près : 0:04:20 (minutes : secondes : images)");
+    }
+    {   // les deux autres façons d'écrire le temps
+        const auto avantFacon = temps_affiche::facon();
+        const auto noms = [](double px) {
+            QStringList l;
+            for (const auto &g : LigneTemps::graduations(px, 24, 0, 80, 7))
+                if (!g.nombre.isEmpty())
+                    l << g.nombre;
+            return l;
+        };
+        const QString v = QLocale().decimalPoint();
+        temps_affiche::regler(temps_affiche::Facon::Secondes);
+        verifier(noms(80).mid(0, 3) == QStringList({"0", "1", "2"}) && noms(80).contains(QStringLiteral("1:15"))
+                     && noms(130).mid(0, 4) == QStringList({"0", "0" + v + "50", "1", "1" + v + "50"})
+                     && noms(700).mid(0, 3) == QStringList({"0", "0" + v + "10", "0" + v + "20"})
+                     && temps_affiche::compteur(2.5, 24) == "2" + v + "50 s" && temps_affiche::compteur(75.5, 24) == "1:15" + v + "50 s",
+                 "temps en secondes : 1, 1,50, 2");
+        bool serre = false;
+        for (double px = 2; px <= 4000; px *= 1.1) {
+            double dernier = -1, trait = -1;
+            for (const auto &g : LigneTemps::graduations(px, 24, 0, 80, 7)) {
+                serre |= trait >= 0 && (g.temps - trait) * px < 2.4;
+                trait = g.temps;
+                if (!g.nombre.isEmpty()) {
+                    serre |= dernier >= 0 && (g.temps - dernier) * px < g.nombre.size() * 7;
+                    dernier = g.temps;
+                }
+            }
+        }
+        verifier(!serre, "temps en secondes : nombres et traits jamais collés");
+        temps_affiche::regler(temps_affiche::Facon::Numero);
+        verifier(noms(80).mid(0, 3) == QStringList({"0", "24", "48"}) && temps_affiche::compteur(2.5, 24) == QLatin1String("60"), "temps en numéros d'image");
+        temps_affiche::regler(temps_affiche::Facon::Images);
+        verifier(temps_affiche::compteur(2.5, 24) == QLatin1String("0:00:02:12"), "temps en secondes et images");
+        m_doc->comp()->ips = 24;
+        for (int k = 0; k < 3; ++k) {
+            temps_affiche::regler(temps_affiche::Facon(k));
+            emit m_ligne->affichageTempsChange();
+            m_ligne->toutVoir();
+            m_ligne->zoomer(2.2, m_ligne->xTemps(0));
+            calme();
+            grab().save(dossier + QStringLiteral("/temps%1.png").arg(k));
+        }
+        temps_affiche::regler(avantFacon);
+        emit m_ligne->affichageTempsChange();
     }
     m_doc->comp()->ips = 30;
     for (int i = 0; i < 6; ++i) {
