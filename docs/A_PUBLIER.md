@@ -36,6 +36,7 @@ avec le numéro suivant.
 
 ## Corrections
 
+- Calque d'effets : quand un effet laisse du vide (écran bombé, éclatement…), l'image d'origine ne se voit plus derrière.
 - Masque dessiné sur un calque d'effets : les effets n'agissent maintenant que dans le masque (avant, il était ignoré).
 - Flou de mouvement sur une vidéo : la première image n'est plus sombre, et l'image de la vidéo n'est plus dédoublée.
 - Flou de mouvement d'un calque très rapide : lisse (avant, 8 images superposées laissaient voir des stries) ; il s'adapte à la vitesse.

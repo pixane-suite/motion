@@ -4826,6 +4826,24 @@ int main(int argc, char **argv)
                  "lueur des zones claires : couleur choisie, et bord d'un calque transparent");
     }
 
+    {   // calque d'effets : ce que l'effet rend transparent ne laisse pas voir l'original, même à moitié
+        Projet pm;
+        Composition cm;
+        cm.largeur = cm.hauteur = 200;
+        cm.fond = QColor(0, 0, 0);
+        Calque aj = nouveauCalque(Genre::Ajustement, cm), fond = nouveauCalque(Genre::Couleur, cm);
+        fond.couleur = QColor(200, 200, 200);
+        Effet e = nouvelEffet("cathodique");
+        e.param("courbure")->valeur = {100};
+        aj.effets = {e};
+        cm.calques = {aj, fond};
+        Rendu rm;
+        const QImage plein = rm.image(pm, cm, 0, 1);
+        cm.calques[0].opacite.valeur = {50};
+        const QImage demi = rm.image(pm, cm, 0, 1);
+        const QColor a = plein.pixelColor(1, 1), b = demi.pixelColor(1, 1);
+        verifier(a.red() * a.alpha() / 255 <= 2 && std::abs(b.red() * b.alpha() / 255 - 100) <= 3, "calque d'effets : le résultat remplace l'image, il ne se pose pas dessus");
+    }
     {   // papier froissé : change à la cadence voulue, transparence gardée, sans plis ni usure : seulement la couleur du papier
         auto essai = [](double t, double cadence, double force) {
             QImage im(400, 400, QImage::Format_ARGB32_Premultiplied);

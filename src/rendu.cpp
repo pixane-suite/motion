@@ -1664,10 +1664,16 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
                     continue;
                 }
             }
+            // remplacé, pas posé par-dessus : ce que l'effet rend transparent (écran bombé, éclats…) ne laisse pas voir l'original
             QPainter q(&res);
-            if (op >= 1 && res.format() != QImage::Format_ARGB32_Premultiplied)
-                q.setCompositionMode(QPainter::CompositionMode_Source);   // remplacé (pas posé par-dessus)
-            q.setOpacity(op);
+            if (op >= 1) {
+                q.setCompositionMode(QPainter::CompositionMode_Source);
+            } else {
+                q.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+                q.fillRect(res.rect(), QColor(255, 255, 255, 255 - int(op * 255 + 0.5)));
+                q.setCompositionMode(QPainter::CompositionMode_Plus);
+                q.setOpacity(op);
+            }
             q.drawImage(0, 0, dessous);
             continue;
         }
