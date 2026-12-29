@@ -12,6 +12,9 @@ avec le numéro suivant.
 
 ## Optimisations
 
+- « Enlever un élément de la vidéo (IA) » : le décor inventé est redessiné par une plus grosse IA (Wan VACE, sinon Flux Fill) quand le
+  moteur IA de la Suite l'a, comme dans Pixane Video ; réglage dans Préférences > Intelligence artificielle.
+
 ## Corrections
 
 - Durées et autres champs en secondes : les flèches et la molette avancent de 0,1 s (0,5 s possible sans taper le nombre).

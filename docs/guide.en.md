@@ -856,6 +856,10 @@ shows there, otherwise **made up** from its surroundings (LaMa model, Apache 2.0
 brings the object back. Same Suite AI engine as the cut-out; the models are downloaded by "Remove a text" in Pixane
 Video. On a very plain or regularly patterned background, small traces may remain.
 
+If the Suite AI engine (ComfyUI, installed with Pixane Photo) has the **Wan VACE** or **Flux Fill** models, this larger AI then
+**redraws the made-up background**, sharper: the engine starts by itself and the calculation takes several minutes. To do without it:
+**Preferences > Artificial intelligence > Redraw the invented background in high definition**.
+
 ## Trace the outlines of a drawing, a logo, a text
 
 **Layer > Trace outlines…** turns the edge of the chosen layer into a path you can edit with the pen:

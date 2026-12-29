@@ -23,6 +23,7 @@ public:
 
 private:
     void lancer();
+    void demarrer(const QString &programme, const QStringList &args);
     void fini(int code);
 
     Document *m_doc;

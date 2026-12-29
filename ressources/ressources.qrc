@@ -9,6 +9,7 @@
         <file>scripts/escalier.js</file>
         <file>scripts/compte_a_rebours.js</file>
         <file>scripts/hasard.js</file>
+        <file>gardien_moteur.py</file>
         <file>web/lottie.min.js</file>
         <file>web/LICENCE-lottie-web.txt</file>
     </qresource>

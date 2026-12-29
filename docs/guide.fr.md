@@ -889,6 +889,10 @@ vidéo quand il s'y voit, sinon **inventé** d'après ce qui l'entoure (modèle 
 remet l'élément. Même moteur IA de la Suite que le détourage ; les modèles sont téléchargés par « Enlever un texte »
 dans Pixane Video. Sur un décor très uni ou à motifs réguliers, de petites traces peuvent rester.
 
+Si le moteur IA de la Suite (ComfyUI, installé avec Pixane Photo) a les modèles **Wan VACE** ou **Flux Fill**, cette plus grosse
+IA **redessine ensuite le décor inventé**, plus net : le moteur démarre tout seul et le calcul dure plusieurs minutes. Pour s'en
+passer : **Préférences > Intelligence artificielle > Redessiner en haute définition le décor inventé**.
+
 ## Tracer les contours d'un dessin, d'un logo, d'un texte
 
 **Calque > Tracer les contours…** transforme le bord du calque choisi en tracé, à modifier à la plume :

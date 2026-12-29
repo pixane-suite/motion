@@ -4,6 +4,7 @@
 #include "document.h"
 #include "dossiers.h"
 #include "journal_bord.h"
+#include "moteur_ia.h"
 #include "theme.h"
 
 #include <QCheckBox>
@@ -180,17 +181,6 @@ void DialogueDetourage::lancer()
     m_sortie = m_enlever ? QDir(dossier).filePath(nom + (m_inverse->isChecked() ? QStringLiteral("-suivi") : QStringLiteral("-fixe")) +
                                                   QStringLiteral(".texte"))
                          : masques;
-    m_processus = new QProcess(this);
-    m_processus->setWorkingDirectory(QFileInfo(programme).absolutePath());
-    m_processus->setProcessChannelMode(QProcess::MergedChannels);
-    connect(m_processus, &QProcess::readyRead, this, [this] {
-        while (m_processus->canReadLine()) {
-            const QString l = QString::fromUtf8(m_processus->readLine()).trimmed();
-            if (l.startsWith(QLatin1String("progression ")))
-                m_barre->setValue(l.mid(12).toInt());
-        }
-    });
-    connect(m_processus, &QProcess::finished, this, [this](int code) { fini(code); });
     const QString zone = QStringLiteral("%1,%2,%3,%4").arg(r.left(), 0, 'f', 5).arg(r.top(), 0, 'f', 5).arg(r.right(), 0, 'f', 5).arg(r.bottom(), 0, 'f', 5);
     QStringList args;
     if (m_enlever) {
@@ -205,13 +195,55 @@ void DialogueDetourage::lancer()
         args = {QStringLiteral("suivre"), QDir::toNativeSeparators(m_fichier), dossierModelesIA(), QDir::toNativeSeparators(m_sortie),
                 QString::number(m_debut, 'f', 4), QString::number(m_fin, 'f', 4), QString::number(m_seconde, 'f', 4), zone};
     }
-    jb::ecrire(jb::Partie::IA, jb::Niveau::Info, "détourage IA : %d argument(s)", int(args.size()));
     m_bouton->setEnabled(false);
     m_vue->setEnabled(false);
     m_barre->setValue(0);
     m_barre->show();
     m_etat->setText(m_enlever ? tr("L'IA enlève l'élément image par image… (la carte graphique est utilisée si possible)")
                               : tr("L'IA suit l'élément image par image… (la carte graphique est utilisée si possible)"));
+    if (!m_enlever) {
+        demarrer(programme, args);
+        return;
+    }
+    // ce que LaMa invente est redessiné par une plus grosse IA quand le moteur de la Suite l'a (comme Pixane Video) :
+    // l'IA vidéo d'abord, sinon Flux Fill ; sans elles, l'effacement garde LaMa seul
+    const QString texte = m_etat->text();
+    m_etat->setText(tr("Préparation du moteur IA… (jusqu'à quelques minutes la première fois)"));
+    auto &moteur = moteuria::Moteur::instance();
+    auto suite = [this, programme, args, texte](const char *option, const QString &valeur) {
+        m_etat->setText(valeur.isEmpty() ? texte + QLatin1Char(' ') + tr("Finition en haute définition indisponible : le décor inventé sera plus flou.")
+                                         : texte + QLatin1Char(' ') + tr("Puis une plus grosse IA redessine le décor inventé : cela peut durer plusieurs minutes."));
+        demarrer(programme, valeur.isEmpty() ? args : args + QStringList{QLatin1String(option) + valeur});
+    };
+    auto flux = [this, &moteur, suite] {
+        moteur.preparer(this, [suite](const QString &v) { suite("affiner=", v); });
+    };
+    if (!moteuria::finitionPossible()) {
+        flux();
+        return;
+    }
+    moteur.preparerVideo(this, [suite, flux](const QString &v) {
+        if (v.isEmpty())
+            flux();
+        else
+            suite("video=", v);
+    });
+}
+
+void DialogueDetourage::demarrer(const QString &programme, const QStringList &args)
+{
+    m_processus = new QProcess(this);
+    m_processus->setWorkingDirectory(QFileInfo(programme).absolutePath());
+    m_processus->setProcessChannelMode(QProcess::MergedChannels);
+    connect(m_processus, &QProcess::readyRead, this, [this] {
+        while (m_processus->canReadLine()) {
+            const QString l = QString::fromUtf8(m_processus->readLine()).trimmed();
+            if (l.startsWith(QLatin1String("progression ")))
+                m_barre->setValue(l.mid(12).toInt());
+        }
+    });
+    connect(m_processus, &QProcess::finished, this, [this](int code) { fini(code); });
+    jb::ecrire(jb::Partie::IA, jb::Niveau::Info, "détourage IA : %d argument(s)", int(args.size()));
     m_processus->start(programme, args);
 }
 

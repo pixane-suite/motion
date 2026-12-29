@@ -2426,5 +2426,12 @@
  "Douceur, effet plein": "Ease, full effect",
  "Douceur, texte normal": "Ease, normal text",
  "Mot par mot, avec élan": "Word by word, with momentum",
- "L'élan de chaque lettre, mot ou ligne : 100 = très doux, 0 = régulier, -100 = vif. « Effet plein » : le côté où le texte est caché ou déplacé ; « texte normal » : le côté où il est à sa place. Remplacent « Mouvement doux ».": "The momentum of each letter, word or line: 100 = very smooth, 0 = steady, -100 = brisk. “Full effect”: the side where the text is hidden or moved; “normal text”: the side where it is in place. They replace “Smooth movement”."
+ "L'élan de chaque lettre, mot ou ligne : 100 = très doux, 0 = régulier, -100 = vif. « Effet plein » : le côté où le texte est caché ou déplacé ; « texte normal » : le côté où il est à sa place. Remplacent « Mouvement doux ».": "The momentum of each letter, word or line: 100 = very smooth, 0 = steady, -100 = brisk. “Full effect”: the side where the text is hidden or moved; “normal text”: the side where it is in place. They replace “Smooth movement”.",
+ "Redessiner en haute définition le décor inventé": "Redraw the invented background in high definition",
+ "Pour « Enlever un élément » : une plus grosse IA (l'IA vidéo Wan VACE, sinon Flux Fill) refait ce qui n'est visible dans aucune image. Bien plus net, mais plusieurs minutes de calcul. Demande le moteur IA de la Suite avec ces modèles (installés depuis Pixane Photo ou Pixane Video) ; sans eux, ce réglage ne change rien.": "For “Remove an element”: a larger AI (the Wan VACE video AI, otherwise Flux Fill) redraws what is not visible in any frame. Much sharper, but takes several minutes. Needs the Suite's AI engine with these models (installed from Pixane Photo or Pixane Video); without them, this setting changes nothing.",
+ "Enlever un élément": "Remove an element",
+ "Préparation du moteur IA… (jusqu'à quelques minutes la première fois)": "Preparing the AI engine… (up to a few minutes the first time)",
+ "Démarrage du moteur IA…": "Starting the AI engine…",
+ "Finition en haute définition indisponible : le décor inventé sera plus flou.": "High-definition finishing unavailable: the invented background will be blurrier.",
+ "Puis une plus grosse IA redessine le décor inventé : cela peut durer plusieurs minutes.": "Then a larger AI redraws the invented background: this can take several minutes."
 }

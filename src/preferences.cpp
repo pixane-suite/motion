@@ -1,4 +1,5 @@
 #include "preferences.h"
+#include "moteur_ia.h"
 
 #include "dossiers.h"
 #include "langue.h"
@@ -186,6 +187,16 @@ DialoguePreferences::DialoguePreferences(QWidget *parent) : QDialog(parent)
     connect(m_puissance, &QComboBox::currentIndexChanged, this, expliquer);
     expliquer();
     f->addRow(QString(), notePuissance);
+    {
+        auto *finition = new QCheckBox(tr("Redessiner en haute définition le décor inventé"), this);
+        finition->setChecked(moteuria::finitionVoulue());
+        connect(this, &QDialog::accepted, finition, [finition] {
+            moteuria::setFinitionVoulue(finition->isChecked());
+            moteuria::setAffinageVoulu(finition->isChecked());
+        });
+        f->addRow(tr("Enlever un élément"), finition);
+        f->addRow(QString(), note(tr("Pour « Enlever un élément » : une plus grosse IA (l'IA vidéo Wan VACE, sinon Flux Fill) refait ce qui n'est visible dans aucune image. Bien plus net, mais plusieurs minutes de calcul. Demande le moteur IA de la Suite avec ces modèles (installés depuis Pixane Photo ou Pixane Video) ; sans eux, ce réglage ne change rien.")));
+    }
     {
         // pilotage par un assistant IA (protocole MCP, voir assistant.h)
         m_assistant = new QCheckBox(tr("Laisser un assistant IA piloter Pixane Motion"), this);
