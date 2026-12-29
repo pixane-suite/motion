@@ -1233,6 +1233,12 @@ void Rendu::dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, doub
     }
 }
 
+// Copies en cascade : l'opacité animée du calque se rejoue pour chaque copie, avec son retard, comme le reste de l'animation
+static bool opaciteParCopie(const Calque &k, double t)
+{
+    return k.copies.actif && std::abs(k.copies.delai.a1(t)) > 1e-9;
+}
+
 void Rendu::dessinerCopies(QPainter &pt, const Projet &p, const Composition &c, const Calque &k, double t, double echelle,
                            int profondeur)
 {
@@ -1247,7 +1253,8 @@ void Rendu::dessinerCopies(QPainter &pt, const Projet &p, const Composition &c, 
         const double ti = t - i * delai;
         if (!k.actifA(ti) && i > 0)
             continue;                                       // cascade : la copie n'est pas encore arrivée
-        const double op = std::clamp(1.0 + i * opa / 100.0, 0.0, 1.0);
+        const double op = std::clamp(1.0 + i * opa / 100.0, 0.0, 1.0) *
+                          (std::abs(delai) > 1e-9 ? std::clamp(k.opacite.a1(ti) / 100, 0.0, 1.0) : 1.0);
         const double s = 1.0 + i * ech / 100.0;
         if (op <= 0 || s <= 0)
             continue;
@@ -1636,7 +1643,7 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
         if (estCache[i] || !k.visible || (solo && !k.solo) || !k.actifA(t) || k.genre == Genre::Son ||
             k.genre == Genre::Nul || k.genre == Genre::Camera || k.genre == Genre::Lumiere)
             continue;
-        const double op = std::clamp(k.opacite.a1(t) / 100, 0.0, 1.0);
+        const double op = opaciteParCopie(k, t) ? 1.0 : std::clamp(k.opacite.a1(t) / 100, 0.0, 1.0);
         if (op <= 0)
             continue;
         if (k.genre == Genre::Ajustement) {        // calque d'effets : ses effets s'appliquent à tout ce qui est dessous

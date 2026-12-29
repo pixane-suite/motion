@@ -4844,6 +4844,27 @@ int main(int argc, char **argv)
         const QColor a = plein.pixelColor(1, 1), b = demi.pixelColor(1, 1);
         verifier(a.red() * a.alpha() / 255 <= 2 && std::abs(b.red() * b.alpha() / 255 - 100) <= 3, "calque d'effets : le résultat remplace l'image, il ne se pose pas dessus");
     }
+    {   // copies en cascade : l'opacité animée se rejoue pour chaque copie
+        Projet pm;
+        Composition cm;
+        cm.largeur = 300;
+        cm.hauteur = 100;
+        cm.fond = QColor(0, 0, 0);
+        Calque k = nouveauCalque(Genre::Forme, cm);
+        k.taille_forme.valeur = {60, 60};
+        k.couleur = QColor(255, 255, 255);
+        k.position.valeur = {50, 50};
+        k.opacite.ajouterCle(0, {100});
+        k.opacite.ajouterCle(1, {0});
+        k.copies.actif = true;
+        k.copies.nombre = 2;
+        k.copies.espacement.valeur = {200, 0};
+        k.copies.delai.valeur = {1};
+        cm.calques = {k};
+        Rendu rm;
+        const QImage im = rm.image(pm, cm, 1, 1);
+        verifier(im.pixelColor(50, 50).red() <= 2 && im.pixelColor(250, 50).red() >= 253, "copies en cascade : chaque copie a sa propre opacité");
+    }
     {   // papier froissé : change à la cadence voulue, transparence gardée, sans plis ni usure : seulement la couleur du papier
         auto essai = [](double t, double cadence, double force) {
             QImage im(400, 400, QImage::Format_ARGB32_Premultiplied);
