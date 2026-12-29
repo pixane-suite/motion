@@ -434,6 +434,7 @@ messaging, or attached to an Issue on GitHub).
 - **Distribute**: the same space between three or more selected layers, horizontally or vertically.
 - **Layer > Fit to the composition**: whole, fill (the edges overflow) or stretch (distorts).
 - **Reset** (in Transform, or the Layer menu): everything, or a single value.
+- The **small arrows** of the fields (and the wheel) also change the value; durations move by 0.1 second.
 - **Drag a value** left or right with the mouse to change it (Shift: ten times faster; Ctrl: more precise). A simple click lets you type it.
 - **Corners of a layer**, in the image: the size keeps its proportions; with **Ctrl**, width and height change separately.
 - **Time ruler**: every second is numbered (the number sits above its tick), every half second has a tick. Zoom in (Ctrl + wheel) and the frames appear in between,

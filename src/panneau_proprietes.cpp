@@ -245,6 +245,13 @@ void PanneauProprietes::montrer(const QString &idProp)
     }
 }
 
+// réglage en secondes (« Durée des fissures (s) », « Durée de vie (secondes) ») : les flèches avancent de 0,1
+static bool enSecondes(const char *nom)
+{
+    const QString n = QString::fromUtf8(nom);
+    return n.contains(QLatin1String("(s)")) || n.contains(QLatin1String("(secondes)")) || n.startsWith(QStringLiteral("Durée d"));
+}
+
 QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &idProp, const QString &nom, int dims,
                                         double min, double max, double pas, const QString &unite)
 {
@@ -320,7 +327,6 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
         s->setDecimals(pas < 1 ? 2 : 1);
         s->setSuffix(unite);
         s->setKeyboardTracking(false);
-        s->setButtonSymbols(QAbstractSpinBox::NoButtons);
         {   // assez large pour « -0000,00 % » (selon les décimales et l'unité), cadre et marges du champ compris
             const QString exemple = QStringLiteral("-0000,") + QString(s->decimals(), QLatin1Char('0')) + unite;
             s->setMinimumWidth(s->fontMetrics().horizontalAdvance(exemple) + s->fontMetrics().averageCharWidth() * 2 + 8);
@@ -515,10 +521,10 @@ void PanneauProprietes::groupeModulateur(const QString &id, const QString &chemi
         auto *s = new QDoubleSpinBox;
         s->setRange(min, max);
         s->setDecimals(decimales);
+        s->setSingleStep(decimales >= 2 ? 0.1 : 1); // secondes et fréquence : 0,5 possible sans taper le nombre
         s->setSuffix(suffixe);
         s->setKeyboardTracking(false);
         s->setAccelerated(true);
-        s->setButtonSymbols(QAbstractSpinBox::NoButtons);
         s->setMinimumWidth(s->fontMetrics().horizontalAdvance(QStringLiteral("-00000,0") + suffixe) + 12);
         m_maj.append([s, lire, valeur] {
             if (const Modulateur *m = lire(); m && !s->hasFocus()) {
@@ -605,7 +611,7 @@ void PanneauProprietes::groupeModulateur(const QString &id, const QString &chemi
     auto *de = nombre(-3600, 36000, 2, QStringLiteral(" s"), [](const Modulateur &m) { return m.debut; });
     connect(de, &QDoubleSpinBox::valueChanged, this, [modifier](double v) { modifier("debut", [v](Modulateur &m) { m.debut = v; }); });
     f->addRow(tr("Début"), de);
-    auto *fi = nombre(-1, 36000, 2, QStringLiteral(" s"), [](const Modulateur &m) { return m.fin < 0 ? -1 : m.fin; });
+    auto *fi = nombre(-0.1, 36000, 2, QStringLiteral(" s"), [](const Modulateur &m) { return m.fin < 0 ? -0.1 : m.fin; }); // juste sous 0 : « jusqu'au bout »
     fi->setSpecialValueText(tr("jusqu'au bout"));
     connect(fi, &QDoubleSpinBox::valueChanged, this, [modifier](double v) { modifier("fin", [v](Modulateur &m) { m.fin = v < 0 ? -1 : v; }); });
     f->addRow(tr("Fin"), fi);
@@ -1811,7 +1817,7 @@ void PanneauProprietes::remplir()
                     f->addRow(trm(p.nom), c);
                 } else {
                     f->addRow(trm(p.nom), ligneValeur(id, pid, {}, std::max(1, int(p.defaut.size())), p.min, p.max,
-                                                      p.max - p.min > 50 ? 1 : 0.1, {}));
+                                                      p.max - p.min > 50 && !enSecondes(p.nom) ? 1 : 0.1, {}));
                 }
             }
     }
@@ -1880,7 +1886,6 @@ void PanneauProprietes::remplir()
                         auto *s = new QDoubleSpinBox;
                         s->setRange(-1e7, 1e7);
                         s->setDecimals(2);
-                        s->setButtonSymbols(QAbstractSpinBox::NoButtons);
                         s->setMinimumWidth(s->fontMetrics().horizontalAdvance(QStringLiteral("-00000.00")));
                         s->setValue(a[j].toDouble());
                         s->setKeyboardTracking(false);

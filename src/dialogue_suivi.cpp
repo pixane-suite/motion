@@ -147,6 +147,8 @@ DialogueSuivi::DialogueSuivi(Document *doc, const QString &idVideo, QWidget *par
     f->addRow(tr("Zone de recherche"), m_zone);
     m_fin = new QDoubleSpinBox;
     m_fin->setDecimals(2);
+    m_fin->setSingleStep(0.1);
+    m_fin->setAccelerated(true);
     m_fin->setSuffix(QStringLiteral(" s"));
     if (c && k) {
         m_fin->setRange(t, std::min(k->sortie, c->duree));

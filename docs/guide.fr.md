@@ -452,6 +452,7 @@ pour le lire, puis envoyez-le vous-même (courriel, messagerie, ou joint à une 
 - **Répartir** : le même espace entre trois calques choisis ou plus, en largeur ou en hauteur.
 - **Calque > Ajuster à la composition** : en entier, remplir (les bords dépassent) ou étirer (déforme).
 - **Réinitialiser** (dans Transformation, ou le menu Calque) : tout, ou une seule valeur.
+- Les **petites flèches** des champs (et la molette) changent aussi la valeur ; les durées avancent de 0,1 seconde.
 - **Tirer une valeur** à la souris, à gauche ou à droite, la change (Maj : dix fois plus vite ; Ctrl : plus précis). Un clic simple permet de
   l'écrire.
 - **Coins d'un calque**, dans l'image : la taille garde ses proportions ; avec **Ctrl**, largeur et hauteur changent séparément.

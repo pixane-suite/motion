@@ -1778,6 +1778,8 @@ void Fenetre::reglagesComposition(bool nouvelle)
     ips->setCurrentText(QString::number(base.ips));
     auto *duree = new QDoubleSpinBox;
     duree->setRange(0.1, 36000);
+    duree->setSingleStep(0.1); // flèches et molette : 0,5 s possible sans taper le nombre
+    duree->setAccelerated(true);
     duree->setSuffix(tr(" s"));
     duree->setValue(base.duree);
     auto *transparente = new QCheckBox(tr("Fond transparent"));
@@ -1816,6 +1818,8 @@ void Fenetre::reglagesComposition(bool nouvelle)
     for (auto *s : {protDebut, protFin}) {
         s->setRange(0, 36000);
         s->setDecimals(2);
+        s->setSingleStep(0.1);
+        s->setAccelerated(true);
         s->setSuffix(tr(" s"));
         s->setToolTip(tr("Quand la composition est posée plus longue ou plus courte (dans une autre composition ou "
                          "dans Pixane Video), le début et la fin gardent leur vitesse : seul le milieu s'étire"));

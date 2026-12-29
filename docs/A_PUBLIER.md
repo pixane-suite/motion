@@ -8,6 +8,10 @@ avec le numéro suivant.
 
 ## Nouveautés
 
+- PROPRIÉTÉS : petites flèches dans les champs de nombre (en plus de tirer la valeur ou de l'écrire).
+
 ## Optimisations
 
 ## Corrections
+
+- Durées et autres champs en secondes : les flèches et la molette avancent de 0,1 s (0,5 s possible sans taper le nombre).

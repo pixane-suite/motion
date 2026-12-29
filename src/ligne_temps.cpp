@@ -1323,6 +1323,8 @@ bool editerMarqueur(QWidget *parent, Marqueur &m, bool &supprimer)
     f->addRow(LigneTemps::tr("Nom"), nom);
     auto *duree = new QDoubleSpinBox;
     duree->setRange(0, 36000);
+    duree->setSingleStep(0.1); // flèches et molette : 0,5 s possible sans taper le nombre
+    duree->setAccelerated(true);
     duree->setDecimals(2);
     duree->setSuffix(LigneTemps::tr(" s"));
     duree->setValue(m.duree);

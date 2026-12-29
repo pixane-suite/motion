@@ -25,11 +25,17 @@ public:
         m_l->setCursor(Qt::SizeHorCursor);
         m_l->setToolTip(tr("Tirez pour changer la valeur (Maj : plus vite, Ctrl : plus précis) ; cliquez pour l'écrire"));
         m_l->installEventFilter(this);
+        m_s->installEventFilter(this);
     }
 
 protected:
-    bool eventFilter(QObject *, QEvent *e) override
+    bool eventFilter(QObject *o, QEvent *e) override
     {
+        if (o == m_s) {                              // petites flèches relâchées : un pas dans l'historique (Ctrl+Z)
+            if (e->type() == QEvent::MouseButtonRelease)
+                QMetaObject::invokeMethod(m_doc, [d = m_doc] { d->finGeste(); }, Qt::QueuedConnection);
+            return false;
+        }
         if (e->type() == QEvent::MouseButtonPress && !m_s->hasFocus() && !m_l->hasFocus()) {
             auto *m = static_cast<QMouseEvent *>(e);
             if (m->button() != Qt::LeftButton)
