@@ -1064,7 +1064,7 @@ a repeater.
 - **Add an effect** (PROPERTIES): Gaussian blur, directional blur, drop shadow, glow, brightness and contrast, tint,
   fill with a colour, invert colours, black and white, mosaic, vignette, grain. Every setting can be animated.
   Effects apply in order (▲ ▼ to change it); **On** turns one off without losing it.
-- 28 more effects, to see in the **gallery** (Ctrl+G):
+- 29 more effects, to see in the **gallery** (Ctrl+G):
   - **Blur and sharpen**: Sharpness, Lens blur (light spots), Diorama (miniature effect);
   - **Stylize**: Old film, Video tape, CRT screen, Hologram, Watercolor, Pencil drawing, Comic book, Picture outlines
     (line drawing), Emboss (raised picture), LED screen; **Scribble**: the edge of the layer, its inside hatched, or
@@ -1115,6 +1115,10 @@ a repeater.
   - **Sphere, magnifier** (bulges the centre; negative strength: pinches it; mirrored **Edges**: no gap on the sides), **Mirror** (one half copied as a
     reflection of the other, line turned by the angle), **Kaleidoscope** (mirrored parts around a centre; animate the
     rotation);
+  - **Cylinder, text ring**: the drawing of the layer (a text, a logo, a picture) is repeated and wrapped around a cylinder in
+    perspective. Animate **Rotation** from 0 to 360 for a full turn. **Number of copies** and **Spacing** set the size of the
+    ring (letters are never distorted), **Tilt** shows it from above (negative) or from below. To make it turn **around an
+    object**: two copies of the layer, "Back only" under the object, "Front only" above it;
   - **Displacement map (by another layer)**: another layer of the composition (its **number** in the list, 1 at the
     top; hide it with the eye) pushes the pixels: where it is light they move one way, dark the other way, mid grey
     they stay; channel of your choice (brightness, red, green, blue, transparency) for each direction. With an

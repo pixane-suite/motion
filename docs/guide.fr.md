@@ -1102,7 +1102,7 @@ le **duplicateur** (Copies) fait office de répéteur.
 - **Ajouter un effet** (PROPRIÉTÉS) : flou gaussien, flou directionnel, ombre portée, lueur, luminosité et contraste,
   teinte, remplir d'une couleur, inverser les couleurs, noir et blanc, mosaïque, vignette, grain. Chaque réglage
   s'anime. Les effets s'appliquent dans l'ordre (▲ ▼ pour le changer), **Actif** les coupe sans les perdre.
-- 28 effets de plus, à voir dans la **galerie** (Ctrl+G) :
+- 29 effets de plus, à voir dans la **galerie** (Ctrl+G) :
   - **Flou et netteté** : Netteté, Flou d'objectif (points lumineux), Diorama (effet maquette) ;
   - **Styles** : Vieux film, Cassette vidéo, Écran cathodique, Hologramme, Aquarelle, Dessin au crayon, Bande dessinée,
     Contours de l'image, Gaufrage, Écran à LED ;
@@ -1152,6 +1152,10 @@ le **duplicateur** (Copies) fait office de répéteur.
   - **Exposition** : comme le diaphragme d'une caméra, +1 double la lumière ; animée de 4 à 0, un flash ;
   - **Sphère, loupe** (bombe le centre ; force négative : le pince ; **Bords** en miroir : aucun vide sur les côtés), **Miroir** (une moitié recopiée en reflet de
     l'autre, ligne tournée par l'angle), **Kaléidoscope** (parts en reflet autour d'un centre ; animez la rotation) ;
+  - **Cylindre, anneau de texte** : le dessin du calque (un texte, un logo, une image) est répété et enroulé autour d'un cylindre en
+    perspective. Animez **Rotation** de 0 à 360 pour un tour complet. **Nombre de copies** et **Espace** donnent la taille de
+    l'anneau (les lettres ne sont jamais déformées), **Inclinaison** le montre d'en haut (négative) ou d'en bas. Pour qu'il tourne
+    **autour d'un objet** : deux copies du calque, « Derrière seulement » sous l'objet, « Devant seulement » au-dessus ;
   - **Carte de déplacement (par un autre calque)** : un autre calque de la composition (son **numéro** dans la liste,
     1 en haut ; cachez-le avec l'œil) pousse les pixels : là où il est clair ils partent d'un côté, sombre de l'autre,
     gris moyen ils ne bougent pas ; canal au choix (luminosité, rouge, vert, bleu, transparence) pour chaque sens.

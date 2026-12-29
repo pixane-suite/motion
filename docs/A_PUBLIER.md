@@ -12,7 +12,9 @@ avec le numéro suivant.
   l'image) ; secondes et images (1 s 12 i, avant : 0:00:01:12) ; numéro d'image. **Demandé à la première ouverture**.
 - Effet « Sphère, loupe » : réglage **Bords** (vides, en miroir, répétés, étirés) : image pincée sans vide sur les côtés.
 - Effet **« Lueur des zones claires »** : ce qui est clair dans l'image rayonne (néons, traits, reflets) ; rayon, intensité, seuil, couleurs de
-  l'image ou couleur choisie. (README : 87 effets.)
+  l'image ou couleur choisie. (README : 88 effets.)
+- Effet **« Cylindre, anneau de texte »** : un texte, un logo ou une image enroulés autour d'un cylindre qui tourne, en perspective ; devant et
+  derrière séparés, pour tourner autour d'un objet.
 - Effet « Transformer » : **Inclinaison** (l'image se penche), animable, avec le flou de mouvement.
 - Calque > **Amener le début du calque ici** (Ctrl+Maj+I) et **la fin** (Ctrl+Maj+O) : le calque se déplace jusqu'à la tête de lecture, avec ses
   images clés, sans être coupé.

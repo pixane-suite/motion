@@ -4738,6 +4738,29 @@ int main(int argc, char **argv)
                  "lueur des zones claires : couleur choisie, et bord d'un calque transparent");
     }
 
+    {   // cylindre : la copie de devant au centre, celle de derrière à l'envers, devant seul + derrière seul, tour complet
+        auto essai = [](double rot, double faces, double inc, double copies = 2) {
+            QImage im(800, 400, QImage::Format_ARGB32_Premultiplied);
+            im.fill(Qt::transparent);
+            for (int y = 170; y < 230; ++y)
+                for (int x = 300; x < 500; ++x)
+                    im.setPixelColor(x, y, x < 400 ? QColor(255, 0, 0) : QColor(0, 0, 255));
+            Effet e = nouvelEffet("cylindre");
+            e.param("copies")->valeur = {copies};
+            e.param("rotation")->valeur = {rot};
+            e.param("faces")->valeur = {faces};
+            e.param("inclinaison")->valeur = {inc};
+            appliquerEffet(im, e, 0, 1);
+            return im;
+        };
+        const QImage devant = essai(0, 1, 0), derriere = essai(0, 2, 0), tour = essai(360, 1, 0), penche = essai(0, 0, -30);
+        const QColor g = devant.pixelColor(380, 200), d = devant.pixelColor(420, 200), g2 = derriere.pixelColor(380, 200), d2 = derriere.pixelColor(420, 200);
+        verifier(g.red() > 240 && d.blue() > 240 && g2.blue() > 90 && g2.blue() < 160 && g2.red() < 5 && d2.red() > 90 && d2.blue() < 5,
+                 "cylindre : devant à l'endroit, derrière à l'envers et plus sombre");
+        verifier(devant == tour && penche.pixelColor(380, 200).alpha() == 0, "cylindre : 360 degrés = un tour ; penché, on voit au milieu de l'anneau");
+        essai(1e9, 0, 90, 60);
+    }
+
     {   // flou de mouvement d'un trait fin très rapide : une bande continue, sans trous (8 images superposées en laissaient)
         Projet pf;
         Composition cf;

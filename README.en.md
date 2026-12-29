@@ -28,7 +28,7 @@ Free **animation and effects** software for Windows: animated titles, lower thir
 - **Puppet** and skeleton, duplicator, recording a movement with the mouse
 
 **Effects and picture**
-- **87 effects** and **75 presets**, in a **gallery** (Ctrl+G) of animated thumbnails; **OpenFX** modules from other publishers
+- **88 effects** and **75 presets**, in a **gallery** (Ctrl+G) of animated thumbnails; **OpenFX** modules from other publishers
 - **Particles**: fire, smoke, snow, rain, sparks, disintegration…
 - **Colour grading** (wheels, curves, .cube LUTs), **green screen**, masks, mattes, blend modes, layer styles, 16 and 32-bit colours
 

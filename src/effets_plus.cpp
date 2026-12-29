@@ -75,6 +75,12 @@ QVector<DescriptionEffet> effetsPlus()
           {"seuil", N_("Seuil de lumière"), {60}, 0, 100},
           {"source", N_("Couleurs de la lueur"), {0}, 0, 1, false, {N_("Couleurs de l'image"), N_("Couleur choisie")}},
           {"couleur", N_("Couleur"), {255, 140, 50}, 0, 255, true}}},
+        {"cylindre", N_("Cylindre, anneau de texte"), N_("Distorsion"),
+         {{"copies", N_("Nombre de copies"), {3}, 1, 60}, {"espace", N_("Espace entre les copies"), {60}, 0, 10000},
+          {"rotation", N_("Rotation"), {0}, -100000, 100000}, {"inclinaison", N_("Inclinaison"), {-15}, -90, 90},
+          {"perspective", N_("Perspective"), {50}, 0, 100},
+          {"faces", N_("Côtés visibles"), {0}, 0, 2, false, {N_("Devant et derrière"), N_("Devant seulement"), N_("Derrière seulement")}},
+          {"ombre", N_("Derrière plus sombre"), {50}, 0, 100}}},
         {"gaufrage", N_("Gaufrage (image en relief)"), N_("Styles"),
          {{"angle", N_("Direction de la lumière"), {135}, -3600, 3600}, {"hauteur", N_("Hauteur"), {2}, 0.2, 100},
           {"force", N_("Force"), {150}, 0, 1000}, {"melange", N_("Garder les couleurs (%)"), {0}, 0, 100}}},
@@ -789,6 +795,63 @@ void appliquerEffetPlus(QImage &img, const Effet &e, double t, double echelle)
             auto un = [&](int a, float l) { return 255 - (255 - a) * std::exp(-l) + grain; };
             const float al = std::max({g.r, g.g, g.b});
             return versPixel(C4{un(qRed(p), g.r), un(qGreen(p), g.g), un(qBlue(p), g.b), qAlpha(p) == 255 ? 255.f : 255 - (255 - qAlpha(p)) * std::exp(-al) + grain});
+        });
+    } else if (ty == "cylindre") {
+        // le dessin du calque, répété, collé autour d'un cylindre assez grand pour ne pas le déformer
+        const QImage copie = img.copy();
+        const Source s(copie);
+        int x0 = w, x1 = -1, y0 = h, y1 = -1;
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+                if (qAlpha(s.l[size_t(y)][x]) > 8) {
+                    x0 = std::min(x0, x);
+                    x1 = std::max(x1, x);
+                    y0 = std::min(y0, y);
+                    y1 = y;
+                }
+        if (x1 < x0)
+            return;
+        const float n = std::max(1.f, std::round(v("copies"))), l = float(x1 - x0 + 1), tour = (l + px("espace")) * n, r = tour / float(2 * M_PI);
+        const float cx = (x0 + x1 + 1) / 2.f, cy = (y0 + y1 + 1) / 2.f, demi = (y1 - y0 + 1) / 2.f;
+        const double rot = std::fmod(valeur("rotation", 0), 360.0) / 360 * tour, inc = valeur("inclinaison", 0) * M_PI / 180;
+        const float si = float(std::sin(inc)), co = float(std::cos(inc)), pe = pc("perspective"), sombre = 1 - pc("ombre");
+        const bool plat = pe < 0.005f;
+        const float recul = plat ? 0 : r * (1.15f + 1.4f / pe);              // distance de l'œil au centre
+        const int faces = choix("faces");
+        // couleur du cylindre au point (x, y) de l'écran ; œil en (0, 0, -recul), cylindre penché autour de l'axe horizontal
+        auto rayon = [&](float x, float y) {
+            C4 dessus;
+            const float ox = plat ? x : 0, oy0 = plat ? y : 0, oz0 = plat ? -4 * r : -recul;
+            const float dx = plat ? 0 : x, dy0 = plat ? 0 : y, dz0 = plat ? 1 : recul;
+            const float oy = oy0 * co - oz0 * si, oz = oy0 * si + oz0 * co, dy = dy0 * co - dz0 * si, dz = dy0 * si + dz0 * co;
+            const float a = dx * dx + dz * dz, b = ox * dx + oz * dz, c = ox * ox + oz * oz - r * r, d = b * b - a * c;
+            if (d <= 0 || a < 1e-12f)
+                return dessus;
+            const float rd = std::sqrt(d);
+            for (int k = 0; k < 2; ++k) {                                    // d'abord le côté le plus proche de l'œil
+                const float q = (-b + (k ? rd : -rd)) / a, v3 = oy + dy * q;
+                if (q <= 0 || (k ? faces == 1 : faces == 2) || std::abs(v3) > demi + 1)
+                    continue;
+                double u = std::atan2(ox + dx * q, -(oz + dz * q)) * r - rot + l / 2;
+                const double pasCopie = tour / n;
+                u -= std::floor(u / pasCopie) * pasCopie;
+                if (u > l + 1 && u < pasCopie - 1)
+                    continue;
+                C4 z = s.lireVide(cx - l / 2 + float(u > l + 1 ? u - pasCopie : u), cy + v3);
+                const float reste = 1 - dessus.a / 255;
+                if (k)
+                    z = {z.r * sombre, z.g * sombre, z.b * sombre, z.a};     // plus sombre, mais toujours couvrant
+                dessus = dessus + z * reste;
+            }
+            return dessus;
+        };
+        chaquePixel(img, [&](int x, int y, QRgb) {
+            const float X = x + 0.5f - cx, Y = y + 0.5f - cy;
+            C4 c;                                                            // 9 points par pixel : bords nets, côtés serrés lisses
+            for (int j = -1; j <= 1; ++j)
+                for (int i = -1; i <= 1; ++i)
+                    c = c + rayon(X + i / 3.f, Y + j / 3.f);
+            return versPixel(c * (1 / 9.f));
         });
     } else if (ty == "gaufrage") {
         const float a = float(valeur("angle", 0) * M_PI / 180), d = std::max(0.3f, px("hauteur")), f = pc("force"), m = pc("melange");
