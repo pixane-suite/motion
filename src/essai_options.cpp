@@ -1,6 +1,7 @@
 // Essais (jamais lancés sans leur variable) : barre d'options (PIXANE_ESSAI_OPTIONS=<dossier des images>).
 #include "barre_options.h"
 #include "document.h"
+#include "effets.h"
 #include "fenetre.h"
 #include "ligne_temps.h"
 #include "trace.h"
@@ -347,6 +348,32 @@ int Fenetre::essaiOptions(const QString &dossier)
         m_ligne->zoomer(std::pow(2.2, i - 1), m_ligne->xTemps(0));
         calme();
         m_ligne->viewport()->grab(QRect(0, 0, m_ligne->viewport()->width(), 60)).save(dossier + QStringLiteral("/regle%1.png").arg(i));
+    }
+    {   // Ctrl+Alt+A prend aussi les images clés des effets, puis « Douce » les change
+        nouveauCalque(int(Genre::Ajustement));
+        calme();
+        const QString id = k()->id;
+        m_doc->modifier(QStringLiteral("essai"), [&](Projet &pj) {
+            Composition *cc = pj.composition(pj.active);
+            Calque &q = cc->calques[cc->indice(id)];
+            q.effets << nouvelEffet(QStringLiteral("flou_direction"));
+            Propriete *r = q.effets.last().param(QStringLiteral("rayon"));
+            for (const double t : {0.0, 1.0}) {
+                ImageCle cle;
+                cle.temps = t;
+                cle.valeur = {100 * (1 - t)};
+                r->cles << cle;
+            }
+        });
+        auto lance = [&](const QString &texte) {
+            for (QAction *a : findChildren<QAction *>())
+                if (a->text() == texte)
+                    return a->trigger(), true;
+            return false;
+        };
+        const bool pris = lance(tr("Choisir toutes les images clés des calques choisis")) && m_doc->clesChoisies.size() == 2;
+        const bool fait = lance(tr("Douce (entrée et sortie)")) && k()->effets.last().param(QStringLiteral("rayon"))->cles[0].interp != ImageCle().interp;
+        verifier(pris && fait, "Ctrl+Alt+A : images clés d'un effet choisies, puis passées en vitesse douce");
     }
     m_doc->fermerProjet();
     calme();

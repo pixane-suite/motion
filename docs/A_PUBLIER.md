@@ -21,6 +21,8 @@ avec le numéro suivant.
 
 ## Corrections
 
+- « Choisir toutes les images clés des calques choisis » (Ctrl + Alt + A) prend aussi celles des effets, des masques et des animations de
+  texte ; avant, seulement position, échelle, rotation, opacité…
 - Plume : pendant qu'on dessine un masque, le calque reste visible en entier (il disparaissait dès le premier clic) ; il est découpé quand le
   tracé se ferme.
 - PROPRIÉTÉS : les nombres s'affichent en entier à côté des petites flèches (Position montrait « 96 » pour 960).

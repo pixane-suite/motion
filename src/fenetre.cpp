@@ -1227,10 +1227,9 @@ void Fenetre::creerMenus()
             if (!k)
                 continue;
             Calque copie = *k;                      // (la liste des propriétés demande un calque modifiable)
-            for (const Propriete *p : copie.toutesProprietes())
-                for (int i = 0; i < p->cles.size(); ++i)
-                    if (const RefCle r{id, p->id, i}; trouverPropriete(copie, r.prop) == p)
-                        m_doc->clesChoisies << r;
+            for (const ValeurNommee &v : valeursNommees(copie))   // chemin complet : « position », « effet0/rayon », « masque1/contour »…
+                for (int i = 0; v.propriete && i < v.propriete->cles.size(); ++i)
+                    m_doc->clesChoisies << RefCle{id, v.chemin, i};
         }
         if (auto *l = findChild<LigneTemps *>())
             l->viewport()->update();
