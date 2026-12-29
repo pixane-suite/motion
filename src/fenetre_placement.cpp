@@ -202,6 +202,8 @@ void Fenetre::creerMenuPlacement(QMenu *calque)
     }
     calque->addAction(tr("Commencer le calque ici"), this, [this] { borner(false); })->setShortcut(QKeySequence(QStringLiteral("Shift+I")));
     calque->addAction(tr("Finir le calque ici"), this, [this] { borner(true); })->setShortcut(QKeySequence(QStringLiteral("Shift+O")));
+    calque->addAction(tr("Amener le début du calque ici"), this, [this] { amenerCalque(false); })->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+I")));
+    calque->addAction(tr("Amener la fin du calque ici"), this, [this] { amenerCalque(true); })->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+O")));
     calque->addSeparator();
     calque->addAction(tr("Tracer les contours…"), this, [this] {
         const Calque *k = m_doc->calqueChoisi();
@@ -389,6 +391,21 @@ void Fenetre::compositionDepuis(const QString &fichier)
     emit m_doc->compositionChange();
     m_ligne->toutVoir();
     dire(tr("Composition « %1 » : %2 × %3, %4 i/s.").arg(c.nom).arg(c.largeur).arg(c.hauteur).arg(QLocale().toString(c.ips, 'g', 5)));
+}
+
+void Fenetre::amenerCalque(bool fin)
+{
+    const QStringList ids = m_doc->choisis();
+    const Composition *c = m_doc->comp();
+    if (ids.isEmpty() || !c)
+        return dire(tr("Choisissez d'abord un ou plusieurs calques."));
+    const double t = m_doc->temps(), image = 1.0 / c->ips;
+    m_doc->modifier(fin ? tr("Amener la fin du calque ici") : tr("Amener le début du calque ici"), [&](Projet &p) {
+        for (Calque &k : p.composition(p.active)->calques)
+            if (ids.contains(k.id) && !k.verrou)
+                decalerCalque(k, fin ? t + image - k.sortie : t - k.entree);   // fin : l'image affichée est la dernière
+    });
+    m_doc->finGeste();
 }
 
 void Fenetre::borner(bool fin)

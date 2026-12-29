@@ -114,6 +114,26 @@ int Fenetre::essaiOptions(const QString &dossier)
     const bool gras = k()->gras;
     bouton(BarreOptions::tr("Gras"))->click();
     verifier(k()->gras != gras, "gras");
+    {   // Ctrl+Maj+I / O : le calque se déplace jusqu'à la tête de lecture, avec ses images clés et sans changer de durée
+        const double avant = m_doc->temps(), image = 1.0 / m_doc->comp()->ips;
+        m_doc->modifier(QStringLiteral("essai"), [&](Projet &p) {
+            Composition *cc = p.composition(p.active);
+            Calque *q = &cc->calques[cc->indice(k()->id)];
+            q->rotation.ajouterCle(q->entree + 0.2, {5});
+        });
+        const double entree = k()->entree, longueur = k()->sortie - k()->entree;
+        m_doc->allerA(1);
+        const double t = m_doc->temps();
+        amenerCalque(false);
+        verifier(std::abs(k()->entree - t) < 1e-6 && std::abs(k()->sortie - t - longueur) < 1e-6 && std::abs(k()->rotation.cles[0].temps - t - 0.2) < 1e-6 &&
+                     std::abs(k()->debut - (t - entree)) < 1e-6, "Ctrl+Maj+I : le calque commence ici, déplacé avec ses images clés");
+        amenerCalque(true);
+        verifier(std::abs(k()->sortie - t - image) < 1e-6 && std::abs(k()->sortie - k()->entree - longueur) < 1e-6, "Ctrl+Maj+O : le calque finit ici");
+        for (int i = 0; i < 3; ++i)
+            m_doc->historique.undo();
+        verifier(std::abs(k()->entree - entree) < 1e-6 && k()->rotation.cles.isEmpty(), "annulé en trois fois");
+        m_doc->allerA(avant);
+    }
     bouton(BarreOptions::tr("Texte à droite"))->click();
     verifier(k()->alignement == 2, "texte à droite");
     const int etapes = m_doc->historique.index();

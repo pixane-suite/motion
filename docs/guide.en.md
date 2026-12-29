@@ -105,7 +105,8 @@ In the **timeline**:
 - the **top** layer is in front of the others; **drag its name** up or down to change the order;
 - **◉** hides or shows the layer, **S** (solo) shows only it, the **padlock** prevents changes;
 - **double-click the name** (or **F2**): rename; **right-click**: rename, label color, replace the file, align…
-- **I** and **O**: go to the start, to the end of the selected layer; **Shift+I** and **Shift+O**: the layer starts, or ends, at the playhead;
+- **I** and **O**: go to the start, to the end of the selected layer; **Shift+I** and **Shift+O**: the layer starts, or ends, at the playhead (it is trimmed);
+- **Ctrl+Shift+I** and **Ctrl+Shift+O**: the layer **moves** (with its keyframes) so that its start, or its end, reaches the playhead;
 - **▸** unfolds the layer to see its properties and their keyframes;
 - **drag the bar** to move the layer in time (with its keyframes); **drag an end** to shorten or lengthen it.
 
@@ -1254,6 +1255,7 @@ pixane-motion-export "Lower third.pixmot" -o "C:\Renders\lower.mov" --csv guests
 | Shift + drag the playhead | Snap to keyframes |
 | I, O | Start, end of the selected layer |
 | Shift+I, Shift+O | Start, end the layer at the playhead |
+| Ctrl+Shift+I, Ctrl+Shift+O | Bring the layer start, end to the playhead (it moves) |
 | Ctrl+Shift+E | Exact center of the composition |
 | Ctrl+G | Gallery of effects and presets |
 | Arrows, Shift+arrows (image) | Move by one pixel, by ten |

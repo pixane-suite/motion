@@ -110,7 +110,8 @@ Dans la **ligne de temps** :
 - le calque du **haut** est devant les autres ; **glisser son nom** vers le haut ou le bas change l'ordre ;
 - **◉** cache ou montre le calque, **S** (solo) ne montre que lui, le **cadenas** empêche de le modifier ;
 - **double-clic sur le nom** (ou **F2**) : renommer ; **clic droit** : renommer, couleur d'étiquette, remplacer le fichier, aligner…
-- **I** et **O** : aller au début, à la fin du calque choisi ; **Maj+I** et **Maj+O** : le calque commence, ou finit, à la tête de lecture ;
+- **I** et **O** : aller au début, à la fin du calque choisi ; **Maj+I** et **Maj+O** : le calque commence, ou finit, à la tête de lecture (il est coupé) ;
+- **Ctrl+Maj+I** et **Ctrl+Maj+O** : le calque **se déplace** (avec ses images clés) pour que son début, ou sa fin, arrive à la tête de lecture ;
 - **▸** déplie le calque pour voir ses propriétés et leurs images clés ;
 - **glisser la barre** déplace le calque dans le temps (avec ses images clés) ; **glisser un bout** le raccourcit
   ou l'allonge.
@@ -1296,6 +1297,7 @@ pixane-motion-export "Bandeau.pixmot" -o "C:\Rendus\bandeau.mov" --tableau invit
 | Maj + tirer la tête de lecture | Se coller aux images clés |
 | I, O | Début, fin du calque choisi |
 | Maj+I, Maj+O | Commencer, finir le calque à la tête de lecture |
+| Ctrl+Maj+I, Ctrl+Maj+O | Amener le début, la fin du calque à la tête de lecture (il se déplace) |
 | Ctrl+Maj+E | Au centre exact de la composition |
 | Ctrl+G | Galerie d'effets et de préréglages |
 | Flèches, Maj+flèches (image) | Déplacer d'un pixel, de dix |

@@ -67,6 +67,7 @@ public:
     void choisirExtrait(const QString &fichier);
     void poserExtrait(const QString &fichier, double a, double b, bool pousser = false);
     void toutChoisir(bool memeEtiquette);
+    void amenerCalque(bool fin); // le calque choisi se déplace (avec ses images clés) : son début, ou sa fin, à la tête de lecture
     void borner(bool fin);       // le calque choisi commence, ou finit, à la tête de lecture
     void menuCalque(const QPoint &p);
     PanneauProjet *panneauProjet() const { return m_projet; }

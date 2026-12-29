@@ -12,6 +12,8 @@ avec le numéro suivant.
   l'image) ; secondes et images (1 s 12 i, avant : 0:00:01:12) ; numéro d'image. **Demandé à la première ouverture**.
 - Effet « Sphère, loupe » : réglage **Bords** (vides, en miroir, répétés, étirés) : image pincée sans vide sur les côtés.
 - Effet « Transformer » : **Inclinaison** (l'image se penche), animable, avec le flou de mouvement.
+- Calque > **Amener le début du calque ici** (Ctrl+Maj+I) et **la fin** (Ctrl+Maj+O) : le calque se déplace jusqu'à la tête de lecture, avec ses
+  images clés, sans être coupé.
 - PROPRIÉTÉS : petites flèches dans les champs de nombre (en plus de tirer la valeur ou de l'écrire).
 
 ## Optimisations
