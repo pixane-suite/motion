@@ -70,6 +70,11 @@ QVector<DescriptionEffet> effetsPlus()
          {{"epaisseur", N_("Épaisseur des traits"), {1.5}, 0.5, 50}, {"force", N_("Force"), {200}, 0, 1000},
           {"genre", N_("Genre"), {0}, 0, 2, false, {N_("Traits de couleur sur noir"), N_("Traits noirs sur blanc"), N_("Traits seuls (fond transparent)")}},
           {"couleur", N_("Couleur"), {255, 255, 255}, 0, 255, true}, {"origine", N_("Couleurs de l'image (%)"), {0}, 0, 100}}},
+        {"eclat_clair", N_("Lueur des zones claires"), N_("Styles"),
+         {{"rayon", N_("Rayon"), {60}, 0, 1000}, {"intensite", N_("Intensité"), {100}, 0, 2000},
+          {"seuil", N_("Seuil de lumière"), {60}, 0, 100},
+          {"source", N_("Couleurs de la lueur"), {0}, 0, 1, false, {N_("Couleurs de l'image"), N_("Couleur choisie")}},
+          {"couleur", N_("Couleur"), {255, 140, 50}, 0, 255, true}}},
         {"gaufrage", N_("Gaufrage (image en relief)"), N_("Styles"),
          {{"angle", N_("Direction de la lumière"), {135}, -3600, 3600}, {"hauteur", N_("Hauteur"), {2}, 0.2, 100},
           {"force", N_("Force"), {150}, 0, 1000}, {"melange", N_("Garder les couleurs (%)"), {0}, 0, 100}}},
@@ -307,6 +312,58 @@ Coul saturer(const Coul &c, float s)                // s : 1 = pareil
     const float l = lum(c);
     return {l + (c.r - l) * s, l + (c.g - l) * s, l + (c.b - l) * s};
 }
+
+// lumière en nombres à virgule, réduite « pas » fois puis adoucie : une lueur large ne fait ni bandes ni attente
+struct Lumiere {
+    int w = 0, h = 0, pas = 1;
+    std::vector<C4> l;                              // r, g, b : 0..1 ou plus ; a : inutilisé
+    template<typename F> Lumiere(int W, int H, float rayon, F f) : pas(std::clamp(int(rayon / 8), 1, 32))
+    {
+        w = (W + pas - 1) / pas;
+        h = (H + pas - 1) / pas;
+        l.resize(size_t(w) * h);
+        lignes(h, [&](int y) {
+            for (int x = 0; x < w; ++x) {
+                C4 s;
+                const int x1 = std::min(W, (x + 1) * pas), y1 = std::min(H, (y + 1) * pas);
+                for (int j = y * pas; j < y1; ++j)
+                    for (int i = x * pas; i < x1; ++i)
+                        s = s + f(i, j);
+                l[size_t(y) * w + x] = s * (1.f / ((x1 - x * pas) * (y1 - y * pas)));
+            }
+        });
+        for (int i = 0; i < 3; ++i) {               // trois moyennes glissantes : presque un flou gaussien
+            lignes(h, [&](int y) { moyenne(&l[size_t(y) * w], w, 1, rayon / (2 * pas)); });
+            lignes(w, [&](int x) { moyenne(&l[size_t(x)], h, w, rayon / (2 * pas)); });
+        }
+    }
+    static void moyenne(C4 *p, int n, int saut, float r)
+    {
+        if (r <= 0.01f)
+            return;
+        const int e = int(r);
+        const float reste = r - e, k = 1 / (2 * r + 1);
+        std::vector<C4> v(static_cast<size_t>(n));
+        for (int i = 0; i < n; ++i)
+            v[size_t(i)] = p[size_t(i) * saut];
+        auto en = [&](int i) { return v[size_t(std::clamp(i, 0, n - 1))]; };
+        C4 s;
+        for (int i = -e; i <= e; ++i)
+            s = s + en(i);
+        for (int i = 0; i < n; ++i) {
+            p[size_t(i) * saut] = (s + (en(i - e - 1) + en(i + e + 1)) * reste) * k;
+            s = s + en(i + e + 1) + en(i - e) * -1;
+        }
+    }
+    C4 lire(int X, int Y) const
+    {
+        const float x = std::max(0.f, (X + 0.5f) / pas - 0.5f), y = std::max(0.f, (Y + 0.5f) / pas - 0.5f);
+        const int x0 = std::min(int(x), w - 1), y0 = std::min(int(y), h - 1), x1 = std::min(x0 + 1, w - 1), y1 = std::min(y0 + 1, h - 1);
+        const float fx = x - x0, fy = y - y0;
+        return l[size_t(y0) * w + x0] * ((1 - fx) * (1 - fy)) + l[size_t(y0) * w + x1] * (fx * (1 - fy)) +
+               l[size_t(y1) * w + x0] * ((1 - fx) * fy) + l[size_t(y1) * w + x1] * (fx * fy);
+    }
+};
 
 // place des caractères : une petite image par signe (alpha seulement)
 struct Lettres {
@@ -709,6 +766,29 @@ void appliquerEffetPlus(QImage &img, const Effet &e, double t, double echelle)
             if (genre == 2)
                 return versPixel(c, b * al);
             return versPixel(genre == 1 ? melange({1, 1, 1}, c, b) : Coul{c.r * b, c.g * b, c.b * b}, al);
+        });
+    } else if (ty == "eclat_clair") {
+        const float r = px("rayon"), fo = pc("intensite"), se = pc("seuil");
+        if (r <= 0 || fo <= 0)
+            return;
+        const bool choisie = choix("source") == 1;
+        const Coul k = coul("couleur");
+        const Source s(img);
+        auto claire = [&](int x, int y) {
+            const QRgb p = s.pixel(x, y);
+            C4 c{qRed(p) / 255.f, qGreen(p) / 255.f, qBlue(p) / 255.f, 0};      // prémultiplié : un bord transparent éclaire moins
+            const float l = std::max({c.r, c.g, c.b}), g = se >= 1 ? (l >= 1 ? 1.f : 0.f) : borne((l - se) / (1 - se));
+            return choisie ? C4{k.r * g, k.g * g, k.b * g, 0} : c * g;
+        };
+        const Lumiere pres(w, h, r / 4, claire), loin(w, h, r, claire);         // un cœur vif et un halo large
+        chaquePixel(img, [&](int x, int y, QRgb p) {
+            const C4 g = (pres.lire(x, y) + loin.lire(x, y)) * fo;
+            if (std::max({g.r, g.g, g.b}) < 0.0005f)
+                return p;
+            const float grain = hasard(x, y, 11) - 0.5f;                         // un dégradé sombre sans bandes
+            auto un = [&](int a, float l) { return 255 - (255 - a) * std::exp(-l) + grain; };
+            const float al = std::max({g.r, g.g, g.b});
+            return versPixel(C4{un(qRed(p), g.r), un(qGreen(p), g.g), un(qBlue(p), g.b), qAlpha(p) == 255 ? 255.f : 255 - (255 - qAlpha(p)) * std::exp(-al) + grain});
         });
     } else if (ty == "gaufrage") {
         const float a = float(valeur("angle", 0) * M_PI / 180), d = std::max(0.3f, px("hauteur")), f = pc("force"), m = pc("melange");

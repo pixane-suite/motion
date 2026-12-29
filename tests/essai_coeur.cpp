@@ -4715,6 +4715,29 @@ int main(int argc, char **argv)
         verifier(clair > 250, "flou de mouvement : la première image d'une vidéo reste claire");
     }
 
+    {   // lueur des zones claires : un carré blanc rayonne, un carré sombre non ; couleur choisie ; fond transparent éclairé aussi
+        auto essai = [](QColor carre, double source, QColor fond) {
+            QImage im(400, 200, QImage::Format_ARGB32_Premultiplied);
+            im.fill(fond);
+            for (int y = 80; y < 120; ++y)
+                for (int x = 180; x < 220; ++x)
+                    im.setPixelColor(x, y, carre);
+            Effet e = nouvelEffet("eclat_clair");
+            e.param("source")->valeur = {source};
+            e.param("couleur")->valeur = {255, 0, 0};
+            e.param("intensite")->valeur = {300};
+            appliquerEffet(im, e, 0, 1);
+            return im;
+        };
+        const QImage clair = essai(Qt::white, 0, Qt::black), sombre = essai(QColor(90, 90, 90), 0, Qt::black),
+                     rouge = essai(Qt::white, 1, Qt::black), vide = essai(Qt::white, 0, Qt::transparent);
+        const QRgb p = clair.pixel(235, 100), q = clair.pixel(390, 100), r = rouge.pixel(235, 100);
+        verifier(qRed(p) > 40 && qRed(p) > qRed(clair.pixel(260, 100)) && qRed(q) < 6 && qRed(sombre.pixel(235, 100)) == 0,
+                 "lueur des zones claires : le blanc rayonne, de moins en moins loin, le gris non");
+        verifier(qRed(r) > 40 && qGreen(r) < 3 && qAlpha(vide.pixel(235, 100)) > 40 && qAlpha(vide.pixel(390, 100)) < 6,
+                 "lueur des zones claires : couleur choisie, et bord d'un calque transparent");
+    }
+
     {   // flou de mouvement d'un trait fin très rapide : une bande continue, sans trous (8 images superposées en laissaient)
         Projet pf;
         Composition cf;

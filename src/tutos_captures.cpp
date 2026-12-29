@@ -279,6 +279,11 @@ private:
             if (i >= l2.size() || std::abs(l2[i]->value() - v.at(i).toDouble()) > 0.051)
                 erreur(QStringLiteral("valeur refusée : %1 = %2").arg(o["champ"].toString()).arg(v.at(i).toDouble()));
         }
+        const Reglage fin = reglage(o); // la dernière valeur a pu changer la première (largeur et hauteur liées)
+        const auto lf = fin.champ ? fin.champ->findChildren<QDoubleSpinBox *>() : QList<QDoubleSpinBox *>();
+        for (int i = 0; i < std::min(v.size(), lf.size()); ++i)
+            if (std::abs(lf[i]->value() - v.at(i).toDouble()) > 0.051)
+                erreur(QStringLiteral("valeur changée par la suivante (maillon ?) : %1 = %2").arg(o["champ"].toString()).arg(lf[i]->value()));
         m_doc->finGeste();
     }
 
