@@ -191,6 +191,8 @@ private:
                     return {cadre, nullptr, w};
                 if (qobject_cast<QPlainTextEdit *>(w) && nom == QLatin1String("(texte)"))
                     return {cadre, nullptr, w};
+                if (auto *c = nom == QLatin1String("(liste)") ? w->findChild<QComboBox *>() : nullptr) // liste sans nom (mode d'un masque)
+                    return {cadre, nullptr, c};
                 for (auto *b : w->findChildren<QAbstractButton *>())
                     if (b->text() == nom)
                         return {cadre, nullptr, b};
