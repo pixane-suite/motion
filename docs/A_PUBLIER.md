@@ -23,6 +23,7 @@ avec le numéro suivant.
 
 ## Corrections
 
+- Texte animé lettre par lettre : l'espacement est celui du texte simple (après « Ta », « Va », « To »…, une lettre était mal placée).
 - « Choisir toutes les images clés des calques choisis » (Ctrl + Alt + A) prend aussi celles des effets, des masques et des animations de
   texte ; avant, seulement position, échelle, rotation, opacité…
 - Plume : pendant qu'on dessine un masque, le calque reste visible en entier (il disparaissait dès le premier clic) ; il est découpé quand le

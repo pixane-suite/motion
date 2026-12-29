@@ -1102,6 +1102,25 @@ int main(int argc, char **argv)
             lo.largeur_max = 600;
             const double tenu = cheminTexte(lo, 0).boundingRect().width();
             verifier(libre > 1500 && tenu <= 600 && tenu > 540, "texte trop long : réduit à la largeur maximale");
+            // lettre par lettre ou d'un seul tenant : les lettres au même endroit (« Ta », « AV » rapprochés)
+            Calque cr = ch;
+            cr.donnees.clear();
+            cr.animations_texte.clear();
+            cr.police = "Segoe UI";
+            cr.largeur_max = 0;
+            cr.texte = "Ta vidéo, AVATAR To Vé";
+            QPainterPath un;
+            un.setFillRule(Qt::WindingFill);
+            for (const MorceauTexte &m : morceauxTexte(cr, 0))
+                un.addPath(m.chemin);
+            const QRectF ra = un.boundingRect(), rb = cheminTexte(cr, 0).boundingRect();
+            double pire = std::max(std::abs(ra.left() - rb.left()), std::abs(ra.right() - rb.right()));
+            const auto points = [](const QPainterPath &c) { QVector<double> v; for (const QPolygonF &p : c.toSubpathPolygons()) v << p.boundingRect().center().x(); std::sort(v.begin(), v.end()); return v; };
+            const QVector<double> pa = points(un), pb = points(cheminTexte(cr, 0));
+            for (int i = 0; i < std::min(pa.size(), pb.size()); ++i)
+                pire = std::max(pire, std::abs(pa[i] - pb[i]));
+            printf("      (texte animé et texte simple : écart de %.2f px, texte de %.0f px)\n", pire, cr.taille_texte.a1(0));
+            verifier(pa.size() == pb.size() && pire < 3, "texte animé lettre par lettre : même espacement que le texte simple");
             Projet pj;
             pj.compositions = {cc};
             pj.compositions[0].calques[0] = lo;

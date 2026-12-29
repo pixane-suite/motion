@@ -353,7 +353,8 @@ QVector<MorceauTexte> morceauxTexte(const Calque &k, double t)
                 continue;
             }
             dansMot = true;
-            const double xa = x0 + fm.horizontalAdvance(l.left(j)), xb = x0 + fm.horizontalAdvance(l.left(j + n));
+            // le début se mesure depuis la fin : « a » se rapproche de « T » (crénage), et l'espace qui suit reste juste
+            const double xb = x0 + fm.horizontalAdvance(l.left(j + n)), xa = xb - fm.horizontalAdvance(ch);
             Lettre le;
             le.chemin.addText(xa, y, f, ch);
             if (k.police_variable)       // contours qui se chevauchent (polices variables) : réunis
