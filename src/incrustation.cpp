@@ -21,6 +21,7 @@ QVector<DescriptionEffet> effetsIncrustation()
           {"resserrer", N_("Resserrer (+) / élargir (−) les bords (pixels)"), {0}, -30, 30},
           {"adoucir", N_("Adoucir les bords (pixels)"), {0.7}, 0, 50},
           {"contraste", N_("Nettoyer le cache (bruit dans le fond et le sujet, %)"), {0}, 0, 100},
+          {"isoles", N_("Enlever les points isolés (taille, pixels)"), {0}, 0, 500},
           {"vue", N_("Voir"), {0}, 0, 2, false, {N_("Résultat"), N_("Cache (noir et blanc)"), N_("Débordement enlevé (sans transparence)")}}}},
     };
 }
@@ -66,6 +67,33 @@ void minMax(std::vector<float> &a, int w, int h, int r, bool mini)
             a[size_t(y) * w + x] = m;
         }
     });
+}
+
+// petites taches loin du sujet : chaque groupe de points qui se touchent et qui couvre moins de `aire` pixels est enlevé
+void enleverIsoles(std::vector<float> &a, int w, int h, double aire)
+{
+    std::vector<uchar> vu(a.size(), 0);
+    std::vector<int> groupe;
+    for (int i0 = 0; i0 < int(a.size()); ++i0) {
+        if (vu[size_t(i0)] || a[size_t(i0)] <= 0.004f)
+            continue;
+        groupe.assign(1, i0);
+        vu[size_t(i0)] = 1;
+        for (size_t n = 0; n < groupe.size(); ++n) {
+            const int x = groupe[n] % w, y = groupe[n] / w;
+            for (int yy = std::max(0, y - 1); yy <= std::min(h - 1, y + 1); ++yy)
+                for (int xx = std::max(0, x - 1); xx <= std::min(w - 1, x + 1); ++xx) {
+                    const size_t j = size_t(yy) * w + xx;
+                    if (!vu[j] && a[j] > 0.004f) {
+                        vu[j] = 1;
+                        groupe.push_back(int(j));
+                    }
+                }
+        }
+        if (double(groupe.size()) <= aire)
+            for (int i : groupe)
+                a[size_t(i)] = 0;
+    }
 }
 } // namespace
 
@@ -115,6 +143,8 @@ void incruster(QImage &img, const Effet &e, double t, double echelle)
                 rgb[i * 3 + size_t(c)] = float(std::clamp(p[c] + rendu, 0.0, 1.0));
         }
     });
+    if (const double cote = v(e, "isoles", t) * echelle; cote > 0)
+        enleverIsoles(alpha, w, h, std::max(1.0, cote * cote));
     // 2. bords : resserrer / élargir, adoucir
     const double rs = v(e, "resserrer", t) * echelle;
     if (std::abs(rs) >= 0.5)

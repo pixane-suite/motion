@@ -3716,6 +3716,28 @@ int main(int argc, char **argv)
         verifier(proche(lu(i9), QColor(128, 255, 255), 1), "étalonnage : niveaux d'un seul canal");
     }
 
+    {   // incrustation : les points isolés partent, le sujet et ce qui le touche restent
+        QImage im(200, 100, QImage::Format_ARGB32_Premultiplied);
+        im.fill(QColor(0, 177, 64));
+        for (int y = 30; y < 70; ++y)
+            for (int x = 80; x < 120; ++x)
+                im.setPixelColor(x, y, QColor(200, 60, 60));
+        for (int x = 120; x < 126; ++x)
+            im.setPixelColor(x, 50, QColor(200, 60, 60));          // un fil qui touche le sujet
+        for (int k = 0; k < 4; ++k)
+            im.setPixelColor(20 + k % 2, 20 + k / 2, QColor(200, 60, 60));   // une tache de 2 x 2
+        auto essai = [&](double taille) {
+            QImage r = im.copy();
+            Effet e = nouvelEffet("incrustation");
+            e.param("adoucir")->valeur = {0};
+            e.param("isoles")->valeur = {taille};
+            appliquerEffet(r, e, 0, 1);
+            return r;
+        };
+        const QImage avant = essai(0), apres = essai(4);
+        verifier(qAlpha(avant.pixel(20, 20)) > 250 && qAlpha(apres.pixel(20, 20)) == 0 && qAlpha(apres.pixel(100, 50)) > 250 &&
+                     qAlpha(apres.pixel(125, 50)) > 250, "incrustation : points isolés enlevés, le sujet reste entier");
+    }
     // ---- incrustation (fond vert)
     {
         // fond vert éclairé inégalement et bruité ; sujet rouge, bord avec débordement vert, mèche à moitié transparente

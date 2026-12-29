@@ -166,6 +166,8 @@ Le fond devient transparent, même s'il est éclairé inégalement ; les calques
   « Garder la lumière » rend cette lumière en gris pour ne pas assombrir ; limite douce ou forte ;
 - **Resserrer / élargir les bords**, **Adoucir les bords**, **Nettoyer le cache** (petits restes dans le fond ou
   trous dans le sujet) ;
+- **Enlever les points isolés** : les petites taches qui restent dans le fond, loin du sujet, disparaissent ; la valeur est la
+  taille de la plus grande tache à enlever (10 = 10 × 10 pixels). Les bords du sujet et les cheveux ne changent pas ;
 - **Voir > Cache (noir et blanc)** : blanc = gardé, noir = enlevé ; le meilleur moyen de régler les deux seuils.
 
 Pour enlever ce qui dépasse du fond vert (pieds de projecteur, bords du studio), ajoutez un **masque** autour du sujet.

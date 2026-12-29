@@ -456,6 +456,8 @@ messaging, or attached to an Issue on GitHub).
 - **Shift** while dragging the playhead or an edge of the work area: it snaps to keyframes, layer edges and markers.
 - **Right-click a value**: copy it, paste it on another layer, reset it, clear all its keyframes.
 - **Scale**: the link keeps the proportions; release it to change only the width or the height.
+- **Remove isolated dots**: the small specks left in the background, away from the subject, disappear; the value is the size of
+  the largest speck to remove (10 = 10 × 10 pixels). The edges of the subject and the hair do not change;
 - **View > Rulers and guides** (Ctrl+R): **drag from a ruler** to place a guide, drag it to move it, bring it back onto the ruler to
   remove it. **Lock guides**, **Remove all guides**.
 - **Snapping (magnet)** (Ctrl+Shift+A): a dragged layer sticks to the edges and the middle of the image, to the guides and to the
