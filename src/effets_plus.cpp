@@ -109,6 +109,12 @@ QVector<DescriptionEffet> effetsPlus()
           {"force", N_("Déformation"), {40}, 0, 1000}, {"lumiere", N_("Reflets de lumière"), {40}, 0, 300},
           {"couleur", N_("Couleur de l'eau"), {12, 44, 84}, 0, 255, true}, {"teinte", N_("Force de la couleur"), {35}, 0, 100},
           {"vitesse", N_("Vitesse"), {100}, -2000, 2000}, variante}},
+        {"papier_froisse", N_("Papier plié et froissé"), N_("Styles"),
+         {{"colonnes", N_("Plis debout"), {3}, 0, 40}, {"rangees", N_("Plis couchés"), {1}, 0, 40},
+          {"plis", N_("Force des plis"), {60}, 0, 200}, {"froisse", N_("Papier froissé"), {50}, 0, 200},
+          {"taille", N_("Taille des froissures"), {260}, 10, 5000}, {"decalage", N_("Image cassée par les plis"), {10}, 0, 500},
+          {"usure", N_("Encre usée"), {45}, 0, 100}, {"papier", N_("Couleur du papier"), {240, 236, 226}, 0, 255, true},
+          {"cadence", N_("Changements par seconde (0 : aucun)"), {0}, 0, 60}, variante}},
         {"onde_choc", N_("Onde de choc"), N_("Distorsion"),
          {{"progression", N_("Progression"), {35}, 0, 100}, cx, cy, {"force", N_("Force"), {60}, -1000, 1000},
           {"largeur", N_("Largeur"), {120}, 2, 5000}, {"eclat", N_("Éclat"), {40}, 0, 300}}},
@@ -1073,6 +1079,77 @@ void appliquerEffetPlus(QImage &img, const Effet &e, double t, double echelle)
             const float crete = std::pow(borne((pente + 0.12f) * 1.6f), 3.f) * lu, creux = borne(-pente * 1.2f) * lu * 0.5f;
             const float clair = (c.r + c.g + c.b) / 3 * 0.9f + (k.r + k.g + k.b) * 30 * m;
             return versPixel(C4{(c.r + clair * crete) * (1 - creux), (c.g + clair * crete) * (1 - creux), (c.b + clair * crete) * (1 - creux), c.a});
+        });
+    } else if (ty == "papier_froisse") {
+        // l'image imprimée sur une feuille : facettes froissées, plis marqués, encre partie sur les arêtes
+        const int nc = int(std::lround(v("colonnes"))), nl = int(std::lround(v("rangees")));
+        const float fp = pc("plis"), ff = pc("froisse"), ta = std::max(4.f, px("taille")), de = px("decalage"), us = pc("usure"), ech = float(echelle);
+        const double cad = v("cadence");
+        const uint32_t g = graine + uint32_t(cad > 0 ? entier(t * cad + 1e-6) : 0) * 7919u;
+        const Coul k = coul("papier");
+        const QImage copie = img.copy();
+        const Source s(copie);
+        struct Relief { float nx = 0, ny = 0, arete = 0, pente = 0; };
+        const auto facettes = [&](float x, float y, float cote, uint32_t gr) {     // une facette plate par point, une arête entre deux
+            const float X = x / cote, Y = y / cote;
+            const int ix = entier(X), iy = entier(Y);
+            float d1 = 9, d2 = 9;
+            int cx1 = 0, cy1 = 0, cx2 = 0, cy2 = 0;
+            for (int j = -1; j <= 1; ++j)
+                for (int i = -1; i <= 1; ++i) {
+                    const int a = ix + i, b = iy + j;
+                    const float d = std::hypot(a + hasard(a, b, gr) - X, b + hasard(a, b, gr + 1) - Y);
+                    if (d < d1) {
+                        d2 = d1, cx2 = cx1, cy2 = cy1;
+                        d1 = d, cx1 = a, cy1 = b;
+                    } else if (d < d2) {
+                        d2 = d, cx2 = a, cy2 = b;
+                    }
+                }
+            const float m = 0.5f - 0.5f * marche(0.f, 0.10f, d2 - d1);             // l'arête est arrondie
+            Relief r;
+            r.nx = mixf(hasard(cx1, cy1, gr + 2), hasard(cx2, cy2, gr + 2), m) * 2 - 1;
+            r.ny = mixf(hasard(cx1, cy1, gr + 3), hasard(cx2, cy2, gr + 3), m) * 2 - 1;
+            const float gx = X - (cx1 + hasard(cx1, cy1, gr)), gy = Y - (cy1 + hasard(cx1, cy1, gr + 1));
+            r.pente = (gx * r.nx + gy * r.ny) * marche(0.f, 0.25f, d2 - d1);          // la facette est un peu courbe
+            r.arete = 1 - marche(0.f, 0.045f, d2 - d1);
+            return r;
+        };
+        const auto pli = [&](float p, float le_long, float total, int n, uint32_t gr, float &ombre, float &marque, float &pousse) {
+            for (int i = 1; i <= n; ++i) {
+                const float place = total * (i + (hasard(i, 3, gr) - 0.5f) * 0.12f) / (n + 1);
+                const float d = (p - place) / ech - (bruit(le_long / ech / 90, i * 7.3, 0, gr) - 0.5f) * 9 - (bruit(le_long / ech / 9, i * 3.1, 5, gr) - 0.5f) * 3;
+                const float sens = hasard(i, 9, gr) < 0.5f ? -1.f : 1.f, a = std::abs(d);
+                ombre += sens * (d < 0 ? -1.f : 1.f) * (0.16f * std::exp(-a / 90) + 0.20f * std::exp(-a / 14)) - 0.55f * std::exp(-d * d / 3.5f);
+                marque = std::max(marque, std::exp(-a / (5 + 9 * bruit(le_long / ech / 40, i * 1.7, 9, gr))));
+                pousse += sens * (d < 0 ? -1.f : 1.f) * std::exp(-a / 70);
+            }
+        };
+        chaquePixel(img, [&](int x, int y, QRgb) {
+            const float X = x + 0.5f, Y = y + 0.5f;
+            const float wx = X + (bruit(X / ta * 1.7, Y / ta * 1.7, 0, g + 50) - 0.5f) * ta * 0.22f, wy = Y + (bruit(X / ta * 1.7, Y / ta * 1.7, 3, g + 60) - 0.5f) * ta * 0.22f;
+            const Relief A = facettes(wx, wy, ta, g + 100), B = facettes(wx + 31, wy + 17, ta * 0.37f, g + 200);
+            const float ou = 0.35f + 0.65f * bruit(X / ta * 0.6, Y / ta * 0.6, 7, g + 70);      // plus froissé par endroits
+            const float nx = (A.nx + B.nx * 0.45f) * ou, ny = (A.ny + B.ny * 0.45f) * ou;
+            float ombre = 0, marque = 0, px1 = 0, py1 = 0;
+            pli(X, Y, W, nc, g + 300, ombre, marque, px1);
+            pli(Y, X, H, nl, g + 400, ombre, marque, py1);
+            const float arete = std::max(A.arete, B.arete * 0.5f) * ou;
+            // éclairé d'en haut à gauche
+            float clair = 1 + ff * (-(nx * 0.6f + ny * 0.8f) * 0.15f + arete * 0.07f - (A.pente + B.pente * 0.5f) * ou * 0.16f) + fp * ombre * 0.62f;
+            clair += (ff + fp) * 0.5f * ((bruit(X / ech / 1.6, Y / ech / 1.6, 1, g + 500) - 0.5f) * 0.09f + (bruit(X / ech / 14, Y / ech / 14, 2, g + 510) - 0.5f) * 0.06f);
+            const float dx = de * (nx * 0.55f * std::min(1.f, ff * 2) + px1 * std::min(1.f, fp * 2)), dy = de * (ny * 0.55f * std::min(1.f, ff * 2) + py1 * std::min(1.f, fp * 2));
+            C4 c = s.lire(std::clamp(X + dx, 0.5f, W - 0.5f), std::clamp(Y + dy, 0.5f, H - 0.5f));
+            const float m = c.a / 255;
+            // encre partie : grains sur les plis et les arêtes, quelques-uns ailleurs
+            const float grain = bruit(X / ech / 2.2, Y / ech / 2.2, 4, g + 600) * 0.6f + bruit(X / ech / 7, Y / ech / 7, 6, g + 610) * 0.4f;
+            const float bas = 1.02f - us * (0.16f + 0.80f * std::max(marque * std::min(1.f, fp * 2), arete * 0.62f * std::min(1.f, ff * 2)));
+            const float use = std::min(1.f, us * 2) * marche(bas, bas + 0.10f, grain + 0.18f);
+            c.r = mixf(c.r, 255 * m, use);
+            c.g = mixf(c.g, 255 * m, use);
+            c.b = mixf(c.b, 255 * m, use);
+            clair = std::max(0.f, clair);
+            return versPixel(C4{std::min(c.a, c.r * k.r * clair), std::min(c.a, c.g * k.g * clair), std::min(c.a, c.b * k.b * clair), c.a});
         });
     } else if (ty == "onde_choc") {
         const float pr = pc("progression");

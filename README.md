@@ -28,7 +28,7 @@ Logiciel **d'animation et d'effets** gratuit pour Windows : titres animés, band
 - **Marionnette** et squelette, duplicateur, enregistrement d'un mouvement à la souris
 
 **Effets et image**
-- **89 effets** et **75 préréglages**, dans une **galerie** (Ctrl+G) de vignettes animées ; modules **OpenFX** d'autres éditeurs
+- **90 effets** et **75 préréglages**, dans une **galerie** (Ctrl+G) de vignettes animées ; modules **OpenFX** d'autres éditeurs
 - **Particules** : feu, fumée, neige, pluie, étincelles, désintégration…
 - **Étalonnage** (roues, courbes, LUT .cube), **fond vert**, masques, caches, modes de fusion, styles de calque, couleurs 16 et 32 bits
 

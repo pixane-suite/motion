@@ -535,7 +535,7 @@ private:
         if (q == QLatin1String("chrono")) {
             const Reglage r = reglage(o);
             const auto b = r.champ ? r.champ->findChildren<QToolButton *>() : QList<QToolButton *>();
-            if (b.isEmpty() || b[0]->isChecked())
+            if (b.isEmpty() || b[0]->isChecked() != o["eteindre"].toBool())
                 erreur(QStringLiteral("chronomètre absent ou déjà allumé : ") + o["champ"].toString());
             else
                 b[0]->click();

@@ -1067,12 +1067,15 @@ a repeater.
 - **Add an effect** (PROPERTIES): Gaussian blur, directional blur, drop shadow, glow, brightness and contrast, tint,
   fill with a colour, invert colours, black and white, mosaic, vignette, grain. Every setting can be animated.
   Effects apply in order (▲ ▼ to change it); **On** turns one off without losing it.
-- 30 more effects, to see in the **gallery** (Ctrl+G):
+- 31 more effects, to see in the **gallery** (Ctrl+G):
   - **Blur and sharpen**: Sharpness, Lens blur (light spots), Diorama (miniature effect);
   - **Stylize**: Old film, Video tape, CRT screen, Hologram, Watercolor, Pencil drawing, Comic book, Picture outlines
     (line drawing), Emboss (raised picture), LED screen; **Scribble**: the edge of the layer, its inside hatched, or
     both, in moving hand-drawn strokes (messiness, number of passes, rate); animate **Path end** from 0 to 100 %: the
     drawing draws itself;
+    **Folded and crumpled paper**: the picture looks printed on a sheet: **upright** and **flat folds**, creases, ink worn
+    on the edges, picture broken by the folds, colour of the paper. With 4 to 8 **changes per second**, the sheet changes
+    each time, as in a film made photo by photo. Put it on an effects layer, above a light background;
     **Glow of bright areas**: whatever is bright in the picture shines around itself (neons, white lines, reflections,
     headlights…): radius, intensity, **threshold** (0%: everything glows; 90%: only near white), with the colours of the
     picture or the chosen colour. Put it on a layer, or on an effects layer for the whole picture;

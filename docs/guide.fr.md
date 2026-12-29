@@ -1105,13 +1105,16 @@ le **duplicateur** (Copies) fait office de répéteur.
 - **Ajouter un effet** (PROPRIÉTÉS) : flou gaussien, flou directionnel, ombre portée, lueur, luminosité et contraste,
   teinte, remplir d'une couleur, inverser les couleurs, noir et blanc, mosaïque, vignette, grain. Chaque réglage
   s'anime. Les effets s'appliquent dans l'ordre (▲ ▼ pour le changer), **Actif** les coupe sans les perdre.
-- 30 effets de plus, à voir dans la **galerie** (Ctrl+G) :
+- 31 effets de plus, à voir dans la **galerie** (Ctrl+G) :
   - **Flou et netteté** : Netteté, Flou d'objectif (points lumineux), Diorama (effet maquette) ;
   - **Styles** : Vieux film, Cassette vidéo, Écran cathodique, Hologramme, Aquarelle, Dessin au crayon, Bande dessinée,
     Contours de l'image, Gaufrage, Écran à LED ;
     **Lueur des zones claires** : ce qui est clair dans l'image rayonne autour de lui (néons, traits blancs, reflets, phares…) :
     rayon, intensité, **seuil** (0 % : tout éclaire ; 90 % : seulement le presque blanc), avec les couleurs de l'image ou la
     couleur choisie. À poser sur un calque, ou sur un calque d'effets pour toute l'image ;
+    **Papier plié et froissé** : l'image semble imprimée sur une feuille : **plis debout** et **couchés**, froissures, encre
+    usée sur les arêtes, image cassée par les plis, couleur du papier. Avec 4 à 8 **changements par seconde**, la feuille
+    change à chaque fois, comme un film fait photo par photo. À poser sur un calque d'effets, au-dessus d'un fond clair ;
     **Gribouillage** : le bord du calque, son intérieur en hachures, ou les deux, en traits à la main qui bougent
     (désordre, nombre de passages, cadence) ; animez **Fin du tracé** de 0 à 100 % : le dessin se fait tout seul ;
   - **Couleurs** : Postériser, Garder une seule couleur ;

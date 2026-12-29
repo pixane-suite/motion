@@ -4826,6 +4826,26 @@ int main(int argc, char **argv)
                  "lueur des zones claires : couleur choisie, et bord d'un calque transparent");
     }
 
+    {   // papier froissé : change à la cadence voulue, transparence gardée, sans plis ni usure : seulement la couleur du papier
+        auto essai = [](double t, double cadence, double force) {
+            QImage im(400, 400, QImage::Format_ARGB32_Premultiplied);
+            im.fill(Qt::transparent);
+            for (int y = 100; y < 400; ++y)
+                for (int x = 0; x < 400; ++x)
+                    im.setPixelColor(x, y, QColor(255, 255, 255));
+            Effet e = nouvelEffet("papier_froisse");
+            e.param("cadence")->valeur = {cadence};
+            for (const char *p : {"plis", "froisse", "decalage", "usure"})
+                e.param(QString::fromLatin1(p))->valeur = {force};
+            appliquerEffet(im, e, t, 1);
+            return im;
+        };
+        const QColor plat = essai(0, 0, 0).pixelColor(200, 300);
+        verifier(std::abs(plat.red() - 240) <= 1 && std::abs(plat.blue() - 226) <= 1 && essai(0, 0, 50).pixelColor(200, 20).alpha() == 0,
+                 "papier froissé : couleur du papier, transparence gardée");
+        verifier(essai(0, 5, 50) == essai(0.19, 5, 50) && essai(0, 5, 50) != essai(0.2, 5, 50) && essai(0, 0, 50) == essai(3, 0, 50),
+                 "papier froissé : change à la cadence voulue");
+    }
     {   // reflet dans l'eau : au-dessus de la ligne rien ne change, dessous l'image à l'envers, et l'eau bouge
         auto essai = [](double t, double force) {
             QImage im(400, 400, QImage::Format_ARGB32_Premultiplied);
