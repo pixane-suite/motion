@@ -39,6 +39,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPlainTextEdit>
+#include <QProgressDialog>
 #include <QPointer>
 #include <QPushButton>
 #include <QScrollBar>
@@ -156,7 +157,15 @@ private:
         std::fflush(stderr);
     }
 
-    QDialog *dialogue() const { return qobject_cast<QDialog *>(QApplication::activeModalWidget()); }
+    QDialog *dialogue() const
+    {
+        if (auto *d = qobject_cast<QDialog *>(QApplication::activeModalWidget()))
+            return d;
+        for (QWidget *w : QApplication::topLevelWidgets())   // calcul pendant lequel la composition reste consultable : fenêtre non bloquante
+            if (auto *d = qobject_cast<QProgressDialog *>(w); d && d->isVisible())
+                return d;
+        return nullptr;
+    }
 
     Calque *calque(const QString &nom)
     {
@@ -507,7 +516,12 @@ private:
             return 200;
         }
         if (q == QLatin1String("attendre")) { // calcul de l'IA ou suivi : jusqu'à ce que la fenêtre se ferme
-            if (!dialogue()) {
+            // "bouton" : ou jusqu'à ce que ce bouton apparaisse (la fenêtre du résultat, après celle du calcul)
+            QTreeWidgetItem *it = nullptr;
+            QAbstractButton *b = nullptr;
+            if (dialogue() && o.contains("bouton"))
+                placeDans(dialogue(), o["bouton"].toString(), &it, &b);
+            if (o.contains("bouton") ? b != nullptr : !dialogue()) {
                 m_attente = 0;
                 return 400;
             }

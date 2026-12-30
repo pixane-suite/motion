@@ -206,6 +206,13 @@ if(MSVC)
     target_compile_options(fabrique_epreuves PRIVATE /utf-8)
 endif()
 
+# suivi de caméra 3D d'un projet, sans fenêtre (build/essai_camera.exe)
+add_executable(essai_camera tests/essai_camera.cpp)
+target_link_libraries(essai_camera PRIVATE pixane_motion_coeur Qt6::Gui)
+if(MSVC)
+    target_compile_options(essai_camera PRIVATE /utf-8)
+endif()
+
 # démonstrations des nouveautés du 10/12/2026 : relief, éclatement, suivi de caméra 3D (build/fabrique_demos.exe)
 add_executable(fabrique_demos tests/demonstrations.cpp)
 target_link_libraries(fabrique_demos PRIVATE pixane_motion_coeur Qt6::Gui)
