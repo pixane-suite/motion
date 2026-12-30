@@ -37,6 +37,7 @@ avec le numéro suivant.
 
 ## Corrections
 
+- Aperçu : quand aucun calque n'est choisi, les repères des lumières 3D (soleil et trait) ne cachent plus l'image.
 - Copies avec un retard : l'opacité animée se rejoue pour chaque copie (avant, toutes disparaissaient en même temps que l'original).
 - Calque d'effets : quand un effet laisse du vide (écran bombé, éclatement…), l'image d'origine ne se voit plus derrière.
 - Masque dessiné sur un calque d'effets : les effets n'agissent maintenant que dans le masque (avant, il était ignoré).

@@ -800,7 +800,7 @@ lumière, ce qu'elle n'atteint pas devient sombre : ajoutez une lumière **ambia
 - Réglages : **couleur**, **intensité** (plus de 100 % pour une lumière forte), **point visé** (X, Y, Z), **angle du
   cône** et **bord adouci** (projecteur), **portée** (distance où la lumière s'éteint ; 0 : toute distance). Tout
   s'anime ; la lumière se déplace aussi avec sa position et sa profondeur (Z), ou en la liant à un parent.
-- Dans l'image, un **petit soleil** montre la lumière et un pointillé le point visé.
+- Dans l'image, un **petit soleil** montre la lumière et un pointillé le point visé ; cliquez à côté de l'image (aucun calque choisi) pour ne plus les voir.
 - **Ombres** : cochez « Fait des ombres » sur la lumière (obscurité et douceur réglables), puis, sur un calque 3D,
   **Projette une ombre** (dans « Matériau ») : sa forme, transparence comprise, fait de l'ombre sur les autres calques
   3D placés derrière lui.

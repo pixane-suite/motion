@@ -238,9 +238,10 @@ void Visionneuse::paintEvent(QPaintEvent *)
     p.setRenderHint(QPainter::Antialiasing);
     const QColor accent(coul.accent);
     const double t = m_doc->temps();
-    // lumières 3D : un soleil à leur place, un trait pointillé vers le point visé
+    // lumières 3D : un soleil à leur place, un trait pointillé vers le point visé ; rien de choisi : l'image seule, comme pour les cadres
+    const bool reperesLumieres = !m_doc->choisis().isEmpty();
     for (const Calque &kl : c->calques) {
-        if (kl.genre != Genre::Lumiere || !kl.visible || !kl.actifA(t))
+        if (!reperesLumieres || kl.genre != Genre::Lumiere || !kl.visible || !kl.actifA(t))
             continue;
         QPointF q;
         if (!projeter3D(*c, positionMonde(*c, kl, t), t, &q))

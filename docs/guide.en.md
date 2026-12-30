@@ -770,7 +770,7 @@ not reach turns dark: add a weak **ambient** light to open up the shadows.
 - Settings: **colour**, **intensity** (above 100 % for a strong light), **point of interest** (X, Y, Z), **cone
   angle** and **feather** (spot), **range** (distance where the light fades out; 0: any distance). Everything can be
   animated; the light also moves with its position and depth (Z), or by linking it to a parent.
-- In the image, a **small sun** shows the light and a dotted line its point of interest.
+- In the image, a **small sun** shows the light and a dotted line its point of interest; click beside the image (no layer selected) to hide them.
 - **Shadows**: tick "Casts shadows" on the light (darkness and softness adjustable), then, on a 3D layer, **Casts a
   shadow** (in "Material"): its shape, transparency included, shades the other 3D layers behind it.
 - **Material** of each 3D layer: accepts lights, casts a shadow, accepts shadows, **shininess** (highlights of the
