@@ -344,7 +344,9 @@ private:
             p.setX(std::max(4, std::min(p.x(), m_f->width() - m->width() - 4)));
             // vidéos : un menu plus haut que la fenêtre descend plus bas qu'elle, comme sur un vrai écran
             const int bas = std::max(m_f->height(), m_sansLimite && !l.isEmpty() ? l.last().place.y() + l.last().menu->height() : 0);
-            if (!(m_sansLimite && l.isEmpty() && m->height() > m_f->height() - p.y() - 4))
+            // bouton du panneau : si la ligne voulue sort de la fenêtre, le menu remonte (comme au bas d'un vrai écran)
+            const bool dehors = premier.startsWith('[') && p.y() + m->actionGeometry(a).bottom() > m_f->height() - 8 && m->height() < m_f->height() - 8;
+            if (dehors || !(m_sansLimite && l.isEmpty() && m->height() > m_f->height() - p.y() - 4))
                 p.setY(std::max(4, std::min(p.y(), bas - m->height() - 4)));
             l.append({m, p, a});
             if (QMenu *s = a->menu()) {
