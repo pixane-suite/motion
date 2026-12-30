@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <execution>
+#include <numeric>
 
 namespace motion {
 
@@ -154,7 +156,10 @@ void eclairer(QImage &img, const Scene3D &s, const QMatrix4x4 &monde, const QTra
     const int g = 3;
     const int nx = (x1 - x0) / g + 2, ny = (y1 - y0) / g + 2;
     QVector<QVector3D> diff(nx * ny), refl(nx * ny);
-    for (int j = 0; j < ny; ++j)
+    QVector3D *pd = diff.data(), *pr = refl.data();
+    std::vector<int> rangs(static_cast<size_t>(ny));
+    std::iota(rangs.begin(), rangs.end(), 0);
+    std::for_each(std::execution::par, rangs.begin(), rangs.end(), [&](int j) {
         for (int i = 0; i < nx; ++i) {
             const QPointF uv = inv.map(QPointF(x0 + i * g + 0.5, y0 + j * g + 0.5));
             const QVector3D p = o + ex * float(uv.x()) + ey * float(uv.y());
@@ -162,9 +167,10 @@ void eclairer(QImage &img, const Scene3D &s, const QMatrix4x4 &monde, const QTra
             const QVector3D n = QVector3D::dotProduct(avant, vue) < 0 ? -avant : avant;    // les deux faces
             QVector3D d, r;
             lumiereEn(s, p, n, vue, id, recoitOmbres, brillance, &d, &r);
-            diff[j * nx + i] = d;
-            refl[j * nx + i] = r;
+            pd[j * nx + i] = d;
+            pr[j * nx + i] = r;
         }
+    });
     for (int y = y0; y <= y1; ++y) {
         QRgb *l = reinterpret_cast<QRgb *>(img.scanLine(y));
         const double fy = double(y - y0) / g;

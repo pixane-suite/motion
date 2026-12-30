@@ -24,4 +24,5 @@ Une version publiée se corrige avec le numéro suivant.
 
 ## Optimisations
 
+- **Objets 3D dessinés plus vite** : le dessin, les ombres et l'éclairage se partagent tous les cœurs du processeur (environ un quart de temps en moins sur la scène de départ), images identiques.
 ## Corrections

@@ -201,6 +201,13 @@ if(MSVC)
 endif()
 add_dependencies(PixaneMotion pixane_motion_export)
 
+# vitesse de la 3D (build/essai_carte.exe)
+add_executable(essai_carte tests/essai_carte.cpp)
+target_link_libraries(essai_carte PRIVATE pixane_motion_coeur Qt6::Gui)
+if(MSVC)
+    target_compile_options(essai_carte PRIVATE /utf-8)
+endif()
+
 add_executable(essai_decodage tests/essai_decodage.cpp)
 target_link_libraries(essai_decodage PRIVATE pixane_motion_coeur Qt6::Gui)
 if(MSVC)

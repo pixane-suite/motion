@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <execution>
 #include <limits>
 
 namespace motion {
@@ -143,15 +144,20 @@ void ajouterOmbreModele(Scene3D &s, const Modele3D &m, const QMatrix4x4 &placeme
                 e[i] = {u * n, v * n, o.perspective && z < pres ? -1.f : z};
             }
             const QVector<quint32> &ix = m.primitives[pi].indices;
+            static const int parts[16] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};   // bandes de lignes, un fil chacune
+            std::for_each(std::execution::par, std::begin(parts), std::end(parts), [&](int part) {
+            const int haut = n * part / 16, bas = n * (part + 1) / 16 - 1;
             for (qsizetype k = 0; k + 2 < ix.size(); k += 3) {
                 const QVector3D &a = e[ix[k]], &b = e[ix[k + 1]], &c = e[ix[k + 2]];
                 if (a.z() < 0 || b.z() < 0 || c.z() < 0)
+                    continue;
+                if (std::max({a.y(), b.y(), c.y()}) < haut || std::min({a.y(), b.y(), c.y()}) > bas + 1)
                     continue;
                 const float aire = (b.x() - a.x()) * (c.y() - a.y()) - (b.y() - a.y()) * (c.x() - a.x());
                 if (std::abs(aire) < 1e-9f)
                     continue;
                 const int x0 = int(std::max(0.f, std::floor(std::min({a.x(), b.x(), c.x()})))), x1 = int(std::min(float(n - 1), std::ceil(std::max({a.x(), b.x(), c.x()}))));
-                const int y0 = int(std::max(0.f, std::floor(std::min({a.y(), b.y(), c.y()})))), y1 = int(std::min(float(n - 1), std::ceil(std::max({a.y(), b.y(), c.y()}))));
+                const int y0 = int(std::max(float(haut), std::floor(std::min({a.y(), b.y(), c.y()})))), y1 = int(std::min(float(bas), std::ceil(std::max({a.y(), b.y(), c.y()}))));
                 const bool pp = o.perspective;                  // 1/z varie régulièrement dans l'image, z en parallèle
                 const float ia = pp ? 1 / a.z() : a.z(), ib = pp ? 1 / b.z() : b.z(), ic = pp ? 1 / c.z() : c.z();
                 for (int y = y0; y <= y1; ++y)
@@ -166,6 +172,7 @@ void ajouterOmbreModele(Scene3D &s, const Modele3D &m, const QMatrix4x4 &placeme
                         q = std::min(q, z);
                     }
             }
+            });
         }
         // carte grossière : la taille d'une case fait la douceur du bord
         const double pasFin = 2.0 * rayon / n, voulu = std::max(pasFin, douceurs.value(li) / 0.65);

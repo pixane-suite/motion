@@ -721,17 +721,25 @@ void dessinerModele(QImage &img, const Modele3D &m, const VueModele &v)
     std::vector<int> num(size_t(gw) * gh, -1);
 
     // 1re passe : quel triangle est devant, à chaque échantillon
+    // par bandes de lignes, chacune sur son fil : le résultat est le même que d'un seul tenant
+    const int bande = 32;
+    std::vector<int> bandes(size_t((gh + bande - 1) / bande));
+    std::iota(bandes.begin(), bandes.end(), 0);
+    std::for_each(std::execution::par, bandes.begin(), bandes.end(), [&](int nb) {
+    const int haut = nb * bande, bas = std::min(gh, haut + bande) - 1;
     for (int ti = 0; ti < int(tris.size()); ++ti) {
         const Tri &t = tris[size_t(ti)];
         const QPointF p0 = (S[size_t(t.a)] - QPointF(bx0, by0)) * ss, p1 = (S[size_t(t.b)] - QPointF(bx0, by0)) * ss,
                       p2 = (S[size_t(t.c)] - QPointF(bx0, by0)) * ss;
+        if (std::max({p0.y(), p1.y(), p2.y()}) < haut || std::min({p0.y(), p1.y(), p2.y()}) > bas + 1)
+            continue;
         const double aire = (p1.x() - p0.x()) * (p2.y() - p0.y()) - (p1.y() - p0.y()) * (p2.x() - p0.x());
         if (std::abs(aire) < 1e-9)
             continue;
         const int ax = std::max(0, int(std::floor(std::min({p0.x(), p1.x(), p2.x()})))),
                   bx = std::min(gw - 1, int(std::ceil(std::max({p0.x(), p1.x(), p2.x()}))));
-        const int ay = std::max(0, int(std::floor(std::min({p0.y(), p1.y(), p2.y()})))),
-                  by = std::min(gh - 1, int(std::ceil(std::max({p0.y(), p1.y(), p2.y()}))));
+        const int ay = std::max(haut, int(std::floor(std::min({p0.y(), p1.y(), p2.y()})))),
+                  by = std::min(bas, int(std::ceil(std::max({p0.y(), p1.y(), p2.y()}))));
         const float iz0 = 1.f / C[size_t(t.a)].z(), iz1 = 1.f / C[size_t(t.b)].z(), iz2 = 1.f / C[size_t(t.c)].z();
         for (int y = ay; y <= by; ++y) {
             const double py = y + 0.5;
@@ -753,6 +761,7 @@ void dessinerModele(QImage &img, const Modele3D &m, const VueModele &v)
             }
         }
     }
+    });
 
     // objets déjà dessinés et plus proches : ils cachent celui-ci ; puis il s'ajoute à eux
     if (ProfondeurObjets *z = v.profondeur; z && z->w == Wi * 2 && z->h == Hi * 2) {
