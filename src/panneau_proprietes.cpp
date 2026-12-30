@@ -5,6 +5,7 @@
 #include "installation_polices.h"
 
 #include "agencement.h"
+#include "animations_pretes.h"
 #include "document.h"
 #include "effets.h"
 #include "modele3d.h"
@@ -165,6 +166,8 @@ QString PanneauProprietes::signature() const
     if (k->genre == Genre::Lumiere)
         s += k->couleur.name();
     s += QStringLiteral("|lm%1").arg(k->largeur_max);
+    if (k->genre == Genre::Modele)
+        s += k->fichier + QStringLiteral("|pt%1%2|%3").arg(k->nuage).arg(k->points_sens).arg(k->points_vitesse) + k->points_couleur.name();
     s += QStringLiteral("|d%1|%2").arg(k->colonnes.join('|')).arg(k->donnees.size());
     for (const Epingle &e : k->epingles)
         s += QLatin1Char('|') + e.position.id + QLatin1Char('>') + e.parent;
@@ -269,6 +272,64 @@ static bool enSecondes(const char *nom)
 {
     const QString n = QString::fromUtf8(nom);
     return n.contains(QLatin1String("(s)")) || n.contains(QLatin1String("(secondes)")) || n.startsWith(QStringLiteral("Durée d"));
+}
+
+// scène 3D en taches : elle apparaît en points qui s'assemblent, ou s'en va de la même façon
+void PanneauProprietes::groupePoints(const Calque &k)
+{
+    Document *d = m_doc;
+    const QString id = k.id;
+    QFormLayout *f = nullptr;
+    groupe(tr("Apparition en points"), &f);
+    auto *ligne = new QWidget;
+    auto *h = new QHBoxLayout(ligne);
+    h->setContentsMargins(0, 0, 0, 0);
+    for (const bool entree : {true, false}) {
+        auto *b = new QPushButton(entree ? tr("Apparaître") : tr("Disparaître"));
+        b->setObjectName(entree ? QStringLiteral("points_apparaitre") : QStringLiteral("points_disparaitre"));
+        b->setToolTip(entree ? tr("Pose les images clés : la scène arrive en points, puis devient l'image complète en 4 secondes, à partir de la tête de lecture")
+                             : tr("Pose les images clés : la scène se défait en points puis s'efface en 4 secondes, à partir de la tête de lecture"));
+        connect(b, &QPushButton::clicked, this, [d, id, entree] {
+            const double t = d->temps();
+            surCalque(d, entree ? tr("Apparition en points") : tr("Disparition en points"), id,
+                      [&](Calque &x) { apparitionEnPoints(x, t, 4, entree); });
+        });
+        h->addWidget(b);
+    }
+    f->addRow(ligne);
+    f->addRow(nomPropriete("points_revele"), ligneValeur(id, "points_revele", {}, 1, 0, 100, 1, QStringLiteral(" %")));
+    auto *sens = new QComboBox;
+    sens->addItems({tr("Partout à la fois"), tr("Du centre vers les bords"), tr("De bas en haut"), tr("De gauche à droite")});
+    sens->setCurrentIndex(std::clamp(k.points_sens, 0, 3));
+    connect(sens, &QComboBox::currentIndexChanged, this, [d, id](int i) {
+        surCalque(d, tr("Sens de l'apparition"), id, [&](Calque &x) { x.points_sens = i; });
+    });
+    f->addRow(tr("Sens"), sens);
+    f->addRow(nomPropriete("points_doux"), ligneValeur(id, "points_doux", {}, 1, 1, 100, 1, QStringLiteral(" %")));
+    f->addRow(nomPropriete("points_visibles"), ligneValeur(id, "points_visibles", {}, 1, 0, 100, 1, QStringLiteral(" %")));
+    f->addRow(nomPropriete("points_taille"), ligneValeur(id, "points_taille", {}, 1, 0, 1000, 1, QStringLiteral(" %")));
+    f->addRow(nomPropriete("points_dispersion"), ligneValeur(id, "points_dispersion", {}, 1, 0, 1000, 1, QStringLiteral(" %")));
+    f->addRow(nomPropriete("points_finesse"), ligneValeur(id, "points_finesse", {}, 1, 1, 1000, 5, QStringLiteral(" %")));
+    auto *v = new QDoubleSpinBox;
+    v->setRange(0, 1000);
+    v->setDecimals(0);
+    v->setSuffix(QStringLiteral(" %"));
+    v->setValue(k.points_vitesse);
+    v->setToolTip(tr("Vitesse à laquelle les points dispersés flottent (0 : immobiles)"));
+    connect(v, &QDoubleSpinBox::editingFinished, this, [d, id, v] {
+        const Calque *x = d->calqueChoisi();
+        if (x && x->id == id && std::abs(x->points_vitesse - v->value()) > 1e-9)
+            surCalque(d, tr("Vitesse du mouvement"), id, [&](Calque &y) { y.points_vitesse = v->value(); });
+    });
+    f->addRow(tr("Vitesse du mouvement"), v);
+    f->addRow(nomPropriete("points_teinte"), ligneValeur(id, "points_teinte", {}, 1, 0, 100, 1, QStringLiteral(" %")));
+    auto *c = boutonCouleur(k.points_couleur);
+    connect(c, &QPushButton::clicked, this, [this, d, id, avant = k.points_couleur] {
+        const QColor n = QColorDialog::getColor(avant, this, tr("Couleur des points"));
+        if (n.isValid())
+            surCalque(d, tr("Couleur des points"), id, [&](Calque &x) { x.points_couleur = n; });
+    });
+    f->addRow(tr("Couleur des points"), c);
 }
 
 QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &idProp, const QString &nom, int dims,
@@ -1374,10 +1435,15 @@ void PanneauProprietes::remplir()
     if (k.genre == Genre::Modele) {
         groupe(tr("Objet 3D"), &f);
         const auto m = chargerModele(k.fichier);
-        auto *info = new QLabel(m && m->ok() ? tr("%1 triangles, %2 matières").arg(m->triangles).arg(m->matieres.size())
+        auto *info = new QLabel(m && m->ok() && !m->taches.empty() ? tr("Scène en taches : %1 points").arg(QLocale().toString(qint64(m->taches.size())))
+                                : m && m->ok() ? tr("%1 triangles, %2 matières").arg(m->triangles).arg(m->matieres.size())
                                              : (m ? m->erreur : QString()));
         info->setWordWrap(true);
         f->addRow(info);
+        if (k.nuage)
+            f->addRow(nomPropriete("points_proche"), ligneValeur(id, "points_proche", {}, 1, 0, 1000000, 10, QStringLiteral(" px")));
+        if (k.nuage)
+            groupePoints(k);
     }
     if (k.trois_d && k.genre != Genre::Camera && k.genre != Genre::Lumiere && k.genre != Genre::Nul &&
         k.genre != Genre::Son && k.genre != Genre::Ajustement && k.genre != Genre::Modele) {

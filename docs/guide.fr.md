@@ -821,10 +821,11 @@ le volume comme un objet réel, même de dos.
 - Pour un effet d'épaisseur sur un calque 2D, sans caméra, l'effet **Épaisseur (relief extrudé)** (Styles de calque)
   reste plus simple.
 
-### Objets 3D (glTF)
+### Objets 3D (glTF, OBJ, STL, PLY)
 
-**Fichier > Importer** accepte les objets 3D au format **glTF** (`.gltf` ou `.glb`, le format ouvert que proposent
-Blender, les sites de modèles 3D et la plupart des logiciels 3D). L'objet devient un calque 3D « Objet 3D » :
+**Fichier > Importer** accepte les objets 3D : **glTF** (`.gltf` ou `.glb`, le format ouvert que proposent Blender, les
+sites de modèles 3D et la plupart des logiciels 3D), **`.obj`** (avec ses matières `.mtl` et ses images, laissées dans le
+même dossier), **`.stl`** (impression 3D, sans couleur) et **`.ply`**. L'objet devient un calque 3D « Objet 3D » :
 
 - il tient dans un carré de 60 % de la hauteur de la composition, au centre ; **Position**, **Échelle**, **Rotation X,
   Y, Z** et **parent** le placent et l'animent comme tout calque 3D ; la **caméra** le voit en perspective, de tous les
@@ -835,6 +836,37 @@ Blender, les sites de modèles 3D et la plupart des logiciels 3D). L'objet devie
 
 Pas encore : les animations et squelettes enregistrés dans le fichier, les fichiers compressés (Draco), les ombres
 portées par l'objet.
+
+### Scènes 3D filmées (Gaussian Splatting)
+
+Une scène **Gaussian Splatting** est un lieu ou un objet réel, filmé de tous les côtés puis transformé en centaines de
+milliers de petites taches de couleur : on tourne autour comme si on y était. Pixane Motion ne fabrique pas la scène à
+partir de la vidéo (d'autres logiciels et services le font) ; il la lit, la filme et l'anime.
+
+1. **Fichier > Importer** : fichier `.ply`, `.splat` ou `.spz`. La scène devient un calque « Objet 3D » ; son sujet
+   remplit l'image, le décor autour est gardé. Un nuage de points `.ply` (scanner, photogrammétrie) se lit aussi.
+2. **Rotation X, Y, Z** la tournent, **Échelle** la grossit. Certains fichiers arrivent couchés : tournez **Rotation X**
+   de 90 ou 180°.
+3. Pour tourner autour, animez **Rotation Y**, ou ajoutez une **caméra** et animez-la.
+4. Des taches floues passent devant le sujet ? **Cacher devant la caméra** (groupe Objet 3D) enlève tout ce qui est plus
+   près que cette distance. La caméra de départ est à 1,39 fois la largeur de la composition (2667 px en 1920).
+
+**Apparition en points** (PROPRIÉTÉS) : placez la tête de lecture, puis cliquez sur **Apparaître**. La scène arrive en
+points épars, qui se rassemblent et grossissent jusqu'à l'image complète, en 4 secondes. **Disparaître** fait l'inverse.
+Les images clés posées se déplacent et se modifient comme les autres :
+
+- **Image révélée** : 0 % = seulement des points, 100 % = l'image complète ; **Sens** : du centre vers les bords, de bas
+  en haut, de gauche à droite ou partout à la fois ; **Passage adouci** : largeur de la zone où l'un devient l'autre ;
+- **Points montrés** (combien), **Taille des points** ;
+- **Dispersion** (jusqu'où ils s'écartent, en % de la taille du sujet), **Finesse du mouvement** (grandes vagues ou
+  petits tourbillons), **Vitesse du mouvement** (0 : immobiles) ;
+- **Teinte des points** et **Couleur des points** : pour des points d'une seule couleur, qui reprennent la leur ensuite.
+
+À savoir : ces fichiers sont lourds (souvent des dizaines ou des centaines de Mo) et comptent 25 millions de points au
+plus. Si l'aperçu est lent, choisissez une qualité d'aperçu de 1/2 : au-dessus de 1,5 million de points, une partie est
+alors laissée de côté à l'écran, jamais à l'exportation. La lumière de la scène est celle du tournage : les lumières de la
+composition ne la changent pas. Les reflets qui varient selon l'angle ne sont pas repris. Les `.spz` de version 4 ne sont
+pas encore lus.
 
 ## Schéma des liens
 

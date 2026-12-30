@@ -1,4 +1,4 @@
-// Objets 3D (glTF 2.0) : lecture et dessin. Voir modele3d.h.
+// Objets 3D : lecture (glTF ; les autres formats ailleurs) et dessin. Voir modele3d.h.
 #include "modele3d.h"
 #include "lumieres.h"
 
@@ -156,6 +156,25 @@ QMatrix4x4 matriceNoeud(const QJsonObject &n)
     return m;
 }
 
+// maillage : triangles comptés et boîte englobante (sommets utilisés)
+void mesurer(Modele3D *m)
+{
+    bool premier = true;
+    for (const PrimitiveModele &pr : std::as_const(m->primitives)) {
+        m->triangles += int(pr.indices.size() / 3);
+        for (const quint32 i : pr.indices) {
+            const QVector3D p = pr.sommets[i].p;
+            if (premier)
+                m->min = m->max = p;
+            premier = false;
+            m->min = QVector3D(std::min(m->min.x(), p.x()), std::min(m->min.y(), p.y()), std::min(m->min.z(), p.z()));
+            m->max = QVector3D(std::max(m->max.x(), p.x()), std::max(m->max.y(), p.y()), std::max(m->max.z(), p.z()));
+        }
+    }
+    if (m->triangles == 0)
+        m->erreur = tr(N_("Aucune surface à dessiner dans ce fichier."));
+}
+
 std::shared_ptr<Modele3D> lire(const QString &fichier)
 {
     auto m = std::make_shared<Modele3D>();
@@ -164,7 +183,26 @@ std::shared_ptr<Modele3D> lire(const QString &fichier)
         m->erreur = tr(N_("Fichier introuvable ou illisible."));
         return m;
     }
-    const QByteArray tout = f.readAll();
+    // le fichier est lu à sa place, sans copie : une scène en taches pèse souvent plusieurs centaines de Mo
+    const uchar *place = f.size() > 0 ? f.map(0, f.size()) : nullptr;
+    const QByteArray tout = place ? QByteArray::fromRawData(reinterpret_cast<const char *>(place), f.size()) : f.readAll();
+    const QString ext = QFileInfo(fichier).suffix().toLower();
+    if (ext == QLatin1String("splat") || ext == QLatin1String("spz") || ext == QLatin1String("ply") || ext == QLatin1String("obj") ||
+        ext == QLatin1String("stl")) {
+        if (ext == QLatin1String("splat"))
+            lireSplat(tout, m.get());
+        else if (ext == QLatin1String("spz"))
+            lireSpz(tout, m.get());
+        else if (ext == QLatin1String("ply"))
+            lirePly(tout, m.get());
+        else if (ext == QLatin1String("obj"))
+            lireObj(tout, QFileInfo(fichier).absolutePath(), m.get());
+        else
+            lireStl(tout, m.get());
+        if (m->erreur.isEmpty() && m->taches.empty())
+            mesurer(m.get());
+        return m;
+    }
     Lecteur L;
     L.dossier = QFileInfo(fichier).absolutePath();
     QByteArray json, bin;
@@ -351,6 +389,18 @@ inline QVector4D texel(const QImage &t, float u, float v)
 
 } // namespace
 
+const QStringList &extensionsObjets3D()
+{
+    static const QStringList l = {QStringLiteral("*.gltf"), QStringLiteral("*.glb"), QStringLiteral("*.obj"), QStringLiteral("*.stl"),
+                                  QStringLiteral("*.ply"), QStringLiteral("*.splat"), QStringLiteral("*.spz")};
+    return l;
+}
+
+bool estObjet3D(const QString &fichier)
+{
+    return extensionsObjets3D().contains(QStringLiteral("*.") + QFileInfo(fichier).suffix(), Qt::CaseInsensitive);
+}
+
 std::shared_ptr<const Modele3D> chargerModele(const QString &fichier)
 {
     static QMutex verrou;
@@ -364,7 +414,10 @@ std::shared_ptr<const Modele3D> chargerModele(const QString &fichier)
     }
     std::shared_ptr<const Modele3D> m = lire(fichier);
     QMutexLocker l(&verrou);
-    if (memoire.size() > 32)
+    size_t taches = m->taches.size();
+    for (const auto &x : std::as_const(memoire))
+        taches += x.second->taches.size();
+    if (memoire.size() > 32 || taches > 30'000'000)      // une scène en taches : 40 octets par tache
         memoire.clear();
     memoire[fichier] = {date, m};
     return m;
@@ -374,6 +427,8 @@ void dessinerModele(QImage &img, const Modele3D &m, const VueModele &v)
 {
     if (!m.ok() || img.isNull())
         return;
+    if (!m.taches.empty())
+        return dessinerNuage(img, m, v);
     const QMatrix4x4 pc = v.camera * v.placement;
     const QMatrix3x3 nm = v.placement.normalMatrix();
     const QMatrix3x3 nc = v.camera.normalMatrix();
@@ -383,6 +438,7 @@ void dessinerModele(QImage &img, const Modele3D &m, const VueModele &v)
     // sommets transformés (tous les maillages bout à bout)
     std::vector<QVector3D> W, C, N;
     std::vector<QVector2D> UV;
+    std::vector<QRgb> CS;                         // couleurs par sommet (vide si aucun maillage n'en a)
     struct Tri { int a, b, c, mat; QVector3D nf; bool lisse; };
     std::vector<Tri> tris;
     tris.reserve(size_t(m.triangles));
@@ -396,6 +452,11 @@ void dessinerModele(QImage &img, const Modele3D &m, const VueModele &v)
                         nm(2, 0) * s.n.x() + nm(2, 1) * s.n.y() + nm(2, 2) * s.n.z());
             N.push_back(n.lengthSquared() > 1e-12f ? n.normalized() : QVector3D());
             UV.push_back(s.uv);
+        }
+        if (!pr.couleurs.isEmpty() || !CS.empty()) {
+            CS.resize(size_t(base), 0xffffffffu);
+            CS.insert(CS.end(), pr.couleurs.begin(), pr.couleurs.end());
+            CS.resize(W.size(), 0xffffffffu);
         }
         for (int k = 0; k + 2 < pr.indices.size(); k += 3) {
             Tri t{base + int(pr.indices[k]), base + int(pr.indices[k + 1]), base + int(pr.indices[k + 2]), pr.matiere, {}, true};
@@ -509,6 +570,10 @@ void dessinerModele(QImage &img, const Modele3D &m, const VueModele &v)
                             const QVector2D uv = UV[size_t(t.a)] * q0 + UV[size_t(t.b)] * q1 + UV[size_t(t.c)] * q2;
                             base *= texel(mt.texture, uv.x(), uv.y());
                         }
+                    }
+                    if (!CS.empty()) {
+                        auto rvb = [&](int i) { const QRgb c = CS[size_t(i)]; return QVector4D(qRed(c), qGreen(c), qBlue(c), 255) / 255.f; };
+                        base *= rvb(t.a) * q0 + rvb(t.b) * q1 + rvb(t.c) * q2;
                     }
                     QVector3D col;
                     const QVector3D b3 = base.toVector3D();

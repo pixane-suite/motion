@@ -11,7 +11,7 @@ No. Even **cutting out** and **removing an object** from a video with the AI wor
 Yes: **File > Save as title template**, then place it in Pixane Video. The published values (text, colours, logo…) are adjusted there.
 
 ## Which files can I import?
-Common images, videos and sounds, SVG drawings, Lottie animations, layered PSD files, glTF 3D objects, CSV tables. Projects from other animation programs do not open.
+Common images, videos and sounds, SVG drawings, Lottie animations, layered PSD files, 3D objects (glTF, OBJ, STL, PLY), Gaussian Splatting scenes (.ply, .splat, .spz), CSV tables. Projects from other animation programs do not open.
 
 ## How do I keep a transparent background?
 When exporting, choose a format with transparency (**ProRes 4444**, **WebM VP9** or a **PNG** sequence) and leave **Keep transparency** ticked.

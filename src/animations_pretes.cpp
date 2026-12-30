@@ -169,4 +169,23 @@ bool appliquerAnimationPrete(Calque &k, const Composition &c, int n, double dure
     return true;
 }
 
+void apparitionEnPoints(Calque &k, double t, double duree, bool entree)
+{
+    auto poser = [&](Propriete &p, double a, double va, double b, double vb) {   // a, b : parts de la durée
+        if (!entree) {
+            std::swap(a, b);
+            std::swap(va, vb);
+            a = 1 - a;
+            b = 1 - b;
+        }
+        p.cles.removeIf([&](const ImageCle &c) { return c.temps > t - 1e-6 && c.temps < t + duree + 1e-6; });
+        p.ajouterCle(t + a * duree, {va});
+        p.ajouterCle(t + b * duree, {vb});
+        appliquerVitesse(p, p.cleA(t + a * duree), Vitesse::Douce);
+    };
+    poser(k.points_visibles, 0, 0, 0.4, 100);
+    poser(k.points_revele, 0.25, 0, 1, 100);
+    poser(k.points_dispersion, 0, 25, 1, 5);
+}
+
 } // namespace motion

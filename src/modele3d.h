@@ -1,7 +1,10 @@
-// Objets 3D (glTF 2.0 : .gltf et .glb) : lecture des maillages, couleurs et textures, puis dessin en perspective par
+// Objets 3D (glTF 2.0 : .gltf et .glb ; .obj, .stl et .ply) et scènes en taches (« Gaussian Splatting » : .ply, .splat,
+// .spz ; voir nuage3d.h) : lecture des maillages, couleurs et textures, puis dessin en perspective par
 // la caméra de la composition (tampon de profondeur, éclairage par les lumières 3D de la scène ou lumière de studio).
 // Écrit par nous (pas de bibliothèque externe). Pas encore : animations et squelettes du fichier, compression Draco.
 #pragma once
+
+#include "nuage3d.h"
 
 #include <QImage>
 #include <QMatrix4x4>
@@ -11,6 +14,7 @@
 #include <QVector4D>
 #include <QVector>
 #include <memory>
+#include <vector>
 
 namespace motion {
 
@@ -31,18 +35,25 @@ struct PrimitiveModele {
     QVector<SommetModele> sommets;
     QVector<quint32> indices;            // 3 par triangle
     int matiere = -1;
+    QVector<QRgb> couleurs;              // par sommet (vide : aucune)
 };
 
 struct Modele3D {
     QVector<PrimitiveModele> primitives;
     QVector<MatiereModele> matieres;
+    std::vector<Tache> taches;           // scène en taches ou nuage de points (alors pas de maillage)
     QVector3D min, max;                  // boîte englobante (unités du fichier)
     int triangles = 0;
     QString erreur;                      // vide si tout va bien
-    bool ok() const { return erreur.isEmpty() && triangles > 0; }
+    bool ok() const { return erreur.isEmpty() && (triangles > 0 || !taches.empty()); }
 };
 
-// Lit un fichier .gltf / .glb (gardé en mémoire tant que le fichier ne change pas).
+const QStringList &extensionsObjets3D();              // « *.gltf », « *.glb »…
+bool estObjet3D(const QString &fichier);
+void lireObj(const QByteArray &tout, const QString &dossier, Modele3D *m);
+void lireStl(const QByteArray &tout, Modele3D *m);
+
+// Lit un fichier (gardé en mémoire tant qu'il ne change pas).
 std::shared_ptr<const Modele3D> chargerModele(const QString &fichier);
 
 struct VueModele {
@@ -53,6 +64,7 @@ struct VueModele {
     QString id;
     bool recoitOmbres = true;
     double brillance = 0;
+    ReglagesPoints points;               // scène en taches : apparition en points
 };
 
 // Dessine l'objet dans img (taille de la composition × echelle), par-dessus ce qui s'y trouve.

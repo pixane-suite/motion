@@ -44,6 +44,7 @@ public:
     // Image d'une vidéo par les lecteurs de ce rendu (ou « video ») : un autre rendu peut s'en servir (lecture).
     QImage imageVideo(const QString &fichier, double temps) { return video ? video(fichier, temps) : m_videos.image(fichier, temps); }
     SourceVideo video;
+    bool allege = false;                 // aperçu réduit : les très grandes scènes 3D sont allégées
 
 private:
     // zone : seule cette partie de l'image (pixels) est calculée, l'image rendue a sa taille

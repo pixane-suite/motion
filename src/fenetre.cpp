@@ -1612,7 +1612,7 @@ void Fenetre::nouvellesParticules(const QString &type)
 
 void Fenetre::importer()
 {
-    const QStringList objets = {QStringLiteral("*.gltf"), QStringLiteral("*.glb")};
+    const QStringList objets = extensionsObjets3D();
     const QStringList vecteurs = {QStringLiteral("*.svg"), QStringLiteral("*.json"), QStringLiteral("*.lottie")};
     QStringList tout = extensionsImages() + EXT_VIDEOS + EXT_SONS + objets;
     for (const QString &v : vecteurs)
@@ -1691,6 +1691,11 @@ void Fenetre::importerFichiers(const QStringList &fichiers, bool calque, const Q
         k.fichier = f;
         k.nom = m.nom;
         k.debut = 0;
+        if (g == Genre::Modele && !chargerModele(f)->taches.empty()) { // le sujet d'une scène remplit l'image ; un objet en prend 60 %
+            k.nuage = true;
+            k.largeur = k.hauteur = std::max(1, int(std::lround(c->largeur * 0.7)));
+            k.ancrage.valeur = {k.largeur / 2.0, k.hauteur / 2.0};
+        }
         if (const Media *deja = m_doc->projet.media(f)) // renommé dans PROJET : le calque prend ce nom
             k.nom = deja->nom;
         if (g == Genre::Video || g == Genre::Son)    // pas plus long que la source

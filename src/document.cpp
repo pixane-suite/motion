@@ -85,6 +85,7 @@ QVector<ValeurNommee> valeursNommees(Calque &k)
 
 Document::Document(QObject *parent) : QObject(parent)
 {
+    rendu.allege = true;                 // aperçu (l'exportation a son propre rendu)
     nouveauProjet();
 }
 

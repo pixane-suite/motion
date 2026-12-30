@@ -41,6 +41,7 @@ private:
     QWidget *ligneValeur(const QString &idCalque, const QString &idProp, const QString &nom, int dims,
                          double min, double max, double pas, const QString &unite);
     QWidget *groupe(const QString &titre, QFormLayout **form);
+    void groupePoints(const motion::Calque &k);
 
     Document *m_doc;
     QWidget *m_contenu = nullptr;

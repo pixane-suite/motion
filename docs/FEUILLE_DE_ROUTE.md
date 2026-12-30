@@ -124,6 +124,8 @@ abandonnées (décision de Christophe, 10/12/2026).
 - [x] Texte et formes en **relief en volume** (calques 3D épais, côtés éclairés) (10/12/2026)
 - [x] **Objets 3D glTF** (.gltf / .glb : couleurs, textures, lumières de la scène) (10/12/2026) ; plus tard :
   animations et squelettes du fichier, Draco, ombres portées par l'objet
+- [x] Objets 3D **.obj, .stl, .ply**, scènes **Gaussian Splatting** (.ply, .splat, .spz) et **apparition en points** (30/12/2026) ;
+  plus tard : reflets selon l'angle (harmoniques sphériques), .spz version 4 (zstd), calcul par la carte graphique
 
 ## Étape 4 — effets
 

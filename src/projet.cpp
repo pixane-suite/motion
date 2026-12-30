@@ -741,6 +741,16 @@ const Propriete *Effet::param(const QString &id) const
     return nullptr;
 }
 
+QVector<Propriete *> Calque::reglagesPoints()
+{
+    return {&points_revele, &points_doux, &points_visibles, &points_taille, &points_dispersion, &points_finesse, &points_teinte, &points_proche};
+}
+
+QVector<const Propriete *> Calque::reglagesPoints() const
+{
+    return {&points_revele, &points_doux, &points_visibles, &points_taille, &points_dispersion, &points_finesse, &points_teinte, &points_proche};
+}
+
 QVector<Propriete *> Calque::proprietes()
 {
     QVector<Propriete *> l = {&ancrage, &position, &echelle, &rotation, &opacite};
@@ -759,6 +769,8 @@ QVector<Propriete *> Calque::proprietes()
     }
     if (trois_d && genre != Genre::Camera && genre != Genre::Lumiere)
         l << &brillance << &relief;
+    if (genre == Genre::Modele && nuage)
+        l << reglagesPoints();
     if (!masque_ia.isEmpty())
         l << &masque_ia_marge << &masque_ia_doux;
     if (genre == Genre::Camera) {
@@ -1122,6 +1134,9 @@ QString nomPropriete(const QString &id)
         {"intensite", N_("Intensité")}, {"cible", N_("Point visé")}, {"cone", N_("Angle du cône")},
         {"cone_doux", N_("Bord du cône adouci")}, {"portee", N_("Portée")}, {"ombre_obscurite", N_("Obscurité de l'ombre")},
         {"ombre_douceur", N_("Douceur de l'ombre")}, {"brillance", N_("Brillance (reflets)")}, {"relief", N_("Épaisseur en volume")},
+        {"points_revele", N_("Image révélée")}, {"points_doux", N_("Passage adouci")}, {"points_visibles", N_("Points montrés")},
+        {"points_taille", N_("Taille des points")}, {"points_dispersion", N_("Dispersion")}, {"points_finesse", N_("Finesse du mouvement")},
+        {"points_teinte", N_("Teinte des points")}, {"points_proche", N_("Cacher devant la caméra")},
         {"chemin", N_("Tracé")}, {"zigzag", N_("Zigzag : taille")}, {"cretes", N_("Zigzag : crêtes")},
         {"tourbillon", N_("Tourbillon")}, {"gonfler", N_("Gonfler / pincer")},
         {"masque_ia_marge", N_("Élargir (+) / resserrer (−) le détourage")}, {"masque_ia_doux", N_("Bord du détourage adouci")},
@@ -1624,6 +1639,12 @@ QJsonObject calqueJson(const Calque &k)
             x["couleur"] = couleur(k.couleur_relief);
         o["relief"] = x;
     }
+    if (k.genre == Genre::Modele && k.nuage) {
+        QJsonObject x{{"sens", k.points_sens}, {"vitesse", k.points_vitesse}, {"couleur", couleur(k.points_couleur)}};
+        for (const Propriete *p : k.reglagesPoints())
+            x[p->id] = prop(*p);
+        o["points"] = x;
+    }
     if (!k.retouche_ia.isEmpty())
         o["efface_ia"] = k.retouche_ia;
     if (!k.masque_ia.isEmpty())
@@ -1833,6 +1854,16 @@ Calque calqueDepuis(const QJsonObject &o)
         prop(k.relief, x["profondeur"]);
         if (x.contains("couleur"))
             k.couleur_relief = QColor(x["couleur"].toString());
+    }
+    if (o.contains("points")) {
+        const QJsonObject x = o["points"].toObject();
+        k.nuage = true;
+        k.points_sens = std::clamp(x["sens"].toInt(1), 0, 3);
+        k.points_vitesse = std::clamp(x["vitesse"].toDouble(20), 0.0, 1000.0);
+        k.points_couleur = QColor(x["couleur"].toString("#78c8ff"));
+        for (Propriete *p : k.reglagesPoints())
+            if (x.contains(p->id))
+                prop(*p, x[p->id]);
     }
     if (o.contains("materiau")) {
         const QJsonObject x = o["materiau"].toObject();

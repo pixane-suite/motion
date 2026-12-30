@@ -1813,6 +1813,21 @@ void Rendu::ajouterModele(QImage &img, const Composition &c, const Calque &k, do
     v.id = k.id;
     v.recoitOmbres = k.recoit_ombres;
     v.brillance = std::clamp(k.brillance.a1(t), 0.0, 400.0) / 100;
+    if (!m->taches.empty()) {
+        ReglagesPoints &g = v.points;
+        g.revele = k.points_revele.a1(t) / 100;
+        g.doux = k.points_doux.a1(t) / 100;
+        g.sens = k.points_sens;
+        g.visibles = k.points_visibles.a1(t) / 100;
+        g.taille = k.points_taille.a1(t) / 100;
+        g.dispersion = k.points_dispersion.a1(t) / 100 * std::max({double(d.x()), double(d.y()), double(d.z())});
+        g.finesse = k.points_finesse.a1(t) / 100;
+        g.phase = (t - k.entree) * k.points_vitesse / 100;
+        g.teinte = k.points_teinte.a1(t) / 100;
+        g.couleur = k.points_couleur;
+        g.proche = k.points_proche.a1(t);
+        g.allege = allege && echelle < 0.75;
+    }
     dessinerModele(img, *m, v);
 }
 

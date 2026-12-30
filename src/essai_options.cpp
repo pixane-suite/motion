@@ -17,7 +17,9 @@
 #include <QLabel>
 #include <QMap>
 #include <QMouseEvent>
+#include <QPushButton>
 #include <QScreen>
+#include <QScrollArea>
 #include <QThread>
 #include <QToolButton>
 
@@ -446,6 +448,41 @@ int Fenetre::essaiOptions(const QString &dossier)
         const bool pris = lance(tr("Choisir toutes les images clés des calques choisis")) && m_doc->clesChoisies.size() == 2;
         const bool fait = lance(tr("Douce (entrée et sortie)")) && k()->effets.last().param(QStringLiteral("rayon"))->cles[0].interp != ImageCle().interp;
         verifier(pris && fait, "Ctrl+Alt+A : images clés d'un effet choisies, puis passées en vitesse douce");
+    }
+    // scène 3D en taches : importée, « Apparaître », sens, tout annuler
+    if (const QString scene = qEnvironmentVariable("PIXANE_ESSAI_SCENE"); !scene.isEmpty()) {
+        importerFichiers({scene});
+        calme();
+        const QString id = k()->id;
+        verifier(k()->genre == Genre::Modele && k()->nuage, "scène 3D : importée");
+        m_doc->allerA(1);
+        calme();
+        auto trouver = [&](const char *nom) { return findChild<QPushButton *>(QString::fromLatin1(nom)); };
+        if (auto *b = trouver("points_apparaitre")) {
+            for (QWidget *w = b; w; w = w->parentWidget())
+                if (auto *z = qobject_cast<QScrollArea *>(w))
+                    z->ensureWidgetVisible(b, 0, 300);
+            b->click();
+        }
+        calme();
+        verifier(k()->points_revele.cles.size() == 2 && std::abs(k()->points_revele.cles[1].temps - 5) < 1e-6 && k()->points_visibles.cles.size() == 2,
+                 "scène 3D : « Apparaître » pose les images clés à la tête de lecture");
+        m_doc->allerA(3.6);
+        calme();
+        grab().save(dossier + QStringLiteral("/fenetre-scene.png"));
+        bool choisi = false;
+        for (auto *l : findChildren<QComboBox *>())
+            if (l->isVisibleTo(this) && l->findText(tr("Du centre vers les bords")) >= 0) {
+                l->setCurrentIndex(2);
+                choisi = true;
+                break;
+            }
+        calme();
+        verifier(choisi && k()->id == id && k()->points_sens == 2, "scène 3D : sens de l'apparition");
+        m_doc->historique.undo();
+        m_doc->historique.undo();
+        calme();
+        verifier(k() && k()->points_sens == 1 && k()->points_revele.cles.isEmpty(), "scène 3D : annuler");
     }
     m_doc->fermerProjet();
     calme();

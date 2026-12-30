@@ -42,7 +42,8 @@ set(PIXANE_COEUR
     src/ligne_commande.cpp src/ligne_commande.h
     src/lumieres.cpp src/lumieres.h
     src/relief.cpp src/relief.h
-    src/modele3d.cpp src/modele3d.h
+    src/modele3d.cpp src/modele3d.h src/objets3d_texte.cpp
+    src/nuage3d.cpp src/nuage3d.h
     src/trace.cpp src/trace.h
     src/contours.cpp src/contours.h
     src/expressions.cpp src/expressions.h
@@ -53,11 +54,15 @@ set(PIXANE_COEUR
     src/ofx_hote.cpp src/ofx_hote.h
     src/journal_bord.cpp src/journal_bord.h
 )
+find_library(PIXANE_ZLIB NAMES z zlib libz HINTS "${PIXANE_VCPKG}/lib" NO_DEFAULT_PATH REQUIRED)   # scènes .spz
+if(MSVC)
+    add_link_options(/STACK:8388608)     # un calque a beaucoup de réglages : la pile d'origine (1 Mo) est trop juste
+endif()
 add_library(pixane_motion_coeur STATIC ${PIXANE_COEUR})
 target_include_directories(pixane_motion_coeur PUBLIC src "${PIXANE_VCPKG}/include" tiers/openfx)
 target_link_libraries(pixane_motion_coeur PUBLIC Qt6::Widgets Qt6::Qml
     "${PIXANE_VCPKG}/lib/avformat.lib" "${PIXANE_VCPKG}/lib/avcodec.lib" "${PIXANE_VCPKG}/lib/avfilter.lib"
-    "${PIXANE_VCPKG}/lib/avutil.lib" "${PIXANE_VCPKG}/lib/swscale.lib" "${PIXANE_VCPKG}/lib/swresample.lib")
+    "${PIXANE_VCPKG}/lib/avutil.lib" "${PIXANE_VCPKG}/lib/swscale.lib" "${PIXANE_VCPKG}/lib/swresample.lib" "${PIXANE_ZLIB}")
 
 # programme d'exportation à part (file d'exportation)
 add_executable(pixane_motion_export src/pixane_motion_export.cpp src/langue.cpp src/langue.h)

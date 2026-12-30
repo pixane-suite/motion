@@ -11,7 +11,7 @@ Non. Même **détourer** et **enlever un élément** d'une vidéo par l'IA march
 Oui : **Fichier > Enregistrer comme modèle de titre**, puis posez-le dans Pixane Video. Les valeurs publiées (texte, couleurs, logo…) se règlent là-bas.
 
 ## Quels fichiers puis-je importer ?
-Images, vidéos et sons courants, dessins SVG, animations Lottie, PSD en calques, objets 3D glTF, tableaux CSV. Les projets des autres logiciels d'animation ne s'ouvrent pas.
+Images, vidéos et sons courants, dessins SVG, animations Lottie, PSD en calques, objets 3D (glTF, OBJ, STL, PLY), scènes Gaussian Splatting (.ply, .splat, .spz), tableaux CSV. Les projets des autres logiciels d'animation ne s'ouvrent pas.
 
 ## Comment garder un fond transparent ?
 À l'exportation, choisissez un format avec transparence (**ProRes 4444**, **WebM VP9** ou une suite **PNG**) et laissez **Garder la transparence** coché.

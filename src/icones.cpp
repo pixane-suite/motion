@@ -50,6 +50,7 @@ const QHash<QString, QString> &dessins()
         {"film", R"(<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M7.5 4.5v15M16.5 4.5v15M3.5 9h4M3.5 15h4M16.5 9h4M16.5 15h4"/>)"},
         {"son", R"(<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path stroke="A" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>)"},
         {"image", R"(<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><circle stroke="A" cx="9" cy="9.5" r="1.8"/><path d="M3.5 17l5-5 4 4 2.5-2.5 5.5 5.5"/>)"},
+        {"cube", R"(<path d="M12 3.5l7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7z"/><path stroke="A" d="M4.8 7.9 12 12l7.2-4.1M12 12v8.2"/>)"},
         {"couper", R"(<circle cx="6.5" cy="17.5" r="3"/><circle cx="17.5" cy="17.5" r="3"/><path d="M8.6 15.4 17 4M15.4 15.4 7 4"/><path stroke="A" d="M12 9.5v.01"/>)"},
         {"exporter", R"(<path d="M20.5 14v4.5A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5V14"/><path stroke="A" d="M12 15.5V4.5M8 8.5l4-4 4 4"/>)"},
         {"dossier", R"(<path d="M3.5 18.5V6a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 8.5v10A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5z"/>)"},

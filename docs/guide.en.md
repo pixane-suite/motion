@@ -790,10 +790,11 @@ object, even from behind.
 - For a thickness look on a 2D layer, without a camera, the **Thickness (extruded depth)** effect (Layer styles) is
   simpler.
 
-### 3D objects (glTF)
+### 3D objects (glTF, OBJ, STL, PLY)
 
-**File > Import** accepts 3D objects in **glTF** format (`.gltf` or `.glb`, the open format offered by Blender, 3D
-model websites and most 3D software). The object becomes a 3D layer, "3D object":
+**File > Import** accepts 3D objects: **glTF** (`.gltf` or `.glb`, the open format offered by Blender, 3D model websites
+and most 3D software), **`.obj`** (with its `.mtl` materials and its pictures, kept in the same folder), **`.stl`** (3D
+printing, no colour) and **`.ply`**. The object becomes a 3D layer, "3D object":
 
 - it fits in a square of 60 % of the composition height, in the centre; **Position**, **Scale**, **X, Y, Z
   Rotation** and **parent** place and animate it like any 3D layer; the **camera** sees it in perspective, from every
@@ -803,6 +804,35 @@ model websites and most 3D software). The object becomes a 3D layer, "3D object"
 - PROPERTIES, **3D object** group: number of triangles and materials read.
 
 Not yet: animations and skeletons stored in the file, compressed files (Draco), shadows cast by the object.
+
+### Filmed 3D scenes (Gaussian Splatting)
+
+A **Gaussian Splatting** scene is a real place or object, filmed from all sides then turned into hundreds of thousands of
+small splats of colour: you can move around it as if you were there. Pixane Motion does not build the scene from the
+video (other programs and services do); it reads it, films it and animates it.
+
+1. **File > Import**: a `.ply`, `.splat` or `.spz` file. The scene becomes a "3D object" layer; its subject fills the
+   picture and the surroundings are kept. A `.ply` point cloud (scanner, photogrammetry) can be read too.
+2. **X, Y, Z Rotation** turn it, **Scale** enlarges it. Some files come in lying down: set **X Rotation** to 90 or 180°.
+3. To move around it, animate **Y Rotation**, or add a **camera** and animate it.
+4. Blurry splats in front of the subject? **Hide in front of the camera** (3D object group) removes everything closer
+   than this distance. The starting camera is at 1.39 times the composition width (2667 px at 1920).
+
+**Appear as points** (PROPERTIES): place the playhead, then click **Appear**. The scene arrives as scattered points, which
+gather and grow into the full picture in 4 seconds. **Disappear** does the opposite. The keyframes can be moved and
+changed like any others:
+
+- **Picture revealed**: 0 % = points only, 100 % = the full picture; **Direction**: from the centre outwards, from bottom
+  to top, from left to right or everywhere at once; **Soft transition**: width of the area where one becomes the other;
+- **Points shown** (how many), **Point size**;
+- **Scatter** (how far they spread, in % of the subject size), **Movement fineness** (large waves or small swirls),
+  **Movement speed** (0: still);
+- **Points tint** and **Points colour**: for points of a single colour, which then take their own back.
+
+Good to know: these files are heavy (often tens or hundreds of MB) and may hold 25 million points at most. If the preview
+is slow, choose a 1/2 preview quality: above 1.5 million points, some are then left out on screen, never when exporting.
+The light of the scene is the one it was filmed in: the composition's lights do not change it. Reflections that vary with
+the angle are not reproduced. Version 4 `.spz` files are not read yet.
 
 ## Link diagram
 

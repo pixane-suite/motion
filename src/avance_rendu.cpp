@@ -29,6 +29,7 @@ void AvanceRendu::demarrer(const Projet &p, const QString &idComp, qint64 premie
     // un rendu à part, gardé d'une lecture à l'autre (lecteurs de vidéo déjà ouverts : reprise plus rapide)
     if (!m_rendu)
         m_rendu = std::make_unique<Rendu>();
+    m_rendu->allege = true;
     m_rendu->oublierImages();           // images fixes : peut-être modifiées sur le disque
     m_rendu->video = std::move(video);
     m_prete = std::move(prete);

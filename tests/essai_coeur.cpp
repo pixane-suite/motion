@@ -68,6 +68,316 @@ static QRgb px(const QImage &i, int x, int y)
     return i.pixel(x, y);
 }
 
+// ---- objets .obj, .stl, .ply et scènes en taches (.ply, .splat, .spz)
+static void essaiObjetsEtScenes(const QString &sortie)
+{
+    auto ecrire = [&](const char *nom, const QByteArray &o) {
+        QFile f(sortie + '/' + nom);
+        f.open(QIODevice::WriteOnly);
+        f.write(o);
+        return f.fileName();
+    };
+    auto rendre = [&](const QString &f, double t, auto regler) {
+        Composition c;
+        c.id = "scene";
+        c.largeur = 640;
+        c.hauteur = 360;
+        c.fond = QColor(0, 0, 0);
+        Calque k = nouveauCalque(Genre::Modele, c);
+        k.fichier = f;
+        k.nuage = !chargerModele(f)->taches.empty();
+        regler(k);
+        c.calques = {k};
+        Projet p;
+        p.compositions = {c};
+        Rendu r;
+        return r.image(p, p.compositions[0], t).convertToFormat(QImage::Format_RGB32);
+    };
+    auto rien = [](Calque &) {};
+    auto ecart = [](const QImage &a, const QImage &b) {
+        int m = 0;
+        for (int y = 0; y < a.height(); ++y)
+            for (int x = 0; x < a.width(); ++x) {
+                const QRgb p = a.pixel(x, y), q = b.pixel(x, y);
+                m = std::max({m, std::abs(qRed(p) - qRed(q)), std::abs(qGreen(p) - qGreen(q)), std::abs(qBlue(p) - qBlue(q))});
+            }
+        return m;
+    };
+    auto allumes = [](const QImage &i) {
+        int n = 0;
+        for (int y = 0; y < i.height(); ++y)
+            for (int x = 0; x < i.width(); ++x)
+                n += qGray(i.pixel(x, y)) > 10;
+        return n;
+    };
+
+    // un tétraèdre : le même dans chaque format (Z vers le haut en .stl)
+    const QByteArray objet = "mtllib tetra.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nvt 0 0\nvt 1 0\nvt 0 1\n"
+                             "usemtl rouge peint\nf 1 3 2\nf 1 2 4\nusemtl image\nf -4/1 -1/2 -2/3\nf 2/1 3/2 \\\n 4/3\n";
+    QImage tx(8, 8, QImage::Format_RGB32);
+    tx.fill(QColor(0, 200, 0));
+    tx.save(sortie + "/ma texture.png");
+    ecrire("tetra.mtl", "newmtl rouge peint\r\nKd 0.9 0.1 0.1\r\nnewmtl image\r\nKd 1 1 1\r\nmap_Kd -s 1 1 1 C:\\ailleurs\\ma texture.png\r\n");
+    const auto mo = chargerModele(ecrire("tetra.obj", objet));
+    verifier(mo->ok() && mo->triangles == 4 && mo->primitives.size() == 2 && mo->matieres.size() == 2 && !mo->matieres[1].texture.isNull() &&
+                 std::abs(mo->matieres[0].couleur.x() - 0.9f) < 1e-4f && mo->max == QVector3D(1, 1, 1),
+             ".obj : faces, matières du .mtl et texture à côté du fichier");
+    auto biais = [](Calque &k) { k.rotation_y.valeur = {-30}; k.rotation_x.valeur = {-20}; };
+    const QImage io = rendre(sortie + "/tetra.obj", 0, biais);
+    io.save(sortie + "/scene_obj.png");
+    int vert = 0;
+    for (int y = 0; y < 360; ++y)
+        for (int x = 0; x < 640; ++x)
+            vert += qGreen(io.pixel(x, y)) > 60 && qRed(io.pixel(x, y)) < 60;
+    verifier(vert > 3000, ".obj : la texture est dessinée");
+
+    const float T[4][3][3] = {{{0, 0, 0}, {0, 0, 1}, {1, 0, 0}}, {{0, 0, 0}, {1, 0, 0}, {0, -1, 0}},   // (x, y, z) rangé (x, -z, y)
+                              {{0, 0, 0}, {0, -1, 0}, {0, 0, 1}}, {{1, 0, 0}, {0, 0, 1}, {0, -1, 0}}};
+    QByteArray sb(80, ' '), st = "solid essai\n";
+    sb.replace(0, 5, "solid");                       // piège courant : un binaire qui commence par « solid »
+    const quint32 quatre = 4;
+    sb.append(reinterpret_cast<const char *>(&quatre), 4);
+    for (const auto &t : T) {
+        sb.append(QByteArray(12, 0));
+        sb.append(reinterpret_cast<const char *>(t), 36);
+        sb.append(QByteArray(2, 0));
+        st += "facet normal 0 0 0\n outer loop\n";
+        for (const auto &v : t)
+            st += "  vertex " + QByteArray::number(v[0]) + ' ' + QByteArray::number(v[1]) + ' ' + QByteArray::number(v[2]) + '\n';
+        st += " endloop\nendfacet\n";
+    }
+    const auto m1 = chargerModele(ecrire("tetra.stl", sb)), m2 = chargerModele(ecrire("tetra_texte.stl", st + "endsolid\n"));
+    verifier(m1->ok() && m2->ok() && m1->triangles == 4 && m2->triangles == 4 && m1->max == QVector3D(1, 1, 1) && m1->min == QVector3D(0, 0, 0),
+             ".stl : binaire et texte, redressé");
+    const QImage is = rendre(sortie + "/tetra.stl", 0, biais);
+    verifier(ecart(is, rendre(sortie + "/tetra_texte.stl", 0, biais)) == 0 && std::abs(allumes(is) - allumes(io)) < 60,
+             ".stl : même dessin en texte et en binaire, même forme que le .obj");
+    const QByteArray ply = "ply\nformat ascii 1.0\ncomment essai\nelement vertex 4\nproperty float x\nproperty float y\nproperty float z\n"
+                           "property uchar red\nproperty uchar green\nproperty uchar blue\nelement face 4\nproperty list uchar int vertex_indices\n"
+                           "end_header\n0 0 0 0 0 255\n1 0 0 0 0 255\n0 1 0 0 0 255\n0 0 1 0 0 255\n3 0 2 1\n3 0 1 3\n3 0 3 2\n3 1 2 3\n";
+    const auto mp = chargerModele(ecrire("tetra.ply", ply));
+    const QImage ip = rendre(sortie + "/tetra.ply", 0, biais);
+    int bleu = 0;
+    for (int y = 0; y < 360; ++y)
+        for (int x = 0; x < 640; ++x)
+            bleu += qBlue(ip.pixel(x, y)) > 60 && qRed(ip.pixel(x, y)) < 60;
+    verifier(mp->ok() && mp->triangles == 4 && std::abs(bleu - allumes(io)) < allumes(io) * 0.03,
+             ".ply : maillage avec la couleur de chaque sommet");
+    const QByteArray points = "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\n"
+                              "property uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n0 0 0 255 0 0\n1 0 0 255 0 0\n0 1 0 255 0 0\n";
+    const auto mn = chargerModele(ecrire("points.ply", points));
+    verifier(mn->ok() && mn->taches.size() == 3 && allumes(rendre(sortie + "/points.ply", 0, rien)) > 200, ".ply : nuage de points");
+
+    // la même petite scène de taches allongées et tournées, dans chaque format
+    struct T3 { float p[3], s[3], q[4]; int c[4]; };   // repère habituel de ces fichiers : Y vers le bas, Z vers le fond
+    std::vector<T3> l;
+    for (int i = 0; i < 40; ++i) {
+        const float a = i * 0.7f, r = 0.3f + 0.02f * i;
+        T3 t{{r * std::cos(a), r * std::sin(a) - 0.01f * i, 0.015f * i}, {0.25f, 0.05f, 0.02f}, {std::cos(a / 2), 0, 0, std::sin(a / 2)},
+             {(i * 53) % 256, (i * 97) % 256, (i * 31) % 256, 230}};
+        // valeurs que chaque format sait écrire presque exactement
+        for (float &s : t.s)
+            s = std::exp(std::round((std::log(s) + 10) * 16) / 16 - 10);
+        l.push_back(t);
+    }
+    QByteArray splat, gs = "ply\nformat binary_little_endian 1.0\nelement vertex 40\n", spz2, spz3, comp;
+    auto f32 = [](QByteArray &b, float x) { b.append(reinterpret_cast<const char *>(&x), 4); };
+    for (const char *n : {"x", "y", "z", "nx", "ny", "nz", "f_dc_0", "f_dc_1", "f_dc_2", "f_rest_0", "opacity", "scale_0", "scale_1", "scale_2",
+                          "rot_0", "rot_1", "rot_2", "rot_3"})
+        gs += QByteArray("property float ") + n + '\n';
+    gs += "end_header\n";
+    QByteArray sp[2][5];                              // positions, opacités, couleurs, échelles, rotations
+    for (const T3 &t : l) {
+        for (float x : t.p) f32(splat, x);
+        for (float x : t.s) f32(splat, x);
+        for (int x : t.c) splat.append(char(x));
+        for (float x : t.q) splat.append(char(std::clamp(int(std::lround(x * 128 + 128)), 0, 255)));
+        for (float x : t.p) f32(gs, x);
+        for (int i = 0; i < 3; ++i) f32(gs, 0);
+        for (int i = 0; i < 3; ++i) f32(gs, (t.c[i] / 255.f - 0.5f) / 0.28209479f);
+        f32(gs, 0.3f);
+        f32(gs, -std::log(255.f / t.c[3] - 1));
+        for (float x : t.s) f32(gs, std::log(x));
+        for (float x : t.q) f32(gs, x);
+        for (int v = 0; v < 2; ++v) {                 // .spz : Y vers le haut, Z vers l'avant ; versions 2 et 3
+            const float p[3] = {t.p[0], -t.p[1], -t.p[2]}, q[4] = {t.q[1], -t.q[2], -t.q[3], t.q[0]};   // x, y, z, w
+            for (float x : p) {
+                const qint32 e = qint32(std::lround(x * 4096));
+                sp[v][0].append(reinterpret_cast<const char *>(&e), 3);
+            }
+            sp[v][1].append(char(t.c[3]));
+            for (int i = 0; i < 3; ++i)
+                sp[v][2].append(char(std::clamp(int(std::lround(((t.c[i] / 255.f - 0.5f) / 0.28209479f * 0.15f + 0.5f) * 255)), 0, 255)));
+            for (float x : t.s)
+                sp[v][3].append(char(std::lround((std::log(x) + 10) * 16)));
+            if (v == 0) {
+                const float g = q[3] < 0 ? -1.f : 1.f;
+                for (int i = 0; i < 3; ++i)
+                    sp[v][4].append(char(std::clamp(int(std::lround((q[i] * g + 1) * 127.5f)), 0, 255)));
+            } else {
+                int grand = 0;
+                for (int i = 1; i < 4; ++i)
+                    if (std::abs(q[i]) > std::abs(q[grand]))
+                        grand = i;
+                quint32 e = quint32(grand);
+                for (int i = 0; i < 4; ++i)
+                    if (i != grand)
+                        e = (e << 10) | (quint32((q[i] < 0) != (q[grand] < 0)) << 9) | quint32(511 * std::abs(q[i]) / 0.70710678f + 0.5f);
+                sp[v][4].append(reinterpret_cast<const char *>(&e), 4);
+            }
+        }
+    }
+    for (int v = 0; v < 2; ++v) {
+        QByteArray &o = v ? spz3 : spz2;
+        const quint32 e[3] = {0x5053474e, quint32(v + 2), 40};
+        o.append(reinterpret_cast<const char *>(e), 12);
+        o.append(char(0)).append(char(12)).append(char(0)).append(char(0));
+        for (const QByteArray &x : sp[v])
+            o += x;
+        o = qCompress(o).mid(4);                      // zlib : lu comme gzip
+    }
+    // .ply compressé : un paquet de 40 taches
+    comp = "ply\nformat binary_little_endian 1.0\nelement chunk 1\n";
+    for (const char *n : {"min_x", "min_y", "min_z", "max_x", "max_y", "max_z", "min_scale_x", "min_scale_y", "min_scale_z", "max_scale_x",
+                          "max_scale_y", "max_scale_z"})
+        comp += QByteArray("property float ") + n + '\n';
+    comp += "element vertex 40\nproperty uint packed_position\nproperty uint packed_rotation\nproperty uint packed_scale\nproperty uint packed_color\nend_header\n";
+    for (int i = 0; i < 6; ++i) f32(comp, i < 3 ? -2.f : 2.f);
+    for (int i = 0; i < 6; ++i) f32(comp, i < 3 ? -5.f : 0.f);
+    for (const T3 &t : l) {
+        auto e = [](float x, int b) { return quint32(std::lround(std::clamp(x, 0.f, 1.f) * float((1 << b) - 1))); };
+        auto trois = [&](float a, float b, float c) { return (e(a, 11) << 21) | (e(b, 10) << 11) | e(c, 11); };
+        int grand = 0;
+        for (int i = 1; i < 4; ++i)
+            if (std::abs(t.q[i]) > std::abs(t.q[grand]))
+                grand = i;
+        quint32 r = quint32(grand);
+        for (int i = 0; i < 4; ++i)
+            if (i != grand)
+                r = (r << 10) | e(t.q[i] * (t.q[grand] < 0 ? -1.f : 1.f) / 1.41421356f + 0.5f, 10);
+        const quint32 o[4] = {trois((t.p[0] + 2) / 4, (t.p[1] + 2) / 4, (t.p[2] + 2) / 4), r,
+                              trois((std::log(t.s[0]) + 5) / 5, (std::log(t.s[1]) + 5) / 5, (std::log(t.s[2]) + 5) / 5),
+                              (quint32(t.c[0]) << 24) | (quint32(t.c[1]) << 16) | (quint32(t.c[2]) << 8) | quint32(t.c[3])};
+        comp.append(reinterpret_cast<const char *>(o), 16);
+    }
+    auto tourne = [](Calque &k) { k.rotation_y.valeur = {25}; };
+    const QImage ref = rendre(ecrire("scene.ply", gs), 0, tourne);
+    ref.save(sortie + "/scene_taches.png");
+    const QString autres[4] = {ecrire("scene.splat", splat), ecrire("scene2.spz", spz2), ecrire("scene3.spz", spz3), ecrire("scene_compresse.ply", comp)};
+    verifier(chargerModele(sortie + "/scene.ply")->taches.size() == 40 && allumes(ref) > 5000, "scène en taches : .ply lu et dessiné");
+    for (const QString &f : autres) {
+        const int e = chargerModele(f)->ok() ? ecart(ref, rendre(f, 0, tourne)) : 999;
+        std::printf("      (%s : écart le plus grand %d sur 255)\n", QFileInfo(f).fileName().toUtf8().constData(), e);
+        verifier(e <= 24, "scène en taches : même image que le .ply");
+    }
+    // le haut du fichier (Y négatif) est en haut de l'image, la tache la plus proche (Z petit) devant
+    {
+        QByteArray s;
+        auto une = [&](float x, float y, float z, int r, int v, int b) {
+            for (float q : {x, y, z, 0.12f, 0.12f, 0.12f}) f32(s, q);
+            s.append(char(r)).append(char(v)).append(char(b)).append(char(255));
+            s.append(char(255)).append(char(128)).append(char(128)).append(char(128));
+        };
+        une(0, -1, 0, 255, 0, 0);
+        une(0, 1, 1, 0, 255, 0);
+        une(0, 1, 0, 0, 0, 255);
+        const QImage i = rendre(ecrire("sens.splat", s), 0, rien);
+        i.save(sortie + "/scene_sens.png");
+        const QColor h = i.pixelColor(320, 72), b = i.pixelColor(320, 288);
+        verifier(h.red() > 180 && h.blue() < 40 && b.blue() > 180 && b.green() < 60, "scène en taches : à l'endroit, la plus proche devant");
+    }
+    // fichiers coupés ou abîmés : refusés, jamais de plantage
+    bool refuses = true;
+    for (const auto &[ext, o] : {std::pair{"ply", gs}, std::pair{"spz", spz3}, std::pair{"splat", splat}, std::pair{"ply", comp},
+                                 std::pair{"ply", ply}, std::pair{"stl", sb}, std::pair{"obj", objet}}) {
+        int n = 0;
+        for (const qsizetype t : {qsizetype(0), qsizetype(3), o.size() / 3, o.size() - 5}) {
+            const auto m = chargerModele(ecrire(qPrintable(QStringLiteral("abime%1_%2.%3").arg(o.size()).arg(n++).arg(ext)), o.left(t)));
+            refuses = refuses && (m->ok() == false || !strcmp(ext, "obj")) && (m->ok() || !m->erreur.isEmpty());
+        }
+        std::mt19937 h(7);
+        for (int e = 0; e < 40; ++e) {                // octets changés au hasard
+            QByteArray x = o;
+            for (int j = 0; j < 6; ++j)
+                x[qsizetype(h() % x.size())] = char(h());
+            const QString f = ecrire(qPrintable(QStringLiteral("hasard%1_%2.%3").arg(o.size()).arg(e).arg(ext)), x);
+            rendre(f, 0, rien);
+            QFile::remove(f);
+        }
+    }
+    verifier(refuses, "objets et scènes : fichiers coupés refusés avec un message");
+
+    // apparition en points : rien, puis des points épars, puis l'image complète ; enregistrée et relue
+    auto apparait = [](Calque &k) { k.rotation_y.valeur = {25}; apparitionEnPoints(k, 1, 4, true); };
+    const QImage a0 = rendre(sortie + "/scene.ply", 0.5, apparait), a1 = rendre(sortie + "/scene.ply", 2.2, apparait),
+                 a2 = rendre(sortie + "/scene.ply", 5.5, apparait);
+    a1.save(sortie + "/scene_points.png");
+    std::printf("      (apparition : %d, %d puis %d points allumés)\n", allumes(a0), allumes(a1), allumes(a2));
+    verifier(allumes(a0) == 0 && allumes(a1) > 50 && allumes(a1) < allumes(a2) / 2 && ecart(a2, ref) == 0,
+             "scène en taches : apparition en points");
+    auto disparait = [](Calque &k) { k.rotation_y.valeur = {25}; apparitionEnPoints(k, 1, 4, false); };
+    verifier(ecart(rendre(sortie + "/scene.ply", 0.5, disparait), ref) == 0 && allumes(rendre(sortie + "/scene.ply", 5.5, disparait)) == 0,
+             "scène en taches : disparition en points");
+    {
+        Composition c;
+        c.id = "s";
+        Calque k = nouveauCalque(Genre::Modele, c);
+        k.fichier = sortie + "/scene.ply";
+        k.nuage = true;
+        k.points_sens = 2;
+        k.points_vitesse = 45;
+        k.points_couleur = QColor(10, 20, 30);
+        apparitionEnPoints(k, 1, 4, true);
+        c.calques = {k};
+        Projet p;
+        p.compositions = {c};
+        const Calque r = Projet::depuisJson(p.versJson()).compositions[0].calques[0];
+        verifier(r.nuage && r.points_sens == 2 && r.points_vitesse == 45 && r.points_couleur == QColor(10, 20, 30) &&
+                     r.points_revele.cles.size() == 2 && r.points_dispersion.cles.size() == 2,
+                 "scène en taches : réglages enregistrés et relus");
+    }
+
+    // ce qui est devant s'efface : la caméra de départ est à 1,39 fois la largeur de la composition
+    verifier(allumes(rendre(sortie + "/scene.ply", 0, [](Calque &k) { k.points_proche.valeur = {5000}; })) == 0 &&
+                 ecart(rendre(sortie + "/scene.ply", 0, [](Calque &k) { k.points_proche.valeur = {300}; }), rendre(sortie + "/scene.ply", 0, rien)) == 0,
+             "scène en taches : cacher ce qui est trop près de la caméra");
+
+    // grande scène réelle (à la main) : PIXANE_ESSAI_SCENE=<fichier>[|rotation x|y|z]
+    const QStringList reel = qEnvironmentVariable("PIXANE_ESSAI_SCENE").split('|');
+    if (!reel[0].isEmpty()) {
+        QElapsedTimer h;
+        h.start();
+        const auto m = chargerModele(reel[0]);
+        std::printf("      %s : %zu points, lue en %lld ms %s\n", qPrintable(QFileInfo(reel[0]).fileName()), m->taches.size(), h.elapsed(), qPrintable(m->erreur));
+        for (const double ech : {0.5, 1.0}) {
+            Composition c;
+            c.id = "r";
+            c.fond = Qt::black;
+            Calque k = nouveauCalque(Genre::Modele, c);
+            k.fichier = reel[0];
+            k.nuage = true;
+            k.largeur = k.hauteur = int(c.largeur * 0.7);
+            k.ancrage.valeur = {k.largeur / 2.0, k.largeur / 2.0};
+            k.points_proche.valeur = {reel.value(4).toDouble()};
+            k.rotation_x.valeur = {reel.value(1).toDouble()};
+            k.rotation_y.valeur = {reel.value(2).toDouble()};
+            k.rotation.valeur = {reel.value(3).toDouble()};
+            apparitionEnPoints(k, 1, 4, true);
+            c.calques = {k};
+            Projet p;
+            p.compositions = {c};
+            Rendu r;
+            for (const double t : {1.8, 3.0, 4.0, 6.0}) {
+                h.restart();
+                const QImage i = r.image(p, p.compositions[0], t, ech);
+                std::printf("      %d × %d, temps %.1f : %lld ms\n", i.width(), i.height(), t, h.elapsed());
+                if (ech == 1.0)
+                    i.save(sortie + QStringLiteral("/reel_%1_%2.jpg").arg(QFileInfo(reel[0]).completeBaseName()).arg(int(t * 10)));
+            }
+        }
+    }
+}
+
 int main(int argc, char **argv)
 {
     std::setvbuf(stdout, nullptr, _IONBF, 0);     // sortie immédiate (un plantage ne la coupe pas)
@@ -3179,6 +3489,10 @@ int main(int argc, char **argv)
         cass.close();
         verifier(!chargerModele(cass.fileName())->ok() && !chargerModele(sortie + "/absent.gltf")->ok(),
                  "objet 3D : fichier abîmé ou absent refusé sans planter");
+
+        essaiObjetsEtScenes(sortie);
+        if (qEnvironmentVariableIsSet("PIXANE_ESSAI_SCENE"))
+            return erreurs;
 
         Composition cm;
         cm.id = "objet";

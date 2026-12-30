@@ -4,6 +4,7 @@
 #include "document.h"
 #include "icones.h"
 #include "media.h"
+#include "modele3d.h"
 #include "theme.h"
 
 #include <QAbstractItemDelegate>
@@ -195,7 +196,7 @@ void ArbreProjet::refaire()
     }
     for (const motion::Media &m : p.medias) {
         const bool manque = manquants.contains(m.fichier);
-        auto *it = creer(m.fichier, Media, m.nom, m.largeur <= 0 ? QStringLiteral("son") : m.duree > 0 ? QStringLiteral("film") : QStringLiteral("image"));
+        auto *it = creer(m.fichier, Media, m.nom, motion::estObjet3D(m.fichier) ? QStringLiteral("cube") : m.largeur <= 0 ? QStringLiteral("son") : m.duree > 0 ? QStringLiteral("film") : QStringLiteral("image"));
         QString info = manque ? tr("fichier introuvable") : m.largeur > 0 ? tr("%1 × %2").arg(m.largeur).arg(m.hauteur) : QString();
         it->setData(0, RoleInfo, info);
         it->setData(0, RoleManquant, manque);

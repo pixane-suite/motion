@@ -286,6 +286,21 @@ struct Calque {
     Propriete brillance{QStringLiteral("brillance"), {0}};                 // reflets (%)
     // relief en volume (calque 3D) : épaisseur vers l'arrière ; couleur des côtés (invalide : celles du bord du calque)
     Propriete relief{QStringLiteral("relief"), {0}};
+    // scène 3D en taches (Gaussian Splatting) ou nuage de points : apparition en points
+    bool nuage = false;
+    Propriete points_revele{QStringLiteral("points_revele"), {100}};       // image complète (%)
+    Propriete points_doux{QStringLiteral("points_doux"), {25}};            // passage des points à l'image (%)
+    Propriete points_visibles{QStringLiteral("points_visibles"), {100}};   // part des points montrés (%)
+    Propriete points_taille{QStringLiteral("points_taille"), {15}};        // par rapport à la vraie tache (%)
+    Propriete points_dispersion{QStringLiteral("points_dispersion"), {8}}; // % de la taille de la scène
+    Propriete points_finesse{QStringLiteral("points_finesse"), {100}};     // petits ou grands mouvements (%)
+    Propriete points_teinte{QStringLiteral("points_teinte"), {0}};         // couleur choisie (%)
+    Propriete points_proche{QStringLiteral("points_proche"), {0}};         // rien de plus près de la caméra (pixels)
+    int points_sens = 1;                // 0 partout, 1 du centre, 2 de bas en haut, 3 de gauche à droite
+    double points_vitesse = 20;         // mouvement des points (% de la vitesse normale)
+    QColor points_couleur{120, 200, 255};
+    QVector<Propriete *> reglagesPoints();
+    QVector<const Propriete *> reglagesPoints() const;
     QColor couleur_relief;
     // détourage par l'IA (calque vidéo) : fichier .masques du moteur IA, réglages du bord
     QString masque_ia;

@@ -62,7 +62,11 @@ bool Fenetre::lireMedia(const QString &f, Media &m, Genre &genre, QString *erreu
     m.id = nouvelId("m");
     m.fichier = f;
     m.nom = QFileInfo(f).fileName();
-    if (f.endsWith(QLatin1String(".gltf"), Qt::CaseInsensitive) || f.endsWith(QLatin1String(".glb"), Qt::CaseInsensitive)) {
+    if (estObjet3D(f)) {
+        struct Sablier {                 // une scène en taches se lit en quelques secondes
+            Sablier() { QGuiApplication::setOverrideCursor(Qt::WaitCursor); }
+            ~Sablier() { QGuiApplication::restoreOverrideCursor(); }
+        } sablier;
         const auto mo = chargerModele(f);
         if (!mo->ok()) {
             if (erreur)

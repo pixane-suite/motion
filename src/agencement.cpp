@@ -1,4 +1,5 @@
 #include "agencement.h"
+#include "modele3d.h"
 
 #include <cmath>
 #include <functional>
@@ -243,6 +244,8 @@ int remplacerFichier(Projet &p, const QString &ancien, const Media &nouveau, con
                 continue;
             const QString nomAncien = QFileInfo(k.fichier).fileName();
             k.fichier = nouveau.fichier;
+            if (k.genre == Genre::Modele)
+                k.nuage = !chargerModele(k.fichier)->taches.empty();
             if (k.nom == nomAncien)
                 k.nom = nouveau.nom;
             if (nouveau.largeur > 0 && k.largeur > 0 && k.hauteur > 0 && (nouveau.largeur != k.largeur || nouveau.hauteur != k.hauteur)) {

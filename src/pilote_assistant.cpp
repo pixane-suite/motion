@@ -326,7 +326,7 @@ void PiloteAssistant::creerOutils()
           schema({{"type", choix({"text", "shape", "solid", "null", "camera"}, "Kind of layer")}, {"name", texte("Name (and text of a text layer)")},
                   {"text", texte("Text of a text layer")}, {"color", texte("#RRGGBB")}, {"position", valeur("[x, y] in pixels")},
                   {"in", nombre("Start (s)")}, {"out", nombre("End (s)")}}, {"type"}), true);
-    outil("import_file", "Imports an image, video, sound, SVG, Lottie, PSD or glTF file as a layer (or only in the project panel).",
+    outil("import_file", "Imports an image, video, sound, SVG, Lottie, PSD or 3D file (glTF, OBJ, STL, PLY, Gaussian Splatting .ply .splat .spz) as a layer (or only in the project panel).",
           schema({{"file", texte("Full Windows path")}, {"as_layer", booleen("Default true")}}, {"file"}), true);
     outil("replace_file", "Replaces the file of a media everywhere, keeping animations and effects.",
           schema({{"old_file", texte("File used now (see media)")}, {"new_file", texte("Full Windows path")}}, {"old_file", "new_file"}), true);
