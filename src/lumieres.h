@@ -55,6 +55,7 @@ struct Scene3D {
     QVector3D camera;
     std::shared_ptr<const Environnement> environnement;   // nul : aucun
     double env_rotation = 0, env_force = 1;
+    quint64 numero = 0;                  // un par scène préparée (carte graphique) ; 0 : inconnue
     bool active() const { return !lumieres.isEmpty(); }
 };
 

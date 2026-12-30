@@ -5,6 +5,7 @@
 // Rendu en ligne de commande (scripts, rendus en série) : pixane-motion-export <projet.pixmot> -o <sortie> [options] ;
 // --aide pour la liste (voir ligne_commande.h).
 #include "exportation.h"
+#include "carte3d.h"
 #include "ligne_commande.h"
 #include "journal_bord.h"
 #include "media.h"
@@ -108,6 +109,7 @@ int main(int argc, char **argv)
     QSettings::setDefaultFormat(QSettings::NativeFormat);
     langue::installer(app, QSettings().value("langue", langue::AUTO).toString());
     motion::Videos::utiliserMateriel(QSettings().value("decodage_materiel", false).toBool());
+    motion::carte3d::activer(QSettings().value("carte_3d", true).toBool());
     const QStringList args = app.arguments();
     // file d'exportation : <projet> <reglages.json> ; sinon, la ligne de commande lisible
     const bool file = args.size() == 3 && args[2].endsWith(QLatin1String(".json"), Qt::CaseInsensitive) && !args[1].startsWith(QLatin1Char('-'));

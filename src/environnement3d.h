@@ -24,6 +24,7 @@ struct Environnement {
     PanoramaEnv diffus;                  // lumière reçue de tout l'environnement, selon la direction de la surface
     float fond = 1;                      // image de fond : à multiplier par cette valeur
     bool hdr = true;
+    quint64 numero = 0;                  // un par environnement chargé (carte graphique)
     QString erreur;
     bool ok() const { return !niveaux.empty(); }
     QVector3D reflet(const QVector3D &dir, float rugosite) const;

@@ -9,6 +9,7 @@
 #include <QMutex>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <execution>
 #include <numeric>
@@ -282,6 +283,8 @@ std::shared_ptr<const Environnement> preparer(const QString &id)
         c *= f;
     e->fond = e->hdr ? 1.f : 1 / f;
     e->niveaux.push_back(net);
+    static std::atomic<quint64> suivant{0};
+    e->numero = ++suivant;
     const int tailles[] = {0, 256, 128, 64, 64, 64};
     for (int i = 1; i < 6; ++i) {
         const float a = RUGOSITES[i] * RUGOSITES[i];

@@ -134,7 +134,7 @@ abandonnées (décision de Christophe, 10/12/2026).
 - [x] 2. **Animations des fichiers .glb** (30/12/2026) : squelettes, déplacements, déformations ; choix de l'animation, vitesse, boucle
 - [x] 3. (30/12/2026) **Rendu plus réaliste** : ombres portées par les objets, reflets d'un environnement (image HDR), métal et rugosité
 - [x] 4. (30/12/2026) **Vues de travail** : dessus, face, côté ; tourner autour à la souris ; caméra à point visé ; poignées de déplacement et de rotation 3D
-- [ ] 5. **Calcul par la carte graphique**, pour une lecture fluide, avec le calcul actuel en secours
+- [x] 5. **Calcul par la carte graphique**, pour une lecture fluide, avec le calcul actuel en secours
 
 ## Étape 4 — effets
 

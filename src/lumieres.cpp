@@ -40,6 +40,7 @@ double ombreEn(const Scene3D &s, const LumiereScene &l, const QVector3D &p, cons
     if (!l.ombres || l.genre == 3)
         return 0;
     const QVector3D d = l.genre == 2 ? -l.direction * 1e7f : l.position - p;   // du point vers la lumière
+    const double proche = l.genre == 2 ? 1e-8 : 1e-4;       // un calque collé au point ne lui fait pas d'ombre (0,1 pixel)
     double passe = 1;
     for (const ProjecteurOmbre &o : s.ombres) {
         if (o.id == id)
@@ -49,7 +50,7 @@ double ombreEn(const Scene3D &s, const LumiereScene &l, const QVector3D &p, cons
         if (std::abs(den) < 1e-12)
             continue;
         const double t = QVector3D::dotProduct(o.origine - p, n) / den;
-        if (t <= 1e-4 || t >= 1)
+        if (t <= proche || t >= 1)
             continue;
         const QVector3D r = p + d * float(t) - o.origine;
         // r = u ex + v ey (le calque peut être penché ou étiré : petit système 2 × 2)

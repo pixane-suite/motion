@@ -322,6 +322,10 @@ The **Time** group in PROPERTIES (video, sound, nested composition):
 The bar of a video or sound layer shows the **waveform** of its sound in the timeline (volume included: it grows or
 shrinks with it); it appears a moment after importing, the time to read the sound.
 
+**Preferences > Preview > Compute 3D on the graphics card** (ticked by default): 3D objects, their shadows and their reflections
+are drawn by the graphics card, both in the preview and when exporting. It is several times faster and the image is the same.
+If the card is not suitable, the processor takes over by itself.
+
 **View > Decode videos with the graphics card**: videos are read by the graphics card instead of the processor.
 Useful if the processor is not powerful; on a recent processor it is often faster to leave it unchecked (the default).
 Applies to videos opened afterwards, and to exports.

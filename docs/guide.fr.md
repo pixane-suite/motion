@@ -337,6 +337,10 @@ Le groupe **Temps** des PROPRIÉTÉS (vidéo, son, composition imbriquée) :
 La barre d'un calque vidéo ou son montre la **forme d'onde** de son son dans la ligne de temps (volume compris : elle
 grandit ou rapetisse avec lui) ; elle apparaît quelques instants après l'import, le temps de lire le son.
 
+**Préférences > Aperçu > Calculer la 3D par la carte graphique** (coché au départ) : les objets 3D, leurs ombres et leurs reflets
+sont dessinés par la carte graphique, à l'aperçu comme à l'exportation. C'est plusieurs fois plus rapide et l'image est la même.
+Si la carte ne convient pas, le processeur prend la suite tout seul.
+
 **Affichage > Décoder les vidéos par la carte graphique** : les vidéos sont lues par la carte graphique au lieu du
 processeur. Utile si le processeur est peu puissant ; sur un processeur récent, il est souvent plus rapide de laisser
 la case décochée (réglage de départ). S'applique aux vidéos ouvertes ensuite, et aux exportations.

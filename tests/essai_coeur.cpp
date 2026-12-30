@@ -1,6 +1,8 @@
 // Essai du cœur de Pixane Motion (sans fenêtre) : images clés et vitesses, parents, rendu (couleur, texte, forme,
 // tracé qui se dessine), masques, effets, cache, modes de fusion, compositions imbriquées, .pixmot relu à l'identique.
 // Usage : essai_coeur.exe <dossier de sortie>  (images d'essai écrites dedans)
+#include "carte3d.h"
+#include "lumieres.h"
 #include "integres.h"
 #include <QBuffer>
 #include "effets.h"
@@ -3362,6 +3364,50 @@ int main(int argc, char **argv)
         const int penche = lum1(im, 320, 180);
         std::printf("      (parallèle : de face %d, tourné de 60° %d)\n", face, penche);
         verifier(face >= 250 && std::abs(penche - 128) <= 8, "lumières : parallèle, éclairage selon l'angle (Lambert)");
+        // parallèle : un calque à 500 pixels du fond lui fait aussi de l'ombre
+        {
+            Scene3D sp;
+            LumiereScene l;
+            l.genre = 2;
+            l.direction = QVector3D(0, 0, 1);
+            l.couleur = QVector3D(1, 1, 1);
+            l.ombres = true;
+            l.obscurite = 1;
+            sp.lumieres << l;
+            ProjecteurOmbre o;
+            o.id = "carton";
+            o.origine = QVector3D(-50, -50, -500);
+            o.ex = QVector3D(1, 0, 0);
+            o.ey = QVector3D(0, 1, 0);
+            o.alpha = QImage(100, 100, QImage::Format_ARGB32_Premultiplied);
+            o.alpha.fill(Qt::white);
+            o.rect = QRectF(0, 0, 100, 100);
+            sp.ombres << o;
+            verifier(ombreEn(sp, sp.lumieres[0], QVector3D(0, 0, 0), "fond") > 0.99 && ombreEn(sp, sp.lumieres[0], QVector3D(200, 0, 0), "fond") < 0.01,
+                     "lumières : parallèle, ombre d'un calque proche");
+        }
+        // la carte graphique et le processeur dessinent la même image (carte absente : rien à comparer)
+        if (!carte3d::nom().isEmpty()) {
+            Composition s3;
+            s3.id = "s3";
+            poserSceneDepart(s3);
+            s3.env3d = "studio";
+            Projet p3;
+            p3.compositions = {s3};
+            QImage deux[2];
+            for (int i = 0; i < 2; ++i) {
+                carte3d::activer(i);
+                Rendu r3;
+                deux[i] = r3.image(p3, p3.compositions[0], 1, 0.5);
+            }
+            qint64 loin = 0;
+            for (int y = 0; y < deux[0].height(); ++y)
+                for (int x = 0; x < deux[0].width() * 4; ++x)
+                    loin += std::abs(deux[0].constScanLine(y)[x] - deux[1].constScanLine(y)[x]) > 8;
+            verifier(loin < 200, "3D : carte graphique et processeur, même image");
+        } else {
+            std::printf("      (3D : pas de carte graphique, %s)\n", qPrintable(carte3d::erreur()));
+        }
         // reflets : un fond brillant devient plus clair là où la lumière se reflète vers la caméra
         c2.calques[1].rotation_y.valeur = {0};
         c2.calques[1].couleur = QColor(80, 80, 80);

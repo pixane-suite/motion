@@ -645,6 +645,8 @@ void dessinerModele(QImage &img, const Modele3D &m, const VueModele &v)
     const bool envEclaire = !secours || !(v.scene && v.scene->active());   // sans environnement choisi : seulement les reflets
     const float envForce = float(secours ? 0.8 : v.envForce), envCa = float(std::cos(v.envRotation * M_PI / 180)),
                 envSa = float(std::sin(v.envRotation * M_PI / 180));
+    if (carte3d::dessiner(img, m, v, {env, envEclaire, envForce, envCa, envSa}))
+        return;
     const float pres = 1.f;                       // plus près que ça : le triangle n'est pas dessiné
 
     // sommets transformés (tous les maillages bout à bout)
@@ -765,6 +767,7 @@ void dessinerModele(QImage &img, const Modele3D &m, const VueModele &v)
 
     // objets déjà dessinés et plus proches : ils cachent celui-ci ; puis il s'ajoute à eux
     if (ProfondeurObjets *z = v.profondeur; z && z->w == Wi * 2 && z->h == Hi * 2) {
+        carte3d::rapatrier(*z);
         const int k = 2 / ss;
         for (int y = 0; y < gh; ++y)
             for (int x = 0; x < gw; ++x) {

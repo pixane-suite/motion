@@ -24,5 +24,10 @@ Une version publiée se corrige avec le numéro suivant.
 
 ## Optimisations
 
-- **Objets 3D dessinés plus vite** : le dessin, les ombres et l'éclairage se partagent tous les cœurs du processeur (environ un quart de temps en moins sur la scène de départ), images identiques.
+- **3D calculée par la carte graphique** : objets, ombres et reflets, à l'aperçu et à l'exportation. Scène de départ en 1080p : 386 → 58 ms
+  par image, avec un environnement 767 → 80 ms ; exportation environ 15 fois plus rapide. Sans carte adaptée, le processeur calcule, sur
+  tous ses cœurs. Réglage dans Préférences > Aperçu.
+
 ## Corrections
+
+- Lumière parallèle : un calque à moins de 1000 pixels ne faisait pas d'ombre.

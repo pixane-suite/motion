@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <cstdio>
 // Pixane Motion — logiciel d'animation et d'effets de la Suite Pixane (Licence Pixane 1.3).
+#include "carte3d.h"
 #include "journal_bord.h"
 #include <windows.h>
 #include "journal_bord_qt.h"
@@ -133,6 +134,7 @@ int main(int argc, char *argv[])
     }
 
     motion::Videos::utiliserMateriel(QSettings().value("decodage_materiel", false).toBool());
+    motion::carte3d::activer(QSettings().value("carte_3d", true).toBool());
     theme::appliquer(app, theme::modeDepuisNom(QSettings().value("affichage/theme", "auto").toString()));
 
     // essais : PIXANE_CAPTURE_PREFERENCES=<png> : une image par rubrique des Préférences (<png>-0.png…), la rubrique

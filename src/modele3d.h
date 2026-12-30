@@ -4,6 +4,7 @@
 // Écrit par nous (pas de bibliothèque externe). Animations du fichier : armature3d.h. Pas encore : compression Draco.
 #pragma once
 
+#include "carte3d.h"
 #include "nuage3d.h"
 
 #include <QImage>
@@ -50,6 +51,7 @@ struct Modele3D {
     std::vector<Tache> taches;           // scène en taches ou nuage de points (alors pas de maillage)
     QVector3D min, max;                  // boîte englobante (unités du fichier)
     int triangles = 0;
+    carte3d::Memoire carte;              // ce que la carte graphique en a gardé
     QString erreur;                      // vide si tout va bien
     bool ok() const { return erreur.isEmpty() && (triangles > 0 || !taches.empty()); }
 };
@@ -67,7 +69,8 @@ struct Environnement;
 // Profondeur des objets 3D déjà dessinés (deux cases par pixel, dans chaque sens) : des objets qui se croisent s'entrecoupent.
 struct ProfondeurObjets {
     int w = 0, h = 0;
-    std::vector<float> inverse;          // 1 / distance (0 : rien)
+    std::vector<float> inverse;          // 1 / distance (0 : rien) ; vide : rien encore, ou gardé par la carte graphique
+    std::shared_ptr<void> carte;
 };
 
 struct VueModele {

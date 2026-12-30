@@ -2615,5 +2615,7 @@
  "La caméra regarde toujours son point visé. Choisissez la vue Dessus ou Libre, sous l'aperçu, pour la déplacer à la souris.": "The camera always looks at its target. Choose the Top or Free view, below the preview, to move it with the mouse.",
  "Vue de travail": "Working view",
  "Viser un point": "Aim at a point",
- "La caméra reste tournée vers ce point quand elle se déplace": "The camera keeps facing this point while it moves"
+ "La caméra reste tournée vers ce point quand elle se déplace": "The camera keeps facing this point while it moves",
+ "Calculer la 3D par la carte graphique": "Compute 3D on the graphics card",
+ "Beaucoup plus rapide pour les objets 3D, à l'aperçu et à l'exportation. Si la carte ne convient pas, le processeur calcule.": "Much faster for 3D objects, in the preview and when exporting. If the card is not suitable, the processor does the work."
 }

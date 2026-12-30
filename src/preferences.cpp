@@ -1,4 +1,5 @@
 #include "preferences.h"
+#include "carte3d.h"
 #include "dialogue_detourage.h"
 #include "moteur_ia.h"
 
@@ -113,6 +114,10 @@ DialoguePreferences::DialoguePreferences(QWidget *parent) : QDialog(parent)
     m_materiel = new QCheckBox(tr("Décoder les vidéos par la carte graphique"));
     m_materiel->setChecked(motion::Videos::materiel());
     f->addRow(m_materiel);
+    m_carte3d = new QCheckBox(tr("Calculer la 3D par la carte graphique"));
+    m_carte3d->setChecked(motion::carte3d::active());
+    m_carte3d->setToolTip(tr("Beaucoup plus rapide pour les objets 3D, à l'aperçu et à l'exportation. Si la carte ne convient pas, le processeur calcule."));
+    f->addRow(m_carte3d);
     f->addRow(note(tr("Soulage le processeur (utile s'il est peu puissant). Sur un processeur récent, le décodage par "
                       "le processeur est souvent plus rapide.")));
 
@@ -388,6 +393,8 @@ void DialoguePreferences::enregistrer()
     r.setValue("apercu/qualite", m_qualite->currentData());
     r.setValue("decodage_materiel", m_materiel->isChecked());
     motion::Videos::utiliserMateriel(m_materiel->isChecked());
+    r.setValue("carte_3d", m_carte3d->isChecked());
+    motion::carte3d::activer(m_carte3d->isChecked());
     const dossiers::Genre genres[4] = {dossiers::Genre::Projets, dossiers::Genre::Exportations,
                                        dossiers::Genre::Sauvegardes, dossiers::Genre::Travail};
     for (int i = 0; i < 4; ++i)

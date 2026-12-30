@@ -24,6 +24,7 @@
 #include <QtMath>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 
@@ -783,6 +784,8 @@ Scene3D Rendu::scene3D(const Projet &p, const Composition &c, double t)
             flouter(o.alpha, douceur * o.echelle, douceur * o.echelle);
         s.ombres.append(o);
     }
+    static std::atomic<quint64> suivante{0};
+    s.numero = ++suivante;
     return s;
 }
 
@@ -1853,7 +1856,6 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
             if ((suite || avant) && profondeurs.w == 0) {
                 profondeurs.w = img.width() * 2;
                 profondeurs.h = img.height() * 2;
-                profondeurs.inverse.assign(size_t(profondeurs.w) * profondeurs.h, 0.f);
             }
             ajouterModele(img, c, k, t, echelle, scene, profondeurs.w ? &profondeurs : nullptr,
                           op >= 1 && k.fusion == Fusion::Normal && k.effets.isEmpty() && k.cache == Cache::Aucun);
