@@ -13,3 +13,5 @@ Une version publiée se corrige avec le numéro suivant.
 ## Optimisations
 
 ## Corrections
+
+- **Icône à la bonne taille** : dans la barre des tâches et les raccourcis, elle est aussi grande que celles de Pixane Photo et des autres programmes.
