@@ -119,6 +119,7 @@ add_executable(PixaneMotion WIN32
     src/rapport.cpp src/rapport.h
     src/avance_rendu.cpp src/avance_rendu.h
     src/apercu_pret.cpp src/apercu_pret.h
+    src/carte_proprietes.cpp src/carte_proprietes.h
     src/galerie.cpp src/galerie.h
     src/occupation.cpp src/occupation.h src/carte_ia.h
     src/tutos_captures.cpp src/tutos_captures.h

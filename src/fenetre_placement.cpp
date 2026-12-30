@@ -573,8 +573,10 @@ void Fenetre::poserDisposition(const QByteArray &etat)
 {
     // un panneau détaché est d'abord remis : sinon Qt peut le laisser vide quand il revient en onglet
     for (QDockWidget *d : findChildren<QDockWidget *>())
-        if (d->isFloating())
+        if (d->isFloating()) {
             d->setFloating(false);
+            removeDockWidget(d);       // restoreState le remet : sans cela il pouvait garder sa place d'avant, hors de la fenêtre
+        }
     restoreState(etat);
     m_options->seuleSurSaLigne();
     ramenerPanneaux();

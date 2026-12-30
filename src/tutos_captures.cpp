@@ -203,7 +203,7 @@ private:
                 if (auto *c = nom == QLatin1String("(liste)") ? w->findChild<QComboBox *>() : nullptr) // liste sans nom (mode d'un masque)
                     return {cadre, nullptr, c};
                 for (auto *b : w->findChildren<QAbstractButton *>())
-                    if (b->text() == nom)
+                    if (b->text() == nom || b->accessibleName() == nom)
                         return {cadre, nullptr, b};
                 if (nom == QLatin1String("(alignement)"))  // liste sans nom, à côté de Gras et Italique
                     for (auto *c : w->findChildren<QComboBox *>())
@@ -223,9 +223,11 @@ private:
         } else {
             QVector<Reglage> l;
             for (auto *cadre : m_panneau->widget()->findChildren<QGroupBox *>())
-                if (cadre->title() == g)
-                    if (const Reglage r = chercher(cadre, n); r.champ)
+                if (cadre->property("titre").toString() == g)
+                    if (const Reglage r = chercher(cadre, n); r.champ) {
                         l << r;
+                        m_panneau->devoiler(r.champ);
+                    }
             const int rang = o["rang"].toInt(0);
             if (const int i = rang < 0 ? int(l.size()) + rang : rang; i >= 0 && i < l.size())
                 return l[i];

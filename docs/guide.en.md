@@ -17,7 +17,10 @@ projects and exports are never touched.
   for real time, frames are skipped (then lower the preview quality).
 - **PROJECT** (left): the project's compositions (double-click to open one) and the imported media (double-click to
   make a layer from it again).
-- **PROPERTIES** (right): everything you can set on the chosen layer.
+- **PROPERTIES** (right): everything you can set on the chosen layer, sorted into **cards** (Position and size, Effects, Masks,
+  Animations…). One click opens a card and closes the others. A **coloured dot** marks the cards where something has been set.
+  **Search for a setting…** (at the top) opens only what contains those letters. In Effects, Masks and Animations, each item is one line:
+  a click opens its settings, the eye shows or hides it, ✕ removes it; drag ⠿ to change the order of the effects.
 - **TIMELINE** (bottom): one row per layer, with its duration bar.
 - **PC usage** (in the middle of the bottom bar): gauges for the processor (CPU), the graphics card (GPU), its memory
   (VRAM) and the PC memory (RAM), measured every second; green up to 60 %, orange up to 85 %, red above. Details in the
@@ -437,7 +440,7 @@ messaging, or attached to an Issue on GitHub).
 
 ## Aligning, distributing, guides
 
-- **Align** (at the top of PROPERTIES, or **Layer > Align**): left, middle, right, top, bottom, or **exact center** (Ctrl+Shift+E).
+- **Align** (PROPERTIES, **Position and size** card, or **Layer > Align**): left, middle, right, top, bottom, or **exact center** (Ctrl+Shift+E).
   Relative to the composition, or the selected layers between themselves.
 - **Distribute**: the same space between three or more selected layers, horizontally or vertically.
 - **Layer > Fit to the composition**: whole, fill (the edges overflow) or stretch (distorts).

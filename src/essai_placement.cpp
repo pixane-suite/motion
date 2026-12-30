@@ -26,6 +26,7 @@
 #include <QWheelEvent>
 #include <QLineEdit>
 #include <QFile>
+#include "carte_proprietes.h"
 #include <QGroupBox>
 #include <QImage>
 #include <QJsonDocument>
@@ -517,8 +518,11 @@ int Fenetre::essaiPlacement(const QString &dossier)
         {
             m_doc->choisir(a);
             attendre();
+            m_props->montrer("position");
+            m_props->widget()->setMinimumHeight(m_props->height() * 2);   // la carte ouverte peut tenir dans le panneau
+            attendre();
             auto *barre = m_props->verticalScrollBar();
-            barre->setValue(barre->maximum());
+            barre->setValue(60);
             const int y = barre->value();
             m_doc->modifier("essai", [&](Projet &p) {
                 Composition *c = p.composition(p.active);
@@ -570,6 +574,54 @@ int Fenetre::essaiPlacement(const QString &dossier)
     m_doc->historique.undo();
     m_doc->historique.undo();
     {
+        // cartes de PROPRIÉTÉS : un effet ajouté s'ouvre, une seule carte ouverte, ordre, recherche, annuler
+        {
+            const int r0 = m_doc->historique.index();
+            const QString choisi0 = m_doc->choisi();
+            nouveauCalque(int(Genre::Forme));
+            const QString q = m_doc->choisi();
+            auto cartes = [&] {
+                QStringList l;
+                for (auto *w : m_props->widget()->findChildren<QFrame *>("carte_prop"))
+                    if (auto *x = dynamic_cast<CarteProp *>(w); x && x->ouverte() && x->isVisible())
+                        l << x->id;
+                return l;
+            };
+            auto lignes = [&](bool ouvertes) {
+                QStringList l;
+                for (auto *w : m_props->widget()->findChildren<QGroupBox *>("ligne_prop"))
+                    if (auto *x = dynamic_cast<LigneProp *>(w); x && (!ouvertes || x->ouverte()))
+                        l << x->property("titre").toString();
+                return l;
+            };
+            auto ajouter = [&](const char *t) {
+                m_doc->modifier(QStringLiteral("essai"), [&](Projet &p) {
+                    Composition *cc = p.composition(m_doc->comp()->id);
+                    cc->calques[cc->indice(q)].effets << nouvelEffet(QString::fromLatin1(t));
+                });
+                attendre();
+            };
+            ajouter("lueur");
+            const QString un = lignes(true).value(0);
+            verifier(cartes() == QStringList{"effets"} && lignes(true).size() == 1, "cartes : l'effet ajouté est ouvert, seul");
+            ajouter("flou");
+            verifier(lignes(false).size() == 2 && lignes(true).size() == 1 && lignes(true).value(0) != un, "cartes : le deuxième effet s'ouvre, le premier se replie");
+            m_doc->historique.undo();
+            attendre();
+            verifier(lignes(false) == QStringList{un}, "cartes : ajout annulé");
+            auto *cherche = m_props->widget()->findChild<QLineEdit *>("chercher_reglage");
+            cherche->setText(QStringLiteral("opacite"));
+            attendre();
+            const QStringList vus = cartes();
+            verifier(vus.contains("transfo") && !vus.contains("calque"), "cartes : la recherche garde Position et taille, cache Calque");
+            m_props->widget()->findChild<QLineEdit *>("chercher_reglage")->clear();
+            attendre();
+            verifier(cartes().size() == 1, "cartes : recherche effacée, une seule carte ouverte");
+            m_doc->historique.setIndex(r0);
+            m_doc->choisir(choisi0);
+            attendre();
+        }
+
         // « Tirets : écart » se montre dès que la longueur n'est plus à zéro
         const QString avant = m_doc->choisi();
         const int rang = m_doc->historique.index();
@@ -583,8 +635,10 @@ int Fenetre::essaiPlacement(const QString &dossier)
         attendre();
         auto montre = [&] {
             for (auto *l : m_props->findChildren<QLabel *>())
-                if (l->text() == tr("Tirets : écart") && l->isVisible())
-                    return true;
+                if (l->text() == tr("Tirets : écart")) {
+                    m_props->devoiler(l);          // carte « Forme »
+                    return l->isVisible();
+                }
             return false;
         };
         const bool cache = !montre();
@@ -602,8 +656,10 @@ int Fenetre::essaiPlacement(const QString &dossier)
         attendre();
         auto ecriture = [&] {
             for (auto *l : m_props->findChildren<QLabel *>())
-                if (l->text() == tr("Écriture") && l->isVisible())
-                    return true;
+                if (l->text() == tr("Écriture")) {
+                    m_props->devoiler(l);          // carte « Texte »
+                    return l->isVisible();
+                }
             return false;
         };
         const bool sans = !ecriture();
@@ -726,12 +782,19 @@ int Fenetre::essaiPlacement(const QString &dossier)
                 bool vu = !d->visibleRegion().isEmpty();
                 for (QDockWidget *x : tabifiedDockWidgets(d))
                     vu |= !x->visibleRegion().isEmpty();
-                if (!vu)
+                if (!vu) {
+                    std::printf("vide : %s %d,%d %dx%d parent %s visible %d fenetre %d onglets %d min %d contenu %d\n", qPrintable(d->objectName()), d->x(), d->y(), d->width(), d->height(),
+                                d->parentWidget() ? d->parentWidget()->metaObject()->className() : "-", d->isVisible(), d->isWindow(), int(tabifiedDockWidgets(d).size()), d->minimumSizeHint().height(), d->widget()->isVisible());
                     return true;
+                }
             }
             return false;
         };
         const QByteArray un = saveState();
+        if (rien()) {
+            std::printf("deja vide avant\n");
+            grab().save(dossier + QStringLiteral("/vide0.png"));
+        }
         p->setFloating(true);
         attendre(200);
         const QByteArray deux = saveState();
@@ -739,9 +802,15 @@ int Fenetre::essaiPlacement(const QString &dossier)
         for (int n = 0; n < 4; ++n) {
             poserDisposition(un);
             attendre(200);
+            if (p->isFloating())
+                std::printf("reste detache %d\n", n);
             vide |= rien() || p->isFloating();
+            if (n == 0)
+                grab().save(dossier + QStringLiteral("/vide1.png"));
             poserDisposition(deux);
             attendre(200);
+            if (!p->isFloating())
+                std::printf("pas detache %d\n", n);
             vide |= !p->isFloating();
         }
         poserDisposition(un);

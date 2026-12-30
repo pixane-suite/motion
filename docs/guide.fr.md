@@ -18,7 +18,10 @@ de travail ne sont supprimés que si vous le demandez ; vos projets et vos expor
   de l'aperçu, ou calculez le passage d'avance : voir « Calculer l'aperçu d'avance »).
 - **PROJET** (à gauche) : les compositions du projet (double-clic pour en ouvrir une) et les médias importés
   (double-clic pour en refaire un calque).
-- **PROPRIÉTÉS** (à droite) : tout ce qui se règle sur le calque choisi.
+- **PROPRIÉTÉS** (à droite) : tout ce qui se règle sur le calque choisi, rangé en **cartes** (Position et taille, Effets, Masques,
+  Animations…). Un clic ouvre une carte et referme les autres. Un **point de couleur** montre les cartes où quelque chose a été réglé.
+  **Chercher un réglage…** (en haut) ouvre seulement ce qui contient ces lettres. Dans Effets, Masques et Animations, chaque élément est
+  une ligne : un clic ouvre ses réglages, l'œil le montre ou le cache, ✕ le retire ; ⠿ se tire pour changer l'ordre des effets.
 - **LIGNE DE TEMPS** (en bas) : une ligne par calque, avec sa barre de durée.
 - **Occupation du PC** (au milieu de la barre du bas) : jauges du processeur (CPU), de la carte graphique (GPU), de sa
   mémoire (VRAM) et de la mémoire du PC (RAM), une mesure par seconde ; verte jusqu'à 60 %, orange jusqu'à 85 %, rouge
@@ -456,7 +459,7 @@ pour le lire, puis envoyez-le vous-même (courriel, messagerie, ou joint à une 
 
 ## Aligner, répartir, repères
 
-- **Aligner** (en haut de PROPRIÉTÉS, ou **Calque > Aligner**) : à gauche, au milieu, à droite, en haut, en bas, ou **au centre
+- **Aligner** (PROPRIÉTÉS, carte **Position et taille**, ou **Calque > Aligner**) : à gauche, au milieu, à droite, en haut, en bas, ou **au centre
   exact** (Ctrl+Maj+E). Par rapport à la composition, ou les calques choisis entre eux.
 - **Répartir** : le même espace entre trois calques choisis ou plus, en largeur ou en hauteur.
 - **Calque > Ajuster à la composition** : en entier, remplir (les bords dépassent) ou étirer (déforme).
@@ -508,7 +511,7 @@ clé.
   tire pour les régler à part : un angle net, comme un rebond) ;
 - **double-clic sur un carré** : retour au trait droit.
 
-Case **S'orienter le long de la trajectoire** (PROPRIÉTÉS, cadre du calque) : le calque tourne dans le sens de son
+Case **S'orienter le long de la trajectoire** (PROPRIÉTÉS, carte **Calque**) : le calque tourne dans le sens de son
 mouvement (voiture, flèche, avion) ; sa propre rotation s'y ajoute.
 
 ## Animer : les images clés
@@ -581,7 +584,7 @@ ou sur une de ses images clés).
 
 ## Animer le texte lettre par lettre
 
-Sur un calque de texte, le bouton **Animer le texte** (en bas des PROPRIÉTÉS) ajoute une animation :
+Sur un calque de texte, le bouton **Animer le texte** (PROPRIÉTÉS, carte **Animations**) ajoute une animation :
 
 - **Entrée** ou **Sortie** puis un préréglage : fondu lettre par lettre, machine à écrire, lettres qui montent,
   qui tombent, qui tournent, zoom, flou de cinéma, lettres au hasard, glissé depuis la gauche, mot par mot (avec ou sans élan), ligne
@@ -629,7 +632,7 @@ opacité, longueur du fondu, flou).
 
 ## Comportements : bouger sans images clés
 
-Bouton **Comportements** (en bas de PROPRIÉTÉS) : le calque bouge tout seul, à partir de la tête de lecture.
+Bouton **Comportements** (PROPRIÉTÉS, carte **Animations**) : le calque bouge tout seul, à partir de la tête de lecture.
 
 | Comportement | Ce qu'il fait |
 |---|---|
@@ -646,7 +649,7 @@ Bouton **Comportements** (en bas de PROPRIÉTÉS) : le calque bouge tout seul, �
 | Tomber | tombe de plus en plus vite |
 | Lancer | part vers le haut puis retombe |
 
-Chaque comportement a son cadre dans PROPRIÉTÉS : **amplitude** (ou vitesse, accélération), **fréquence** (allers-retours
+Chaque comportement a sa ligne dans la carte **Animations** : **amplitude** (ou vitesse, accélération), **fréquence** (allers-retours
 par seconde), **forme** (sinus doux, triangle, carré qui saute, dent de scie), **phase**, **tirage** (un autre
 tremblement), **début**, **fin** (« jusqu'au bout »), **arrivée douce**, **Actif**, **Retirer**. Il s'ajoute aux images
 clés : on peut animer une position et la faire trembler en plus.
@@ -727,7 +730,7 @@ tabulation, accents d'Excel compris). La première ligne donne les noms des colo
 
 ## Copies : le duplicateur
 
-Dans PROPRIÉTÉS, cadre **Copies (duplicateur)**, case **Dupliquer le calque** : le calque est dessiné plusieurs fois.
+Dans PROPRIÉTÉS, carte **Calque**, case **Dupliquer le calque** : le calque est dessiné plusieurs fois.
 
 - **Disposition** : **en ligne** (nombre de copies, écart en x et y d'une copie à la suivante), **en grille**
   (colonnes, lignes, écart ; centrée sur le calque), **en cercle** (nombre, rayon, place de la première copie ; chaque
@@ -782,7 +785,7 @@ Pixane Video lit aussi ces valeurs : clic droit sur un projet Pixane Motion dans
 
 ## 3D : calques dans l'espace, caméra
 
-- Cochez **Calque 3D** (PROPRIÉTÉS, Transformation) : le calque reste plat, mais il est placé dans l'espace.
+- Cochez **Calque 3D** (PROPRIÉTÉS, carte **Position et taille**) : le calque reste plat, mais il est placé dans l'espace.
   **Profondeur (Z)** l'éloigne (valeur positive) ou le rapproche ; **Rotation X** et **Rotation Y** le penchent et le
   tournent. Les calques 3D sont dessinés du plus loin au plus proche, quel que soit leur ordre dans la liste.
 - **Calque > Nouveau > Caméra** : la composition est vue par cette caméra. Animez sa **Position**, sa **Profondeur**

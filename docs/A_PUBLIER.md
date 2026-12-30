@@ -8,10 +8,13 @@ Une version publiée se corrige avec le numéro suivant.
 
 ## Nouveautés
 
-(rien pour l'instant)
+- **PROPRIÉTÉS rangé en cartes** : un sujet par carte, une seule ouverte à la fois, un point de couleur là où quelque chose est réglé,
+  « Chercher un réglage… » en haut. Les effets, masques et animations tiennent chacun sur une ligne ; le dernier ajouté s'ouvre tout seul ;
+  l'ordre des effets se change en tirant. Les boutons d'images clés n'apparaissent que sur les valeurs animées.
 
 ## Optimisations
 
 ## Corrections
 
+- **Panneau détaché** : en changeant de disposition, PROPRIÉTÉS pouvait revenir vide ; il reprend toujours sa place.
 - **Icône à la bonne taille** : dans la barre des tâches et les raccourcis, elle est aussi grande que celles de Pixane Photo et des autres programmes.

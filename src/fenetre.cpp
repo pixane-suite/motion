@@ -283,7 +283,7 @@ void Fenetre::creerPanneaux()
     connect(m_props, &PanneauProprietes::repartitionDemandee, this, &Fenetre::repartir);
     connect(m_props, &PanneauProprietes::reinitialisationDemandee, this, &Fenetre::reinitialiser);
     connect(m_props, &PanneauProprietes::effacementDemande, this, [this](const QString &id) { detourer(id, true); });
-    m_props->setMinimumWidth(fontMetrics().horizontalAdvance(QLatin1Char('M')) * 26);
+    m_props->setMinimumWidth(fontMetrics().horizontalAdvance(QLatin1Char('M')) * 30);
     m_dockProps = dock(tr("PROPRIÉTÉS"), "proprietes", m_props, Qt::RightDockWidgetArea);
     m_ligne = new LigneTemps(m_doc);
     connect(m_ligne, &LigneTemps::affichageTempsChange, this, &Fenetre::majTemps);

@@ -20,11 +20,13 @@
 #include "rendu.h"
 #include "particules.h"
 #include "etalonnage.h"
+#include "carte_proprietes.h"
 #include "icones.h"
 #include "theme.h"
 
 #include <QCheckBox>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QColorDialog>
 #include <QComboBox>
@@ -100,6 +102,23 @@ QPushButton *boutonCouleur(const QColor &c)
     return b;
 }
 
+// Ligne d'un réglage ; deux valeurs : toujours sous leur nom, animées ou non (les lignes restent alignées)
+class LigneValeur : public QWidget
+{
+public:
+    explicit LigneValeur(bool deux) : m_deux(deux) {}
+    QSize minimumSizeHint() const override
+    {
+        QSize t = QWidget::minimumSizeHint();
+        if (m_deux)
+            t.setWidth(std::max(t.width(), fontMetrics().horizontalAdvance(QLatin1Char('M')) * 23));
+        return t;
+    }
+
+private:
+    bool m_deux;
+};
+
 // Case de nombre assez large pour « exemple » à côté des petites flèches (« compact » dans theme.cpp). La largeur se mesure avec
 // la police du thème, appliquée d'abord : sinon le dernier chiffre était rogné (1500,0).
 void largeurNombre(QDoubleSpinBox *s, const QString &exemple)
@@ -116,6 +135,7 @@ PanneauProprietes::PanneauProprietes(Document *doc, QWidget *parent) : QScrollAr
     setWidgetResizable(true);
     setFrameShape(QFrame::NoFrame);
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_ouverte = QSettings().value("proprietes/carte", QStringLiteral("transfo")).toString();
     connect(verticalScrollBar(), &QScrollBar::rangeChanged, this, [this] {
         if (m_aRemettre > 0)
             verticalScrollBar()->setValue(m_aRemettre);
@@ -196,14 +216,151 @@ QString PanneauProprietes::signature() const
     return s;
 }
 
+// ---- cartes : toujours dans le même ordre, quel que soit celui où elles sont remplies
+void PanneauProprietes::carte(const QString &id, const QString &titre, const QString &icone, const QString &resume)
+{
+    static const QStringList ORDRE = {"contenu", "transfo", "3d", "matiere", "effets", "masques", "animations", "copies", "marionnette",
+                                      "peinture", "detourage", "son", "temps", "calque"};
+    m_carte = m_cartes.value(id);
+    if (m_carte)
+        return;
+    m_carte = new CarteProp(id, titre, icone, resume);
+    m_carte->clic = [this, id] { ouvrirCarte(m_cartes.value(id) && m_cartes[id]->ouverte() ? QString() : id, true); };
+    int place = 0;
+    for (; place < m_pile->count(); ++place)
+        if (auto *c = dynamic_cast<CarteProp *>(m_pile->itemAt(place)->widget()); c && ORDRE.indexOf(c->id) > ORDRE.indexOf(id))
+            break;
+    m_pile->insertWidget(place, m_carte);
+    m_cartes.insert(id, m_carte);
+}
+
+void PanneauProprietes::ouvrirCarte(const QString &id, bool retenir)
+{
+    for (CarteProp *c : std::as_const(m_cartes))
+        c->ouvrir(c->id == id);
+    if (retenir) {
+        m_ouverte = id;
+        QSettings().setValue("proprietes/carte", id);
+        if (m_cartes.contains(id))
+            QTimer::singleShot(0, this, [this, id] {
+                if (CarteProp *c = m_cartes.value(id))
+                    ensureWidgetVisible(c, 0, 0);
+            });
+    }
+}
+
+// une ligne (effet, masque, animation) de la carte : une seule ouverte à la fois
+void PanneauProprietes::ouvrirLigne(const QString &carte, int rang)
+{
+    m_lignes[carte] = rang;
+    CarteProp *c = m_cartes.value(carte);
+    int i = 0;
+    for (int n = 0; c && n < c->pile()->count(); ++n)
+        if (auto *l = dynamic_cast<LigneProp *>(c->pile()->itemAt(n)->widget()))
+            l->ouvrir(i++ == rang);
+}
+
+// ouvre ce qu'il faut pour que ce réglage se voie
+void PanneauProprietes::devoiler(QWidget *w)
+{
+    for (QWidget *p = w; p && p != m_contenu; p = p->parentWidget())
+        if (auto *c = dynamic_cast<CarteProp *>(p)) {
+            int i = 0;
+            for (int n = 0; n < c->pile()->count(); ++n)
+                if (auto *l = dynamic_cast<LigneProp *>(c->pile()->itemAt(n)->widget())) {
+                    if (l->isAncestorOf(w))
+                        ouvrirLigne(c->id, i);
+                    ++i;
+                }
+            if (!c->ouverte())
+                ouvrirCarte(c->id, true);
+        }
+    m_contenu->layout()->activate();
+}
+
 QWidget *PanneauProprietes::groupe(const QString &titre, QFormLayout **form)
 {
     auto *g = new QGroupBox(titre);
+    g->setProperty("titre", titre);
     *form = new QFormLayout(g);
+    (*form)->setContentsMargins(3, 2, 2, 2);
     (*form)->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     (*form)->setRowWrapPolicy(QFormLayout::WrapLongRows);
-    m_pile->addWidget(g);
+    m_carte->pile()->addWidget(g);
     return g;
+}
+
+LigneProp *PanneauProprietes::ligne(const QString &titre, QFormLayout **form)
+{
+    auto *l = new LigneProp(titre);
+    *form = l->form();
+    (*form)->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    (*form)->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    const QString c = m_carte->id;
+    const int rang = m_comptes[c]++;
+    l->clic = [this, c, rang, l] { ouvrirLigne(c, l->ouverte() ? -1 : rang); };
+    m_carte->pile()->addWidget(l);
+    return l;
+}
+
+// « Chercher un réglage… » : seules les cartes et les lignes qui contiennent ces lettres restent, toutes ouvertes
+void PanneauProprietes::filtrer(const QString &texte)
+{
+    auto simple = [](const QString &x) {     // sans accents ni majuscules
+        QString r;
+        for (const QChar c : x.normalized(QString::NormalizationForm_D))
+            if (c.category() != QChar::Mark_NonSpacing)
+                r += c.toLower();
+        return r;
+    };
+    m_filtre = texte;
+    const QString q = simple(texte.trimmed());
+    for (CarteProp *c : std::as_const(m_cartes)) {
+        bool carteVue = false;
+        const bool tout = q.isEmpty() || simple(c->titre()).contains(q);
+        for (int n = 0; n < c->pile()->count(); ++n) {
+            auto *g = qobject_cast<QGroupBox *>(c->pile()->itemAt(n)->widget());
+            if (!g)
+                continue;
+            auto *l = dynamic_cast<LigneProp *>(g);
+            auto *f = l ? l->form() : qobject_cast<QFormLayout *>(g->layout());
+            const bool nom = tout || simple(g->property("titre").toString()).contains(q);
+            bool vu = nom;
+            for (int r = 0; f && r < f->rowCount(); ++r) {
+                QString t;
+                for (auto role : {QFormLayout::LabelRole, QFormLayout::FieldRole, QFormLayout::SpanningRole})
+                    if (QLayoutItem *it = f->itemAt(r, role); it && it->widget()) {
+                        QList<QWidget *> tous = it->widget()->findChildren<QWidget *>();
+                        tous << it->widget();
+                        for (QWidget *w : std::as_const(tous)) {
+                            if (auto *e = qobject_cast<QLabel *>(w))
+                                t += e->text() + QLatin1Char(' ');
+                            else if (auto *b = qobject_cast<QAbstractButton *>(w))
+                                t += b->text() + QLatin1Char(' ');
+                        }
+                    }
+                const bool oui = nom || simple(t).contains(q);
+                if (f->isRowVisible(r) != oui)
+                    f->setRowVisible(r, oui);
+                vu = vu || oui;
+            }
+            g->setVisible(vu);
+            if (l)
+                l->ouvrir(q.isEmpty() ? false : vu);
+            carteVue = carteVue || vu;
+        }
+        c->setVisible(q.isEmpty() || tout || carteVue);
+        if (!q.isEmpty())
+            c->ouvrir(true);
+    }
+    if (q.isEmpty()) {
+        for (auto it = m_lignes.cbegin(); it != m_lignes.cend(); ++it) {
+            const int rang = it.value();
+            const QString c = it.key();
+            QTimer::singleShot(0, this, [this, c, rang] { if (m_filtre.isEmpty()) ouvrirLigne(c, rang); });
+        }
+        ouvrirCarte(m_cartes.contains(m_ouverte) || m_ouverte.isEmpty() ? m_ouverte : QStringLiteral("transfo"), false);
+    }
 }
 
 void PanneauProprietes::editerExpression(const QString &idCalque, const QString &idProp, const QString &modele)
@@ -265,8 +422,12 @@ void PanneauProprietes::editerExpression(const QString &idCalque, const QString 
 void PanneauProprietes::montrer(const QString &idProp)
 {
     if (auto *w = findChild<QWidget *>(QStringLiteral("valeur_") + idProp)) {
-        ensureWidgetVisible(w, 0, 40);
-        horizontalScrollBar()->setValue(0);
+        devoiler(w);
+        QTimer::singleShot(0, this, [this, w = QPointer<QWidget>(w)] {
+            if (w)
+                ensureWidgetVisible(w, 0, 40);
+            horizontalScrollBar()->setValue(0);
+        });
     }
 }
 
@@ -283,6 +444,7 @@ void PanneauProprietes::groupePoints(const Calque &k)
     Document *d = m_doc;
     const QString id = k.id;
     QFormLayout *f = nullptr;
+    carte("3d", tr("3D"), "cube", tr("Objet, relief, profondeur"));
     groupe(tr("Apparition en points"), &f);
     auto *ligne = new QWidget;
     auto *h = new QHBoxLayout(ligne);
@@ -339,7 +501,7 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
                                         double min, double max, double pas, const QString &unite)
 {
     Q_UNUSED(nom);
-    auto *w = new QWidget;
+    auto *w = new LigneValeur(dims == 2);
     w->setObjectName(QStringLiteral("valeur_") + idProp);
     auto *h = new QHBoxLayout(w);
     h->setContentsMargins(0, 0, 0, 0);
@@ -411,7 +573,7 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
         s->setSuffix(unite);
         s->setKeyboardTracking(false);
         {   // assez large pour « -0000,00 % » (selon les décimales et l'unité), cadre et marges du champ compris
-            const QString exemple = QStringLiteral("-0000,") + QString(s->decimals(), QLatin1Char('0')) + unite;
+            const QString exemple = (idProp == QLatin1String("echelle") ? QStringLiteral("0000,") : QStringLiteral("-0000,")) + QString(s->decimals(), QLatin1Char('0')) + unite;
             largeurNombre(s, exemple);
         }
         s->setAccelerated(true);
@@ -433,6 +595,9 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
     prec->setToolTip(tr("Image clé précédente"));
     cle->setToolTip(tr("Image clé ici (ou l'enlever si elle existe)"));
     suiv->setToolTip(tr("Image clé suivante"));
+    for (auto *b : {chrono, expr, prec, cle, suiv})
+        b->setProperty("mini", true);
+    h->setSpacing(2);
     for (auto *b : {prec, cle, suiv}) {
         b->setAutoRaise(true);
         h->addWidget(b);
@@ -446,6 +611,7 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
     if (idProp == QLatin1String("echelle") && dims == 2) {   // largeur et hauteur changées ensemble (au choix)
         lien = new QToolButton;
         lien->setIcon(icones::icone("lien", 16));
+        lien->setProperty("mini", true);
         lien->setAutoRaise(true);
         lien->setCheckable(true);
         lien->setChecked(QSettings().value("proprietes/echelle_liee", true).toBool());
@@ -597,6 +763,8 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
         cle->setEnabled(p->animee());
         prec->setEnabled(p->animee());
         suiv->setEnabled(p->animee());
+        for (QToolButton *b : {prec, cle, suiv})     // seulement quand la valeur est animée : la ligne reste courte
+            b->setVisible(p->animee());
     });
     return w;
 }
@@ -606,7 +774,7 @@ void PanneauProprietes::groupeModulateur(const QString &id, const QString &chemi
 {
     Document *d = m_doc;
     QFormLayout *f = nullptr;
-    groupe((m0.nom.isEmpty() ? nomGenreModulateur(m0.genre)
+    LigneProp *lp = ligne((m0.nom.isEmpty() ? nomGenreModulateur(m0.genre)
                              : QStringLiteral("%1 (%2)").arg(m0.nom, nomGenreModulateur(m0.genre).toLower())) +
                QStringLiteral(" · ") + nomValeur, &f);
     // modifie le modulateur i de la valeur « chemin » (gestes du même champ fusionnés dans Annuler)
@@ -640,24 +808,22 @@ void PanneauProprietes::groupeModulateur(const QString &id, const QString &chemi
         return s;
     };
 
-    auto *haut = new QWidget;
-    auto *hh = new QHBoxLayout(haut);
-    hh->setContentsMargins(0, 0, 0, 0);
-    auto *actif = new QCheckBox(tr("Actif"));
+    auto *actif = new OeilProp;
+    actif->setAccessibleName(tr("Actif"));
     actif->setChecked(m0.actif);
     connect(actif, &QCheckBox::toggled, this, [modifier](bool v) { modifier("actif", [v](Modulateur &m) { m.actif = v; }); });
-    auto *retirer = new QPushButton(tr("Retirer"));
-    connect(retirer, &QPushButton::clicked, this, [d, id, chemin, i] {
+    auto *retirer = new QToolButton;
+    retirer->setText(QStringLiteral("✕"));
+    retirer->setAutoRaise(true);
+    retirer->setToolTip(tr("Retirer un comportement"));
+    connect(retirer, &QToolButton::clicked, this, [d, id, chemin, i] {
         surCalque(d, tr("Retirer un comportement"), id, [&](Calque &k) {
             if (Propriete *p = trouverPropriete(k, chemin); p && i < p->modulateurs.size())
                 p->modulateurs.removeAt(i);
         });
     });
-    hh->addWidget(actif);
-    hh->addSpacing(12);
-    hh->addWidget(retirer);
-    hh->addStretch();
-    f->addRow(haut);
+    lp->ajouterBouton(actif);
+    lp->ajouterBouton(retirer);
 
     const bool mouvement = m0.genre == GenreModulateur::Vitesse || m0.genre == GenreModulateur::Acceleration;
     {
@@ -746,6 +912,10 @@ void PanneauProprietes::remplir()
 {
     m_signature = signature();
     m_maj.clear();
+    m_cartes.clear();
+    m_carte = nullptr;
+    const QHash<QString, int> avant = m_comptes;
+    m_comptes.clear();
     // l'ancien panneau est détruit plus tard : on est peut-être dans le signal d'une de ses listes ou de ses cases
     // (la détruire tout de suite pouvait fermer le logiciel : « Ordre » d'une animation du texte, 14/12/2026)
     if (QWidget *ancien = takeWidget()) {
@@ -756,7 +926,7 @@ void PanneauProprietes::remplir()
     }
     m_contenu = new QWidget;
     m_pile = new QVBoxLayout(m_contenu);
-    m_pile->setContentsMargins(6, 6, 6, 6);
+    m_pile->setContentsMargins(4, 6, 4, 6);
     m_pile->setSpacing(8);
     setWidget(m_contenu);
     Document *d = m_doc;
@@ -775,7 +945,20 @@ void PanneauProprietes::remplir()
     const QString id = k.id;
     QFormLayout *f = nullptr;
 
+    auto *nomCalque = new QLabel(k.nom);
+    nomCalque->setObjectName("carte_nom");
+    nomCalque->setTextFormat(Qt::PlainText);
+    nomCalque->setWordWrap(true);
+    m_pile->addWidget(nomCalque);
+    auto *recherche = new QLineEdit(m_filtre);
+    recherche->setPlaceholderText(tr("Chercher un réglage…"));
+    recherche->setClearButtonEnabled(true);
+    recherche->setObjectName("chercher_reglage");
+    connect(recherche, &QLineEdit::textChanged, this, &PanneauProprietes::filtrer);
+    m_pile->addWidget(recherche);
+
     // ---- calque
+    carte("calque", tr("Calque"), "calque", tr("Parent, fusion, cache"));
     groupe(nomGenre(k.genre), &f);
     {
         auto *parent = new QComboBox;
@@ -840,6 +1023,10 @@ void PanneauProprietes::remplir()
     // ---- calque de dessin ; peinture sur un calque vidéo / image (pinceau, gomme, tampon de clonage)
     if (k.genre == Genre::Dessin || k.genre == Genre::Image || k.genre == Genre::Video) {
         const bool dessin = k.genre == Genre::Dessin;
+        if (dessin)
+            carte("contenu", tr("Dessin"), "pinceau_prop", tr("Pinceau, gomme, couleur"));
+        else
+            carte("peinture", tr("Peinture"), "pinceau_prop", tr("Pinceau, tampon, gomme"));
         groupe(dessin ? tr("Dessin") : tr("Peinture (pinceau, tampon, gomme)"), &f);
         if (!dessin) {
             auto *pe = new QCheckBox(tr("Peindre sur ce calque"));
@@ -972,6 +1159,12 @@ void PanneauProprietes::remplir()
 
     // ---- contenu
     if (k.genre == Genre::Couleur || k.genre == Genre::Texte || k.genre == Genre::Forme) {
+        if (k.genre == Genre::Texte)
+            carte("contenu", tr("Texte"), "texte", tr("Mots, police, couleur, contour"));
+        else if (k.genre == Genre::Forme)
+            carte("contenu", tr("Forme"), "forme_prop", tr("Forme, couleur, contour"));
+        else
+            carte("contenu", tr("Couleur"), "forme_prop", tr("Couleur, taille"));
         groupe(k.genre == Genre::Texte ? tr("Texte") : k.genre == Genre::Forme ? tr("Forme") : tr("Couleur"), &f);
         if (k.genre == Genre::Texte) {
             auto *texte = new QPlainTextEdit(k.texte);
@@ -989,6 +1182,7 @@ void PanneauProprietes::remplir()
                 auto *ld = new QWidget;
                 auto *hd = new QHBoxLayout(ld);
                 hd->setContentsMargins(0, 0, 0, 0);
+                QPushButton *retirerDonnees = nullptr;
                 auto *charger = new QPushButton(k.colonnes.isEmpty() ? tr("Données (CSV)…") : tr("Autres données…"));
                 charger->setToolTip(tr("Un tableau enregistré en CSV (Excel : Enregistrer sous > CSV) : écrivez {nom de "
                                        "colonne} dans le texte ; la ligne choisie s'affiche, les nombres comptent d'une "
@@ -1022,20 +1216,28 @@ void PanneauProprietes::remplir()
                     champ->setMenu(mch);
                     hd->addWidget(champ, 1);
                     auto *retirer = new QPushButton(tr("Retirer"));
+                    charger->setObjectName("etroit");
+                    champ->setObjectName("etroit");
+                    retirer->setObjectName("etroit");
+                    retirerDonnees = retirer;
                     connect(retirer, &QPushButton::clicked, this, [d, id] {
                         surCalque(d, tr("Retirer les données"), id, [&](Calque &k) {
                             k.colonnes.clear();
                             k.donnees.clear();
                         });
                     });
-                    hd->addWidget(retirer);
                 }
                 f->addRow(ld);
                 if (!k.colonnes.isEmpty()) {
                     auto *info = new QLabel(tr("%n ligne(s) : %1", nullptr, int(k.donnees.size())).arg(k.colonnes.join(QStringLiteral(", "))));
                     info->setWordWrap(true);
                     info->setObjectName("discret");
-                    f->addRow(info);
+                    auto *li = new QWidget;
+                    auto *hi = new QHBoxLayout(li);
+                    hi->setContentsMargins(0, 0, 0, 0);
+                    hi->addWidget(info, 1);
+                    hi->addWidget(retirerDonnees);
+                    f->addRow(li);
                     f->addRow(nomPropriete("ligne_donnees"), ligneValeur(id, "ligne_donnees", {}, 1, 1, std::max<double>(1, k.donnees.size()), 1, {}));
                 }
             }
@@ -1357,9 +1559,13 @@ void PanneauProprietes::remplir()
     }
 
     // ---- transformation
+    int rangOpacite = -1;     // avant « Calque 3D » et « Réinitialiser »
     if (k.genre != Genre::Son && k.genre != Genre::Ajustement) {
+        carte("transfo", tr("Position et taille"), "place_prop",
+              k.genre == Genre::Camera || k.genre == Genre::Lumiere ? tr("Place, rotation") : tr("Place, échelle, rotation, opacité"));
+        QWidget *aligner = nullptr;
         if (k.genre != Genre::Camera && k.genre != Genre::Lumiere) {   // aligner et répartir, en un clic
-            groupe(tr("Aligner"), &f);
+            aligner = groupe(tr("Aligner"), &f);
             auto *w = new QWidget;
             auto *h = new QHBoxLayout(w);
             h->setContentsMargins(0, 0, 0, 0);
@@ -1390,6 +1596,8 @@ void PanneauProprietes::remplir()
             }
         }
         groupe(tr("Transformation"), &f);
+        if (aligner)
+            m_carte->pile()->addWidget(aligner);     // sous la transformation
         const bool cam = k.genre == Genre::Camera || k.genre == Genre::Lumiere;
         const bool lum = k.genre == Genre::Lumiere;
         if (!cam)
@@ -1405,6 +1613,7 @@ void PanneauProprietes::remplir()
         }
         if (!lum)
             f->addRow(nomPropriete("rotation"), ligneValeur(id, "rotation", {}, 1, -100000, 100000, 1, QStringLiteral("°")));
+        rangOpacite = f->rowCount();
         if (!cam && k.genre != Genre::Nul) {
             auto *td = new QCheckBox(tr("Calque 3D"));
             td->setChecked(k.trois_d);
@@ -1432,10 +1641,14 @@ void PanneauProprietes::remplir()
     // (juste après la transformation : le relief et les lumières 3D ont leurs propres cadres)
     if (k.genre != Genre::Son && k.genre != Genre::Camera && k.genre != Genre::Lumiere) {
         if (k.genre == Genre::Ajustement)
+        {
+            carte("calque", tr("Calque"), "calque", {});
             groupe(tr("Calque"), &f);
-        f->addRow(nomPropriete("opacite"), ligneValeur(id, "opacite", {}, 1, 0, 100, 1, QStringLiteral(" %")));
+        }
+        f->insertRow(rangOpacite, nomPropriete("opacite"), ligneValeur(id, "opacite", {}, 1, 0, 100, 1, QStringLiteral(" %")));
     }
     if (k.genre == Genre::Modele) {
+        carte("3d", tr("3D"), "cube", tr("Objet, relief, profondeur"));
         groupe(tr("Objet 3D"), &f);
         const auto m = chargerModele(k.fichier);
         auto *info = new QLabel(m && m->ok() && !m->taches.empty() ? tr("Scène en taches : %1 points").arg(QLocale().toString(qint64(m->taches.size())))
@@ -1540,6 +1753,7 @@ void PanneauProprietes::remplir()
     }
     if (k.trois_d && k.genre != Genre::Camera && k.genre != Genre::Lumiere && k.genre != Genre::Nul &&
         k.genre != Genre::Son && k.genre != Genre::Ajustement && k.genre != Genre::Modele) {
+        carte("3d", tr("3D"), "cube", tr("Objet, relief, profondeur"));
         groupe(tr("Relief en volume"), &f);
         f->addRow(nomPropriete("relief"), ligneValeur(id, "relief", {}, 1, 0, 100000, 1, QStringLiteral(" px")));
         auto *cr = new QComboBox;
@@ -1561,6 +1775,7 @@ void PanneauProprietes::remplir()
         }
     }
     if (k.genre == Genre::Lumiere) {
+        carte("contenu", tr("Lumière"), "soleil", tr("Genre, couleur, force, ombres"));
         groupe(tr("Lumière"), &f);
         auto *genre = new QComboBox;
         genre->addItems({tr("Ponctuelle (ampoule)"), tr("Projecteur (cône)"), tr("Parallèle (soleil)"), tr("Ambiante (partout)")});
@@ -1602,6 +1817,7 @@ void PanneauProprietes::remplir()
     }
     if (k.trois_d && k.genre != Genre::Camera && k.genre != Genre::Lumiere &&
         std::any_of(d->comp()->calques.begin(), d->comp()->calques.end(), [](const Calque &x) { return x.genre == Genre::Lumiere; })) {
+        carte("matiere", tr("Matière"), "matiere_prop", tr("Brillance, reflets, ombres"));
         groupe(tr("Matériau (lumières 3D)"), &f);
         auto *rl = new QCheckBox(tr("Reçoit la lumière"));
         rl->setChecked(k.recoit_lumiere);
@@ -1618,6 +1834,7 @@ void PanneauProprietes::remplir()
         f->addRow(nomPropriete("brillance"), ligneValeur(id, "brillance", {}, 1, 0, 400, 5, QStringLiteral(" %")));
     }
     if (k.genre == Genre::Camera) {
+        carte("contenu", tr("Caméra"), "film", tr("Zoom, profondeur de champ"));
         groupe(tr("Caméra"), &f);
         f->addRow(nomPropriete("zoom"), ligneValeur(id, "zoom", {}, 1, 1, 1000000, 1, QStringLiteral(" px")));
         auto *vi = new QCheckBox(tr("Viser un point"));
@@ -1658,6 +1875,7 @@ void PanneauProprietes::remplir()
     }
     // ---- détourage par l'IA (vidéo)
     if (k.genre == Genre::Video) {
+        carte("detourage", tr("Détourage (IA)"), "masque_prop", tr("Garder ou effacer un élément"));
         groupe(tr("Détourage (IA)"), &f);
         if (k.masque_ia.isEmpty()) {
             auto *b = new QPushButton(tr("Détourer un élément…"));
@@ -1704,6 +1922,7 @@ void PanneauProprietes::remplir()
 
     // ---- son
     if (k.genre == Genre::Video || k.genre == Genre::Son || k.genre == Genre::Composition) {
+        carte("son", tr("Son"), "son", tr("Volume"));
         groupe(tr("Son"), &f);
         auto *actif = new QCheckBox(tr("Son actif"));
         actif->setChecked(k.son);
@@ -1716,6 +1935,7 @@ void PanneauProprietes::remplir()
 
     // ---- temps : vitesse, lecture inversée, remappage, image figée
     if (k.genre == Genre::Video || k.genre == Genre::Son || k.genre == Genre::Composition) {
+        carte("temps", tr("Temps"), "chrono", tr("Vitesse, remappage"));
         groupe(tr("Temps"), &f);
         auto *vitesse = new QDoubleSpinBox;
         vitesse->setRange(1, 10000);
@@ -1779,9 +1999,11 @@ void PanneauProprietes::remplir()
     // ---- animations du texte
     for (int i = 0; i < k.animations_texte.size(); ++i) {
         const AnimTexte &a = k.animations_texte[i];
-        groupe(a.nom, &f);
+        carte("animations", tr("Animations"), "anim_prop", {});
+        LigneProp *lp = ligne(a.nom, &f);
         const QString pre = QStringLiteral("anim%1/").arg(i);
-        auto *actif = new QCheckBox(tr("Active"));
+        auto *actif = new OeilProp;
+        actif->setAccessibleName(tr("Active"));
         actif->setChecked(a.actif);
         connect(actif, &QCheckBox::toggled, this, [d, id, i](bool v) {
             surCalque(d, tr("Activer l'animation du texte"), id, [&](Calque &k) { if (i < k.animations_texte.size()) k.animations_texte[i].actif = v; });
@@ -1793,12 +2015,8 @@ void PanneauProprietes::remplir()
         connect(suppr, &QToolButton::clicked, this, [d, id, i] {
             surCalque(d, tr("Supprimer l'animation du texte"), id, [&](Calque &k) { if (i < k.animations_texte.size()) k.animations_texte.removeAt(i); });
         });
-        auto *ligne = new QWidget;
-        auto *h = new QHBoxLayout(ligne);
-        h->setContentsMargins(0, 0, 0, 0);
-        h->addWidget(actif, 1);
-        h->addWidget(suppr);
-        f->addRow(ligne);
+        lp->ajouterBouton(actif);
+        lp->ajouterBouton(suppr);
         auto choix = [&](const QString &nom, const QStringList &noms, int actuel, const QString &titre,
                          std::function<void(AnimTexte &, int)> poser) {
             auto *c = new QComboBox;
@@ -1901,6 +2119,7 @@ void PanneauProprietes::remplir()
 
     // ---- marionnette
     if (!k.epingles.isEmpty()) {
+        carte("marionnette", tr("Marionnette"), "marionnette_prop", tr("%1 épingles").arg(k.epingles.size()));
         groupe(tr("Marionnette"), &f);
         auto *aide = new QLabel(tr("Animation > Marionnette (Ctrl+Maj+P) : cliquez pour planter, tirez pour plier ; "
                                    "Maj + clic : nouvelle épingle attachée à la précédente (squelette). Chronomètre d'une "
@@ -1973,8 +2192,9 @@ void PanneauProprietes::remplir()
 
     // ---- masques
     if (!k.masques.isEmpty()) {
+        carte("masques", tr("Masques"), "masque_prop", {});
         for (int i = 0; i < k.masques.size(); ++i) {
-            groupe(k.masques[i].nom, &f);
+            LigneProp *lp = ligne(k.masques[i].nom, &f);
             const QString pre = QStringLiteral("masque%1/").arg(i);
             auto *inv = new QCheckBox(tr("Inverser"));
             inv->setChecked(k.masques[i].inverse);
@@ -1998,7 +2218,8 @@ void PanneauProprietes::remplir()
             h->setContentsMargins(0, 0, 0, 0);
             h->addWidget(inv);
             h->addWidget(mode, 1);
-            h->addWidget(suppr);
+            suppr->setAutoRaise(true);
+            lp->ajouterBouton(suppr);
             f->addRow(ligne);
             f->addRow(tr("Adoucir"), ligneValeur(id, pre + "contour", {}, 1, 0, 1000, 1, QStringLiteral(" px")));
             f->addRow(tr("Opacité"), ligneValeur(id, pre + "opacite", {}, 1, 0, 100, 1, QStringLiteral(" %")));
@@ -2007,42 +2228,36 @@ void PanneauProprietes::remplir()
     }
 
     // ---- effets
+    const bool effetsPossibles = k.genre != Genre::Camera && k.genre != Genre::Lumiere && k.genre != Genre::Son;
+    if (effetsPossibles || !k.effets.isEmpty())
+        carte("effets", tr("Effets"), "effets_prop", {});
     for (int i = 0; i < k.effets.size(); ++i) {
         const Effet &e = k.effets[i];
         const DescriptionEffet *de = descriptionEffet(e.type);
-        groupe(de ? trm(de->nom) : e.type, &f);
-        auto *actif = new QCheckBox(tr("Actif"));
+        LigneProp *lp = ligne(de ? trm(de->nom) : e.type, &f);
+        auto *actif = new OeilProp;
+        actif->setAccessibleName(tr("Actif"));
         actif->setChecked(e.actif);
         connect(actif, &QCheckBox::toggled, this, [d, id, i](bool v) {
             surCalque(d, tr("Activer l'effet"), id, [&](Calque &k) { if (i < k.effets.size()) k.effets[i].actif = v; });
         });
-        auto *haut = new QToolButton, *bas = new QToolButton, *suppr = new QToolButton;
-        haut->setText(QStringLiteral("▲"));
-        bas->setText(QStringLiteral("▼"));
+        auto *suppr = new QToolButton;
         suppr->setText(QStringLiteral("✕"));
-        haut->setToolTip(tr("Monter (s'applique plus tôt)"));
-        bas->setToolTip(tr("Descendre (s'applique plus tard)"));
+        suppr->setAutoRaise(true);
         suppr->setToolTip(tr("Supprimer l'effet"));
-        haut->setEnabled(i > 0);
-        bas->setEnabled(i + 1 < k.effets.size());
-        connect(haut, &QToolButton::clicked, this, [d, id, i] {
-            surCalque(d, tr("Ordre des effets"), id, [&](Calque &k) { k.effets.swapItemsAt(i, i - 1); });
-        });
-        connect(bas, &QToolButton::clicked, this, [d, id, i] {
-            surCalque(d, tr("Ordre des effets"), id, [&](Calque &k) { k.effets.swapItemsAt(i, i + 1); });
-        });
         connect(suppr, &QToolButton::clicked, this, [d, id, i] {
             surCalque(d, tr("Supprimer l'effet"), id, [&](Calque &k) { if (i < k.effets.size()) k.effets.removeAt(i); });
         });
-        auto *ligne = new QWidget;
-        auto *h = new QHBoxLayout(ligne);
-        h->setContentsMargins(0, 0, 0, 0);
-        h->addWidget(actif, 1);
-        for (auto *b : {haut, bas, suppr}) {
-            b->setAutoRaise(true);
-            h->addWidget(b);
-        }
-        f->addRow(ligne);
+        if (k.effets.size() > 1)
+            lp->permettreOrdre([this, d, id, i](int ou) {
+                m_lignes["effets"] = ou;             // l'effet déplacé reste ouvert
+                surCalque(d, tr("Ordre des effets"), id, [&](Calque &k) {
+                    if (i < k.effets.size() && ou >= 0 && ou < k.effets.size())
+                        k.effets.move(i, ou);
+                });
+            });
+        lp->ajouterBouton(actif);
+        lp->ajouterBouton(suppr);
         if (e.type == QLatin1String("lut")) {          // fichier .cube
             const Lut L = lireLut(e.fichier);
             auto *b = new QPushButton(e.fichier.isEmpty() ? tr("Choisir un fichier .cube…") : QFileInfo(e.fichier).fileName());
@@ -2086,6 +2301,7 @@ void PanneauProprietes::remplir()
     // ---- composition imbriquée : ses valeurs publiées
     if (k.genre == Genre::Composition)
         if (const Composition *ci = d->projet.composition(k.fichier); ci && !ci->publiees.isEmpty()) {
+            carte("contenu", tr("Réglages de la composition"), "reglages", tr("Valeurs publiées"));
             groupe(tr("Réglages de la composition"), &f);
             for (const Publiee &pu : ci->publiees) {
                 const QString nom = pu.nom;
@@ -2174,6 +2390,10 @@ void PanneauProprietes::remplir()
 
     // ---- duplicateur
     if (k.genre != Genre::Son && k.genre != Genre::Nul && k.genre != Genre::Ajustement && k.genre != Genre::Camera && k.genre != Genre::Lumiere) {
+        if (k.copies.actif)          // sa propre carte seulement quand le calque s'en sert
+            carte("copies", tr("Copies (duplicateur)"), "copies_prop", tr("En ligne, en grille, en cercle"));
+        else
+            carte("calque", tr("Calque"), "calque", {});
         groupe(tr("Copies (duplicateur)"), &f);
         auto *actif = new QCheckBox(tr("Dupliquer le calque"));
         actif->setChecked(k.copies.actif);
@@ -2239,8 +2459,10 @@ void PanneauProprietes::remplir()
     {
         Calque copie = k;
         for (const ValeurNommee &v : valeursNommees(copie))
-            for (int i = 0; i < v.propriete->modulateurs.size(); ++i)
+            for (int i = 0; i < v.propriete->modulateurs.size(); ++i) {
+                carte("animations", tr("Animations"), "anim_prop", {});
                 groupeModulateur(id, v.chemin, v.nom, i, v.propriete->modulateurs[i]);
+            }
     }
 
     // ---- ajouter
@@ -2324,8 +2546,15 @@ void PanneauProprietes::remplir()
     bMasque->setMenu(mm);
     h->addWidget(bEffet);
     h->addWidget(bGalerie);
-    h->addWidget(bMasque);
-    m_pile->addWidget(ajouts);
+    if (effetsPossibles) {
+        carte("effets", tr("Effets"), "effets_prop", {});
+        m_carte->pile()->insertWidget(0, ajouts);
+        carte("masques", tr("Masques"), "masque_prop", {});
+        m_carte->pile()->insertWidget(0, bMasque);
+    } else {
+        ajouts->deleteLater();
+        bMasque->deleteLater();
+    }
     {
         // comportements : mouvements sans images clés (tout prêts), ou un modulateur sur n'importe quelle valeur
         auto *bComp = new QPushButton(tr("Comportements"));
@@ -2400,7 +2629,8 @@ void PanneauProprietes::remplir()
         }
         bComp->setMenu(mc);
         bComp->setToolTip(tr("Fait bouger le calque sans images clés : osciller, flotter, trembler, tourner, tomber…"));
-        m_pile->addWidget(bComp);
+        carte("animations", tr("Animations"), "anim_prop", {});
+        m_carte->pile()->insertWidget(0, bComp);
     }
     {
         // publier une valeur : réglable depuis la composition parente et depuis Pixane Video
@@ -2471,7 +2701,8 @@ void PanneauProprietes::remplir()
         bPub->setMenu(mp);
         bPub->setToolTip(tr("Rend cette valeur réglable sans ouvrir la composition : depuis la composition où elle est "
                             "posée, ou depuis Pixane Video (titre, couleur, logo…)"));
-        m_pile->addWidget(bPub);
+        carte("calque", tr("Calque"), "calque", {});
+        m_carte->pile()->addWidget(bPub);
     }
     if (k.genre == Genre::Texte) {
         // animations du texte : préréglages d'entrée et de sortie, ou une animation vide à régler
@@ -2520,9 +2751,108 @@ void PanneauProprietes::remplir()
         mt->addAction(tr("Animation vide (à régler)"), this, [ajouter] { ajouter(-1, true); });
         bTexte->setMenu(mt);
         bTexte->setToolTip(tr("Fait bouger les lettres, les mots ou les lignes l'un après l'autre"));
-        m_pile->addWidget(bTexte);
+        carte("animations", tr("Animations"), "anim_prop", {});
+        m_carte->pile()->insertWidget(0, bTexte);
     }
     m_pile->addStretch();
+
+    // ---- résumés, points de couleur, carte et ligne ouvertes
+    auto noms = [this](const char *c, const QString &vide) {
+        CarteProp *x = m_cartes.value(QLatin1String(c));
+        if (!x)
+            return;
+        QStringList l;
+        for (int n = 0; n < x->pile()->count(); ++n)
+            if (auto *li = dynamic_cast<LigneProp *>(x->pile()->itemAt(n)->widget()))
+                l << li->property("titre").toString();
+        x->setResume(l.isEmpty() ? vide : l.join(QStringLiteral(", ")));
+        x->setModifiee(!l.isEmpty());
+    };
+    noms("effets", tr("Aucun effet"));
+    noms("masques", tr("Aucun masque"));
+    noms("animations", tr("Aucune animation"));
+    for (CarteProp *c : std::as_const(m_cartes)) {   // un seul sujet : son titre est déjà celui de la carte
+        QList<QGroupBox *> l;
+        for (int n = 0; n < c->pile()->count(); ++n)
+            if (auto *g = qobject_cast<QGroupBox *>(c->pile()->itemAt(n)->widget()); g && !dynamic_cast<LigneProp *>(g))
+                l << g;
+        for (QGroupBox *g : std::as_const(l)) {
+            g->setObjectName("groupe_prop");
+            if (g == l.first() && (l.size() == 1 || c->id == QLatin1String("calque") || c->id == QLatin1String("transfo"))) {
+                g->setTitle({});
+                g->setProperty("seul", true);
+            }
+        }
+    }
+    m_maj << [this, d, id] {
+        const Calque *x = d->calqueChoisi();
+        if (!x || x->id != id)
+            return;
+        auto autre = [x](const char *prop, double normal) {
+            const Propriete *p = trouverPropriete(*const_cast<Calque *>(x), QString::fromLatin1(prop));
+            if (!p)
+                return false;
+            if (p->animee() || !p->expression.isEmpty())
+                return true;
+            for (double v : p->valeur)
+                if (std::abs(v - normal) > 1e-6)
+                    return true;
+            return false;
+        };
+        const Propriete *pos = trouverPropriete(*const_cast<Calque *>(x), QStringLiteral("position"));
+        if (CarteProp *c = m_cartes.value("transfo"))
+            c->setModifiee(autre("echelle", 100) || autre("rotation", 0) || autre("opacite", 100) || autre("rotation_x", 0) ||
+                           autre("rotation_y", 0) || autre("position_z", 0) || (pos && pos->animee()));
+        if (CarteProp *c = m_cartes.value("calque"))
+            c->setModifiee(!x->parent.isEmpty() || int(x->fusion) || int(x->cache) || x->flou_mouvement || x->orienter_trajet);
+        for (const char *t : {"copies", "marionnette"})
+            if (CarteProp *c = m_cartes.value(QLatin1String(t)))
+                c->setModifiee(true);
+    };
+    for (QComboBox *c : m_contenu->findChildren<QComboBox *>()) {   // un nom long ne pousse plus le panneau hors de l'écran
+        c->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+        c->setMinimumContentsLength(6);
+    }
+    const bool memeCalque = id == m_calqueCartes;
+    m_calqueCartes = id;
+    m_comptes["copies"] = k.copies.actif;
+    m_comptes["marionnette"] = !k.epingles.isEmpty();
+    if (!memeCalque)
+        m_lignes.clear();
+    else
+        for (const char *t : {"animations", "masques", "effets", "copies", "marionnette"}) {   // ajouté : sa carte et sa ligne s'ouvrent
+            const QString c = QLatin1String(t);
+            if (m_comptes.value(c) > avant.value(c)) {
+                m_ouverte = c;
+                m_lignes[c] = avant.value(c);
+            }
+        }
+    for (const char *t : {"animations", "masques", "effets"})
+        ouvrirLigne(QLatin1String(t), m_lignes.value(QLatin1String(t), 0));
+    const QString defaut = m_cartes.contains("transfo") ? QStringLiteral("transfo") : m_cartes.keys().value(0);
+    ouvrirCarte(m_ouverte.isEmpty() || m_cartes.contains(m_ouverte) ? m_ouverte : defaut, false);
+    if (!m_filtre.isEmpty())
+        filtrer(m_filtre);
+    if (const QString ou = qEnvironmentVariable("PIXANE_ESSAI_CARTES"); !ou.isEmpty())   // essai : largeur de chaque carte
+        QTimer::singleShot(900, this, [this, ou, genre = nomGenre(k.genre)] {
+            QFile essai(ou);
+            if (!essai.open(QIODevice::Append))
+                return;
+            const QString o = m_ouverte;
+            for (const QString &c : m_cartes.keys()) {
+                ouvrirCarte(c, false);
+                for (int i = 0; i < 4; ++i)
+                    QCoreApplication::processEvents();
+                const int trop = m_contenu->width() - viewport()->width();
+                m_contenu->grab().save(QString(ou).replace(QStringLiteral(".txt"), QStringLiteral("-%1.png").arg(c)));
+                essai.write(QStringLiteral("%1 %2 : %3\n").arg(genre, c, trop > 0 ? QStringLiteral("DEPASSE de %1").arg(trop) : QStringLiteral("ok")).toUtf8());
+                if (trop > 0)
+                    for (QWidget *w : m_cartes[c]->findChildren<QWidget *>())
+                        if (w->isVisible() && w->minimumSizeHint().width() > viewport()->width() - 40 && !w->findChild<QFormLayout *>())
+                            essai.write(QStringLiteral("    %1 %2 %3 px\n").arg(QString::fromLatin1(w->metaObject()->className()), w->objectName()).arg(w->minimumSizeHint().width()).toUtf8());
+            }
+            ouvrirCarte(o, false);
+        });
     actualiser();
 }
 
