@@ -17,7 +17,7 @@ Images, vidéos et sons courants, dessins SVG, animations Lottie, PSD en calques
 À l'exportation, choisissez un format avec transparence (**ProRes 4444**, **WebM VP9** ou une suite **PNG**) et laissez **Garder la transparence** coché.
 
 ## La lecture saccade. Que faire ?
-Choisissez **Moitié** ou **Quart** dans **Aperçu**, sous l'image, ou calculez le passage d'avance avec **Maj+Espace**. L'exportation, elle, reste toujours en pleine qualité.
+Choisissez **Moitié** ou **Quart** dans **Aperçu**, sous l'image, et laissez une petite pause : la zone de travail se calcule toute seule (barre verte sur la règle). **Maj+Espace** la demande tout de suite. L'exportation, elle, reste toujours en pleine qualité.
 
 ## Pourquoi pas de x264 ni de x265 ?
 Ils sont sous licence GPL, incompatible avec la licence de Pixane Motion. Le H.264 et le H.265 sont calculés par la carte graphique, ou le H.264 par OpenH264.

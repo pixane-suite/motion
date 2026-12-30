@@ -17,7 +17,7 @@ Common images, videos and sounds, SVG drawings, Lottie animations, layered PSD f
 When exporting, choose a format with transparency (**ProRes 4444**, **WebM VP9** or a **PNG** sequence) and leave **Keep transparency** ticked.
 
 ## Playback stutters. What can I do?
-Choose **Half** or **Quarter** in **Preview**, below the image, or compute the passage in advance with **Shift+Space**. The export always stays at full quality.
+Choose **Half** or **Quarter** in **Preview**, below the image, and pause for a moment: the work area renders by itself (green bar on the ruler). **Shift+Space** asks for it at once. The export always stays at full quality.
 
 ## Why no x264 or x265?
 They are under the GPL licence, which is not compatible with the licence of Pixane Motion. H.264 and H.265 are computed by the graphics card, or H.264 by OpenH264.
