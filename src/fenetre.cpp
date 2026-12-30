@@ -297,6 +297,7 @@ void Fenetre::creerPanneaux()
     connect(m_ligne, &LigneTemps::proprieteChoisie, courbes, &EditeurCourbes::montrer);
     connect(m_ligne, &LigneTemps::menuCalqueDemande, this, &Fenetre::menuCalque);
     m_file = new FileExport;
+    m_vue->occupe = [this] { return m_file->occupe(); };
     m_dockFile = dock(tr("FILE D'EXPORTATION"), "file_export", m_file, Qt::RightDockWidgetArea);
     tabifyDockWidget(m_dockProps, m_dockFile);     // en onglet : toute la hauteur pour les lignes et leurs barres
     m_dockFile->hide();
@@ -1028,6 +1029,15 @@ void Fenetre::creerMenus()
     action(comp, tr("Raccourcir la composition à la zone de travail"), {}, [this] { zoneTravail(3); });
     comp->addSeparator();
     action(comp, tr("Calculer l'aperçu d'avance"), QKeySequence(QStringLiteral("Shift+Space")), [this] { basculerApercuPret(); });
+    QAction *toujours = action(comp, tr("Toujours calculer l'aperçu d'avance"), {}, [] {});
+    toujours->setCheckable(true);
+    connect(comp, &QMenu::aboutToShow, toujours, [this, toujours] { toujours->setChecked(m_vue->automatique()); });
+    connect(toujours, &QAction::triggered, this, [this](bool oui) {
+        m_vue->setAutomatique(oui);
+        QSettings().setValue("apercu/automatique", oui);
+        dire(oui ? tr("Dès que vous faites une pause, la zone de travail se calcule toute seule (barre verte sur la règle).")
+                 : tr("L'aperçu ne se calcule plus tout seul : Maj+Espace pour le demander."), 8000);
+    });
     action(comp, tr("Effacer l'aperçu calculé"), {}, [this] { m_vue->pret().vider(); });
 
     QMenu *calque = menuBar()->addMenu(tr("C&alque"));

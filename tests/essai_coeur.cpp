@@ -2,6 +2,7 @@
 // tracé qui se dessine), masques, effets, cache, modes de fusion, compositions imbriquées, .pixmot relu à l'identique.
 // Usage : essai_coeur.exe <dossier de sortie>  (images d'essai écrites dedans)
 #include "carte3d.h"
+#include "changements.h"
 #include "lumieres.h"
 #include "integres.h"
 #include <QBuffer>
@@ -3385,6 +3386,88 @@ int main(int argc, char **argv)
             sp.ombres << o;
             verifier(ombreEn(sp, sp.lumieres[0], QVector3D(0, 0, 0), "fond") > 0.99 && ombreEn(sp, sp.lumieres[0], QVector3D(200, 0, 0), "fond") < 0.01,
                      "lumières : parallèle, ombre d'un calque proche");
+        }
+        // ce qu'une modification change : les images dites inchangées le sont vraiment (projets et modifications au hasard)
+        {
+            std::mt19937 h(7);
+            auto au = [&](double a, double b) { return std::uniform_real_distribution<double>(a, b)(h); };
+            auto forme = [&](const QString &id) {
+                Calque k;
+                k.id = id;
+                k.genre = Genre::Couleur;
+                k.largeur = 40;
+                k.hauteur = 30;
+                k.couleur = QColor(int(au(40, 255)), int(au(40, 255)), int(au(40, 255)));
+                k.entree = std::floor(au(0, 40)) / 10;
+                k.sortie = k.entree + 0.5 + std::floor(au(0, 25)) / 10;
+                k.position.valeur = {au(20, 140), au(20, 70)};
+                if (au(0, 1) < 0.6)
+                    k.position.cles = {ImageCle{0.5, {au(20, 140), au(20, 70)}}, ImageCle{2, {au(20, 140), au(20, 70)}},
+                                       ImageCle{3, {au(20, 140), au(20, 70)}}, ImageCle{4.5, {au(20, 140), au(20, 70)}}, ImageCle{5.5, {au(20, 140), au(20, 70)}}};
+                return k;
+            };
+            int gardees = 0, vues = 0, fausses = 0;
+            for (int essai = 0; essai < 270; ++essai) {
+                Projet a;
+                Composition dedans;
+                dedans.id = "dedans";
+                Composition c;
+                c.id = "c";
+                for (Composition *x : {&dedans, &c}) {
+                    x->largeur = 160;
+                    x->hauteur = 90;
+                    x->ips = 10;
+                    x->duree = 6;
+                }
+                dedans.calques = {forme("d0"), forme("d1")};
+                for (int i = 0; i < 6; ++i)
+                    c.calques << forme(QStringLiteral("k%1").arg(i));
+                c.calques[2].parent = "k4";
+                c.calques[4].genre = Genre::Nul;
+                if (au(0, 1) < 0.5)
+                    c.calques[1].cache = Cache::AlphaInverse;
+                if (au(0, 1) < 0.3)
+                    c.calques[3].flou_mouvement = true;
+                Calque n = forme("n");
+                n.genre = Genre::Composition;
+                n.fichier = "dedans";
+                n.largeur = 160;
+                n.hauteur = 90;
+                n.position.cles.clear();
+                n.position.valeur = {80, 45};
+                n.entree = 1;
+                n.sortie = 4;
+                c.calques << n;
+                a.compositions = {c, dedans};
+                a.active = "c";
+                Projet b = a;
+                Composition &d = b.compositions[0];
+                Calque &k = d.calques[int(au(0, 5.99))];
+                const int quoi = essai % 9;
+                if (quoi == 0) k.couleur = Qt::red;
+                else if (quoi == 1 && !k.position.cles.isEmpty()) k.position.cles[int(au(0, 4.99))].valeur = {au(0, 160), au(0, 90)};
+                else if (quoi == 2) k.sortie += 0.7;
+                else if (quoi == 3) d.calques.removeAt(int(au(0, 5.99)));
+                else if (quoi == 4) d.calques.insert(int(au(0, 5.99)), forme("neuf"));
+                else if (quoi == 5) b.compositions[1].calques[0].couleur = Qt::blue;
+                else if (quoi == 6) k.opacite.valeur = {40};
+                else if (quoi == 7) d.calques.swapItemsAt(0, 3);
+                else if (quoi == 8 && !k.position.cles.isEmpty()) k.position.cles.append(ImageCle{5.8, {au(0, 160), au(0, 90)}});
+                const Changements ch = changements(a, b, "c");
+                Rendu ra, rb;
+                for (int i = 0; i < 60; ++i) {
+                    ++vues;
+                    if (ch.touche(i / 10.0))
+                        continue;
+                    ++gardees;
+                    if (ra.image(a, a.compositions[0], i / 10.0, 1) != rb.image(b, b.compositions[0], i / 10.0, 1)) {
+                        ++fausses;
+                        std::printf("      (fausse : essai %d, sorte %d, image %d)\n", essai, quoi, i);
+                    }
+                }
+            }
+            std::printf("      (modifications au hasard : %d images gardées sur %d, %d fausses)\n", gardees, vues, fausses);
+            verifier(fausses == 0 && gardees > vues / 4, "aperçu d'avance : seules les images changées sont à refaire");
         }
         // la carte graphique et le processeur dessinent la même image (carte absente : rien à comparer)
         if (!carte3d::nom().isEmpty()) {

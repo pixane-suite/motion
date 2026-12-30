@@ -2617,5 +2617,8 @@
  "Viser un point": "Aim at a point",
  "La caméra reste tournée vers ce point quand elle se déplace": "The camera keeps facing this point while it moves",
  "Calculer la 3D par la carte graphique": "Compute 3D on the graphics card",
- "Beaucoup plus rapide pour les objets 3D, à l'aperçu et à l'exportation. Si la carte ne convient pas, le processeur calcule.": "Much faster for 3D objects, in the preview and when exporting. If the card is not suitable, the processor does the work."
+ "Beaucoup plus rapide pour les objets 3D, à l'aperçu et à l'exportation. Si la carte ne convient pas, le processeur calcule.": "Much faster for 3D objects, in the preview and when exporting. If the card is not suitable, the processor does the work.",
+ "Toujours calculer l'aperçu d'avance": "Always render the preview ahead",
+ "Dès que vous faites une pause, la zone de travail se calcule toute seule (barre verte sur la règle).": "As soon as you pause, the work area renders by itself (green bar on the ruler).",
+ "L'aperçu ne se calcule plus tout seul : Maj+Espace pour le demander.": "The preview no longer renders by itself: Shift+Space to ask for it."
 }

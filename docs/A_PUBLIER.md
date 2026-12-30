@@ -21,9 +21,12 @@ Une version publiée se corrige avec le numéro suivant.
 - **Apparition en points** : la scène arrive en points épars qui se rassemblent jusqu'à l'image complète, ou se défait de la même façon
   (sens, dispersion, mouvement, taille et couleur des points réglables et animables).
 - **Objets 3D `.obj`** (matières et images), **`.stl`** et **`.ply`**, en plus du glTF.
+- **Aperçu toujours prêt** : dès une pause, la zone de travail se calcule toute seule, à partir de la tête de lecture ; elle se lit ensuite
+  sans saccade. Composition > Toujours calculer l'aperçu d'avance.
 
 ## Optimisations
 
+- **Aperçu calculé d'avance** : une modification ne fait recalculer que les images qu'elle change ; annulée, les images reviennent.
 - **3D calculée par la carte graphique** : objets, ombres et reflets, à l'aperçu et à l'exportation. Scène de départ en 1080p : 386 → 58 ms
   par image, avec un environnement 767 → 80 ms ; exportation environ 15 fois plus rapide. Sans carte adaptée, le processeur calcule, sur
   tous ses cœurs. Réglage dans Préférences > Aperçu.

@@ -1087,7 +1087,11 @@ button below the picture) renders every frame of the work area, then **Space** p
 
 - The **green bar** at the bottom of the ruler shows the frames that are ready. You can keep working during the rendering.
 - **Shift+Space** again stops it: the ready frames are kept, and the rendering resumes where it was next time.
-- As soon as the picture changes (a layer, an effect, a value…), the rendered preview is forgotten. Moving the playhead, choosing a
+- **By itself**: by default, the work area renders as soon as you pause, starting at the playhead. It stops when you go back to
+  work, during playback, during an export and on a laptop's battery. **Composition > Always render the preview ahead** turns it
+  off or on.
+- After a change, only the frames it affects are rendered again; undo it and the earlier frames come back. A layer present
+  everywhere (background, camera, light) or an expression means everything is rendered again. Moving the playhead, choosing a
   layer or changing the work area does not clear it.
 - It is kept in memory: when memory is almost full, the rendering stops and says so. Choose a lower **preview quality** (Half takes
   four times less room) or a shorter area. **Clear the rendered preview** frees the memory.

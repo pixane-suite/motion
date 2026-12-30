@@ -39,6 +39,10 @@ public:
     // images calculées d'avance de la composition affichée, à la qualité affichée : suites [début, fin[
     QVector<QPair<qint64, qint64>> plagesPretes() const;
     void calculerDAvance();              // la zone de travail, à la qualité affichée
+    // aperçu toujours calculé d'avance : dès une pause dans le travail, à partir de la tête de lecture
+    void setAutomatique(bool oui);
+    bool automatique() const { return m_automatique; }
+    std::function<bool()> occupe;        // l'ordinateur a mieux à faire (exportation)
     // mode « enregistrer un mouvement » : appuyer sur un calque lance le temps, la position suit la souris
     void setEnregistrement(bool oui);
     bool enregistrement() const { return m_modeEnreg; }
@@ -119,6 +123,10 @@ private:
     QHash<qint64, QImage> m_cache;       // image n° -> rendu
     ApercuPret m_pret;                   // passage calculé d'avance (avant m_avance, qui s'en sert)
     AvanceRendu m_avance;                // pendant la lecture
+    bool m_automatique = false;
+    QTimer m_pause;                      // rien n'a bougé depuis un moment
+    void prevoirCalcul();
+    void calculerSeul();
     QImage m_derniere;                   // dernière image montrée pendant la lecture
     QElapsedTimer m_horlogeLecture;
     int m_montrees = 0;

@@ -42,7 +42,7 @@ set(PIXANE_COEUR
     src/ligne_commande.cpp src/ligne_commande.h
     src/lumieres.cpp src/lumieres.h
     src/relief.cpp src/relief.h
-    src/carte3d.cpp src/carte3d.h src/modele3d.cpp src/modele3d.h src/objets3d_texte.cpp
+    src/changements.cpp src/changements.h src/carte3d.cpp src/carte3d.h src/modele3d.cpp src/modele3d.h src/objets3d_texte.cpp
     src/nuage3d.cpp src/nuage3d.h
     src/scene3d.cpp src/scene3d.h
     src/environnement3d.cpp src/environnement3d.h src/ombres3d.cpp

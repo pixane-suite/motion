@@ -479,7 +479,7 @@ void Fenetre::dropEvent(QDropEvent *e)
 void Fenetre::basculerApercuPret()
 {
     ApercuPret &p = m_vue->pret();
-    if (p.enCours()) {
+    if (p.enCours() && !p.automatique()) {      // celui parti tout seul est remplacé par un calcul entier
         p.arreter();
         dire(tr("Calcul arrêté : les images déjà prêtes sont gardées."), 6000);
         return;
@@ -496,15 +496,18 @@ void Fenetre::suivreApercuPret()
     ApercuPret *p = &m_vue->pret();
     m_ligne->plagesPretes = [this] { return m_vue->plagesPretes(); };
     connect(p, &ApercuPret::change, this, [this, p] {
-        if (p->enCours() != m_apercuPret->property("en_cours").toBool()) {
-            m_apercuPret->setProperty("en_cours", p->enCours());
-            m_apercuPret->setIcon(icones::icone(p->enCours() ? "arret" : "apercu_pret"));
+        if ((p->enCours() && !p->automatique()) != m_apercuPret->property("en_cours").toBool()) {
+            const bool oui = p->enCours() && !p->automatique();
+            m_apercuPret->setProperty("en_cours", oui);
+            m_apercuPret->setIcon(icones::icone(oui ? "arret" : "apercu_pret"));
         }
-        if (p->enCours() && p->total() > 0)
+        if (p->enCours() && p->total() > 0 && !p->automatique())
             dire(tr("Aperçu calculé d'avance : %1 images sur %2 (Maj+Espace pour arrêter)").arg(p->faites()).arg(p->total()), 2000);
         m_ligne->viewport()->update();
     });
     connect(p, &ApercuPret::fini, this, [this, p](bool complet) {
+        if (p->automatique())                   // sans bruit : la barre verte suffit
+            return;
         if (complet)
             dire(tr("Aperçu prêt : Espace pour le lire sans saccade."), 8000);
         else

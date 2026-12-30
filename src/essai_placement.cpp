@@ -804,6 +804,32 @@ int Fenetre::essaiPlacement(const QString &dossier)
         m_vue->calculerDAvance();
         verifier(!pret.enCours() || finir(), "aperçu d'avance : arrêté puis repris");
         verifier(m_vue->plagesPretes().value(0).second == 3 * ips, "aperçu d'avance : complet après la reprise");
+        // une modification courte n'enlève que son passage ; annulée, tout revient
+        const int prets = 2 * ips;
+        const auto combien = [&] { qint64 n = 0; for (const auto &x : m_vue->plagesPretes()) n += x.second - x.first; return n; };
+        verifier(combien() == prets, "aperçu d'avance : toute la zone avant la modification");
+        m_doc->modifier("court", [&](Projet &p) {
+            Calque k = p.composition(p.active)->calques[0];
+            k.id = "court";
+            k.parent.clear();
+            k.entree = 1.5;
+            k.sortie = 1.8;
+            p.composition(p.active)->calques.prepend(k);
+        });
+        verifier(combien() > prets / 2 && combien() < prets, "aperçu d'avance : le reste est gardé");
+        m_doc->historique.undo();
+        verifier(combien() == prets, "aperçu d'avance : annulé, tout est retrouvé");
+        // automatique : part tout seul après une pause, s'arrête dès qu'on travaille
+        m_doc->modifier("bouge", [&](Projet &p) { p.composition(p.active)->fond = QColor(9, 9, 9); });
+        m_doc->allerA(2);
+        m_vue->setAutomatique(true);
+        attendre(700);
+        verifier(!pret.enCours(), "aperçu automatique : pas pendant le travail");
+        for (int n = 0; n < 60 && !pret.enCours() && combien() == 0; ++n)
+            attendre(50);
+        verifier(pret.automatique() && (pret.enCours() || combien() > 0), "aperçu automatique : parti tout seul");
+        verifier(finir() && combien() == prets, "aperçu automatique : toute la zone");
+        m_vue->setAutomatique(false);
         pret.vider();
         while (m_doc->historique.canUndo() && m_doc->historique.undoText() != QString() && QStringList{"zone", "opacité", "bouge"}.contains(m_doc->historique.undoText()))
             m_doc->historique.undo();

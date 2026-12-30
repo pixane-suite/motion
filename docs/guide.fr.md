@@ -1127,7 +1127,11 @@ bouton éclair sous l'image) calcule toutes les images de la zone de travail, pu
 
 - La **barre verte** au bas de la règle montre les images prêtes. On peut continuer à travailler pendant le calcul.
 - Encore **Maj+Espace** l'arrête : les images prêtes sont gardées, et le calcul reprend où il en était la fois suivante.
-- Dès que l'image change (un calque, un effet, une valeur…), l'aperçu calculé est oublié. Déplacer la tête de lecture, choisir un
+- **Tout seul** : par défaut, la zone de travail se calcule dès que vous faites une pause, à partir de la tête de lecture. Le calcul
+  s'arrête quand vous reprenez le travail, pendant la lecture, pendant une exportation et sur la batterie d'un portable.
+  **Composition > Toujours calculer l'aperçu d'avance** l'éteint ou le rallume.
+- Après une modification, seules les images qu'elle change sont recalculées ; annulée, les images d'avant reviennent. Un calque
+  présent partout (fond, caméra, lumière) ou une expression oblige à tout refaire. Déplacer la tête de lecture, choisir un
   calque ou changer la zone de travail ne l'efface pas.
 - Il est gardé en mémoire : si elle est presque pleine, le calcul s'arrête et le dit. Choisissez alors une **qualité d'aperçu** plus
   basse (Moitié prend quatre fois moins de place) ou une zone plus courte. **Effacer l'aperçu calculé** libère la mémoire.

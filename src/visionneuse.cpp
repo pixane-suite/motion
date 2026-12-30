@@ -7,11 +7,14 @@
 #include "document.h"
 #include "theme.h"
 
+#include <QApplication>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QSettings>
 #include <QWheelEvent>
+
+#include <windows.h>
 
 #include <algorithm>
 #include <cmath>
@@ -34,6 +37,15 @@ Visionneuse::Visionneuse(Document *doc, QWidget *parent) : QWidget(parent), m_do
         update();
     });
     connect(doc, &Document::tempsChange, this, qOverload<>(&QWidget::update));
+    m_pause.setSingleShot(true);
+    m_pause.setInterval(1200);
+    connect(&m_pause, &QTimer::timeout, this, &Visionneuse::calculerSeul);
+    connect(doc, &Document::tempsChange, this, [this] {
+        if (!m_joue)
+            prevoirCalcul();
+    });
+    // essais (réglages à part) : seulement si l'essai le demande
+    m_automatique = QSettings().value("apercu/automatique", !qEnvironmentVariableIsSet("PIXANE_REGLAGES")).toBool();
     connect(doc, &Document::selectionChange, this, qOverload<>(&QWidget::update));
     connect(doc, &Document::compositionChange, this, [this] { m_zoom = 0; m_decalage = {}; m_haut3d = 0; m_centre3d = {};
         if (m_vue3d != Vue3D::Camera)
@@ -77,6 +89,42 @@ void Visionneuse::oublier()
     m_sansMasque = {};
     refaireVue3D();
     m_pret.verifier(m_doc->projet);
+    prevoirCalcul();
+}
+
+void Visionneuse::setAutomatique(bool oui)
+{
+    m_automatique = oui;
+    if (oui)
+        prevoirCalcul();
+    else if (m_pause.stop(); m_pret.enCours() && m_pret.automatique())
+        m_pret.arreter();
+}
+
+// On travaille : le calcul lancé tout seul s'arrête, et reprendra à la prochaine pause
+void Visionneuse::prevoirCalcul()
+{
+    if (!m_automatique)
+        return;
+    if (m_pret.enCours() && m_pret.automatique())
+        m_pret.arreter();
+    m_pause.start();
+}
+
+void Visionneuse::calculerSeul()
+{
+    const Composition *c = m_doc->comp();
+    if (!m_automatique || !c || m_joue || m_pret.enCours())
+        return;
+    SYSTEM_POWER_STATUS courant{};       // portable sur sa batterie : pas de calcul qu'on n'a pas demandé
+    const bool batterie = GetSystemPowerStatus(&courant) && courant.ACLineStatus == 0;
+    if (batterie || m_modeEnreg || QApplication::mouseButtons() != Qt::NoButton || QApplication::activePopupWidget() ||
+        QApplication::activeModalWidget() || !isVisible() || window()->isMinimized() || (occupe && occupe())) {
+        m_pause.start();
+        return;
+    }
+    const qint64 a = qint64(std::floor(c->debutZone() * c->ips + 0.5)), b = qint64(std::ceil(c->finZone() * c->ips - 1e-6));
+    m_pret.demarrer(m_doc->projet, m_doc->projet.active, a, std::max(a + 1, b), m_qualite, qint64(c->image(m_doc->temps())), true);
 }
 
 QVector<QPair<qint64, qint64>> Visionneuse::plagesPretes() const
@@ -106,9 +154,13 @@ void Visionneuse::lecture(bool oui)
         m_joue = false;
         m_avance.arreter();
         m_derniere = {};
+        prevoirCalcul();
         update();
         return;
     }
+    m_pause.stop();
+    if (m_pret.enCours() && m_pret.automatique())      // la lecture passe d'abord
+        m_pret.arreter();
     if (!m_joue) {
         m_derniere = imageCourante();
         m_horlogeLecture.start();

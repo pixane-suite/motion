@@ -1,5 +1,6 @@
 // Aperçu calculé d'avance : les images d'un passage (la zone de travail) sont calculées en arrière-plan et gardées en
-// mémoire ; la lecture n'a plus qu'à les montrer. Elles restent valables tant que rien de visible ne change.
+// mémoire ; la lecture n'a plus qu'à les montrer. Une modification n'enlève que les images qu'elle change ; annulée, elles
+// reviennent.
 #pragma once
 
 #include "projet.h"
@@ -24,10 +25,14 @@ public:
     ~ApercuPret() override;
 
     // Calcule les images [premiere, fin[ de cette composition ; celles déjà prêtes sont gardées.
-    void demarrer(const motion::Projet &p, const QString &idComp, qint64 premiere, qint64 fin, double echelle);
+    // depart : la première calculée (tête de lecture), -1 : le début. automatique : lancé sans qu'on le demande, il
+    // prend moins de mémoire et de processeur.
+    void demarrer(const motion::Projet &p, const QString &idComp, qint64 premiere, qint64 fin, double echelle,
+                  qint64 depart = -1, bool automatique = false);
+    bool automatique() const { return m_automatique; }
     void arreter();                     // les images prêtes restent
     void vider();
-    // Le projet a peut-être changé : tout est oublié si une image pourrait être différente.
+    // Le projet a peut-être changé : les images qui pourraient être différentes sont enlevées.
     void verifier(const motion::Projet &p);
     bool enCours() const { return m_enCours; }
     bool memoirePleine() const { return m_calcul && m_calcul->plein; }
@@ -54,11 +59,22 @@ private:
     };
     static QByteArray signature(const motion::Projet &p);
     void calculer(Calcul *c, const motion::Projet &p, const motion::Composition &comp, const QVector<qint64> &aFaire,
-                  double echelle, qint64 permis);
+                  double echelle, qint64 permis, bool doucement);
+    void passerA(const motion::Projet &p, const QByteArray &signature, const QString &idComp, double echelle);
+    void compter();                     // m_octets (m_verrou pris)
     void ramasser(bool tout);
 
-    mutable std::mutex m_verrou;        // m_images
+    mutable std::mutex m_verrou;        // m_images, m_avant, m_octets
     QHash<qint64, QImage> m_images;
+    struct Etat {                       // images d'un état précédent du projet (annuler, autre qualité)
+        QByteArray signature;
+        QString comp;
+        double echelle = 0;
+        QHash<qint64, QImage> images;
+    };
+    std::vector<Etat> m_avant;
+    motion::Projet m_projet;            // celui des images
+    bool m_automatique = false;
     qint64 m_octets = 0;
     QString m_comp;
     double m_echelle = 0;

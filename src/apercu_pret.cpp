@@ -1,6 +1,7 @@
 #include "apercu_pret.h"
 
 #include "calcul_images.h"
+#include "changements.h"
 #include "journal_bord.h"
 #include "media.h"
 #include "rendu.h"
@@ -10,6 +11,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSet>
 
 #include <windows.h>
 
@@ -89,9 +91,64 @@ QByteArray ApercuPret::signature(const Projet &p)
 
 void ApercuPret::verifier(const Projet &p)
 {
-    if (m_signature.isEmpty() || signature(p) == m_signature)
+    if (m_signature.isEmpty())
         return;
-    vider();
+    if (const QByteArray s = signature(p); s != m_signature)
+        passerA(p, s, m_comp, m_echelle);
+}
+
+void ApercuPret::compter()
+{
+    QSet<qint64> vues;                  // une image gardée dans plusieurs états ne compte qu'une fois
+    m_octets = 0;
+    const auto ajoute = [&](const QHash<qint64, QImage> &l) {
+        for (const QImage &i : l)
+            if (const qint64 c = i.cacheKey(); !vues.contains(c)) {
+                vues.insert(c);
+                m_octets += i.sizeInBytes();
+            }
+    };
+    ajoute(m_images);
+    for (const Etat &e : m_avant)
+        ajoute(e.images);
+}
+
+// Le projet, la composition ou la qualité a changé : garde ce qui reste juste, ou retrouve un état déjà vu
+void ApercuPret::passerA(const Projet &p, const QByteArray &s, const QString &idComp, double echelle)
+{
+    arreter();
+    Changements ch;
+    const bool suite = idComp == m_comp && echelle == m_echelle && !m_signature.isEmpty();
+    ch.tout = true;
+    if (suite && !m_images.isEmpty())
+        ch = changements(m_projet, p, idComp);
+    const Composition *c = p.composition(idComp);
+    {
+        std::lock_guard v(m_verrou);
+        QHash<qint64, QImage> nouvelles;
+        const auto deja = std::find_if(m_avant.begin(), m_avant.end(),
+                                       [&](const Etat &e) { return e.signature == s && e.comp == idComp && e.echelle == echelle; });
+        if (deja != m_avant.end()) {
+            nouvelles = deja->images;
+            m_avant.erase(deja);
+        }
+        if (!ch.tout && c)
+            for (auto i = m_images.constBegin(); i != m_images.constEnd(); ++i)
+                if (!nouvelles.contains(i.key()) && !ch.touche(double(i.key()) / c->ips))
+                    nouvelles.insert(i.key(), i.value());
+        if (!m_images.isEmpty()) {
+            m_avant.insert(m_avant.begin(), Etat{m_signature, m_comp, m_echelle, m_images});
+            if (m_avant.size() > 6)
+                m_avant.pop_back();
+        }
+        m_images = nouvelles;
+        compter();
+    }
+    m_projet = p;
+    m_signature = s;
+    m_comp = idComp;
+    m_echelle = echelle;
+    emit change();
 }
 
 void ApercuPret::vider()
@@ -101,6 +158,7 @@ void ApercuPret::vider()
     {
         std::lock_guard v(m_verrou);
         m_images.clear();
+        m_avant.clear();
         m_octets = 0;
     }
     emit change();
@@ -119,7 +177,8 @@ void ApercuPret::arreter()
     emit change();
 }
 
-void ApercuPret::demarrer(const Projet &p, const QString &idComp, qint64 premiere, qint64 fin, double echelle)
+void ApercuPret::demarrer(const Projet &p, const QString &idComp, qint64 premiere, qint64 fin, double echelle, qint64 depart,
+                          bool automatique)
 {
     arreter();
     const Composition *c = p.composition(idComp);
@@ -127,41 +186,60 @@ void ApercuPret::demarrer(const Projet &p, const QString &idComp, qint64 premier
         return;
     const QByteArray s = signature(p);
     if (s != m_signature || idComp != m_comp || echelle != m_echelle)
-        vider();
-    m_signature = s;
-    m_comp = idComp;
-    m_echelle = echelle;
+        passerA(p, s, idComp, echelle);
+    m_automatique = automatique;
+    if (depart < premiere || depart >= fin)
+        depart = premiere;
     QVector<qint64> aFaire;
-    qint64 octets;
+    qint64 permis;
     {
         std::lock_guard v(m_verrou);
-        for (qint64 n = premiere; n < fin; ++n)
-            if (!m_images.contains(n))
-                aFaire << n;
+        const auto lister = [&] {       // de la tête de lecture à la fin, puis le début
+            aFaire.clear();
+            for (qint64 i = 0; i < fin - premiere; ++i)
+                if (const qint64 n = premiere + (depart - premiere + i) % (fin - premiere); !m_images.contains(n))
+                    aFaire << n;
+        };
+        lister();
         // un autre passage calculé avant est lâché s'il prend la place de celui-ci
         const qint64 une = qint64(double(c->largeur) * c->hauteur * echelle * echelle * 4);
-        const qint64 place = limite > 0 ? limite - m_octets : (memoireLibre() - RESERVE) * 7 / 10;
-        if (une * aFaire.size() > place) {
-            for (auto i = m_images.begin(); i != m_images.end();)
-                i = i.key() < premiere || i.key() >= fin ? m_images.erase(i) : std::next(i);
-            if (m_images.isEmpty())
-                m_octets = 0;
+        // au plus 70 % de la mémoire encore libre ; sans qu'on le demande, 40 % en comptant ce qui est déjà gardé
+        const auto permise = [&] {
+            const qint64 libre = std::max<qint64>(0, memoireLibre() - RESERVE);
+            return limite > 0 ? limite : automatique ? std::max(m_octets, (libre + m_octets) * 4 / 10) : m_octets + libre * 7 / 10;
+        };
+        permis = permise();
+        if (m_octets + une * aFaire.size() > permis && !m_avant.empty()) {
+            const qint64 avant = m_octets;
+            m_avant.clear();
+            compter();
+            permis = limite > 0 || automatique ? permis : permis - (avant - m_octets) * 3 / 10;
         }
-        octets = m_octets;
+        if (m_octets + une * aFaire.size() > permis) {
+            // trop long pour la mémoire : en automatique, seulement ce qui suit la tête de lecture
+            const qint64 debut = automatique ? depart : premiere;
+            const qint64 bout = automatique ? std::min(fin, depart + std::max<qint64>(1, permis / std::max<qint64>(1, une))) : fin;
+            for (auto i = m_images.begin(); i != m_images.end();)
+                i = i.key() < debut || i.key() >= bout ? m_images.erase(i) : std::next(i);
+            compter();
+            if (automatique) {
+                premiere = debut;
+                fin = bout;
+                lister();
+            }
+        }
     }
     m_total = int(aFaire.size());
     m_calcul = std::make_shared<Calcul>();
-    // au plus 70 % de la mémoire encore libre
-    const qint64 permis = limite > 0 ? limite : octets + std::max<qint64>(0, (memoireLibre() - RESERVE) * 7 / 10);
     m_enCours = true;
     Calcul *k = m_calcul.get();
     // copies à lui, faites avant de le lancer
     auto copie = std::make_shared<CopieAPart>(p, *c);
-    k->fil = std::thread([this, k, copie, aFaire, echelle, permis] {
+    k->fil = std::thread([this, k, copie, aFaire, echelle, permis, automatique] {
         SetThreadDescription(GetCurrentThread(), L"aperçu calculé d'avance");
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
         try {
-            calculer(k, copie->projet, copie->comp, aFaire, echelle, permis);
+            calculer(k, copie->projet, copie->comp, aFaire, echelle, permis, automatique);
         } catch (const std::bad_alloc &) {
             k->plein = true;
         }
@@ -172,13 +250,14 @@ void ApercuPret::demarrer(const Projet &p, const QString &idComp, qint64 premier
 }
 
 void ApercuPret::calculer(Calcul *k, const Projet &p, const Composition &comp, const QVector<qint64> &aFaire,
-                          double echelle, qint64 permis)
+                          double echelle, qint64 permis, bool doucement)
 {
     QElapsedTimer chrono;
     chrono.start();
     const int total = int(aFaire.size());
     const bool simple = parallelisable(p, comp);
-    const int fils = simple ? filsDeRendu(comp, std::max(1, total)) : 1;
+    const int tous = simple ? filsDeRendu(comp, std::max(1, total)) : 1;
+    const int fils = doucement ? std::max(1, tous / 2) : tous;      // la fenêtre reste vive
     Rendu rendu;
     std::unique_ptr<VideosPartagees> videos;
     if (fils > 1) {
