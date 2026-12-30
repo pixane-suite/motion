@@ -1639,6 +1639,8 @@ QJsonObject calqueJson(const Calque &k)
             x["couleur"] = couleur(k.couleur_relief);
         o["relief"] = x;
     }
+    if (k.genre == Genre::Modele && k.fichier.startsWith(QLatin1String("forme3d:")))
+        o["couleur"] = couleur(k.couleur);
     if (k.genre == Genre::Modele && k.nuage) {
         QJsonObject x{{"sens", k.points_sens}, {"vitesse", k.points_vitesse}, {"couleur", couleur(k.points_couleur)}};
         for (const Propriete *p : k.reglagesPoints())

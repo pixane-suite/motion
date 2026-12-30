@@ -104,6 +104,8 @@ private:
     QDialog *m_schema = nullptr;
     void creerMenus();
     void creerMenuPlacement(QMenu *calque);
+    void creerMenu3D();
+    void mouvementCamera(int n);
     void creerMenuDispositions(QMenu *affichage);
     QAction *commande(const QString &chemin) const;
     bool assurerComposition();

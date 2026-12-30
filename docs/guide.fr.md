@@ -821,6 +821,24 @@ le volume comme un objet réel, même de dos.
 - Pour un effet d'épaisseur sur un calque 2D, sans caméra, l'effet **Épaisseur (relief extrudé)** (Styles de calque)
   reste plus simple.
 
+### Le menu 3D
+
+Tout ce qui sert à la 3D est dans le menu **3D** :
+
+- **Scène 3D pour commencer** : un sol, un texte en relief, un cube, une sphère, des lumières et une caméra qui bouge. Ce
+  sont des calques ordinaires : changez le texte, les couleurs, supprimez ce qui ne sert pas ;
+- **Importer un objet ou une scène 3D…** (voir plus bas) ;
+- **Ajouter une forme 3D** : cube, sphère, cylindre, cône, pyramide, anneau, capsule, sol. Sa **forme** et sa **couleur** se
+  changent dans PROPRIÉTÉS, groupe Objet 3D ;
+- **Ajouter un texte en relief**, ou **Mettre les calques choisis en relief** (texte, forme, logo, image) ;
+- **Mouvement de caméra** : tour complet, balancer, approcher, reculer, survoler, monter, glisser, tourner en s'approchant.
+  Il commence à la tête de lecture et tourne autour du calque 3D choisi (sinon du centre de l'image) ; sa **durée** se
+  choisit dans le même menu. Deux calques sont posés : la caméra et le **centre de la caméra**, le point qu'elle regarde ;
+  déplacez ce centre pour viser autre chose. Si une caméra filme déjà, la nouvelle prend la suite à partir de là ;
+- **Éclairage prêt** : studio, soleil, soir, projecteur de scène ; **Ajouter une caméra**, **Ajouter une lumière**.
+
+Seuls les calques 3D suivent la caméra : cochez **Calque 3D** dans PROPRIÉTÉS pour les autres.
+
 ### Objets 3D (glTF, OBJ, STL, PLY)
 
 **Fichier > Importer** accepte les objets 3D : **glTF** (`.gltf` ou `.glb`, le format ouvert que proposent Blender, les

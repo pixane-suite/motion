@@ -1249,6 +1249,8 @@ void Fenetre::creerMenus()
         });
     vitesse->actions().at(1)->setShortcut(QKeySequence(QStringLiteral("F9")));
 
+    creerMenu3D();
+
     QMenu *affichage = menuBar()->addMenu(tr("A&ffichage"));
     affichage->addAction(tr("Personnaliser la barre d'outils…"), this, [this] { personnaliserBarre(); })
         ->setToolTip(tr("Choisir les commandes de la barre du haut (aussi par clic droit sur la barre)"));

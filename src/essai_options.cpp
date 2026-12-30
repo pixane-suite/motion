@@ -449,6 +449,38 @@ int Fenetre::essaiOptions(const QString &dossier)
         const bool fait = lance(tr("Douce (entrée et sortie)")) && k()->effets.last().param(QStringLiteral("rayon"))->cles[0].interp != ImageCle().interp;
         verifier(pris && fait, "Ctrl+Alt+A : images clés d'un effet choisies, puis passées en vitesse douce");
     }
+    // menu 3D : chaque commande, dans la vraie fenêtre
+    {
+        auto lancer = [&](const QString &chemin) {
+            QAction *a = commande(chemin);
+            if (a)
+                a->trigger();
+            calme();
+            return a != nullptr;
+        };
+        auto combien = [&] { return m_doc->comp() ? int(m_doc->comp()->calques.size()) : 0; };
+        m_doc->allerA(0);
+        int n = combien();
+        verifier(lancer(QStringLiteral("3D/Scène 3D pour commencer")) && combien() == n + 10, "menu 3D : scène pour commencer (10 calques)");
+        grab().save(dossier + QStringLiteral("/fenetre-3d.png"));
+        n = combien();
+        verifier(lancer(QStringLiteral("3D/Ajouter une forme 3D/Sphère")) && combien() == n + 1 && k()->genre == Genre::Modele, "menu 3D : une forme");
+        if (auto *l = findChild<QComboBox *>(QStringLiteral("forme3d")))
+            l->setCurrentIndex(0);
+        calme();
+        verifier(k()->fichier == QLatin1String("forme3d:cube"), "menu 3D : changer de forme dans PROPRIÉTÉS");
+        n = combien();
+        verifier(lancer(QStringLiteral("3D/Mouvement de caméra/Tour complet")) && combien() == n + 2 && k()->genre == Genre::Camera, "menu 3D : mouvement de caméra");
+        n = combien();
+        verifier(lancer(QStringLiteral("3D/Éclairage prêt/Soleil")) && combien() == n + 2, "menu 3D : éclairage");
+        verifier(lancer(QStringLiteral("3D/Ajouter un texte en relief")) && k()->trois_d && k()->relief.valeur.value(0) > 0, "menu 3D : texte en relief");
+        nouveauCalque(int(Genre::Forme));
+        calme();
+        verifier(lancer(QStringLiteral("3D/Mettre les calques choisis en relief")) && k()->trois_d && k()->relief.valeur.value(0) > 0, "menu 3D : calque mis en relief");
+        for (int i = 0; i < 8; ++i)
+            m_doc->historique.undo();
+        calme();
+    }
     // scène 3D en taches : importée, « Apparaître », sens, tout annuler
     if (const QString scene = qEnvironmentVariable("PIXANE_ESSAI_SCENE"); !scene.isEmpty()) {
         importerFichiers({scene});

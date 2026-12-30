@@ -1,6 +1,7 @@
 // Objets 3D : lecture (glTF ; les autres formats ailleurs) et dessin. Voir modele3d.h.
 #include "modele3d.h"
 #include "lumieres.h"
+#include "scene3d.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -178,6 +179,11 @@ void mesurer(Modele3D *m)
 std::shared_ptr<Modele3D> lire(const QString &fichier)
 {
     auto m = std::make_shared<Modele3D>();
+    if (estForme3D(fichier)) {
+        construireForme(fichier, m.get());
+        mesurer(m.get());
+        return m;
+    }
     QFile f(fichier);
     if (!f.open(QIODevice::ReadOnly)) {
         m->erreur = tr(N_("Fichier introuvable ou illisible."));
@@ -571,6 +577,7 @@ void dessinerModele(QImage &img, const Modele3D &m, const VueModele &v)
                             base *= texel(mt.texture, uv.x(), uv.y());
                         }
                     }
+                    base *= QVector4D(v.teinte, 1);
                     if (!CS.empty()) {
                         auto rvb = [&](int i) { const QRgb c = CS[size_t(i)]; return QVector4D(qRed(c), qGreen(c), qBlue(c), 255) / 255.f; };
                         base *= rvb(t.a) * q0 + rvb(t.b) * q1 + rvb(t.c) * q2;

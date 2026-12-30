@@ -1,4 +1,5 @@
 #include "rendu.h"
+#include "scene3d.h"
 #include "integres.h"
 
 #include <map>
@@ -746,6 +747,12 @@ bool projeter3D(const Composition &c, const QVector3D &monde, double t, QPointF 
         return false;
     *ecran = QPointF(c.largeur / 2.0 + zoom * w.x() / w.z(), c.hauteur / 2.0 + zoom * w.y() / w.z());
     return true;
+}
+
+QVector3D placeCalque3D(const Composition &c, const Calque &k, double t)
+{
+    const auto a = k.ancrage.a(t);
+    return monde3D(c, k, t).map(QVector3D(float(a.value(0)), float(a.value(1)), 0));
 }
 
 QVector3D positionMonde(const Composition &c, const Calque &k, double t)
@@ -1629,7 +1636,15 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
         }
         QVector<QPair<double, int>> groupe;
         while (i >= 0 && c.calques[i].trois_d) {
-            groupe << qMakePair(profondeur3D(c, c.calques[i], t), i);
+            const Calque &kg = c.calques[i];
+            double loin = profondeur3D(c, kg, t);
+            if (kg.fichier == QLatin1String("forme3d:sol")) {   // un sol vu d'en haut est sous tout le reste
+                double z = 1;
+                const QVector3D oeil = monde3D(c, kg, t).inverted().map(vueCamera(c, t, &z).inverted().map(QVector3D(0, 0, 0)));
+                if (oeil.y() < kg.hauteur / 2.0)
+                    loin = 1e18;
+            }
+            groupe << qMakePair(loin, i);
             --i;
         }
         std::stable_sort(groupe.begin(), groupe.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
@@ -1811,6 +1826,8 @@ void Rendu::ajouterModele(QImage &img, const Composition &c, const Calque &k, do
     v.echelle = echelle;
     v.scene = k.recoit_lumiere ? &scene : nullptr;
     v.id = k.id;
+    if (estForme3D(k.fichier))
+        v.teinte = QVector3D(k.couleur.redF(), k.couleur.greenF(), k.couleur.blueF());
     v.recoitOmbres = k.recoit_ombres;
     v.brillance = std::clamp(k.brillance.a1(t), 0.0, 400.0) / 100;
     if (!m->taches.empty()) {

@@ -44,6 +44,7 @@ set(PIXANE_COEUR
     src/relief.cpp src/relief.h
     src/modele3d.cpp src/modele3d.h src/objets3d_texte.cpp
     src/nuage3d.cpp src/nuage3d.h
+    src/scene3d.cpp src/scene3d.h
     src/trace.cpp src/trace.h
     src/contours.cpp src/contours.h
     src/expressions.cpp src/expressions.h
@@ -108,7 +109,7 @@ add_executable(PixaneMotion WIN32
     src/dialogue_suivi.cpp src/dialogue_suivi.h
     src/vue_schema.cpp src/vue_schema.h
     src/panneau_projet.cpp src/panneau_projet.h
-    src/fenetre_placement.cpp src/fenetre_outils.cpp src/essai_placement.cpp src/essai_galerie.cpp
+    src/fenetre_placement.cpp src/fenetre_outils.cpp src/fenetre_3d.cpp src/essai_placement.cpp src/essai_galerie.cpp
     src/assistant.cpp src/assistant.h src/pilote_assistant.cpp src/pilote_assistant.h src/pastille_couleur.h
     src/file_export.cpp src/file_export.h
     src/lecture_son.cpp src/lecture_son.h

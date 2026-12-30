@@ -93,6 +93,8 @@ const Calque *cameraActive(const Composition &c, double t);
 // Distance d'un calque 3D à la caméra (pixels, le long de son axe) ; trier et flouter
 double profondeur3D(const Composition &c, const Calque &k, double t);
 // Point de l'espace vu par la caméra (coordonnées de la composition) ; faux s'il est derrière elle
+// Point d'ancrage d'un calque 3D, dans l'espace (parents compris).
+QVector3D placeCalque3D(const Composition &c, const Calque &k, double t);
 bool projeter3D(const Composition &c, const QVector3D &monde, double t, QPointF *ecran);
 // Place d'un calque (lumière, caméra…) dans l'espace
 QVector3D positionMonde(const Composition &c, const Calque &k, double t);

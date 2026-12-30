@@ -8,6 +8,8 @@ Une version publiée se corrige avec le numéro suivant.
 
 ## Nouveautés
 
+- **Menu 3D** : scène pour commencer, formes 3D (cube, sphère, cylindre, cône, pyramide, anneau, capsule, sol), texte en relief,
+  huit mouvements de caméra et quatre éclairages prêts.
 - **Scènes 3D filmées (Gaussian Splatting)** : `.ply`, `.splat` et `.spz` s'importent, se tournent et se filment avec la caméra ;
   nuages de points `.ply` aussi. « Cacher devant la caméra » enlève les taches gênantes devant le sujet.
 - **Apparition en points** : la scène arrive en points épars qui se rassemblent jusqu'à l'image complète, ou se défait de la même façon

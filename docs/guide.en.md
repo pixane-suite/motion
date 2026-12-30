@@ -790,6 +790,24 @@ object, even from behind.
 - For a thickness look on a 2D layer, without a camera, the **Thickness (extruded depth)** effect (Layer styles) is
   simpler.
 
+### The 3D menu
+
+Everything for 3D is in the **3D** menu:
+
+- **3D scene to get started**: a floor, a 3D text, a cube, a sphere, lights and a moving camera. They are ordinary layers:
+  change the text, the colours, delete what you do not need;
+- **Import a 3D object or scene…** (see below);
+- **Add a 3D shape**: cube, sphere, cylinder, cone, pyramid, ring, capsule, floor. Its **shape** and **colour** can be changed
+  in PROPERTIES, 3D object group;
+- **Add 3D text**, or **Give the selected layers depth** (text, shape, logo, picture);
+- **Camera move**: full orbit, swing, move closer, move back, fly over, rise, slide, orbit while moving closer. It starts at
+  the playhead and turns around the selected 3D layer (otherwise the centre of the picture); choose its **duration** in the
+  same menu. Two layers are added: the camera and the **camera centre**, the point it looks at; move this centre to aim at
+  something else. If a camera is already filming, the new one takes over from there;
+- **Ready-made lighting**: studio, sun, evening, stage spotlight; **Add a camera**, **Add a light**.
+
+Only 3D layers follow the camera: tick **3D layer** in PROPERTIES for the others.
+
 ### 3D objects (glTF, OBJ, STL, PLY)
 
 **File > Import** accepts 3D objects: **glTF** (`.gltf` or `.glb`, the open format offered by Blender, 3D model websites

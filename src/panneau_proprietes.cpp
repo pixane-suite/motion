@@ -9,6 +9,7 @@
 #include "document.h"
 #include "effets.h"
 #include "modele3d.h"
+#include "scene3d.h"
 #include "trace.h"
 #include "expressions.h"
 #include <QDialogButtonBox>
@@ -1439,6 +1440,26 @@ void PanneauProprietes::remplir()
                                 : m && m->ok() ? tr("%1 triangles, %2 matières").arg(m->triangles).arg(m->matieres.size())
                                              : (m ? m->erreur : QString()));
         info->setWordWrap(true);
+        if (estForme3D(k.fichier)) {
+            auto *forme = new QComboBox;
+            forme->setObjectName(QStringLiteral("forme3d"));
+            for (const Info3D &x : formes3D()) {
+                forme->addItem(QCoreApplication::translate("motion", x.nom), QStringLiteral("forme3d:") + QLatin1String(x.id));
+                if (k.fichier == forme->itemData(forme->count() - 1).toString())
+                    forme->setCurrentIndex(forme->count() - 1);
+            }
+            connect(forme, &QComboBox::currentIndexChanged, this, [d, id, forme](int i) {
+                surCalque(d, tr("Changer de forme"), id, [&](Calque &x) { x.fichier = forme->itemData(i).toString(); });
+            });
+            f->addRow(tr("Forme"), forme);
+            auto *coul = boutonCouleur(k.couleur);
+            connect(coul, &QPushButton::clicked, this, [this, d, id, avant = k.couleur] {
+                const QColor n = QColorDialog::getColor(avant, this, tr("Couleur"));
+                if (n.isValid())
+                    surCalque(d, tr("Couleur"), id, [&](Calque &x) { x.couleur = n; });
+            });
+            f->addRow(tr("Couleur"), coul);
+        }
         f->addRow(info);
         if (k.nuage)
             f->addRow(nomPropriete("points_proche"), ligneValeur(id, "points_proche", {}, 1, 0, 1000000, 10, QStringLiteral(" px")));

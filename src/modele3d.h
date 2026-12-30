@@ -64,6 +64,7 @@ struct VueModele {
     QString id;
     bool recoitOmbres = true;
     double brillance = 0;
+    QVector3D teinte{1, 1, 1};           // couleur d'une forme prête (multiplie celle de l'objet)
     ReglagesPoints points;               // scène en taches : apparition en points
 };
 

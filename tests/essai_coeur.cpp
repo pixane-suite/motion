@@ -26,6 +26,7 @@
 #include <QMatrix4x4>
 #include "relief.h"
 #include "modele3d.h"
+#include "scene3d.h"
 #include "trace.h"
 #include "contours.h"
 #include "agencement.h"
@@ -376,6 +377,134 @@ static void essaiObjetsEtScenes(const QString &sortie)
             }
         }
     }
+}
+
+// ---- menu 3D : formes, mouvements de caméra, éclairages, scène de départ
+static void essaiMenu3D(const QString &sortie)
+{
+    auto base = [] {
+        Composition c;
+        c.id = "c";
+        c.largeur = 640;
+        c.hauteur = 360;
+        c.duree = 10;
+        c.fond = QColor(0, 0, 0);
+        return c;
+    };
+    auto image = [](const Composition &c, double t) {
+        Projet p;
+        p.compositions = {c};
+        Rendu r;
+        return r.image(p, p.compositions[0], t).convertToFormat(QImage::Format_RGB32);
+    };
+    auto allumes = [](const QImage &i) {
+        int n = 0;
+        for (int y = 0; y < i.height(); ++y)
+            for (int x = 0; x < i.width(); ++x)
+                n += qGray(i.pixel(x, y)) > 10;
+        return n;
+    };
+    QImage planche(640 * 4, 360 * 5, QImage::Format_RGB32);
+    planche.fill(Qt::black);
+    QPainter pl(&planche);
+    int cas = 0;
+    auto poser = [&](const QImage &i) { pl.drawImage((cas % 4) * 640, (cas / 4) * 360, i); ++cas; };
+    bool dehors = true, vues = true;
+    for (const Info3D &f : formes3D()) {
+        Composition c = base();
+        c.calques = {calqueForme3D(QString::fromLatin1(f.id), c)};
+        const auto m = chargerModele(c.calques[0].fichier);
+        // les normales regardent toutes vers l'extérieur (l'anneau : vers l'extérieur du tube)
+        for (const PrimitiveModele &pr : m->primitives)
+            for (int i = 0; i + 2 < pr.indices.size() && QByteArray(f.id) != "sol"; i += 3) {
+                const SommetModele &a = pr.sommets[pr.indices[i]], &b = pr.sommets[pr.indices[i + 1]], &d = pr.sommets[pr.indices[i + 2]];
+                const QVector3D g = (a.p + b.p + d.p) / 3, n = a.n + b.n + d.n, geo = QVector3D::crossProduct(b.p - a.p, d.p - a.p);
+                QVector3D depuis = g;
+                if (QByteArray(f.id) == "anneau")
+                    depuis = g - QVector3D(g.x(), g.y(), 0).normalized() * 0.72f;
+                if (geo.length() > 1e-6f)
+                    dehors = dehors && QVector3D::dotProduct(n, depuis) > 0 && std::abs(QVector3D::dotProduct(n.normalized(), geo.normalized())) > 0.9f;
+            }
+        const QImage i = image(c, 0);
+        const int n = allumes(i);
+        std::printf("      (%s : %d triangles, %d pixels)\n", f.id, m->triangles, n);
+        vues = vues && m->ok() && n > 4000;
+        poser(i);
+    }
+    verifier(vues, "formes 3D : toutes dessinées");
+    verifier(dehors, "formes 3D : normales vers l'extérieur");
+    {
+        Composition c = base();
+        Calque k = calqueForme3D(QStringLiteral("sphere"), c);
+        k.couleur = QColor(0, 0, 255);
+        c.calques = {k};
+        Projet p;
+        p.compositions = {c};
+        const Projet r = Projet::depuisJson(p.versJson());
+        const QColor v = image(r.compositions[0], 0).pixelColor(300, 160);
+        verifier(r.compositions[0].calques[0].couleur == QColor(0, 0, 255) && v.blue() > 100 && v.blue() > v.red() * 2,
+                 "formes 3D : couleur choisie, enregistrée et relue");
+    }
+    // mouvements : la caméra vise toujours son centre (sauf en glissant), l'image change, la fin tient
+    bool vise = true, bouge = true;
+    for (int n = 0; n < mouvementsCamera().size(); ++n) {
+        Composition c = base();
+        c.calques = {calqueForme3D(QStringLiteral("cube"), c)};
+        const QVector3D centre(200, 150, 40);
+        const QString id = poserMouvementCamera(c, n, centre, 1, 4);
+        const Calque *cam = cameraActive(c, 3);
+        verifier(cam && cam->id == id && c.calques.size() == 3, "mouvement de caméra : caméra et centre posés");
+        for (const double t : {1.0, 2.2, 3.7, 5.0, 8.0}) {
+            QPointF e;
+            const bool devant = projeter3D(c, centre, t, &e);
+            if (QByteArray(mouvementsCamera()[n].id) != "glisser")
+                vise = vise && devant && std::hypot(e.x() - 320, e.y() - 180) < 0.5;
+        }
+        const QImage a = image(c, 1.7), b = image(c, 3.4);
+        bouge = bouge && a != b && image(c, 6) == image(c, 9);
+        poser(b);
+    }
+    verifier(vise, "mouvements de caméra : le centre reste au milieu de l'image");
+    verifier(bouge, "mouvements de caméra : l'image change puis s'arrête");
+    {   // survol : la caméra est au-dessus (le sol se voit), pas en dessous
+        Composition c = base();
+        c.calques = {calqueForme3D(QStringLiteral("cube"), c)};
+        const int survol = 4;
+        poserMouvementCamera(c, survol, {320, 180, 0}, 0, 4);
+        verifier(placeCalque3D(c, *cameraActive(c, 0), 0).y() < 0, "mouvements de caméra : le survol part d'en haut");
+        // une deuxième caméra prend la suite sans rien changer avant
+        const QImage avant = image(c, 2);
+        poserMouvementCamera(c, 0, {320, 180, 0}, 5, 4);
+        verifier(image(c, 2) == avant && image(c, 6) != image(c, 4.9), "mouvements de caméra : la deuxième caméra prend la suite");
+    }
+    for (int n = 0; n < eclairages3D().size(); ++n) {
+        Composition c = base();
+        c.calques = {calqueForme3D(QStringLiteral("sphere"), c)};
+        const QStringList ids = poserEclairage(c, n);
+        const QImage i = image(c, 0);
+        verifier(ids.size() >= 2 && allumes(i) > 8000, "éclairage prêt : l'objet est éclairé");
+        if (n < 2)
+            poser(i);
+    }
+    Composition c = base();
+    poserSceneDepart(c);
+    const QImage d = image(c, 2), e = image(c, 8);
+    poser(d);
+    poser(e);
+    pl.end();
+    planche.scaledToWidth(1920, Qt::SmoothTransformation).save(sortie + "/menu3d.png");
+    int orange = 1 << 30;                          // le cube se voit d'un bout à l'autre du mouvement
+    for (const double t : {0.0, 2.0, 5.0, 8.0, 10.0 - 1e-3}) {
+        const QImage i = image(c, t);
+        int n = 0;
+        for (int y = 0; y < 360; ++y)
+            for (int x = 0; x < 640; ++x)
+                n += qRed(i.pixel(x, y)) > 90 && qBlue(i.pixel(x, y)) < qRed(i.pixel(x, y)) / 2;
+        orange = std::min(orange, n);
+    }
+    std::printf("      (scène de départ : cube %d pixels au moins)\n", orange);
+    verifier(orange > 1500, "scène 3D pour commencer : le sol ne cache pas le cube");
+    verifier(allumes(d) > 640 * 360 / 3 && d != e, "scène 3D pour commencer : visible et animée");
 }
 
 int main(int argc, char **argv)
@@ -3491,6 +3620,7 @@ int main(int argc, char **argv)
                  "objet 3D : fichier abîmé ou absent refusé sans planter");
 
         essaiObjetsEtScenes(sortie);
+        essaiMenu3D(sortie);
         if (qEnvironmentVariableIsSet("PIXANE_ESSAI_SCENE"))
             return erreurs;
 
