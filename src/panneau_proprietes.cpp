@@ -170,7 +170,7 @@ QString PanneauProprietes::signature() const
     s += QStringLiteral("|lm%1").arg(k->largeur_max);
     if (k->genre == Genre::Modele)
         s += k->fichier + QStringLiteral("|pt%1%2|%3").arg(k->nuage).arg(k->points_sens).arg(k->points_vitesse) + k->points_couleur.name() +
-             QStringLiteral("|an%1%2").arg(k->anim3d).arg(k->anim3d_boucle);
+             QStringLiteral("|an%1%2").arg(k->anim3d).arg(k->anim3d_boucle) + QStringLiteral("|mt%1").arg(k->matiere3d);
     s += QStringLiteral("|d%1|%2").arg(k->colonnes.join('|')).arg(k->donnees.size());
     for (const Epingle &e : k->epingles)
         s += QLatin1Char('|') + e.position.id + QLatin1Char('>') + e.parent;
@@ -1476,6 +1476,40 @@ void PanneauProprietes::remplir()
                 b->setChecked(k.anim3d_boucle);
                 connect(b, &QCheckBox::toggled, this, [d, id](bool v) { surCalque(d, tr("Répéter l'animation"), id, [&](Calque &x) { x.anim3d_boucle = v; }); });
                 f->addRow(b);
+            }
+        }
+        if (m && m->ok() && m->taches.empty()) {
+            struct Pret { QString nom; double metal, rugosite; };
+            const QVector<Pret> prets = {{estForme3D(k.fichier) ? tr("Simple") : tr("Celle du fichier"), -1, -1}, {tr("Mate"), 0, 90},
+                                         {tr("Satinée"), 0, 45}, {tr("Laquée"), 0, 8}, {tr("Métal brossé"), 100, 40}, {tr("Métal poli"), 100, 15},
+                                         {tr("Miroir"), 100, 0}};
+            auto *mat = new QComboBox;
+            mat->setObjectName(QStringLiteral("matiere3d"));
+            int actuel = k.matiere3d ? int(prets.size()) : 0;
+            for (int i = 0; i < prets.size(); ++i) {
+                mat->addItem(prets[i].nom);
+                if (k.matiere3d && !k.metal.animee() && !k.rugosite.animee() && k.metal.valeur.value(0) == prets[i].metal && k.rugosite.valeur.value(0) == prets[i].rugosite)
+                    actuel = i;
+            }
+            if (actuel == prets.size())
+                mat->addItem(tr("Personnelle"));
+            mat->setCurrentIndex(actuel);
+            mat->setToolTip(tr("Les reflets viennent de l'environnement (menu 3D) ; sans environnement, d'un studio photo"));
+            connect(mat, &QComboBox::activated, this, [d, id, prets](int i) {
+                if (i >= prets.size())
+                    return;
+                surCalque(d, tr("Matière"), id, [&](Calque &x) {
+                    x.matiere3d = i > 0;
+                    if (i > 0) {
+                        x.metal = Propriete(QStringLiteral("metal"), {prets[i].metal});
+                        x.rugosite = Propriete(QStringLiteral("rugosite"), {prets[i].rugosite});
+                    }
+                });
+            });
+            f->addRow(tr("Matière"), mat);
+            if (k.matiere3d) {
+                f->addRow(nomPropriete("metal"), ligneValeur(id, "metal", {}, 1, 0, 100, 5, QStringLiteral(" %")));
+                f->addRow(nomPropriete("rugosite"), ligneValeur(id, "rugosite", {}, 1, 0, 100, 5, QStringLiteral(" %")));
             }
         }
         if (estForme3D(k.fichier)) {

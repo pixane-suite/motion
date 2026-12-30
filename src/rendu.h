@@ -57,7 +57,8 @@ private:
     void dessinerContenu(QPainter &pt, const Projet &p, const Calque &k, double t, double echelle, int profondeur);
     QImage source(const QString &fichier);
     // relief en volume d'un calque 3D (côtés et dos ajoutés à son image)
-    void ajouterModele(QImage &img, const Composition &c, const Calque &k, double t, double echelle, const Scene3D &scene);
+    void ajouterModele(QImage &img, const Composition &c, const Calque &k, double t, double echelle, const Scene3D &scene,
+                       struct ProfondeurObjets *profondeurs = nullptr, bool cacheLesSuivants = true);
     void ajouterVolume(QImage &img, const Projet &p, const Composition &c, const Calque &k, double t, double echelle,
                        const Scene3D &scene, int profondeur);
 public:

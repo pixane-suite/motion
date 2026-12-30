@@ -176,7 +176,9 @@ Calque calqueForme3D(const QString &id, const Composition &c)
     if (sol) {
         k.couleur = QColor(120, 126, 140);
         k.position.valeur = {c.largeur / 2.0, c.hauteur * 0.78};
-    } else if (id != QLatin1String("sphere")) {  // un peu de biais : on voit tout de suite que c'est en volume
+    }
+    k.projette_ombres = !sol;                  // le sol reçoit les ombres
+    if (!sol && id != QLatin1String("sphere")) {  // un peu de biais : on voit tout de suite que c'est en volume
         k.rotation_x.valeur = {id == QLatin1String("anneau") ? 0.0 : 20.0};
         k.rotation_y.valeur = {30};
     }
@@ -310,7 +312,7 @@ void poserSceneDepart(Composition &c)
     boule.position_z.valeur = {L * 0.05};
     c.calques.prepend(boule);
     Calque texte = nouveauCalque(Genre::Texte, c);
-    texte.trois_d = true;
+    texte.trois_d = texte.projette_ombres = true;
     texte.texte = tr("Votre texte");
     texte.nom = nomLibre(c, texte.texte);
     texte.taille_texte.valeur = {std::round(H * 0.2)};

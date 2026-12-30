@@ -33,7 +33,7 @@ double alphaA(const ProjecteurOmbre &o, double u, double v)
 
 } // namespace
 
-double ombreEn(const Scene3D &s, const LumiereScene &l, const QVector3D &p, const QString &id)
+double ombreEn(const Scene3D &s, const LumiereScene &l, const QVector3D &p, const QString &id, const QVector3D &normale)
 {
     if (!l.ombres || l.genre == 3)
         return 0;
@@ -61,18 +61,23 @@ double ombreEn(const Scene3D &s, const LumiereScene &l, const QVector3D &p, cons
         if (passe < 1e-3)
             break;
     }
+    const int numero = int(&l - s.lumieres.constData());
+    for (const OmbreMaillage &o : s.maillages) {
+        const bool lui = o.id == id;
+        if (passe < 1e-3)
+            break;
+        if (o.lumiere == numero && (!lui || !normale.isNull()))
+            passe *= 1 - std::clamp(ombreMaillage(o, p, normale, lui), 0.0, 1.0);
+    }
     return (1 - passe) * l.obscurite;
 }
 
-void lumiereEn(const Scene3D &s, const QVector3D &p, const QVector3D &n, const QVector3D &vue, const QString &id,
-               bool recoitOmbres, double brillance, QVector3D *diffus, QVector3D *reflet)
+void chaqueLumiere(const Scene3D &s, const QVector3D &p, const QVector3D &n, const QString &id, bool recoitOmbres,
+                   const std::function<void(const QVector3D &, const QVector3D &, double)> &f)
 {
-    QVector3D d, r;
     for (const LumiereScene &l : s.lumieres) {
-        if (l.genre == 3) {
-            d += l.couleur;
+        if (l.genre == 3)
             continue;
-        }
         QVector3D vl;
         double att = 1;
         if (l.genre == 2) {
@@ -94,13 +99,25 @@ void lumiereEn(const Scene3D &s, const QVector3D &p, const QVector3D &n, const Q
         if (ndl <= 0 || att <= 0)
             continue;
         if (recoitOmbres && l.ombres)
-            att *= 1 - ombreEn(s, l, p, id);
-        d += l.couleur * float(ndl * att);
+            att *= 1 - ombreEn(s, l, p, id, n);
+        f(vl, l.couleur * float(att), ndl);
+    }
+}
+
+void lumiereEn(const Scene3D &s, const QVector3D &p, const QVector3D &n, const QVector3D &vue, const QString &id,
+               bool recoitOmbres, double brillance, QVector3D *diffus, QVector3D *reflet)
+{
+    QVector3D d, r;
+    for (const LumiereScene &l : s.lumieres)
+        if (l.genre == 3)
+            d += l.couleur;
+    chaqueLumiere(s, p, n, id, recoitOmbres, [&](const QVector3D &vl, const QVector3D &c, double ndl) {
+        d += c * float(ndl);
         if (brillance > 0) {
             const QVector3D h = (vl + vue).normalized();
-            r += l.couleur * float(std::pow(std::max(0.0, double(QVector3D::dotProduct(n, h))), 48.0) * brillance * att);
+            r += c * float(std::pow(std::max(0.0, double(QVector3D::dotProduct(n, h))), 48.0) * brillance);
         }
-    }
+    });
     *diffus = d;
     *reflet = r;
 }

@@ -1,5 +1,6 @@
 // Menu « 3D » : tout ce qui sert à faire de la 3D au même endroit (objets, scènes, formes, texte en relief, caméra, lumières).
 #include "agencement.h"
+#include "environnement3d.h"
 #include "document.h"
 #include "fenetre.h"
 #include "modele3d.h"
@@ -7,8 +8,17 @@
 #include "scene3d.h"
 
 #include <QActionGroup>
+#include <QCheckBox>
+#include <QComboBox>
 #include <QCoreApplication>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QDoubleSpinBox>
 #include <QFileDialog>
+#include <QFormLayout>
+#include <QLabel>
+#include <QPushButton>
+#include <QSignalBlocker>
 #include <QFileInfo>
 #include <QLocale>
 #include <QMenu>
@@ -113,6 +123,112 @@ void Fenetre::creerMenu3D()
                 dire(tr("Ces lumières s'ajoutent à celles qui étaient là : supprimez les anciennes si l'image est trop claire."), 9000);
         });
     m->addAction(tr("Ajouter une lumière"), this, [this] { nouveauCalque(int(Genre::Lumiere)); });
+    m->addSeparator();
+    QMenu *env = m->addMenu(tr("Environnement (reflets)"));
+    env->addAction(tr("Aucun"), this, [this] { environnement3D(QString()); });
+    for (const Info3D &x : environnements3D())
+        env->addAction(nom(x.nom), this, [this, id = QString::fromLatin1(x.id)] { environnement3D(id); });
+    env->addAction(tr("Image panoramique (HDR)…"), this, [this] {
+        if (const QString f = choisirPanorama(this); !f.isEmpty())
+            environnement3D(f);
+    });
+    env->addSeparator();
+    env->addAction(tr("Régler l'environnement…"), this, &Fenetre::reglerEnvironnement3D);
+}
+
+QString Fenetre::choisirPanorama(QWidget *parent)
+{
+    const QString f = QFileDialog::getOpenFileName(parent, tr("Image panoramique à 360°"), QSettings().value("dossier_import").toString(),
+                                                   tr("Images panoramiques (*.hdr *.jpg *.jpeg *.png)"));
+    if (!f.isEmpty())
+        QSettings().setValue("dossier_import", QFileInfo(f).absolutePath());
+    return f;
+}
+
+void Fenetre::environnement3D(const QString &id)
+{
+    if (!assurerComposition())
+        return;
+    if (const auto e = chargerEnvironnement(id); e && !e->ok())
+        return dire(e->erreur, 9000);
+    m_doc->modifier(tr("Environnement 3D"), [&](Projet &p) { p.composition(p.active)->env3d = id; });
+    const auto &l = m_doc->comp()->calques;
+    if (!id.isEmpty() && std::none_of(l.begin(), l.end(), [](const Calque &k) { return k.genre == Genre::Modele; }))
+        dire(tr("L'environnement éclaire les objets et les formes 3D : ajoutez-en avec le menu 3D."), 9000);
+}
+
+void Fenetre::reglerEnvironnement3D()
+{
+    if (!assurerComposition())
+        return;
+    auto *d = new QDialog(this);
+    d->setAttribute(Qt::WA_DeleteOnClose);
+    d->setObjectName(QStringLiteral("reglages_environnement"));
+    d->setWindowTitle(tr("Environnement 3D"));
+    auto *f = new QFormLayout(d);
+    auto *genre = new QComboBox;
+    genre->setObjectName(QStringLiteral("env_genre"));
+    genre->addItem(tr("Aucun"), QString());
+    for (const Info3D &x : environnements3D())
+        genre->addItem(QCoreApplication::translate("motion", x.nom), QString::fromLatin1(x.id));
+    auto montrer = [genre](const QString &id) {                // une image choisie s'ajoute à la liste
+        const QSignalBlocker b(genre);
+        int i = genre->findData(id);
+        if (i < 0) {
+            genre->addItem(QFileInfo(id).fileName(), id);
+            i = genre->count() - 1;
+        }
+        genre->setCurrentIndex(i);
+    };
+    const Composition c = *m_doc->comp();
+    montrer(c.env3d);
+    auto nombre = [&](const char *objet, double mini, double maxi, double pas, const QString &unite, double valeur) {
+        auto *s = new QDoubleSpinBox;
+        s->setObjectName(QString::fromLatin1(objet));
+        s->setRange(mini, maxi);
+        s->setSingleStep(pas);
+        s->setDecimals(0);
+        s->setSuffix(unite);
+        s->setValue(valeur);
+        return s;
+    };
+    auto *force = nombre("env_intensite", 0, 1000, 5, QStringLiteral(" %"), c.env3d_intensite);
+    auto *tour = nombre("env_rotation", -360, 360, 5, QStringLiteral("°"), c.env3d_rotation);
+    tour->setWrapping(true);
+    auto *fond = new QCheckBox(tr("Montrer derrière la scène"));
+    fond->setObjectName(QStringLiteral("env_fond"));
+    fond->setChecked(c.env3d_fond);
+    auto *image = new QPushButton(tr("Choisir une image…"));
+    f->addRow(tr("Environnement"), genre);
+    f->addRow(QString(), image);
+    f->addRow(tr("Intensité"), force);
+    f->addRow(tr("Tourner"), tour);
+    f->addRow(fond);
+    auto *aide = new QLabel(tr("Il éclaire les objets et les formes 3D et se reflète dedans. Une image panoramique à 360° (.hdr, .jpg ou .png) "
+                               "donne les reflets d'un vrai lieu."));
+    aide->setWordWrap(true);
+    f->addRow(aide);
+    auto *b = new QDialogButtonBox(QDialogButtonBox::Close);
+    b->button(QDialogButtonBox::Close)->setText(tr("Fermer"));
+    connect(b, &QDialogButtonBox::rejected, d, &QDialog::close);
+    f->addRow(b);
+    auto changer = [this](const QString &fusion, const std::function<void(Composition &)> &quoi) {
+        if (m_doc->comp())
+            m_doc->modifier(tr("Environnement 3D"), [&](Projet &p) { quoi(*p.composition(p.active)); }, fusion);
+    };
+    connect(genre, &QComboBox::currentIndexChanged, d, [this, genre](int i) { environnement3D(genre->itemData(i).toString()); });
+    connect(image, &QPushButton::clicked, d, [this, d, montrer] {
+        const QString x = choisirPanorama(d);
+        if (x.isEmpty())
+            return;
+        environnement3D(x);
+        if (m_doc->comp())
+            montrer(m_doc->comp()->env3d);
+    });
+    connect(force, &QDoubleSpinBox::valueChanged, d, [changer](double v) { changer(QStringLiteral("env_i"), [v](Composition &x) { x.env3d_intensite = v; }); });
+    connect(tour, &QDoubleSpinBox::valueChanged, d, [changer](double v) { changer(QStringLiteral("env_r"), [v](Composition &x) { x.env3d_rotation = v; }); });
+    connect(fond, &QCheckBox::toggled, d, [changer](bool v) { changer(QString(), [v](Composition &x) { x.env3d_fond = v; }); });
+    d->show();
 }
 
 void Fenetre::mouvementCamera(int n)

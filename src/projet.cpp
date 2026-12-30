@@ -769,6 +769,8 @@ QVector<Propriete *> Calque::proprietes()
     }
     if (trois_d && genre != Genre::Camera && genre != Genre::Lumiere)
         l << &brillance << &relief;
+    if (genre == Genre::Modele && matiere3d)
+        l << &metal << &rugosite;
     if (genre == Genre::Modele && nuage)
         l << reglagesPoints();
     if (!masque_ia.isEmpty())
@@ -1133,7 +1135,7 @@ QString nomPropriete(const QString &id)
         {"position_z", N_("Profondeur (Z)")}, {"rotation_x", N_("Rotation X")}, {"rotation_y", N_("Rotation Y")},
         {"intensite", N_("Intensité")}, {"cible", N_("Point visé")}, {"cone", N_("Angle du cône")},
         {"cone_doux", N_("Bord du cône adouci")}, {"portee", N_("Portée")}, {"ombre_obscurite", N_("Obscurité de l'ombre")},
-        {"ombre_douceur", N_("Douceur de l'ombre")}, {"brillance", N_("Brillance (reflets)")}, {"relief", N_("Épaisseur en volume")},
+        {"ombre_douceur", N_("Douceur de l'ombre")}, {"brillance", N_("Brillance (reflets)")}, {"metal", N_("Métal")}, {"rugosite", N_("Rugosité")}, {"relief", N_("Épaisseur en volume")},
         {"points_revele", N_("Image révélée")}, {"points_doux", N_("Passage adouci")}, {"points_visibles", N_("Points montrés")},
         {"points_taille", N_("Taille des points")}, {"points_dispersion", N_("Dispersion")}, {"points_finesse", N_("Finesse du mouvement")},
         {"points_teinte", N_("Teinte des points")}, {"points_proche", N_("Cacher devant la caméra")},
@@ -1641,6 +1643,8 @@ QJsonObject calqueJson(const Calque &k)
     }
     if (k.genre == Genre::Modele && k.fichier.startsWith(QLatin1String("forme3d:")))
         o["couleur"] = couleur(k.couleur);
+    if (k.genre == Genre::Modele && k.matiere3d)
+        o["matiere3d"] = QJsonObject{{"metal", prop(k.metal)}, {"rugosite", prop(k.rugosite)}};
     if (k.genre == Genre::Modele && k.anim3d >= 0)
         o["animation3d"] = QJsonObject{{"numero", k.anim3d}, {"boucle", k.anim3d_boucle}, {"vitesse", k.anim3d_vitesse},
                                        {"decalage", k.anim3d_decalage}};
@@ -1859,6 +1863,14 @@ Calque calqueDepuis(const QJsonObject &o)
         prop(k.relief, x["profondeur"]);
         if (x.contains("couleur"))
             k.couleur_relief = QColor(x["couleur"].toString());
+    }
+    if (o.contains("matiere3d")) {
+        const QJsonObject x = o["matiere3d"].toObject();
+        k.matiere3d = true;
+        if (x.contains("metal"))
+            prop(k.metal, x["metal"]);
+        if (x.contains("rugosite"))
+            prop(k.rugosite, x["rugosite"]);
     }
     if (o.contains("animation3d")) {
         const QJsonObject x = o["animation3d"].toObject();
@@ -2136,6 +2148,8 @@ QJsonObject Projet::versJson() const
             co["publiees"] = pub;
         }
         if (c.protege_debut > 0) co["protege_debut"] = c.protege_debut;
+        if (!c.env3d.isEmpty())
+            co["environnement3d"] = QJsonObject{{"image", c.env3d}, {"rotation", c.env3d_rotation}, {"intensite", c.env3d_intensite}, {"fond", c.env3d_fond}};
         if (!c.temps_rythme.isEmpty()) co["rythme"] = QJsonObject{{"bpm", c.bpm}, {"temps", nombres(c.temps_rythme)}};
         if (c.protege_fin > 0) co["protege_fin"] = c.protege_fin;
         if (!c.marqueurs.isEmpty()) co["marqueurs"] = marqueursVersJson(c.marqueurs);
@@ -2186,6 +2200,12 @@ Projet Projet::depuisJson(const QJsonObject &recu, QString *erreur)
             c.publiees.append({po["nom"].toString(), po["calque"].toString(), po["chemin"].toString()});
         }
         c.protege_debut = x["protege_debut"].toDouble();
+        if (const QJsonObject en = x["environnement3d"].toObject(); !en.isEmpty()) {
+            c.env3d = en["image"].toString();
+            c.env3d_rotation = std::clamp(en["rotation"].toDouble(), -36000.0, 36000.0);
+            c.env3d_intensite = std::clamp(en["intensite"].toDouble(100), 0.0, 1000.0);
+            c.env3d_fond = en["fond"].toBool();
+        }
         c.temps_rythme = nombres(x["rythme"].toObject()["temps"]);
         c.bpm = x["rythme"].toObject()["bpm"].toDouble();
         c.protege_fin = x["protege_fin"].toDouble();

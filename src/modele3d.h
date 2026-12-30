@@ -24,6 +24,9 @@ struct MatiereModele {
     QVector4D couleur{1, 1, 1, 1};       // couleur de base (sRGB 0..1) et opacité
     QImage texture;                      // couleur de base (ARGB32, non prémultipliée), vide si aucune
     QVector3D emission;                  // lumière propre (0..1)
+    float metal = 0, rugosite = 0.5f;    // matière : 0 plastique, 1 métal ; 0 miroir, 1 mat
+    QImage textureMetal, textureNormale, textureEmission;   // vert : rugosité, bleu : métal ; petits reliefs ; lumière propre
+    float forceNormale = 1;
 };
 
 struct SommetModele {
@@ -59,6 +62,14 @@ void lireStl(const QByteArray &tout, Modele3D *m);
 // Lit un fichier (gardé en mémoire tant qu'il ne change pas).
 std::shared_ptr<const Modele3D> chargerModele(const QString &fichier);
 
+struct Environnement;
+
+// Profondeur des objets 3D déjà dessinés (deux cases par pixel, dans chaque sens) : des objets qui se croisent s'entrecoupent.
+struct ProfondeurObjets {
+    int w = 0, h = 0;
+    std::vector<float> inverse;          // 1 / distance (0 : rien)
+};
+
 struct VueModele {
     QMatrix4x4 placement;                // unités du fichier → espace (monde)
     QMatrix4x4 camera;                   // espace → repère de la caméra
@@ -68,6 +79,12 @@ struct VueModele {
     bool recoitOmbres = true;
     double brillance = 0;
     QVector3D teinte{1, 1, 1};           // couleur d'une forme prête (multiplie celle de l'objet)
+    const Environnement *environnement = nullptr;   // reflets et lumière de ce qui entoure la scène
+    double envRotation = 0, envForce = 1;
+    bool matiere = false;                // métal et rugosité du calque (sinon ceux du fichier)
+    double metal = 0, rugosite = 0.5;
+    ProfondeurObjets *profondeur = nullptr;
+    bool ecrireProfondeur = true;        // faux : objet transparent, il ne cache pas les suivants
     ReglagesPoints points;               // scène en taches : apparition en points
 };
 

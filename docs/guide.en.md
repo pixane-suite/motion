@@ -831,7 +831,26 @@ object moves as soon as it is imported; PROPERTIES, **3D object** group:
 
 The animation plays on the spot: to make the object move forward, animate the layer's **Position** too.
 
-Not yet: compressed files (Draco), shadows cast by the object.
+Not yet: compressed files (Draco).
+
+### Shadows, reflections and materials
+
+**Shadows**: with a light that casts shadows (**3D > Ready-made lighting**), 3D objects and shapes cast their true shadow on
+the floor, on the other 3D layers and on themselves. Darkness and softness are set in the light; **Casts a shadow** and
+**Accepts shadows** in the layer, Material group.
+
+**Environment**: **3D > Environment (reflections)** surrounds the scene with a setting that lights the objects and is
+reflected in them: photo studio, sky and sun, sunset, neon lights, or your own **Panoramic picture**: a 360° `.hdr` picture
+(the best, it keeps the true strength of the lights), `.jpg` or `.png`. **Environment settings…**: intensity, rotate, and
+**Show behind the scene**. With lights as well, lower its intensity (50 to 70 %). The environment casts no shadow: keep a
+light to set the objects on the floor.
+
+**Material** (PROPERTIES, 3D object group): matte, satin, glossy, brushed metal, polished metal, mirror, or the one from the
+file; **Metal** and **Roughness** can be set and animated. For an imported object, the file's material (metal, roughness,
+small bumps) is used as soon as there is an environment.
+
+3D objects next to each other in the timeline can cross: each one passes in front of the other in the right place. A flat
+layer (text, picture) is always entirely in front of or behind an object.
 
 ### Filmed 3D scenes (Gaussian Splatting)
 

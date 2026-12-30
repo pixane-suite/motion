@@ -11,6 +11,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDialog>
 #include <QDir>
 #include <QDoubleSpinBox>
 #include <QLineEdit>
@@ -474,11 +475,42 @@ int Fenetre::essaiOptions(const QString &dossier)
         verifier(lancer(QStringLiteral("3D/Mouvement de caméra/Tour complet")) && combien() == n + 2 && k()->genre == Genre::Camera, "menu 3D : mouvement de caméra");
         n = combien();
         verifier(lancer(QStringLiteral("3D/Éclairage prêt/Soleil")) && combien() == n + 2, "menu 3D : éclairage");
+        verifier(lancer(QStringLiteral("3D/Environnement (reflets)/Studio photo")) && m_doc->comp()->env3d == QLatin1String("studio"), "menu 3D : environnement");
+        reglerEnvironnement3D();
+        calme();
+        if (auto *x = findChild<QDialog *>(QStringLiteral("reglages_environnement"))) {
+            x->findChild<QDoubleSpinBox *>(QStringLiteral("env_intensite"))->setValue(70);
+            x->findChild<QDoubleSpinBox *>(QStringLiteral("env_rotation"))->setValue(40);
+            x->findChild<QCheckBox *>(QStringLiteral("env_fond"))->setChecked(true);
+            calme();
+            x->grab().save(dossier + QStringLiteral("/reglages-environnement.png"));
+            x->close();
+        }
+        calme();
+        verifier(m_doc->comp()->env3d_intensite == 70 && m_doc->comp()->env3d_rotation == 40 && m_doc->comp()->env3d_fond, "menu 3D : environnement réglé");
+        for (const Calque &x : m_doc->comp()->calques)
+            if (x.fichier == QLatin1String("forme3d:cube")) {
+                m_doc->choisir(x.id);
+                break;
+            }
+        calme();
+        if (auto *l = findChild<QComboBox *>(QStringLiteral("matiere3d"))) {
+            l->setCurrentIndex(5);
+            emit l->activated(5);
+        }
+        calme();
+        verifier(k()->matiere3d && k()->metal.valeur.value(0) == 100 && k()->rugosite.valeur.value(0) == 15, "matière choisie dans PROPRIÉTÉS");
+        if (auto *w = findChild<QComboBox *>(QStringLiteral("matiere3d")))
+            for (QWidget *z = w; z; z = z->parentWidget())
+                if (auto *q = qobject_cast<QScrollArea *>(z))
+                    q->ensureWidgetVisible(w, 0, 200);
+        calme();
+        grab().save(dossier + QStringLiteral("/fenetre-realiste.png"));
         verifier(lancer(QStringLiteral("3D/Ajouter un texte en relief")) && k()->trois_d && k()->relief.valeur.value(0) > 0, "menu 3D : texte en relief");
         nouveauCalque(int(Genre::Forme));
         calme();
         verifier(lancer(QStringLiteral("3D/Mettre les calques choisis en relief")) && k()->trois_d && k()->relief.valeur.value(0) > 0, "menu 3D : calque mis en relief");
-        for (int i = 0; i < 8; ++i)
+        for (int i = 0; i < 13; ++i)
             m_doc->historique.undo();
         calme();
     }

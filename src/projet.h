@@ -293,6 +293,9 @@ struct Calque {
     bool anim3d_boucle = true;
     double anim3d_vitesse = 100;        // % (négatif : à l'envers)
     double anim3d_decalage = 0;         // secondes : l'animation commence plus loin
+    // matière choisie pour l'objet 3D (sinon celle du fichier) : 0 plastique, 100 métal ; 0 miroir, 100 mat
+    bool matiere3d = false;
+    Propriete metal{QStringLiteral("metal"), {0}}, rugosite{QStringLiteral("rugosite"), {40}};
     Propriete points_revele{QStringLiteral("points_revele"), {100}};       // image complète (%)
     Propriete points_doux{QStringLiteral("points_doux"), {25}};            // passage des points à l'image (%)
     Propriete points_visibles{QStringLiteral("points_visibles"), {100}};   // part des points montrés (%)
@@ -447,6 +450,10 @@ struct Composition {
     // 8 bits) ; 32 bits garde les lumières au-delà du blanc (mode Addition) jusqu'à l'OpenEXR
     int profondeur = 8;
     QVector<Calque> calques;            // le premier est en haut (dessiné en dernier)
+    // environnement 3D (voir environnement3d.h) : « studio »…, ou une image panoramique ; vide : aucun
+    QString env3d;
+    double env3d_rotation = 0, env3d_intensite = 100;   // degrés, %
+    bool env3d_fond = false;            // montré derrière la scène
     QVector<Publiee> publiees;          // valeurs réglables de l'extérieur
     // début et fin protégés (secondes) : si la composition est posée plus longue ou plus courte que sa durée, ces
     // parties gardent leur vitesse (animations d'entrée et de sortie intactes) ; seul le milieu s'étire

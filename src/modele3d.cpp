@@ -1,6 +1,7 @@
 // Objets 3D : lecture (glTF ; les autres formats ailleurs) et dessin. Voir modele3d.h.
 #include "modele3d.h"
 #include "armature3d.h"
+#include "environnement3d.h"
 #include "lumieres.h"
 #include "scene3d.h"
 
@@ -286,15 +287,21 @@ std::shared_ptr<Modele3D> lire(const QString &fichier)
         if (bc.size() == 4)
             mt.couleur = QVector4D(float(versSrgb(bc[0].toDouble())), float(versSrgb(bc[1].toDouble())),
                                    float(versSrgb(bc[2].toDouble())), float(std::clamp(bc[3].toDouble(), 0.0, 1.0)));
-        if (pbr.contains("baseColorTexture")) {
-            const int ti = pbr["baseColorTexture"].toObject()["index"].toInt(-1);
-            const int src = textures.at(ti).toObject()["source"].toInt(-1);
-            if (src >= 0) {
-                if (!images.contains(src))
-                    images[src] = L.image(src);
-                mt.texture = images[src];
-            }
-        }
+        auto texture = [&](const QJsonValue &v) {
+            const int src = textures.at(v.toObject()["index"].toInt(-1)).toObject()["source"].toInt(-1);
+            if (src < 0)
+                return QImage();
+            if (!images.contains(src))
+                images[src] = L.image(src);
+            return images[src];
+        };
+        mt.texture = texture(pbr["baseColorTexture"]);
+        mt.metal = float(std::clamp(pbr["metallicFactor"].toDouble(1), 0.0, 1.0));
+        mt.rugosite = float(std::clamp(pbr["roughnessFactor"].toDouble(1), 0.0, 1.0));
+        mt.textureMetal = texture(pbr["metallicRoughnessTexture"]);
+        mt.textureNormale = texture(mo["normalTexture"]);
+        mt.forceNormale = float(std::clamp(mo["normalTexture"].toObject()["scale"].toDouble(1), -10.0, 10.0));
+        mt.textureEmission = texture(mo["emissiveTexture"]);
         const QJsonArray em = mo["emissiveFactor"].toArray();
         if (em.size() == 3)
             mt.emission = QVector3D(float(versSrgb(em[0].toDouble())), float(versSrgb(em[1].toDouble())),
@@ -550,6 +557,41 @@ inline QVector4D texel(const QImage &t, float u, float v)
     return (px(x0, y0) * (1 - fx) + px(x0 + 1, y0) * fx) * (1 - fy) + (px(x0, y0 + 1) * (1 - fx) + px(x0 + 1, y0 + 1) * fx) * fy;
 }
 
+// Matière réaliste, en lumière linéaire : base (couleur), métal, rugosité ; lumières de la scène et environnement.
+QVector3D matiereReelle(const VueModele &v, const Environnement *env, bool envEclaire, float force, float ca, float sa, const QVector3D &p,
+                        const QVector3D &n, const QVector3D &vue, const QVector3D &base, float metal, float rug)
+{
+    rug = std::clamp(rug, 0.03f, 1.f);
+    const QVector3D f0 = QVector3D(0.04f, 0.04f, 0.04f) * (1 - metal) + base * metal, mat = base * (1 - metal);
+    const float nv = std::clamp(QVector3D::dotProduct(n, vue), 1e-3f, 1.f);
+    QVector3D c;
+    if (env) {
+        // part renvoyée selon l'angle (approximation de Karis)
+        const float rx = 1 - rug, ry = 0.0425f - 0.0275f * rug, rz = 1.04f - 0.572f * rug, rw = 0.022f * rug - 0.04f;
+        const float a = std::min(rx * rx, std::exp2(-9.28f * nv)) * rx + ry, A = -1.04f * a + rz, B = 1.04f * a + rw;
+        const QVector3D r = (n * (2 * nv) - vue).normalized();
+        c += env->reflet(tournerY(r, ca, sa), rug) * (f0 * A + QVector3D(B, B, B)) * force;
+        if (envEclaire)
+            c += mat * env->diffus.en(tournerY(n, ca, sa)) * force;
+    }
+    if (v.scene && v.scene->active()) {
+        for (const LumiereScene &l : v.scene->lumieres)
+            if (l.genre == 3)
+                c += (mat + f0 * 0.5f) * versLineaire(l.couleur);
+        const float a2 = rug * rug * rug * rug;
+        chaqueLumiere(*v.scene, p, n, v.id, v.recoitOmbres, [&](const QVector3D &vl, const QVector3D &lum, double ndl) {
+            const QVector3D h = (vl + vue).normalized();
+            const float nh = std::max(0.f, QVector3D::dotProduct(n, h)), vh = std::max(0.f, QVector3D::dotProduct(vue, h)), nl = float(ndl);
+            const float d = nh * nh * (a2 - 1) + 1, D = a2 / std::max(1e-7f, d * d);         // × π : la lumière est comptée ainsi
+            const float V = 0.5f / std::max(1e-4f, nl * std::sqrt(nv * nv * (1 - a2) + a2) + nv * std::sqrt(nl * nl * (1 - a2) + a2));
+            const float f = std::pow(1 - vh, 5.f);
+            const QVector3D F = f0 + (QVector3D(1, 1, 1) - f0) * f;
+            c += (mat + F * std::min(12.f, D * V)) * versLineaire(lum) * nl;
+        });
+    }
+    return c;
+}
+
 } // namespace
 
 const QStringList &extensionsObjets3D()
@@ -596,6 +638,13 @@ void dessinerModele(QImage &img, const Modele3D &m, const VueModele &v)
     const QMatrix3x3 nm = v.placement.normalMatrix();
     const QMatrix3x3 nc = v.camera.normalMatrix();
     const QVector3D oeil = v.camera.inverted().map(QVector3D(0, 0, 0));
+    // matière réaliste dès qu'il y a un environnement, ou une matière choisie pour le calque
+    const std::shared_ptr<const Environnement> secours = v.matiere && !v.environnement ? chargerEnvironnement(QStringLiteral("studio")) : nullptr;
+    const Environnement *env = v.environnement && v.environnement->ok() ? v.environnement : secours.get();
+    const bool reel = env != nullptr;
+    const bool envEclaire = !secours || !(v.scene && v.scene->active());   // sans environnement choisi : seulement les reflets
+    const float envForce = float(secours ? 0.8 : v.envForce), envCa = float(std::cos(v.envRotation * M_PI / 180)),
+                envSa = float(std::sin(v.envRotation * M_PI / 180));
     const float pres = 1.f;                       // plus près que ça : le triangle n'est pas dessiné
 
     // sommets transformés (tous les maillages bout à bout)
@@ -604,6 +653,8 @@ void dessinerModele(QImage &img, const Modele3D &m, const VueModele &v)
     std::vector<QRgb> CS;                         // couleurs par sommet (vide si aucun maillage n'en a)
     struct Tri { int a, b, c, mat; QVector3D nf; bool lisse; };
     std::vector<Tri> tris;
+    std::vector<QVector3D> TU, TV;                // sens des textures sur chaque triangle (petits reliefs), vide si inutile
+    const bool reliefs = std::any_of(m.matieres.begin(), m.matieres.end(), [](const MatiereModele &x) { return !x.textureNormale.isNull(); });
     tris.reserve(size_t(m.triangles));
     for (const PrimitiveModele &pr : m.primitives) {
         const int base = int(W.size());
@@ -631,6 +682,13 @@ void dessinerModele(QImage &img, const Modele3D &m, const VueModele &v)
             t.nf.normalize();
             t.lisse = !N[t.a].isNull() && !N[t.b].isNull() && !N[t.c].isNull();
             tris.push_back(t);
+            if (reliefs) {
+                const QVector3D e1 = W[t.b] - W[t.a], e2 = W[t.c] - W[t.a];
+                const QVector2D d1 = UV[t.b] - UV[t.a], d2 = UV[t.c] - UV[t.a];
+                const float det = d1.x() * d2.y() - d2.x() * d1.y();
+                TU.push_back(std::abs(det) < 1e-12f ? QVector3D() : (e1 * d2.y() - e2 * d1.y()) / det);
+                TV.push_back(std::abs(det) < 1e-12f ? QVector3D() : (e2 * d1.x() - e1 * d2.x()) / det);
+            }
         }
     }
     if (tris.empty())
@@ -696,6 +754,27 @@ void dessinerModele(QImage &img, const Modele3D &m, const VueModele &v)
         }
     }
 
+    // objets déjà dessinés et plus proches : ils cachent celui-ci ; puis il s'ajoute à eux
+    if (ProfondeurObjets *z = v.profondeur; z && z->w == Wi * 2 && z->h == Hi * 2) {
+        const int k = 2 / ss;
+        for (int y = 0; y < gh; ++y)
+            for (int x = 0; x < gw; ++x) {
+                const size_t o = size_t(y) * gw + x;
+                if (num[o] < 0)
+                    continue;
+                bool cache = false;
+                for (int j = 0; j < k; ++j)
+                    for (int i = 0; i < k; ++i) {
+                        float &q = z->inverse[size_t((by0 * ss + y) * k + j) * z->w + size_t((bx0 * ss + x) * k + i)];
+                        cache = cache || (i == 0 && j == 0 && q > prof[o] * 1.0001f);
+                        if (v.ecrireProfondeur)
+                            q = std::max(q, prof[o]);
+                    }
+                if (cache)
+                    num[o] = -1;
+            }
+    }
+
     // 2e passe : couleur et lumière de chaque échantillon, moyenne par pixel
     QImage sortie(bw, bh, QImage::Format_ARGB32_Premultiplied);
     const QVector3D studio = QVector3D(-0.35f, -0.75f, -0.55f).normalized();   // vers la lumière (repère de la caméra)
@@ -721,17 +800,40 @@ void dessinerModele(QImage &img, const Modele3D &m, const VueModele &v)
                     const QVector3D p = W[size_t(t.a)] * q0 + W[size_t(t.b)] * q1 + W[size_t(t.c)] * q2;
                     QVector3D n = t.lisse ? (N[size_t(t.a)] * q0 + N[size_t(t.b)] * q1 + N[size_t(t.c)] * q2).normalized() : t.nf;
                     const QVector3D vue = (oeil - p).normalized();
-                    if (QVector3D::dotProduct(n, vue) < 0)
+                    if (QVector3D::dotProduct(t.lisse && reliefs ? (QVector3D::dotProduct(t.nf, n) < 0 ? -t.nf : t.nf) : n, vue) < 0)
                         n = -n;                   // les deux faces sont dessinées
+                    QVector2D uv;
+                    if (t.mat >= 0)
+                        uv = UV[size_t(t.a)] * q0 + UV[size_t(t.b)] * q1 + UV[size_t(t.c)] * q2;
+                    if (t.mat >= 0 && !m.matieres[t.mat].textureNormale.isNull() && !TU[size_t(ti)].isNull()) {
+                        const MatiereModele &mt = m.matieres[t.mat];
+                        const QVector4D r = texel(mt.textureNormale, uv.x(), uv.y());
+                        const QVector3D tu = (TU[size_t(ti)] - n * QVector3D::dotProduct(n, TU[size_t(ti)])).normalized();
+                        QVector3D tv = QVector3D::crossProduct(n, tu);
+                        if (QVector3D::dotProduct(tv, TV[size_t(ti)]) > 0)
+                            tv = -tv;             // le vert de l'image monte, la texture descend
+                        const QVector3D nn = (tu * ((r.x() * 2 - 1) * mt.forceNormale) + tv * ((r.y() * 2 - 1) * mt.forceNormale) +
+                                              n * std::max(0.05f, r.z() * 2 - 1)).normalized();
+                        if (!nn.isNull())
+                            n = nn;
+                    }
+                    float metal = 0, rug = 0.5f;
                     QVector4D base(1, 1, 1, 1);
                     QVector3D emission;
                     if (t.mat >= 0) {
                         const MatiereModele &mt = m.matieres[t.mat];
                         base = mt.couleur;
                         emission = mt.emission;
-                        if (!mt.texture.isNull()) {
-                            const QVector2D uv = UV[size_t(t.a)] * q0 + UV[size_t(t.b)] * q1 + UV[size_t(t.c)] * q2;
+                        if (!mt.texture.isNull())
                             base *= texel(mt.texture, uv.x(), uv.y());
+                        if (!mt.textureEmission.isNull())
+                            emission *= texel(mt.textureEmission, uv.x(), uv.y()).toVector3D();
+                        metal = mt.metal;
+                        rug = mt.rugosite;
+                        if (reel && !mt.textureMetal.isNull()) {
+                            const QVector4D r = texel(mt.textureMetal, uv.x(), uv.y());
+                            rug *= r.y();
+                            metal *= r.z();
                         }
                     }
                     base *= QVector4D(v.teinte, 1);
@@ -741,7 +843,14 @@ void dessinerModele(QImage &img, const Modele3D &m, const VueModele &v)
                     }
                     QVector3D col;
                     const QVector3D b3 = base.toVector3D();
-                    if (scene) {
+                    if (reel) {
+                        if (v.matiere) {
+                            metal = float(v.metal);
+                            rug = float(v.rugosite);
+                        }
+                        col = versEcran(matiereReelle(v, env, envEclaire, envForce, envCa, envSa, p, n, vue, versLineaire(b3), metal, rug) +
+                                        versLineaire(emission));
+                    } else if (scene) {
                         QVector3D d, r;
                         lumiereEn(*v.scene, p, n, vue, v.id, v.recoitOmbres, v.brillance, &d, &r);
                         col = b3 * d + r + emission;

@@ -862,7 +862,26 @@ qui tourne). L'objet bouge dès l'importation ; PROPRIÉTÉS, groupe **Objet 3D*
 
 L'animation joue l'objet sur place : pour qu'il avance, animez aussi la **Position** du calque.
 
-Pas encore : les fichiers compressés (Draco), les ombres portées par l'objet.
+Pas encore : les fichiers compressés (Draco).
+
+### Ombres, reflets et matières
+
+**Ombres** : avec une lumière qui fait des ombres (**3D > Éclairage prêt**), les objets et les formes 3D projettent leur vraie
+ombre sur le sol, sur les autres calques 3D et sur eux-mêmes. L'obscurité et la douceur se règlent dans la lumière ;
+**Projette une ombre** et **Reçoit les ombres** dans le calque, groupe Matériau.
+
+**Environnement** : **3D > Environnement (reflets)** entoure la scène d'un décor qui éclaire les objets et se reflète dedans :
+studio photo, ciel et soleil, coucher de soleil, néons, ou **Image panoramique** à vous : une image à 360° `.hdr` (la
+meilleure, elle garde la vraie force des lumières), `.jpg` ou `.png`. **Régler l'environnement…** : intensité, tourner, et
+**Montrer derrière la scène**. Avec des lumières en plus, baissez son intensité (50 à 70 %). L'environnement ne fait pas
+d'ombre : gardez une lumière pour poser les objets au sol.
+
+**Matière** (PROPRIÉTÉS, groupe Objet 3D) : mate, satinée, laquée, métal brossé, métal poli, miroir, ou celle du fichier ;
+**Métal** et **Rugosité** se règlent et s'animent. Pour un objet importé, la matière du fichier (métal, rugosité, petits
+reliefs) est utilisée dès qu'il y a un environnement.
+
+Des objets 3D qui se touchent dans la ligne de temps peuvent se croiser : chacun passe devant l'autre au bon endroit. Un
+calque plat (texte, image) est toujours entièrement devant ou derrière un objet.
 
 ### Scènes 3D filmées (Gaussian Splatting)
 

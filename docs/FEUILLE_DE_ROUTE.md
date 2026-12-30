@@ -132,7 +132,7 @@ abandonnées (décision de Christophe, 10/12/2026).
 - [x] 1. **Menu 3D** (30/12/2026) : tout au même endroit (objet, scène, caméra, lumières, texte en relief), formes 3D prêtes (cube, sphère, cylindre,
   cône, tore, sol) et mouvements de caméra prêts (tour complet, approche, survol)
 - [x] 2. **Animations des fichiers .glb** (30/12/2026) : squelettes, déplacements, déformations ; choix de l'animation, vitesse, boucle
-- [ ] 3. **Rendu plus réaliste** : ombres portées par les objets, reflets d'un environnement (image HDR), métal et rugosité
+- [x] 3. (30/12/2026) **Rendu plus réaliste** : ombres portées par les objets, reflets d'un environnement (image HDR), métal et rugosité
 - [ ] 4. **Vues de travail** : dessus, face, côté ; tourner autour à la souris ; caméra à point visé ; poignées de déplacement et de rotation 3D
 - [ ] 5. **Calcul par la carte graphique**, pour une lecture fluide, avec le calcul actuel en secours
 

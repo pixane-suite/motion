@@ -28,6 +28,7 @@
 #include "modele3d.h"
 #include "scene3d.h"
 #include "armature3d.h"
+#include "environnement3d.h"
 #include "trace.h"
 #include "contours.h"
 #include "agencement.h"
@@ -634,6 +635,241 @@ static void essaiObjetsAnimes(const QString &sortie)
         }
         p.end();
         planche.scaledToWidth(1920, Qt::SmoothTransformation).save(sortie + "/animes.png");
+    }
+}
+
+// ---- ombres des objets, environnement, matières, objets qui se croisent
+static void essaiRealiste(const QString &sortie)
+{
+    auto rendre = [](const Composition &c, double t = 0) {
+        Projet p;
+        p.compositions = {c};
+        const Projet relu = Projet::depuisJson(p.versJson());
+        Rendu r;
+        return r.image(relu, relu.compositions[0], t).convertToFormat(QImage::Format_RGB32);
+    };
+    auto base = [] {
+        Composition c;
+        c.id = "c";
+        c.largeur = 640;
+        c.hauteur = 360;
+        c.fond = QColor(20, 22, 28);
+        return c;
+    };
+    // 1. le cube fait de l'ombre sur le sol, à l'opposé de la lumière, et sur lui-même
+    Composition c = base();
+    Calque sol = calqueForme3D(QStringLiteral("sol"), c), cube = calqueForme3D(QStringLiteral("cube"), c);
+    sol.couleur = QColor(200, 200, 200);
+    cube.largeur = cube.hauteur = 80;
+    cube.ancrage.valeur = {40, 40};
+    cube.rotation_x.valeur = cube.rotation_y.valeur = {0};
+    cube.position.valeur = {320, 0.78 * 360 - 40};
+    Calque lum = nouveauCalque(Genre::Lumiere, c);
+    lum.lumiere = GenreLumiere::Parallele;
+    lum.position.valeur = {0, -300};
+    lum.position_z.valeur = {0};
+    lum.cible.valeur = {320, 200, 0};
+    lum.ombre_obscurite.valeur = {100};
+    Calque cam = nouveauCalque(Genre::Camera, c);
+    cam.position.valeur = {320, 60};
+    cam.position_z.valeur = {-700};
+    cam.rotation_x.valeur = {-12};
+    c.calques = {cam, lum, cube, sol};
+    const QImage avec = rendre(c);
+    c.calques[2].projette_ombres = false;
+    const QImage sans = rendre(c);
+    auto sombre = [&](double x) {
+        QPointF e;
+        projeter3D(c, QVector3D(float(x), 0.78f * 360, 0), 0, &e);
+        return qGray(sans.pixel(e.toPoint())) - qGray(avec.pixel(e.toPoint()));
+    };
+    std::printf("      (ombre : %d à droite, %d à gauche)\n", sombre(400), sombre(240));
+    verifier(sombre(400) > 60 && std::abs(sombre(240)) <= 1, "ombre d'un objet : sur le sol, du bon côté");
+    // l'ombre est-elle où la géométrie la met ? lumière (320, 500) : le haut du cube (360, 200.8) touche le sol à x = 360 + 80 × 320/500
+    std::printf("      (longueur de l'ombre :");
+    for (int x = 360; x < 460; x += 10)
+        std::printf(" %d", sombre(x));
+    std::printf(")\n");
+    verifier(sombre(405) > 82 && sombre(417) < 82 && sombre(455) <= 2, "ombre d'un objet : longueur juste");
+    int faux = 0;
+    for (int y = 0; y < 360; ++y)
+        for (int x = 0; x < 640; ++x)
+            faux += qGray(avec.pixel(x, y)) > qGray(sans.pixel(x, y)) + 1;
+    verifier(faux == 0, "ombre d'un objet : n'éclaircit rien");
+    // une sphère seule : pas de taches d'ombre parasites du côté éclairé
+    {
+        Composition s = base();
+        Calque b = calqueForme3D(QStringLiteral("sphere"), s);
+        s.calques = {lum, b};
+        const QImage a = rendre(s);
+        s.calques[1].projette_ombres = false;
+        const QImage z = rendre(s);
+        int ecart = 0;
+        for (int y = 0; y < 360; ++y)
+            for (int x = 0; x < 640; ++x)
+                if (qGray(z.pixel(x, y)) > 90)
+                    ecart += std::abs(qGray(z.pixel(x, y)) - qGray(a.pixel(x, y))) > 3;
+        std::printf("      (sphère : %d pixels tachés)\n", ecart);
+        verifier(ecart < 10, "ombre d'un objet sur lui-même : pas de taches");
+        s.calques = {lum, calqueForme3D(QStringLiteral("anneau"), s)};
+        s.calques[1].rotation_x.valeur = {70};
+        const QImage n1 = rendre(s);
+        s.calques[1].projette_ombres = false;
+        verifier(n1 != rendre(s), "ombre d'un objet sur lui-même : l'anneau");
+    }
+    // 2. deux cubes qui se croisent : chacun devant d'un côté, quel que soit l'ordre
+    {
+        Composition s = base();
+        Calque a = calqueForme3D(QStringLiteral("cube"), s), b = a;
+        b.id = "b";
+        a.rotation_x.valeur = b.rotation_x.valeur = {0};
+        a.rotation_y.valeur = {45};
+        b.rotation_y.valeur = {45};
+        a.couleur = QColor(255, 0, 0);
+        b.couleur = QColor(0, 0, 255);
+        a.position.valeur = {290, 180};
+        b.position.valeur = {350, 180};
+        s.calques = {a, b};
+        const QImage i = rendre(s);
+        std::swap(s.calques[0], s.calques[1]);
+        const QImage j = rendre(s);
+        auto rouge = [&](const QImage &x, int px) { return qRed(x.pixel(px, 180)) > qBlue(x.pixel(px, 180)); };
+        verifier(rouge(i, 300) && !rouge(i, 340) && rouge(j, 300) && !rouge(j, 340), "objets qui se croisent : chacun devant de son côté");
+        i.save(sortie + "/croises.png");
+    }
+    // 3. environnements : tous lisibles, clarté semblable ; miroir et mat
+    bool tous = true;
+    for (const Info3D &x : environnements3D()) {
+        const auto e = chargerEnvironnement(QString::fromLatin1(x.id));
+        tous = tous && e->ok() && e->niveaux.size() == 6;
+    }
+    verifier(tous, "environnement : les quatre du logiciel");
+    const auto ciel = chargerEnvironnement(QStringLiteral("ciel"));
+    verifier(ciel->diffus.en({0, -1, 0}).z() > ciel->diffus.en({0, 1, 0}).z() * 1.5f, "environnement : la lumière du ciel vient d'en haut");
+    // fichier .hdr fabriqué : moitié haute rouge, moitié basse bleue ; à droite du panorama, une tache verte
+    QByteArray hdr("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 32 +X 64\n");
+    for (int y = 0; y < 32; ++y) {
+        QByteArray l[4];
+        for (int x = 0; x < 64; ++x) {
+            const bool vert = x >= 46 && x < 50 && y >= 14 && y < 18;
+            l[0] += char(vert ? 0 : y < 16 ? 128 : 0);
+            l[1] += char(vert ? 128 : 0);
+            l[2] += char(vert ? 0 : y < 16 ? 0 : 128);
+            l[3] += char(vert ? 132 : 129);
+        }
+        hdr += QByteArray("\2\2\0\100", 4);
+        for (int k = 0; k < 4; ++k) {                       // une fois en paquets, une fois en répétitions
+            if (y % 2) {
+                hdr += char(64);
+                hdr += l[k];
+            } else {
+                for (int x = 0; x < 64;) {
+                    int n = 1;
+                    while (x + n < 64 && l[k][x + n] == l[k][x])
+                        ++n;
+                    hdr += char(128 + n);
+                    hdr += l[k][x];
+                    x += n;
+                }
+            }
+        }
+    }
+    auto ecrire = [&](const QString &nom, const QByteArray &o) { QFile f(sortie + nom); f.open(QIODevice::WriteOnly); f.write(o); return sortie + nom; };
+    const auto e = chargerEnvironnement(ecrire("/panorama.hdr", hdr));
+    const QVector3D haut = e->ok() ? e->niveaux[0].en({0, -1, 0}) : QVector3D(), bas = e->ok() ? e->niveaux[0].en({0, 1, 0}) : QVector3D(),
+                    droite = e->ok() ? e->niveaux[0].en({1, 0, 0}) : QVector3D();
+    verifier(e->ok() && e->hdr && haut.x() > 0 && haut.z() == 0 && bas.z() > 0 && bas.x() == 0 && droite.y() > haut.x() * 7, "environnement : fichier .hdr, bon sens, lumière plus forte que le blanc");
+    bool refuse = true;
+    for (int n : {0, 5, 40, 60, 200, int(hdr.size()) - 3})
+        refuse = refuse && !chargerEnvironnement(ecrire(QStringLiteral("/coupe%1.hdr").arg(n), hdr.left(n)))->ok();
+    verifier(refuse && !chargerEnvironnement(sortie + "/absent.hdr")->ok(), "environnement : fichiers coupés ou absents refusés");
+    std::mt19937 h(3);
+    for (int i = 0; i < 60; ++i) {
+        QByteArray x = hdr;
+        for (int j = 0; j < 4; ++j)
+            x[qsizetype(30 + h() % (x.size() - 30))] = char(h());
+        chargerEnvironnement(ecrire(QStringLiteral("/abime.hdr"), x + QByteArray(i, 'x')));
+        QFile::remove(sortie + "/abime.hdr");
+    }
+    // miroir : le haut de la sphère reflète le haut (rouge), le bas le bas (bleu) ; le fond aussi
+    {
+        Composition s = base();
+        Calque b = calqueForme3D(QStringLiteral("sphere"), s);
+        b.couleur = Qt::white;
+        b.matiere3d = true;
+        b.metal.valeur = {100};
+        b.rugosite.valeur = {0};
+        s.calques = {b};
+        s.env3d = sortie + "/panorama.hdr";
+        s.env3d_fond = true;
+        const QImage i = rendre(s);
+        auto rouge = [&](int x, int y) { return qRed(i.pixel(x, y)) > qBlue(i.pixel(x, y)) + 40; };
+        auto bleu = [&](int x, int y) { return qBlue(i.pixel(x, y)) > qRed(i.pixel(x, y)) + 40; };
+        verifier(rouge(320, 110) && bleu(320, 250) && rouge(60, 60) && bleu(60, 300), "environnement : reflété dans le bon sens, et montré derrière");
+        s.env3d_rotation = 180;
+        verifier(rendre(s) != i, "environnement : tourné");
+    }
+    // 4. planche des matières et des environnements
+    QImage planche(640 * 4, 360 * 4, QImage::Format_RGB32);
+    QPainter pl(&planche);
+    int cas = 0;
+    auto poser = [&](const QImage &i) { pl.drawImage((cas % 4) * 640, (cas / 4) * 360, i); ++cas; };
+    for (const Info3D &x : environnements3D())
+        for (int f = 0; f < 2; ++f) {
+            Composition s = base();
+            s.env3d = QString::fromLatin1(x.id);
+            s.env3d_fond = f;
+            const double metaux[] = {0, 0, 100, 100, 100}, rugs[] = {90, 8, 40, 15, 0};
+            for (int i = 0; i < 5; ++i) {
+                Calque b = calqueForme3D(i == 2 ? QStringLiteral("cube") : i == 3 ? QStringLiteral("anneau") : QStringLiteral("sphere"), s);
+                b.id = QStringLiteral("b%1").arg(i);
+                b.largeur = b.hauteur = 130;
+                b.ancrage.valeur = {65, 65};
+                b.position.valeur = {70 + i * 125.0, 180};
+                b.couleur = i == 0 ? QColor(220, 60, 50) : i == 1 ? QColor(40, 90, 220) : i == 3 ? QColor(255, 200, 90) : QColor(235, 235, 235);
+                b.matiere3d = true;
+                b.metal.valeur = {metaux[i]};
+                b.rugosite.valeur = {rugs[i]};
+                s.calques << b;
+            }
+            QElapsedTimer m;
+            m.start();
+            poser(rendre(s));
+            if (f)
+                std::printf("      (environnement %s : %lld ms)\n", x.id, m.elapsed());
+        }
+    for (int n = 0; n < eclairages3D().size(); ++n) {
+        Composition s = base();
+        poserSceneDepart(s);
+        s.calques.removeIf([](const Calque &k) { return k.genre == Genre::Lumiere; });
+        poserEclairage(s, n);
+        poser(rendre(s, n * 2));
+    }
+    for (int n = 0; n < 4; ++n) {
+        Composition s = base();
+        poserSceneDepart(s);
+        s.env3d = QString::fromLatin1(environnements3D()[n].id);
+        s.env3d_fond = n > 0;
+        s.env3d_intensite = 60;
+        poser(rendre(s, n * 2));
+    }
+    pl.end();
+    planche.save(sortie + "/realiste.png");
+    // une grande image : temps de calcul
+    {
+        Composition s;
+        s.id = "c";
+        poserSceneDepart(s);
+        Projet p;
+        p.compositions = {s};
+        Rendu r;
+        QElapsedTimer m;
+        m.start();
+        r.image(p, p.compositions[0], 1);
+        const qint64 a = m.restart();
+        p.compositions[0].env3d = "studio";
+        r.image(p, p.compositions[0], 1);
+        std::printf("      (scène de départ en 1080p : %lld ms ; avec environnement : %lld ms)\n", a, m.elapsed());
     }
 }
 
@@ -3752,6 +3988,7 @@ int main(int argc, char **argv)
         essaiObjetsEtScenes(sortie);
         essaiMenu3D(sortie);
         essaiObjetsAnimes(sortie);
+        essaiRealiste(sortie);
         if (qEnvironmentVariableIsSet("PIXANE_ESSAI_SCENE"))
             return erreurs;
 

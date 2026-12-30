@@ -11,6 +11,9 @@
 #include <QTransform>
 #include <QVector3D>
 #include <QVector>
+#include <functional>
+#include <memory>
+#include <vector>
 
 namespace motion {
 
@@ -32,10 +35,26 @@ struct ProjecteurOmbre {
     double echelle = 1;                  // pixels de « alpha » par unité du calque
 };
 
+// Ombre d'un objet 3D : l'objet vu depuis une lumière (voir ombres3d.cpp)
+struct OmbreMaillage {
+    QString id;
+    int lumiere = 0;                     // numéro dans Scene3D::lumieres
+    bool perspective = false;
+    QVector3D oeil, ax, ay, az;          // repère de la carte
+    float demi = 1, rayon = 1;           // demi-ouverture (tangente) ou demi-largeur ; taille de l'objet
+    int nf = 0, ng = 0;
+    std::vector<float> fine, grosse, plein;   // distances (n × n), part remplie des cases de la grosse
+};
+
+struct Environnement;
+
 struct Scene3D {
     QVector<LumiereScene> lumieres;
     QVector<ProjecteurOmbre> ombres;
+    QVector<OmbreMaillage> maillages;
     QVector3D camera;
+    std::shared_ptr<const Environnement> environnement;   // nul : aucun
+    double env_rotation = 0, env_force = 1;
     bool active() const { return !lumieres.isEmpty(); }
 };
 
@@ -50,6 +69,18 @@ void lumiereEn(const Scene3D &s, const QVector3D &p, const QVector3D &n, const Q
                bool recoitOmbres, double brillance, QVector3D *diffus, QVector3D *reflet);
 
 // Part de lumière arrêtée (0..1) par les calques qui font de l'ombre, entre le point P et la lumière L.
-double ombreEn(const Scene3D &s, const LumiereScene &l, const QVector3D &p, const QString &id);
+// n : normale au point (ombre d'un objet 3D sur lui-même) ; nulle : pas d'ombre sur lui-même.
+double ombreEn(const Scene3D &s, const LumiereScene &l, const QVector3D &p, const QString &id, const QVector3D &n = {});
+
+// Part (0..1) de la lumière cachée au point p par cet objet ; lui : le point est sur l'objet lui-même.
+double ombreMaillage(const OmbreMaillage &o, const QVector3D &p, const QVector3D &n, bool lui);
+struct Modele3D;
+// placement : unités du fichier → espace ; douceurs : une par lumière (pixels) ; finesse : côté de la carte (cases)
+void ajouterOmbreModele(Scene3D &s, const Modele3D &m, const QMatrix4x4 &placement, const QString &id, const QVector<double> &douceurs,
+                        int finesse = 1024);
+
+// Lumière qui arrive au point p : pour chaque lumière (sauf ambiante), f(direction vers elle, couleur reçue de face, n·l).
+void chaqueLumiere(const Scene3D &s, const QVector3D &p, const QVector3D &n, const QString &id, bool recoitOmbres,
+                   const std::function<void(const QVector3D &, const QVector3D &, double)> &f);
 
 } // namespace motion

@@ -1,6 +1,7 @@
 #include "rendu.h"
 #include "scene3d.h"
 #include "armature3d.h"
+#include "environnement3d.h"
 #include "integres.h"
 
 #include <map>
@@ -667,10 +668,39 @@ QMatrix4x4 vueCamera(const Composition &c, double t, double *zoom)
 
 } // namespace
 
+// objet 3D du calque à cet instant (animation comprise)
+static std::shared_ptr<const Modele3D> modeleDe(const Calque &k, double t)
+{
+    auto m = chargerModele(k.fichier);
+    if (m && m->ok() && m->armature && k.anim3d >= 0 && k.anim3d < int(m->armature->animations.size()))
+        m = modeleAnime(m, k.anim3d, tempsAnimation(t - k.debut, k.anim3d_vitesse / 100, k.anim3d_decalage,
+                                                    m->armature->animations[size_t(k.anim3d)].duree, k.anim3d_boucle));
+    return m;
+}
+
+// L'objet tient dans le carré du calque (largeur), centré ; Y vers le haut et Z vers l'avant dans le fichier
+static QMatrix4x4 placementModele(const Composition &c, const Calque &k, double t, const Modele3D &m)
+{
+    const QVector3D centre = (m.min + m.max) / 2, d = m.max - m.min;
+    const double u = k.largeur / std::max({double(d.x()), double(d.y()), double(d.z()), 1e-9});
+    const double sz = k.echelle.a(t).value(0) / 100;      // la profondeur suit l'échelle horizontale
+    QMatrix4x4 local;
+    local.translate(float(k.largeur / 2.0), float(k.hauteur / 2.0), 0.f);
+    local.scale(float(u), float(-u), float(-u * sz));
+    local.translate(-centre);
+    return monde3D(c, k, t) * local;
+}
+
 // lumières, position de la caméra et calques qui font de l'ombre, pour cet instant
 Scene3D Rendu::scene3D(const Projet &p, const Composition &c, double t)
 {
     Scene3D s;
+    if (!c.env3d.isEmpty() && std::any_of(c.calques.begin(), c.calques.end(), [](const Calque &k) { return k.genre == Genre::Modele; })) {
+        s.environnement = chargerEnvironnement(c.env3d);
+        s.env_rotation = c.env3d_rotation;
+        s.env_force = c.env3d_intensite / 100;
+    }
+    QVector<double> douceurs;
     for (const Calque &k : c.calques) {
         if (k.genre != Genre::Lumiere || !k.visible || !k.actifA(t))
             continue;
@@ -690,6 +720,7 @@ Scene3D Rendu::scene3D(const Projet &p, const Composition &c, double t)
         l.ombres = k.ombres && k.lumiere != GenreLumiere::Ambiante;
         l.obscurite = std::clamp(k.ombre_obscurite.a1(t) / 100, 0.0, 1.0);
         s.lumieres.append(l);
+        douceurs << (k.ombre_douceur.a1(t));
     }
     if (s.lumieres.isEmpty())
         return s;
@@ -703,6 +734,12 @@ Scene3D Rendu::scene3D(const Projet &p, const Composition &c, double t)
         if (!k.trois_d || !k.projette_ombres || !k.visible || !k.actifA(t) || k.genre == Genre::Camera ||
             k.genre == Genre::Lumiere || k.genre == Genre::Son || k.genre == Genre::Nul)
             continue;
+        if (k.genre == Genre::Modele) {                  // objet 3D : vraie forme, vue de chaque lumière
+            if (k.opacite.a1(t) > 0)
+                if (const auto m3 = modeleDe(k, t); m3 && m3->ok())
+                    ajouterOmbreModele(s, *m3, placementModele(c, k, t, *m3), k.id, douceurs, allege ? 512 : 1024);
+            continue;
+        }
         ProjecteurOmbre o;
         o.id = k.id;
         const QMatrix4x4 m = monde3D(c, k, t);
@@ -1654,6 +1691,15 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
     }
     const Calque *camera = cameraActive(c, t);
     const Scene3D scene = scene3D(p, c, t);
+    if (c.env3d_fond && !c.env3d.isEmpty())
+        if (const auto env = chargerEnvironnement(c.env3d); env && env->ok()) {
+            double zoom = 1;
+            const QMatrix4x4 vue = vueCamera(c, t, &zoom);
+            QPainter q(&res);
+            q.drawImage(0, 0, dessinerFond(*env, vue, zoom, c.largeur, c.hauteur, taille, c.env3d_rotation, c.env3d_intensite / 100));
+        }
+    ProfondeurObjets profondeurs;             // des objets 3D qui se suivent peuvent se croiser
+    int rangObjets = -1;
     for (const int i : ordre) {
         const Calque &k = c.calques[i];
         if (estCache[i] || !k.visible || (solo && !k.solo) || !k.actifA(t) || k.genre == Genre::Son ||
@@ -1763,7 +1809,22 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
             img = calque(p, c, k, t, echelle, profondeur, zone);
         }
         if (k.genre == Genre::Modele)            // objet 3D : dessiné par la caméra, éclairé par la scène
-            ajouterModele(img, c, k, t, echelle, scene);
+        {
+            // un calque plat entre deux objets les sépare : ils sont alors dessinés l'un après l'autre
+            const auto voisin = [&](int j) { return j >= 0 && j < ordre.size() && c.calques[ordre[j]].genre == Genre::Modele; };
+            const int rang = int(ordre.indexOf(i));
+            const bool suite = voisin(rang - 1), avant = voisin(rang + 1);
+            if (!suite || rangObjets < 0)
+                profondeurs = {};
+            rangObjets = rang;
+            if ((suite || avant) && profondeurs.w == 0) {
+                profondeurs.w = img.width() * 2;
+                profondeurs.h = img.height() * 2;
+                profondeurs.inverse.assign(size_t(profondeurs.w) * profondeurs.h, 0.f);
+            }
+            ajouterModele(img, c, k, t, echelle, scene, profondeurs.w ? &profondeurs : nullptr,
+                          op >= 1 && k.fusion == Fusion::Normal && k.effets.isEmpty() && k.cache == Cache::Aucun);
+        }
         else if (k.trois_d && k.recoit_lumiere && scene.active())    // lumières 3D : éclairage, reflets, ombres portées
             eclairer(img, scene, monde3D(c, k, t), matrice(c, k, t) * QTransform::fromScale(echelle, echelle), k.id,
                      k.recoit_ombres, std::clamp(k.brillance.a1(t), 0.0, 400.0) / 100);
@@ -1806,24 +1867,24 @@ QImage Rendu::image(const Projet &p, const Composition &c, double t, double eche
 namespace motion {
 
 void Rendu::ajouterModele(QImage &img, const Composition &c, const Calque &k, double t, double echelle,
-                          const Scene3D &scene)
+                          const Scene3D &scene, ProfondeurObjets *profondeurs, bool cacheLesSuivants)
 {
-    auto m = chargerModele(k.fichier);
+    const auto m = modeleDe(k, t);
     if (!m || !m->ok())
         return;
-    if (m->armature && k.anim3d >= 0 && k.anim3d < int(m->armature->animations.size()))
-        m = modeleAnime(m, k.anim3d, tempsAnimation(t - k.debut, k.anim3d_vitesse / 100, k.anim3d_decalage,
-                                                    m->armature->animations[size_t(k.anim3d)].duree, k.anim3d_boucle));
-    // l'objet tient dans le carré du calque (largeur), centré ; Y vers le haut et Z vers l'avant dans le fichier
-    const QVector3D centre = (m->min + m->max) / 2, d = m->max - m->min;
-    const double u = k.largeur / std::max({double(d.x()), double(d.y()), double(d.z()), 1e-9});
-    const double sz = k.echelle.a(t).value(0) / 100;      // la profondeur suit l'échelle horizontale
-    QMatrix4x4 local;
-    local.translate(float(k.largeur / 2.0), float(k.hauteur / 2.0), 0.f);
-    local.scale(float(u), float(-u), float(-u * sz));
-    local.translate(-centre);
+    const QVector3D d = m->max - m->min;
     VueModele v;
-    v.placement = monde3D(c, k, t) * local;
+    v.placement = placementModele(c, k, t, *m);
+    v.profondeur = profondeurs;
+    v.ecrireProfondeur = cacheLesSuivants;
+    if (k.recoit_lumiere) {
+        v.environnement = scene.environnement.get();
+        v.envRotation = scene.env_rotation;
+        v.envForce = scene.env_force;
+    }
+    v.matiere = k.matiere3d;
+    v.metal = std::clamp(k.metal.a1(t) / 100, 0.0, 1.0);
+    v.rugosite = std::clamp(k.rugosite.a1(t) / 100, 0.0, 1.0);
     v.camera = vueCamera(c, t, &v.zoom);
     v.largeur = c.largeur;
     v.hauteur = c.hauteur;

@@ -106,6 +106,9 @@ private:
     void creerMenuPlacement(QMenu *calque);
     void creerMenu3D();
     void mouvementCamera(int n);
+    void environnement3D(const QString &id);
+    void reglerEnvironnement3D();
+    QString choisirPanorama(QWidget *parent);
     void creerMenuDispositions(QMenu *affichage);
     QAction *commande(const QString &chemin) const;
     bool assurerComposition();
