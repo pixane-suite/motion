@@ -1693,6 +1693,10 @@ void Fenetre::importerFichiers(const QStringList &fichiers, bool calque, const Q
         k.fichier = f;
         k.nom = m.nom;
         k.debut = 0;
+        if (g == Genre::Modele && chargerModele(f)->armature) {          // animé : il bouge tout de suite
+            k.anim3d = 0;
+            dire(tr("Cet objet contient une animation : elle se règle dans PROPRIÉTÉS, groupe Objet 3D."), 9000);
+        }
         if (g == Genre::Modele && !chargerModele(f)->taches.empty()) { // le sujet d'une scène remplit l'image ; un objet en prend 60 %
             k.nuage = true;
             k.largeur = k.hauteur = std::max(1, int(std::lround(c->largeur * 0.7)));

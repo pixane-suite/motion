@@ -9,6 +9,7 @@
 #include "document.h"
 #include "effets.h"
 #include "modele3d.h"
+#include "armature3d.h"
 #include "scene3d.h"
 #include "trace.h"
 #include "expressions.h"
@@ -168,7 +169,8 @@ QString PanneauProprietes::signature() const
         s += k->couleur.name();
     s += QStringLiteral("|lm%1").arg(k->largeur_max);
     if (k->genre == Genre::Modele)
-        s += k->fichier + QStringLiteral("|pt%1%2|%3").arg(k->nuage).arg(k->points_sens).arg(k->points_vitesse) + k->points_couleur.name();
+        s += k->fichier + QStringLiteral("|pt%1%2|%3").arg(k->nuage).arg(k->points_sens).arg(k->points_vitesse) + k->points_couleur.name() +
+             QStringLiteral("|an%1%2").arg(k->anim3d).arg(k->anim3d_boucle);
     s += QStringLiteral("|d%1|%2").arg(k->colonnes.join('|')).arg(k->donnees.size());
     for (const Epingle &e : k->epingles)
         s += QLatin1Char('|') + e.position.id + QLatin1Char('>') + e.parent;
@@ -1440,6 +1442,42 @@ void PanneauProprietes::remplir()
                                 : m && m->ok() ? tr("%1 triangles, %2 matières").arg(m->triangles).arg(m->matieres.size())
                                              : (m ? m->erreur : QString()));
         info->setWordWrap(true);
+        if (m && m->armature) {
+            auto *an = new QComboBox;
+            an->setObjectName(QStringLiteral("animation3d"));
+            an->addItem(tr("(immobile)"));
+            for (size_t i = 0; i < m->armature->animations.size(); ++i) {
+                const AnimationModele &x = m->armature->animations[i];
+                an->addItem(tr("%1 (%2 s)").arg(x.nom.isEmpty() ? tr("Animation %1").arg(i + 1) : x.nom, QLocale().toString(x.duree, 'f', 1)));
+            }
+            an->setCurrentIndex(std::clamp(k.anim3d + 1, 0, an->count() - 1));
+            connect(an, &QComboBox::currentIndexChanged, this, [d, id](int i) {
+                surCalque(d, tr("Animation de l'objet"), id, [&](Calque &x) { x.anim3d = i - 1; });
+            });
+            f->addRow(tr("Animation"), an);
+            if (k.anim3d >= 0) {
+                auto champ = [&](const QString &nom, double Calque::*quoi, double mini, double maxi, double pas, int decimales, const QString &unite, const QString &aide) {
+                    auto *v = new QDoubleSpinBox;
+                    v->setRange(mini, maxi);
+                    v->setSingleStep(pas);
+                    v->setDecimals(decimales);
+                    v->setSuffix(unite);
+                    v->setValue(k.*quoi);
+                    v->setKeyboardTracking(false);
+                    v->setToolTip(aide);
+                    connect(v, &QDoubleSpinBox::valueChanged, this, [d, id, nom, quoi](double x) {
+                        surCalque(d, nom, id, [&](Calque &y) { y.*quoi = x; });
+                    });
+                    f->addRow(nom, v);
+                };
+                champ(tr("Vitesse de l'animation"), &Calque::anim3d_vitesse, -1000, 1000, 10, 0, QStringLiteral(" %"), tr("100 % : normale ; négative : à l'envers ; 0 : arrêtée"));
+                champ(tr("Commencer plus loin"), &Calque::anim3d_decalage, -100000, 100000, 0.1, 2, QStringLiteral(" s"), tr("Moment de l'animation montré au début du calque"));
+                auto *b = new QCheckBox(tr("Répéter"));
+                b->setChecked(k.anim3d_boucle);
+                connect(b, &QCheckBox::toggled, this, [d, id](bool v) { surCalque(d, tr("Répéter l'animation"), id, [&](Calque &x) { x.anim3d_boucle = v; }); });
+                f->addRow(b);
+            }
+        }
         if (estForme3D(k.fichier)) {
             auto *forme = new QComboBox;
             forme->setObjectName(QStringLiteral("forme3d"));

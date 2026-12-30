@@ -1,7 +1,7 @@
 // Objets 3D (glTF 2.0 : .gltf et .glb ; .obj, .stl et .ply) et scènes en taches (« Gaussian Splatting » : .ply, .splat,
 // .spz ; voir nuage3d.h) : lecture des maillages, couleurs et textures, puis dessin en perspective par
 // la caméra de la composition (tampon de profondeur, éclairage par les lumières 3D de la scène ou lumière de studio).
-// Écrit par nous (pas de bibliothèque externe). Pas encore : animations et squelettes du fichier, compression Draco.
+// Écrit par nous (pas de bibliothèque externe). Animations du fichier : armature3d.h. Pas encore : compression Draco.
 #pragma once
 
 #include "nuage3d.h"
@@ -38,9 +38,12 @@ struct PrimitiveModele {
     QVector<QRgb> couleurs;              // par sommet (vide : aucune)
 };
 
+struct Armature3D;
+
 struct Modele3D {
     QVector<PrimitiveModele> primitives;
     QVector<MatiereModele> matieres;
+    std::shared_ptr<const Armature3D> armature;   // animations du fichier (voir armature3d.h), nul sinon
     std::vector<Tache> taches;           // scène en taches ou nuage de points (alors pas de maillage)
     QVector3D min, max;                  // boîte englobante (unités du fichier)
     int triangles = 0;

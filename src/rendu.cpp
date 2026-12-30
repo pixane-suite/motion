@@ -1,5 +1,6 @@
 #include "rendu.h"
 #include "scene3d.h"
+#include "armature3d.h"
 #include "integres.h"
 
 #include <map>
@@ -1807,9 +1808,12 @@ namespace motion {
 void Rendu::ajouterModele(QImage &img, const Composition &c, const Calque &k, double t, double echelle,
                           const Scene3D &scene)
 {
-    const auto m = chargerModele(k.fichier);
+    auto m = chargerModele(k.fichier);
     if (!m || !m->ok())
         return;
+    if (m->armature && k.anim3d >= 0 && k.anim3d < int(m->armature->animations.size()))
+        m = modeleAnime(m, k.anim3d, tempsAnimation(t - k.debut, k.anim3d_vitesse / 100, k.anim3d_decalage,
+                                                    m->armature->animations[size_t(k.anim3d)].duree, k.anim3d_boucle));
     // l'objet tient dans le carré du calque (largeur), centré ; Y vers le haut et Z vers l'avant dans le fichier
     const QVector3D centre = (m->min + m->max) / 2, d = m->max - m->min;
     const double u = k.largeur / std::max({double(d.x()), double(d.y()), double(d.z()), 1e-9});

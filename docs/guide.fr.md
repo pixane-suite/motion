@@ -852,8 +852,17 @@ même dossier), **`.stl`** (impression 3D, sans couleur) et **`.ply`**. L'objet 
   **lumières** de la composition (Brillance comprise), sinon par un éclairage de studio ;
 - PROPRIÉTÉS, groupe **Objet 3D** : nombre de triangles et de matières lus.
 
-Pas encore : les animations et squelettes enregistrés dans le fichier, les fichiers compressés (Draco), les ombres
-portées par l'objet.
+**Objets animés** : beaucoup de fichiers `.glb` contiennent des animations (personnage qui marche, animal qui court, moteur
+qui tourne). L'objet bouge dès l'importation ; PROPRIÉTÉS, groupe **Objet 3D** :
+
+- **Animation** : celle du fichier à jouer, avec sa durée, ou **(immobile)** ;
+- **Vitesse de l'animation** : 100 % normale, 50 % deux fois plus lente, négative à l'envers, 0 arrêtée ;
+- **Commencer plus loin** : le moment de l'animation montré au début du calque ;
+- **Répéter** : l'animation recommence sans fin ; sinon, l'objet garde sa dernière pose.
+
+L'animation joue l'objet sur place : pour qu'il avance, animez aussi la **Position** du calque.
+
+Pas encore : les fichiers compressés (Draco), les ombres portées par l'objet.
 
 ### Scènes 3D filmées (Gaussian Splatting)
 

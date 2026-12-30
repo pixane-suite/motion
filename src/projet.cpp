@@ -1641,6 +1641,9 @@ QJsonObject calqueJson(const Calque &k)
     }
     if (k.genre == Genre::Modele && k.fichier.startsWith(QLatin1String("forme3d:")))
         o["couleur"] = couleur(k.couleur);
+    if (k.genre == Genre::Modele && k.anim3d >= 0)
+        o["animation3d"] = QJsonObject{{"numero", k.anim3d}, {"boucle", k.anim3d_boucle}, {"vitesse", k.anim3d_vitesse},
+                                       {"decalage", k.anim3d_decalage}};
     if (k.genre == Genre::Modele && k.nuage) {
         QJsonObject x{{"sens", k.points_sens}, {"vitesse", k.points_vitesse}, {"couleur", couleur(k.points_couleur)}};
         for (const Propriete *p : k.reglagesPoints())
@@ -1856,6 +1859,13 @@ Calque calqueDepuis(const QJsonObject &o)
         prop(k.relief, x["profondeur"]);
         if (x.contains("couleur"))
             k.couleur_relief = QColor(x["couleur"].toString());
+    }
+    if (o.contains("animation3d")) {
+        const QJsonObject x = o["animation3d"].toObject();
+        k.anim3d = std::max(-1, x["numero"].toInt(-1));
+        k.anim3d_boucle = x["boucle"].toBool(true);
+        k.anim3d_vitesse = std::clamp(x["vitesse"].toDouble(100), -1000.0, 1000.0);
+        k.anim3d_decalage = std::clamp(x["decalage"].toDouble(0), -100000.0, 100000.0);
     }
     if (o.contains("points")) {
         const QJsonObject x = o["points"].toObject();

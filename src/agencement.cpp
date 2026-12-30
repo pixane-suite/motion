@@ -1,5 +1,6 @@
 #include "agencement.h"
 #include "modele3d.h"
+#include "armature3d.h"
 
 #include <cmath>
 #include <functional>
@@ -245,7 +246,11 @@ int remplacerFichier(Projet &p, const QString &ancien, const Media &nouveau, con
             const QString nomAncien = QFileInfo(k.fichier).fileName();
             k.fichier = nouveau.fichier;
             if (k.genre == Genre::Modele)
-                k.nuage = !chargerModele(k.fichier)->taches.empty();
+{
+                const auto m3 = chargerModele(k.fichier);
+                k.nuage = !m3->taches.empty();
+                k.anim3d = m3->armature ? std::clamp(k.anim3d, 0, int(m3->armature->animations.size()) - 1) : -1;
+            }
             if (k.nom == nomAncien)
                 k.nom = nouveau.nom;
             if (nouveau.largeur > 0 && k.largeur > 0 && k.hauteur > 0 && (nouveau.largeur != k.largeur || nouveau.hauteur != k.hauteur)) {

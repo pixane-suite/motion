@@ -9,6 +9,7 @@
 #include "visionneuse.h"
 
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
 #include <QDoubleSpinBox>
@@ -480,6 +481,38 @@ int Fenetre::essaiOptions(const QString &dossier)
         for (int i = 0; i < 8; ++i)
             m_doc->historique.undo();
         calme();
+    }
+    // objet 3D animé : importé, choix de l'animation, vitesse, répétition
+    if (const QString objet = qEnvironmentVariable("PIXANE_ESSAI_ANIME"); !objet.isEmpty()) {
+        const int avant = m_doc->comp() ? int(m_doc->comp()->calques.size()) : 0;
+        importerFichiers({objet});
+        calme();
+        verifier(k()->genre == Genre::Modele && k()->anim3d == 0, "objet animé : bouge dès l'importation");
+        auto *l = findChild<QComboBox *>(QStringLiteral("animation3d"));
+        verifier(l && l->count() >= 2, "objet animé : liste des animations");
+        if (l)
+            l->setCurrentIndex(l->count() - 1);
+        calme();
+        const int derniere = k()->anim3d;
+        for (auto *v : findChildren<QDoubleSpinBox *>())
+            if (v->toolTip().startsWith(QStringLiteral("100 % : normale")))
+                v->setValue(50);
+        calme();
+        for (auto *b : findChildren<QCheckBox *>())
+            if (b->text() == QStringLiteral("Répéter") && b->isVisible())
+                b->click();
+        calme();
+        verifier(derniere >= 0 && k()->anim3d == derniere && k()->anim3d_vitesse == 50 && !k()->anim3d_boucle, "objet animé : animation, vitesse et répétition réglées");
+        if (auto *w = findChild<QComboBox *>(QStringLiteral("animation3d")))
+            for (QWidget *z = w; z; z = z->parentWidget())
+                if (auto *q = qobject_cast<QScrollArea *>(z))
+                    q->ensureWidgetVisible(w, 0, 200);
+        calme();
+        grab().save(dossier + QStringLiteral("/fenetre-anime.png"));
+        for (int i = 0; i < 20 && m_doc->comp() && int(m_doc->comp()->calques.size()) > avant; ++i)
+            m_doc->historique.undo();
+        calme();
+        verifier(m_doc->comp() && int(m_doc->comp()->calques.size()) == avant, "objet animé : annuler");
     }
     // scène 3D en taches : importée, « Apparaître », sens, tout annuler
     if (const QString scene = qEnvironmentVariable("PIXANE_ESSAI_SCENE"); !scene.isEmpty()) {

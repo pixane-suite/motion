@@ -27,6 +27,7 @@
 #include "relief.h"
 #include "modele3d.h"
 #include "scene3d.h"
+#include "armature3d.h"
 #include "trace.h"
 #include "contours.h"
 #include "agencement.h"
@@ -505,6 +506,135 @@ static void essaiMenu3D(const QString &sortie)
     std::printf("      (scène de départ : cube %d pixels au moins)\n", orange);
     verifier(orange > 1500, "scène 3D pour commencer : le sol ne cache pas le cube");
     verifier(allumes(d) > 640 * 360 / 3 && d != e, "scène 3D pour commencer : visible et animée");
+}
+
+// ---- animations des objets 3D : un petit fichier fabriqué (deux carrés, un os, une déformation)
+static void essaiObjetsAnimes(const QString &sortie)
+{
+    QByteArray bin;
+    QJsonArray vues, acc;
+    auto nombres = [&](const std::vector<float> &v, const char *type, int comp) {
+        vues << QJsonObject{{"buffer", 0}, {"byteOffset", bin.size()}, {"byteLength", qint64(v.size() * 4)}};
+        bin.append(reinterpret_cast<const char *>(v.data()), qsizetype(v.size() * 4));
+        acc << QJsonObject{{"bufferView", vues.size() - 1}, {"componentType", 5126}, {"count", qint64(v.size()) / comp}, {"type", type}};
+        return int(acc.size()) - 1;
+    };
+    auto octets = [&](const QByteArray &b) {
+        vues << QJsonObject{{"buffer", 0}, {"byteOffset", bin.size()}, {"byteLength", b.size()}};
+        bin += b;
+        return int(vues.size()) - 1;
+    };
+    const int carre = nombres({0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0}, "VEC3", 3);
+    const int poids = nombres({1, 0, 0, 0, 1, 0, 0, 0, 0.5f, 0.5f, 0, 0, 1, 0, 0, 0, 0.5f, 0.5f, 0, 0, 0, 1, 0, 0}, "VEC4", 4);
+    acc << QJsonObject{{"bufferView", octets(QByteArray("\0\1\0\0", 4).repeated(6))}, {"componentType", 5121}, {"count", 6}, {"type", "VEC4"}};
+    const int os = int(acc.size()) - 1;
+    // déformation : valeurs éparses, seul le sommet 1 bouge
+    const int vi = octets(QByteArray("\1\0\0\0", 4));
+    const int vv = octets(QByteArray(reinterpret_cast<const char *>(std::array<float, 3>{2, 0, 0}.data()), 12));
+    acc << QJsonObject{{"componentType", 5126}, {"count", 6}, {"type", "VEC3"},
+                       {"sparse", QJsonObject{{"count", 1}, {"indices", QJsonObject{{"bufferView", vi}, {"componentType", 5121}}}, {"values", QJsonObject{{"bufferView", vv}}}}}};
+    const int def = int(acc.size()) - 1;
+    const int temps = nombres({0, 1, 2}, "SCALAR", 1), deux = nombres({0, 2}, "SCALAR", 1);
+    const float r = std::sqrt(0.5f);
+    const int place = nombres({0, 0, 0, 4, 0, 0, 4, 2, 0}, "VEC3", 3), rot = nombres({0, 0, 0, 1, 0, 0, r, r, 0, 0, 1, 0}, "VEC4", 4),
+              force = nombres({0, 1}, "SCALAR", 1), courbe = nombres({0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0}, "VEC3", 3);
+    auto canal = [](int s, int n, const char *q) { return QJsonObject{{"sampler", s}, {"target", QJsonObject{{"node", n}, {"path", q}}}}; };
+    auto lecteur = [](int i, int o, const char *p) { return QJsonObject{{"input", i}, {"output", o}, {"interpolation", p}}; };
+    const QJsonObject g{
+        {"asset", QJsonObject{{"version", "2.0"}}}, {"buffers", QJsonArray{QJsonObject{{"byteLength", bin.size()}}}}, {"bufferViews", vues}, {"accessors", acc},
+        {"meshes", QJsonArray{QJsonObject{{"primitives", QJsonArray{QJsonObject{{"attributes", QJsonObject{{"POSITION", carre}}}, {"targets", QJsonArray{QJsonObject{{"POSITION", def}}}}}}}, {"weights", QJsonArray{0}}},
+                              QJsonObject{{"primitives", QJsonArray{QJsonObject{{"attributes", QJsonObject{{"POSITION", carre}, {"JOINTS_0", os}, {"WEIGHTS_0", poids}}}}}}}}},
+        {"nodes", QJsonArray{QJsonObject{{"mesh", 0}}, QJsonObject{{"mesh", 1}, {"skin", 0}, {"translation", QJsonArray{50, 50, 50}}}, QJsonObject{{"children", QJsonArray{3}}}, QJsonObject{}}},
+        {"skins", QJsonArray{QJsonObject{{"joints", QJsonArray{2, 3}}}}}, {"scenes", QJsonArray{QJsonObject{{"nodes", QJsonArray{0, 1, 2}}}}},
+        {"animations", QJsonArray{QJsonObject{{"name", "Bouger"}, {"samplers", QJsonArray{lecteur(temps, place, "LINEAR"), lecteur(deux, force, "LINEAR"), lecteur(temps, rot, "LINEAR")}},
+                                              {"channels", QJsonArray{canal(0, 0, "translation"), canal(1, 0, "weights"), canal(2, 3, "rotation")}}},
+                                  QJsonObject{{"samplers", QJsonArray{lecteur(temps, place, "STEP"), lecteur(deux, courbe, "CUBICSPLINE")}},
+                                              {"channels", QJsonArray{canal(0, 0, "translation"), canal(1, 3, "translation")}}}}}};
+    QByteArray json = QJsonDocument(g).toJson(QJsonDocument::Compact);
+    json.append(QByteArray((4 - json.size() % 4) % 4, ' '));
+    bin.append(QByteArray((4 - bin.size() % 4) % 4, 0));
+    QByteArray glb("glTF");
+    auto u32 = [&](quint32 v) { glb.append(reinterpret_cast<const char *>(&v), 4); };
+    u32(2); u32(quint32(28 + json.size() + bin.size()));
+    u32(quint32(json.size())); u32(0x4E4F534A); glb += json;
+    u32(quint32(bin.size())); u32(0x004E4942); glb += bin;
+    const QString fichier = sortie + "/anime.glb";
+    auto ecrire = [&](const QByteArray &o) { QFile f(fichier); f.open(QIODevice::WriteOnly); f.write(o); };
+    ecrire(glb);
+    const auto m = chargerModele(fichier);
+    auto pres = [](const QVector3D &a, const QVector3D &b) { return (a - b).length() < 1e-3f; };
+    verifier(m->ok() && m->armature && m->armature->animations.size() == 2 && m->armature->animations[0].nom == "Bouger" &&
+                 std::abs(m->armature->animations[0].duree - 2) < 1e-6 && pres(m->max, {1, 1, 0}),
+             "objet animé : deux animations lues, pose de repos juste (la peau ignore la place de son morceau)");
+    if (!m->armature || m->armature->animations.size() != 2)
+        return;
+    auto s = [&](int a, double t, int p, int i) { return modeleAnime(m, a, t)->primitives[p].sommets[i].p; };
+    verifier(pres(s(0, 0.5, 0, 0), {2, 0, 0}) && pres(s(0, 1.5, 0, 0), {4, 1, 0}) && pres(s(0, 9, 0, 0), {4, 2, 0}), "objet animé : déplacement");
+    verifier(pres(s(0, 1, 0, 1), {4 + 1 + 1, 0, 0}) && pres(s(0, 2, 0, 1), {4 + 1 + 2, 2, 0}) && pres(s(0, 1, 0, 2), {5, 1, 0}), "objet animé : déformation");
+    // os 1 tourné de 90° : le sommet (0, 1) qui ne suit que lui va en (-1, 0) ; (1, 1), moitié-moitié, au milieu
+    verifier(pres(s(0, 1, 1, 5), {-1, 0, 0}) && pres(s(0, 1, 1, 1), {1, 0, 0}) && pres(s(0, 1, 1, 2), {0, 1, 0}), "objet animé : peau portée par les os");
+    verifier(pres(s(1, 0.9, 0, 0), {0, 0, 0}) && pres(s(1, 1.1, 0, 0), {4, 0, 0}) && pres(s(1, 1, 1, 5), {4, 1, 0}), "objet animé : passages par palier et en courbe");
+    verifier(std::abs(tempsAnimation(2.5, 1, 0, 2, true) - 0.5) < 1e-9 && tempsAnimation(2.5, 1, 0, 2, false) == 2 && std::abs(tempsAnimation(0.5, -1, 0, 2, true) - 1.5) < 1e-9 &&
+                 std::abs(tempsAnimation(0.5, -1, 0, 2, false) - 1.5) < 1e-9 && std::abs(tempsAnimation(1, 0.5, 0.25, 2, true) - 0.75) < 1e-9,
+             "objet animé : vitesse, envers, répétition, décalage");
+    auto rendre = [&](const QString &f, int a, double t, double rx = 0) {
+        Composition c;
+        c.id = "c";
+        c.largeur = 640;
+        c.hauteur = 360;
+        c.fond = QColor(30, 34, 44);
+        Calque k = nouveauCalque(Genre::Modele, c);
+        k.fichier = f;
+        k.anim3d = a;
+        k.rotation_y.valeur = {40};
+        k.rotation_x.valeur = {rx};
+        c.calques = {k};
+        Projet p;
+        p.compositions = {c};
+        const Projet relu = Projet::depuisJson(p.versJson());
+        Rendu r;
+        return r.image(relu, relu.compositions[0], t);
+    };
+    verifier(rendre(fichier, 0, 0.5) != rendre(fichier, 0, 1.5) && rendre(fichier, 0, 0.5) == rendre(fichier, 0, 2.5) && rendre(fichier, -1, 0.5) == rendre(fichier, -1, 1.5),
+             "objet animé : dessiné, répété, enregistré et relu ; immobile sans animation");
+    // fichiers abîmés : jamais de plantage
+    std::mt19937 h(11);
+    for (int e = 0; e < 150; ++e) {
+        QByteArray x = glb;
+        for (int j = 0; j < 1 + e % 5; ++j)
+            x[qsizetype(20 + h() % (x.size() - 20))] = e % 2 ? char('0' + h() % 10) : char(h());
+        const QString f = sortie + QStringLiteral("/abime_anime_%1.glb").arg(e);
+        QFile q(f);
+        q.open(QIODevice::WriteOnly);
+        q.write(x);
+        q.close();
+        const auto a = chargerModele(f);
+        if (a->ok() && a->armature)
+            for (int i = 0; i < int(a->armature->animations.size()); ++i)
+                modeleAnime(a, i, 0.7);
+        QFile::remove(f);
+    }
+    verifier(true, "objet animé : 150 fichiers abîmés sans plantage");
+
+    // vrais objets (à la main) : PIXANE_ESSAI_ANIMES=<dossier>
+    if (const QString d = qEnvironmentVariable("PIXANE_ESSAI_ANIMES"); !d.isEmpty()) {
+        const QStringList l = QDir(d).entryList({"*.glb"});
+        QImage planche(640 * 4, 360 * int(l.size()), QImage::Format_RGB32);
+        QPainter p(&planche);
+        for (int i = 0; i < l.size(); ++i) {
+            const auto o = chargerModele(d + '/' + l[i]);
+            std::printf("      %s : %d triangles, %d animation(s) %s\n", qPrintable(l[i]), o->triangles, o->armature ? int(o->armature->animations.size()) : 0, qPrintable(o->erreur));
+            for (int j = 0; j < 4; ++j) {
+                QElapsedTimer h2;
+                h2.start();
+                p.drawImage(j * 640, i * 360, rendre(d + '/' + l[i], o->armature ? std::min(1, int(o->armature->animations.size()) - 1) : -1, 0.15 + j * 0.25, 15));
+                if (j == 3)
+                    std::printf("      une image : %lld ms\n", h2.elapsed());
+            }
+        }
+        p.end();
+        planche.scaledToWidth(1920, Qt::SmoothTransformation).save(sortie + "/animes.png");
+    }
 }
 
 int main(int argc, char **argv)
@@ -3621,6 +3751,7 @@ int main(int argc, char **argv)
 
         essaiObjetsEtScenes(sortie);
         essaiMenu3D(sortie);
+        essaiObjetsAnimes(sortie);
         if (qEnvironmentVariableIsSet("PIXANE_ESSAI_SCENE"))
             return erreurs;
 

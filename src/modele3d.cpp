@@ -1,5 +1,6 @@
 // Objets 3D : lecture (glTF ; les autres formats ailleurs) et dessin. Voir modele3d.h.
 #include "modele3d.h"
+#include "armature3d.h"
 #include "lumieres.h"
 #include "scene3d.h"
 
@@ -85,9 +86,11 @@ struct Lecteur {
             return false;
         *comp = c;
         *nombre = n;
+        if (n > 100'000'000 / c)
+            return false;
         sortie->fill(0.f, n * c);
-        if (!a.contains("bufferView"))
-            return true;                          // tout à zéro (permis par le format)
+        if (!a.contains("bufferView"))            // tout à zéro (permis par le format), sauf quelques valeurs à part
+            return eparses(a, sortie, c);
         QByteArray o;
         int pas = 0;
         if (!vue(a["bufferView"].toInt(), &o, &pas))
@@ -112,6 +115,30 @@ struct Lecteur {
                 }
                 (*sortie)[e * c + k] = x;
             }
+        return eparses(a, sortie, c);
+    }
+
+    // valeurs « éparses » : quelques éléments remplacés (déformations surtout)
+    bool eparses(const QJsonObject &a, QVector<float> *sortie, int c)
+    {
+        if (!a.contains("sparse"))
+            return true;
+        const QJsonObject sp = a["sparse"].toObject(), oi = sp["indices"].toObject(), ov = sp["values"].toObject();
+        const int n = sp["count"].toInt(0), ci = oi["componentType"].toInt(), ti = ci == 5121 ? 1 : ci == 5123 ? 2 : ci == 5125 ? 4 : 0;
+        QByteArray i, v;
+        int pas = 0;
+        const qint64 di = oi["byteOffset"].toInteger(0), dv = ov["byteOffset"].toInteger(0);
+        if (ti == 0 || a["componentType"].toInt() != 5126 || n < 0 || di < 0 || dv < 0 || !vue(oi["bufferView"].toInt(-1), &i, &pas) ||
+            !vue(ov["bufferView"].toInt(-1), &v, &pas) || di + qint64(n) * ti > i.size() || dv + qint64(n) * c * 4 > v.size())
+            return false;
+        const uchar *pi = reinterpret_cast<const uchar *>(i.constData()) + di, *pv = reinterpret_cast<const uchar *>(v.constData()) + dv;
+        for (int e = 0; e < n; ++e) {
+            const quint32 r = ti == 1 ? pi[e] : ti == 2 ? qFromLittleEndian<quint16>(pi + e * 2) : qFromLittleEndian<quint32>(pi + e * 4);
+            if (qint64(r) * c + c > sortie->size())
+                return false;
+            for (int k = 0; k < c; ++k)
+                (*sortie)[qsizetype(r) * c + k] = qFromLittleEndian<float>(pv + (qint64(e) * c + k) * 4);
+        }
         return true;
     }
 
@@ -236,6 +263,9 @@ std::shared_ptr<Modele3D> lire(const QString &fichier)
     }
     L.g = doc.object();
     for (const QJsonValue &e : L.g["extensionsRequired"].toArray()) {
+        const QString nom = e.toString();         // sans effet sur la forme : lisibles quand même
+        if (nom == "KHR_mesh_quantization" || nom.startsWith("KHR_materials_"))
+            continue;
         m->erreur = tr(N_("Fichier compressé ou extension non prise en charge : %1")).arg(e.toString());
         return m;
     }
@@ -289,14 +319,79 @@ std::shared_ptr<Modele3D> lire(const QString &fichier)
             if (!enfant[i])
                 racines << i;
     }
-    bool premier = true;
-    std::function<void(int, const QMatrix4x4 &, int)> parcourir = [&](int i, const QMatrix4x4 &haut, int prof) {
-        if (i < 0 || i >= noeuds.size() || prof > 64)
-            return;
+    auto arm = std::make_shared<Armature3D>();
+    arm->noeuds.resize(size_t(noeuds.size()));
+    std::vector<std::vector<int>> enfants(size_t(noeuds.size()));
+    for (int i = 0; i < noeuds.size(); ++i) {
         const QJsonObject n = noeuds[i].toObject();
-        const QMatrix4x4 mat = haut * matriceNoeud(n);
+        NoeudModele &d = arm->noeuds[size_t(i)];
+        d.matrice = n["matrix"].toArray().size() == 16;
+        d.m = matriceNoeud(n);
+        const QJsonArray t = n["translation"].toArray(), q = n["rotation"].toArray(), e = n["scale"].toArray();
+        if (t.size() == 3)
+            d.t = {float(t[0].toDouble()), float(t[1].toDouble()), float(t[2].toDouble())};
+        if (q.size() == 4)
+            d.r = QQuaternion(float(q[3].toDouble()), float(q[0].toDouble()), float(q[1].toDouble()), float(q[2].toDouble())).normalized();
+        if (e.size() == 3)
+            d.s = {float(e[0].toDouble()), float(e[1].toDouble()), float(e[2].toDouble())};
+        const QJsonObject maille = maillages.at(n["mesh"].toInt(-1)).toObject();
+        for (const QJsonValue &w : (n.contains("weights") ? n["weights"] : maille["weights"]).toArray())
+            d.poids.push_back(float(w.toDouble()));
+        for (const QJsonValue &x : n["children"].toArray())
+            if (const int e2 = x.toInt(-1); e2 >= 0 && e2 < noeuds.size() && e2 != i)
+                enfants[size_t(i)].push_back(e2);
+    }
+    // les parents d'abord ; un morceau n'a qu'un parent (fichier abîmé : boucle ou deux parents, le premier compte)
+    std::vector<char> vus(size_t(noeuds.size()), 0), dansScene(size_t(noeuds.size()), 0);
+    auto descendre = [&](int depart, bool scene) {
+        if (depart < 0 || depart >= noeuds.size() || vus[size_t(depart)])
+            return;
+        size_t pos = arm->ordre.size();
+        arm->ordre.push_back(depart);
+        vus[size_t(depart)] = 1;
+        for (; pos < arm->ordre.size(); ++pos) {
+            const int i = arm->ordre[pos];
+            dansScene[size_t(i)] = scene;
+            for (const int e : enfants[size_t(i)])
+                if (!vus[size_t(e)]) {
+                    vus[size_t(e)] = 1;
+                    arm->noeuds[size_t(e)].parent = i;
+                    arm->ordre.push_back(e);
+                }
+        }
+    };
+    for (const int r : racines)
+        descendre(r, true);
+    {   // os rangés hors de la scène affichée : placés aussi
+        std::vector<char> enfant(size_t(noeuds.size()), 0);
+        for (const auto &l : enfants)
+            for (const int e : l)
+                enfant[size_t(e)] = 1;
+        for (int i = 0; i < noeuds.size(); ++i)
+            if (!enfant[size_t(i)])
+                descendre(i, false);
+        for (int i = 0; i < noeuds.size(); ++i)
+            descendre(i, false);
+    }
+    for (const QJsonValue &v : L.g["skins"].toArray()) {
+        PeauModele p;
+        for (const QJsonValue &o : v.toObject()["joints"].toArray())
+            p.os.push_back(std::clamp(o.toInt(), 0, std::max(0, int(noeuds.size()) - 1)));
+        p.inverses.resize(p.os.size());
+        QVector<float> x;
+        int cx = 0, nx = 0;
+        if (v.toObject().contains("inverseBindMatrices") && L.accesseur(v.toObject()["inverseBindMatrices"].toInt(), &x, &cx, &nx) && cx == 16)
+            for (size_t i = 0; i < p.os.size() && int(i) < nx; ++i)
+                for (int a = 0; a < 16; ++a)
+                    p.inverses[i](a % 4, a / 4) = x[qsizetype(i) * 16 + a];
+        arm->peaux.push_back(p);
+    }
+
+    for (const int i : arm->ordre) {
+        if (!dansScene[size_t(i)])
+            continue;
+        const QJsonObject n = noeuds[i].toObject();
         if (n.contains("mesh")) {
-            const QMatrix3x3 nm = mat.normalMatrix();
             for (const QJsonValue &pv : maillages.at(n["mesh"].toInt()).toObject()["primitives"].toArray()) {
                 const QJsonObject po = pv.toObject();
                 const int mode = po["mode"].toInt(4);
@@ -313,24 +408,55 @@ std::shared_ptr<Modele3D> lire(const QString &fichier)
                 pr.matiere = po["material"].toInt(-1);
                 if (pr.matiere >= m->matieres.size())
                     pr.matiere = -1;
-                pr.sommets.resize(nb);
+                SourceModele src;
+                src.noeud = i;
+                src.sommets.resize(nb);
                 for (int s = 0; s < nb; ++s) {
-                    SommetModele &so = pr.sommets[s];
-                    so.p = mat.map(QVector3D(pos[3 * s], pos[3 * s + 1], pos[3 * s + 2]));
-                    if (aN) {
-                        const QVector3D a(nor[3 * s], nor[3 * s + 1], nor[3 * s + 2]);
-                        so.n = QVector3D(nm(0, 0) * a.x() + nm(0, 1) * a.y() + nm(0, 2) * a.z(),
-                                         nm(1, 0) * a.x() + nm(1, 1) * a.y() + nm(1, 2) * a.z(),
-                                         nm(2, 0) * a.x() + nm(2, 1) * a.y() + nm(2, 2) * a.z()).normalized();
-                    }
+                    SommetModele &so = src.sommets[s];
+                    so.p = QVector3D(pos[3 * s], pos[3 * s + 1], pos[3 * s + 2]);
+                    if (aN)
+                        so.n = QVector3D(nor[3 * s], nor[3 * s + 1], nor[3 * s + 2]);
                     if (aU)
                         so.uv = QVector2D(uv[2 * s], uv[2 * s + 1]);
-                    if (premier) {
-                        m->min = m->max = so.p;
-                        premier = false;
+                }
+                // couleurs par sommet
+                QVector<float> cs;
+                int cc = 0, nc = 0;
+                if (at.contains("COLOR_0") && L.accesseur(at["COLOR_0"].toInt(), &cs, &cc, &nc) && cc >= 3 && nc == nb) {
+                    pr.couleurs.resize(nb);
+                    for (int s = 0; s < nb; ++s)
+                        pr.couleurs[s] = qRgb(int(versSrgb(cs[cc * s]) * 255 + 0.5), int(versSrgb(cs[cc * s + 1]) * 255 + 0.5),
+                                              int(versSrgb(cs[cc * s + 2]) * 255 + 0.5));
+                }
+                // os et poids
+                const int peau = n["skin"].toInt(-1);
+                QVector<float> jo, po4;
+                int cj = 0, nj = 0, cp = 0, np = 0;
+                if (peau >= 0 && peau < int(arm->peaux.size()) && !arm->peaux[size_t(peau)].os.empty() && at.contains("JOINTS_0") &&
+                    L.accesseur(at["JOINTS_0"].toInt(), &jo, &cj, &nj) && L.accesseur(at["WEIGHTS_0"].toInt(-1), &po4, &cp, &np) &&
+                    cj == 4 && cp == 4 && nj == nb && np == nb) {
+                    src.peau = peau;
+                    src.os.resize(size_t(nb));
+                    src.poids.resize(size_t(nb));
+                    const float dernier = float(arm->peaux[size_t(peau)].os.size() - 1);
+                    for (int s = 0; s < nb; ++s)
+                        for (int a = 0; a < 4; ++a) {
+                            src.os[size_t(s)][size_t(a)] = quint16(std::clamp(jo[4 * s + a], 0.f, dernier));
+                            src.poids[size_t(s)][size_t(a)] = po4[4 * s + a];
+                        }
+                }
+                // déformations
+                for (const QJsonValue &dv : po["targets"].toArray()) {
+                    SourceModele::Deformation d;
+                    for (const auto &[cle, sortie] : {std::pair{"POSITION", &d.p}, std::pair{"NORMAL", &d.n}}) {
+                        QVector<float> x;
+                        int cx = 0, nx = 0;
+                        const QJsonObject o = dv.toObject();
+                        if (o.contains(QLatin1String(cle)) && L.accesseur(o[QLatin1String(cle)].toInt(), &x, &cx, &nx) && cx == 3 && nx == nb)
+                            for (int s = 0; s < nb; ++s)
+                                sortie->push_back({x[3 * s], x[3 * s + 1], x[3 * s + 2]});
                     }
-                    m->min = QVector3D(std::min(m->min.x(), so.p.x()), std::min(m->min.y(), so.p.y()), std::min(m->min.z(), so.p.z()));
-                    m->max = QVector3D(std::max(m->max.x(), so.p.x()), std::max(m->max.y(), so.p.y()), std::max(m->max.z(), so.p.z()));
+                    src.deformations.push_back(d);
                 }
                 QVector<quint32> idx;
                 if (po.contains("indices")) {
@@ -361,18 +487,49 @@ std::shared_ptr<Modele3D> lire(const QString &fichier)
                         pr.indices.clear();
                         break;
                     }
-                m->triangles += pr.indices.size() / 3;
-                if (!pr.indices.isEmpty())
+                if (!pr.indices.isEmpty()) {
                     m->primitives << pr;
+                    arm->sources.push_back(src);
+                }
             }
         }
-        for (const QJsonValue &cv : n["children"].toArray())
-            parcourir(cv.toInt(), mat, prof + 1);
-    };
-    for (const int r : racines)
-        parcourir(r, QMatrix4x4(), 0);
-    if (m->triangles == 0)
-        m->erreur = tr(N_("Aucune surface à dessiner dans ce fichier."));
+    }
+
+    // animations
+    for (const QJsonValue &v : L.g["animations"].toArray()) {
+        const QJsonObject ao = v.toObject();
+        const QJsonArray lecteurs = ao["samplers"].toArray();
+        AnimationModele an;
+        an.nom = ao["name"].toString();
+        for (const QJsonValue &cv : ao["channels"].toArray()) {
+            const QJsonObject ou = cv.toObject()["target"].toObject(), le = lecteurs.at(cv.toObject()["sampler"].toInt(-1)).toObject();
+            CanalModele ca;
+            ca.noeud = ou["node"].toInt(-1);
+            const QString quoi = ou["path"].toString(), passage = le["interpolation"].toString();
+            ca.cible = quoi == "translation" ? CanalModele::Place : quoi == "rotation" ? CanalModele::Rotation
+                     : quoi == "scale" ? CanalModele::Echelle : CanalModele::Poids;
+            ca.passage = passage == "STEP" ? CanalModele::Palier : passage == "CUBICSPLINE" ? CanalModele::Courbe : CanalModele::Lineaire;
+            QVector<float> ts, vs;
+            int ct = 0, nt = 0, cv2 = 0, nv = 0;
+            if (ca.noeud < 0 || ca.noeud >= noeuds.size() || (ca.cible == CanalModele::Poids && quoi != "weights") ||
+                !L.accesseur(le["input"].toInt(-1), &ts, &ct, &nt) || ct != 1 || !L.accesseur(le["output"].toInt(-1), &vs, &cv2, &nv))
+                continue;
+            const int parts = ca.passage == CanalModele::Courbe ? 3 : 1;
+            ca.comp = ca.cible == CanalModele::Rotation ? 4 : ca.cible == CanalModele::Poids ? int(vs.size() / (qsizetype(nt) * parts)) : 3;
+            if (ca.comp < 1 || vs.size() < qsizetype(nt) * parts * ca.comp || !std::is_sorted(ts.begin(), ts.end()))
+                continue;
+            ca.temps.assign(ts.begin(), ts.end());
+            ca.valeurs.assign(vs.begin(), vs.end());
+            an.duree = std::max(an.duree, double(ts.last()));
+            an.canaux.push_back(ca);
+        }
+        if (!an.canaux.empty())
+            arm->animations.push_back(an);
+    }
+    poserArmature(*m, *arm, -1, 0);
+    mesurer(m.get());
+    if (!arm->animations.empty())
+        m->armature = arm;
     return m;
 }
 

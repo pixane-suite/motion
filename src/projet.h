@@ -288,6 +288,11 @@ struct Calque {
     Propriete relief{QStringLiteral("relief"), {0}};
     // scène 3D en taches (Gaussian Splatting) ou nuage de points : apparition en points
     bool nuage = false;
+    // objet 3D animé (animation contenue dans le fichier) : son numéro, -1 : immobile
+    int anim3d = -1;
+    bool anim3d_boucle = true;
+    double anim3d_vitesse = 100;        // % (négatif : à l'envers)
+    double anim3d_decalage = 0;         // secondes : l'animation commence plus loin
     Propriete points_revele{QStringLiteral("points_revele"), {100}};       // image complète (%)
     Propriete points_doux{QStringLiteral("points_doux"), {25}};            // passage des points à l'image (%)
     Propriete points_visibles{QStringLiteral("points_visibles"), {100}};   // part des points montrés (%)

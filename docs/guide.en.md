@@ -821,7 +821,17 @@ printing, no colour) and **`.ply`**. The object becomes a 3D layer, "3D object":
   **lights** (Shininess included), otherwise by a studio light;
 - PROPERTIES, **3D object** group: number of triangles and materials read.
 
-Not yet: animations and skeletons stored in the file, compressed files (Draco), shadows cast by the object.
+**Animated objects**: many `.glb` files contain animations (a walking character, a running animal, a turning engine). The
+object moves as soon as it is imported; PROPERTIES, **3D object** group:
+
+- **Animation**: which one of the file's animations to play, with its duration, or **(still)**;
+- **Animation speed**: 100 % normal, 50 % twice as slow, negative backwards, 0 stopped;
+- **Start further on**: the moment of the animation shown at the start of the layer;
+- **Repeat**: the animation starts again endlessly; otherwise the object keeps its last pose.
+
+The animation plays on the spot: to make the object move forward, animate the layer's **Position** too.
+
+Not yet: compressed files (Draco), shadows cast by the object.
 
 ### Filmed 3D scenes (Gaussian Splatting)
 

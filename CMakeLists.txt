@@ -45,6 +45,7 @@ set(PIXANE_COEUR
     src/modele3d.cpp src/modele3d.h src/objets3d_texte.cpp
     src/nuage3d.cpp src/nuage3d.h
     src/scene3d.cpp src/scene3d.h
+    src/armature3d.cpp src/armature3d.h
     src/trace.cpp src/trace.h
     src/contours.cpp src/contours.h
     src/expressions.cpp src/expressions.h

@@ -123,7 +123,7 @@ abandonnées (décision de Christophe, 10/12/2026).
 - [ ] **Lumières** (ponctuelle, spot, parallèle, ambiante), ombres portées
 - [x] Texte et formes en **relief en volume** (calques 3D épais, côtés éclairés) (10/12/2026)
 - [x] **Objets 3D glTF** (.gltf / .glb : couleurs, textures, lumières de la scène) (10/12/2026) ; plus tard :
-  animations et squelettes du fichier, Draco, ombres portées par l'objet
+  Draco, ombres portées par l'objet
 - [x] Objets 3D **.obj, .stl, .ply**, scènes **Gaussian Splatting** (.ply, .splat, .spz) et **apparition en points** (30/12/2026) ;
   plus tard : reflets selon l'angle (harmoniques sphériques), .spz version 4 (zstd), calcul par la carte graphique
 
@@ -131,7 +131,7 @@ abandonnées (décision de Christophe, 10/12/2026).
 
 - [x] 1. **Menu 3D** (30/12/2026) : tout au même endroit (objet, scène, caméra, lumières, texte en relief), formes 3D prêtes (cube, sphère, cylindre,
   cône, tore, sol) et mouvements de caméra prêts (tour complet, approche, survol)
-- [ ] 2. **Animations des fichiers .glb** : squelettes, déplacements, déformations ; choix de l'animation, vitesse, boucle
+- [x] 2. **Animations des fichiers .glb** (30/12/2026) : squelettes, déplacements, déformations ; choix de l'animation, vitesse, boucle
 - [ ] 3. **Rendu plus réaliste** : ombres portées par les objets, reflets d'un environnement (image HDR), métal et rugosité
 - [ ] 4. **Vues de travail** : dessus, face, côté ; tourner autour à la souris ; caméra à point visé ; poignées de déplacement et de rotation 3D
 - [ ] 5. **Calcul par la carte graphique**, pour une lecture fluide, avec le calcul actuel en secours

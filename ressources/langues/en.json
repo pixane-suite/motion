@@ -2564,5 +2564,16 @@
  "Ciel": "Sky",
  "Lumière froide": "Cool light",
  "Lumière chaude": "Warm light",
- "Projecteur": "Spotlight"
+ "Projecteur": "Spotlight",
+ "Cet objet contient une animation : elle se règle dans PROPRIÉTÉS, groupe Objet 3D.": "This object contains an animation: set it in PROPERTIES, 3D object group.",
+ "(immobile)": "(still)",
+ "%1 (%2 s)": "%1 (%2 s)",
+ "Animation de l'objet": "Object animation",
+ "Animation": "Animation",
+ "Vitesse de l'animation": "Animation speed",
+ "100 % : normale ; négative : à l'envers ; 0 : arrêtée": "100 %: normal; negative: backwards; 0: stopped",
+ "Commencer plus loin": "Start further on",
+ "Moment de l'animation montré au début du calque": "Moment of the animation shown at the start of the layer",
+ "Répéter": "Repeat",
+ "Répéter l'animation": "Repeat the animation"
 }
