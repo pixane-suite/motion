@@ -127,6 +127,15 @@ abandonnées (décision de Christophe, 10/12/2026).
 - [x] Objets 3D **.obj, .stl, .ply**, scènes **Gaussian Splatting** (.ply, .splat, .spz) et **apparition en points** (30/12/2026) ;
   plus tard : reflets selon l'angle (harmoniques sphériques), .spz version 4 (zstd), calcul par la carte graphique
 
+### Toute la 3D accessible (demande de chrypox, 30/12/2026 ; ordre proposé, accord attendu)
+
+- [ ] 1. **Menu 3D** : tout au même endroit (objet, scène, caméra, lumières, texte en relief), formes 3D prêtes (cube, sphère, cylindre,
+  cône, tore, sol) et mouvements de caméra prêts (tour complet, approche, survol)
+- [ ] 2. **Animations des fichiers .glb** : squelettes, déplacements, déformations ; choix de l'animation, vitesse, boucle
+- [ ] 3. **Rendu plus réaliste** : ombres portées par les objets, reflets d'un environnement (image HDR), métal et rugosité
+- [ ] 4. **Vues de travail** : dessus, face, côté ; tourner autour à la souris ; caméra à point visé ; poignées de déplacement et de rotation 3D
+- [ ] 5. **Calcul par la carte graphique**, pour une lecture fluide, avec le calcul actuel en secours
+
 ## Étape 4 — effets
 
 - [x] Couleurs : courbes et niveaux par canal, roues, LUT .cube, balance des blancs, teinte / saturation par gamme, colorama
