@@ -132,7 +132,8 @@ QLabel#discret { color: @discret; }
 QToolButton[mini="true"] { padding: 3px 1px; }
 QToolButton[mini="true"]::menu-indicator { image: none; width: 0; }
 QFrame#carte_prop { background: @panneau; border: 1px solid @bordure; border-radius: 8px; }
-QFrame#carte_prop:hover, QFrame#carte_prop[ouverte="true"] { border-color: @accent; }
+QFrame#carte_prop:hover { border-color: @discret; }
+QFrame#carte_prop[ouverte="true"] { border-color: @accent; }
 QLabel#carte_nom { font-size: 12pt; font-weight: 600; }
 QLabel#carte_titre { font-weight: 600; }
 QLabel#carte_resume { color: @discret; }

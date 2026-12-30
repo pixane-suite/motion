@@ -27,6 +27,8 @@
 #include <QFile>
 #include <QFontComboBox>
 #include <QFormLayout>
+#include "carte_proprietes.h"
+#include <QEventLoop>
 #include <QGroupBox>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -226,7 +228,8 @@ private:
                 if (cadre->property("titre").toString() == g)
                     if (const Reglage r = chercher(cadre, n); r.champ) {
                         l << r;
-                        m_panneau->devoiler(r.champ);
+                        if (m_devoile)
+                            m_panneau->devoiler(r.champ);
                     }
             const int rang = o["rang"].toInt(0);
             if (const int i = rang < 0 ? int(l.size()) + rang : rang; i >= 0 && i < l.size())
@@ -318,6 +321,7 @@ private:
         if (premier.startsWith('[')) {
             for (auto *b : m_panneau->widget()->findChildren<QPushButton *>())
                 if (b->text() == premier.mid(1, premier.size() - 2) && b->menu()) {
+                    m_panneau->devoiler(b);
                     m_panneau->ensureWidgetVisible(b, 0, 60);
                     m_panneau->horizontalScrollBar()->setValue(0);
                     m = b->menu();
@@ -541,6 +545,50 @@ private:
         if (q == QLatin1String("poser")) {
             poser(o);
             return 40;
+        }
+        if (q == QLatin1String("ouvrir_pour")) { // carte (puis ligne) fermée au-dessus d'un réglage : relevée fermée, ouverte d'un clic, relevée
+            for (int n = 0; n < 2; ++n) {
+                QWidget *w = nullptr;
+                if (o.contains("bouton") || o.contains("bulle")) {
+                    for (auto *b : m_panneau->widget()->findChildren<QAbstractButton *>())
+                        if (o.contains("bouton") ? b->text() == o["bouton"].toString() : b->toolTip().startsWith(o["bulle"].toString()))
+                            w = b;
+                } else {
+                    m_devoile = false;
+                    w = reglage(o).champ;
+                    m_devoile = true;
+                }
+                CarteProp *c = nullptr;
+                LigneProp *l = nullptr;
+                for (QWidget *p = w; p; p = p->parentWidget()) {
+                    if (auto *x = dynamic_cast<CarteProp *>(p); x && !x->ouverte())
+                        c = x;
+                    if (auto *x = dynamic_cast<LigneProp *>(p); x && !x->ouverte())
+                        l = x;
+                }
+                if (!c && !l)
+                    break;
+                QWidget *tete = (c ? static_cast<QWidget *>(c) : l)->layout()->itemAt(0)->widget();
+                auto attendre = [](int ms) { QEventLoop b; QTimer::singleShot(ms, &b, &QEventLoop::quit); b.exec(); };
+                m_panneau->ensureWidgetVisible(tete, 0, 30);
+                attendre(80);
+                QJsonObject r{{"cibles", o["cibles"]}, {"finesse", o["finesse"]}};
+                const QString nom = o["nom"].toString() + QString::number(n);
+                r["nom"] = QString(nom + 'a');
+                const double e = m_f->devicePixelRatioF();
+                const QRectF z(QPointF(tete->mapTo(m_f, QPoint(0, 0))) * e, QSizeF(tete->size()) * e);
+                relever(r);
+                QJsonObject res = m_releves[r["nom"].toString()].toObject(), cibles = res["cibles"].toObject();
+                cibles["cible"] = QJsonArray{z.x(), z.y(), z.width(), z.height()};
+                res["cibles"] = cibles;
+                res[c ? "carte" : "ligne"] = c ? c->titre() : l->property("titre").toString();
+                m_releves[r["nom"].toString()] = res;
+                c ? c->clic() : l->clic();
+                attendre(150);
+                r["nom"] = QString(nom + 'b');
+                relever(r);
+            }
+            return 100;
         }
         if (q == QLatin1String("voir")) { // panneau PROPRIÉTÉS défilé jusqu'à ce réglage
             if (o.contains("bulle")) {
@@ -1166,6 +1214,9 @@ private:
             if (m["chrono"].toBool())
                 if (const auto b = r.champ->findChildren<QToolButton *>(); !b.isEmpty())
                     return de(b[0]);
+            if (m["losange"].toBool())
+                if (const auto b = r.champ->findChildren<QToolButton *>(); b.size() >= 5)
+                    return de(b[3]);
             if (m["voisin"].toBool())
                 if (auto *b = r.champ->parentWidget()->findChild<QPushButton *>())
                     return de(b);
@@ -1298,6 +1349,7 @@ private:
     Fenetre *m_f;
     Document *m_doc;
     LigneTemps *m_ligne;
+    bool m_devoile = true; // reglage() ouvre la carte du réglage
     PanneauProprietes *m_panneau;
     QString m_sortie;
     QJsonArray m_etapes;

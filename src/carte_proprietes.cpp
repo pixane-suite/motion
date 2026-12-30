@@ -237,13 +237,20 @@ void LigneProp::ajouterBouton(QWidget *w) { m_haut->addWidget(w); }
 
 void LigneProp::permettreOrdre(const std::function<void(int)> &deplacer) { m_haut->insertWidget(0, new Poignee(this, deplacer)); }
 
+static void lignesDe(QLayout *p, QList<LigneProp *> &l)      // aussi dans les mises en page imbriquées
+{
+    for (int i = 0; p && i < p->count(); ++i)
+        if (QLayout *sous = p->itemAt(i)->layout())
+            lignesDe(sous, l);
+        else if (auto *x = dynamic_cast<LigneProp *>(p->itemAt(i)->widget()))
+            l << x;
+}
+
 QList<LigneProp *> LigneProp::soeurs() const
 {
     QList<LigneProp *> l;
-    if (QLayout *p = parentWidget() ? parentWidget()->layout() : nullptr)
-        for (int i = 0; i < p->count(); ++i)
-            if (auto *x = dynamic_cast<LigneProp *>(p->itemAt(i)->widget()))
-                l << x;
+    if (parentWidget())
+        lignesDe(parentWidget()->layout(), l);
     return l;
 }
 

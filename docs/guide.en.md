@@ -564,7 +564,7 @@ keyframes).
 
 ## Animating text letter by letter
 
-On a text layer, the **Animate the text** button (at the bottom of PROPERTIES) adds an animation:
+On a text layer, the **Animate the text** button (PROPERTIES, **Animations** card) adds an animation:
 
 - **In** or **Out** then a preset: letter by letter fade, typewriter, rising, falling or spinning letters,
   zooming letters, cinema blur, random letters, slide from the left, word by word, line by line. The in animation
@@ -610,7 +610,7 @@ length, blur).
 
 ## Behaviours: moving without keyframes
 
-**Behaviours** button (at the bottom of PROPERTIES): the layer moves on its own, from the playhead.
+**Behaviours** button (PROPERTIES, **Animations** card): the layer moves on its own, from the playhead.
 
 | Behaviour | What it does |
 |---|---|
@@ -701,7 +701,7 @@ first row gives the column names.
 
 ## Copies: the duplicator
 
-In PROPERTIES, **Copies (duplicator)** box, **Duplicate the layer** checkbox: the layer is drawn several times.
+In PROPERTIES, **Layer** card, **Duplicate the layer** checkbox: the layer is drawn several times.
 
 - **Layout**: **in a line** (number of copies, x and y gap from one copy to the next), **in a grid** (columns, rows,
   gap; centred on the layer), **in a circle** (number, radius, first copy's place; each copy can be turned according
