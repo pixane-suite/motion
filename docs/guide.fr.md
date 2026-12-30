@@ -1,4 +1,4 @@
-*Version 0.1.1 — **première version, encore en cours** : des fonctions arrivent, et il peut rester des défauts.*
+*Version 0.2.0 — **encore en cours** : des fonctions arrivent, et il peut rester des défauts.*
 
 ## Installer
 

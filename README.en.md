@@ -7,7 +7,7 @@
 Part of the **[Pixane Suite](https://github.com/pixane-suite)**: free programs that look alike and share the same AI engine. Pixane Motion is the third one, after [Pixane Photo](https://github.com/pixane-suite/photo) and [Pixane Video](https://github.com/pixane-suite/video).
 
 > [!NOTE]
-> **First published version, still in progress.** Pixane Motion animates, composites and exports from start to finish, but features are still coming, others may change, and defects may remain. Version **1.0.0** will be the first complete one. Keep a copy of your important files, and please report anything that goes wrong (see below).
+> **Still in progress, and improved with each version.** Pixane Motion animates, composites and exports from start to finish, but features are still coming, others may change, and defects may remain. Version **1.0.0** will be the first complete one. Keep a copy of your important files, and please report anything that goes wrong (see below).
 
 Free **animation and effects** software for Windows: animated titles, lower thirds, music covers and music videos, social media videos, video branding, visual effects. Interface in French and English. Title templates made in Pixane Motion can be placed and adjusted in [Pixane Video](https://github.com/pixane-suite/video).
 
@@ -23,9 +23,10 @@ Free **animation and effects** software for Windows: animated titles, lower thir
 
 **Animation**
 - **Keyframes** on every value, graph editor, curved motion paths, motion blur
-- **Animated text** letter by letter, word by word or line by line; variable fonts; text on a path
+- **Animated text** letter by letter, word by word or line by line; variable fonts; text on a path; **animated number** (countdown, stopwatch, price…)
 - **Ready-made animations**, behaviours without keyframes, **expressions**, scripts, animation **to the beat of the music**
 - **Puppet** and skeleton, duplicator, recording a movement with the mouse
+- Timeline **in seconds or in frames**, as you prefer
 
 **Effects and picture**
 - **90 effects** and **75 presets**, in a **gallery** (Ctrl+G) of animated thumbnails; **OpenFX** modules from other publishers
@@ -37,7 +38,7 @@ Free **animation and effects** software for Windows: animated titles, lower thir
 - **Track a movement**, stabilise, stick an image on a moving screen, **recover the 3D camera** of a video
 
 **Artificial intelligence, on your PC**
-- **Cut out** or **remove an object** from a video (the AI engine comes with Pixane Motion)
+- **Cut out** or **remove an object** from a video (the AI engine comes with Pixane Motion, models downloaded once: 378 MB)
 - **Drive Pixane Motion with an AI assistant** (Claude, Codex, Gemini CLI, LM Studio…): off by default, every change can be kept or refused
 
 **Export**
@@ -54,7 +55,7 @@ Free **animation and effects** software for Windows: animated titles, lower thir
 
 ## Download
 
-**[Pixane Motion for Windows](../../releases)**: Windows 10 or 11, 64-bit; installer `Pixane-Motion-Setup-<version>-64bits.exe`, about 39 MB. Nothing else is downloaded during installation.
+**[Pixane Motion for Windows](../../releases)**: Windows 10 or 11, 64-bit; installer `Pixane-Motion-Setup-<version>-64bits.exe`, about 54 MB. A box offers to download the AI models of “Cut out” and “Remove an object” (378 MB); they can also be downloaded later, in the Preferences.
 
 Pixane Motion was tested on an **RTX 3060 Ti (8 GB) with 32 GB of RAM**. It has not been tried on many other computers yet: your feedback matters.
 

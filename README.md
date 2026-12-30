@@ -7,7 +7,7 @@
 Fait partie de la **[Suite Pixane](https://github.com/pixane-suite)** : des logiciels gratuits qui se ressemblent et partagent le même moteur IA. Pixane Motion est le troisième, après [Pixane Photo](https://github.com/pixane-suite/photo) et [Pixane Video](https://github.com/pixane-suite/video).
 
 > [!NOTE]
-> **Première version publiée, et encore en cours.** Pixane Motion anime, compose et exporte du début à la fin, mais des fonctions arrivent, d'autres peuvent changer, et il peut rester des défauts. La version **1.0.0** sera la première version complète. Gardez une copie de vos fichiers importants, et n'hésitez pas à signaler ce qui ne va pas (voir plus bas).
+> **Encore en cours, et amélioré à chaque version.** Pixane Motion anime, compose et exporte du début à la fin, mais des fonctions arrivent, d'autres peuvent changer, et il peut rester des défauts. La version **1.0.0** sera la première version complète. Gardez une copie de vos fichiers importants, et n'hésitez pas à signaler ce qui ne va pas (voir plus bas).
 
 Logiciel **d'animation et d'effets** gratuit pour Windows : titres animés, bandeaux, pochettes et clips musicaux, vidéos pour les réseaux sociaux, habillage de vidéos, effets visuels. Interface en français et en anglais. Les modèles de titres faits dans Pixane Motion se posent et se règlent dans [Pixane Video](https://github.com/pixane-suite/video).
 
@@ -23,9 +23,10 @@ Logiciel **d'animation et d'effets** gratuit pour Windows : titres animés, band
 
 **Animation**
 - **Images clés** sur toutes les valeurs, éditeur de courbes, trajectoires en arc, flou de mouvement
-- **Texte animé** lettre par lettre, mot par mot ou ligne par ligne ; polices variables ; texte sur un tracé
+- **Texte animé** lettre par lettre, mot par mot ou ligne par ligne ; polices variables ; texte sur un tracé ; **nombre animé** (compte à rebours, chronomètre, prix…)
 - **Animations prêtes à l'emploi**, comportements sans images clés, **expressions**, scripts, animation **au rythme de la musique**
 - **Marionnette** et squelette, duplicateur, enregistrement d'un mouvement à la souris
+- Ligne de temps **en secondes ou en images**, au choix
 
 **Effets et image**
 - **90 effets** et **75 préréglages**, dans une **galerie** (Ctrl+G) de vignettes animées ; modules **OpenFX** d'autres éditeurs
@@ -37,7 +38,7 @@ Logiciel **d'animation et d'effets** gratuit pour Windows : titres animés, band
 - **Suivre un mouvement**, stabiliser, coller une image sur un écran qui bouge, **retrouver la caméra 3D** d'une vidéo
 
 **Intelligence artificielle, sur votre PC**
-- **Détourer** ou **enlever un élément** d'une vidéo (moteur IA livré avec Pixane Motion)
+- **Détourer** ou **enlever un élément** d'une vidéo (moteur IA livré avec Pixane Motion, modèles à télécharger une fois : 378 Mo)
 - **Piloter Pixane Motion par un assistant IA** (Claude, Codex, Gemini CLI, LM Studio…) : décoché au départ, chaque changement peut être gardé ou refusé
 
 **Exportation**
@@ -54,7 +55,7 @@ Logiciel **d'animation et d'effets** gratuit pour Windows : titres animés, band
 
 ## Télécharger
 
-**[Pixane Motion pour Windows](../../releases)** : Windows 10 ou 11, 64 bits ; installateur `Pixane-Motion-Setup-<version>-64bits.exe`, environ 39 Mo. Rien d'autre n'est téléchargé pendant l'installation.
+**[Pixane Motion pour Windows](../../releases)** : Windows 10 ou 11, 64 bits ; installateur `Pixane-Motion-Setup-<version>-64bits.exe`, environ 54 Mo. Une case propose de télécharger les modèles d'IA de « Détourer » et « Enlever un élément » (378 Mo) ; ils peuvent aussi l'être plus tard, dans les Préférences.
 
 Pixane Motion a été testé sur une **RTX 3060 Ti (8 Go) avec 32 Go de mémoire vive**. Il n'a pas encore été essayé sur beaucoup d'autres ordinateurs : votre avis compte.
 
