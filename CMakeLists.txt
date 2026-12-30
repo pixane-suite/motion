@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(PixaneMotion VERSION 0.2.1 LANGUAGES CXX)
+project(PixaneMotion VERSION 0.3.0 LANGUAGES CXX)
 
 # Pixane Motion — animation et effets, logiciel de la Suite Pixane (Licence Pixane 1.3)
 

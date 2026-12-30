@@ -18,7 +18,7 @@ Logiciel **d'animation et d'effets** gratuit pour Windows : titres animés, band
 **Projets et calques**
 - Projets **.pixmot** : plusieurs compositions, Annuler / Rétablir, sauvegarde automatique et récupération après un plantage
 - Texte, formes, tracés à la **plume**, images, **vidéos** et **sons**, objets nuls, calques d'effets, compositions imbriquées, parent / enfant
-- **Import SVG** et **Lottie** en calques modifiables, **PSD en calques**, objets 3D **glTF** ; tracer les contours d'un logo
+- **Import SVG** et **Lottie** en calques modifiables, **PSD en calques**, objets 3D **glTF, OBJ, STL**, scènes 3D filmées (**Gaussian Splatting**) ; tracer les contours d'un logo
 - **Dessin image par image**, peinture et tampon sur une vidéo
 
 **Animation**
@@ -35,6 +35,8 @@ Logiciel **d'animation et d'effets** gratuit pour Windows : titres animés, band
 
 **3D et suivi**
 - Calques 3D, caméra, profondeur de champ, **lumières et ombres**, **relief en volume**
+- **Menu 3D** : formes, mouvements de caméra et éclairages prêts ; **objets animés**, matières, reflets d'un environnement
+- **Vues de travail** (dessus, face, côtés, libre) ; calcul par la **carte graphique**, aperçu préparé dès une pause
 - **Suivre un mouvement**, stabiliser, coller une image sur un écran qui bouge, **retrouver la caméra 3D** d'une vidéo
 
 **Intelligence artificielle, sur votre PC**
@@ -55,7 +57,7 @@ Logiciel **d'animation et d'effets** gratuit pour Windows : titres animés, band
 
 ## Télécharger
 
-**[Pixane Motion pour Windows](../../releases)** : Windows 10 ou 11, 64 bits ; installateur `Pixane-Motion-Setup-<version>-64bits.exe`, environ 54 Mo. Une case propose de télécharger les modèles d'IA de « Détourer » et « Enlever un élément » (378 Mo) ; ils peuvent aussi l'être plus tard, dans les Préférences.
+**[Pixane Motion pour Windows](../../releases)** : Windows 10 ou 11, 64 bits ; installateur `Pixane-Motion-Setup-<version>-64bits.exe`, environ 55 Mo. Une case propose de télécharger les modèles d'IA de « Détourer » et « Enlever un élément » (378 Mo) ; ils peuvent aussi l'être plus tard, dans les Préférences.
 
 Pixane Motion a été testé sur une **RTX 3060 Ti (8 Go) avec 32 Go de mémoire vive**. Il n'a pas encore été essayé sur beaucoup d'autres ordinateurs : votre avis compte.
 

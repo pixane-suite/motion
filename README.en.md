@@ -18,7 +18,7 @@ Free **animation and effects** software for Windows: animated titles, lower thir
 **Projects and layers**
 - **.pixmot** projects: several compositions, Undo / Redo, automatic backup and recovery after a crash
 - Text, shapes, **pen** paths, images, **videos** and **sounds**, null objects, effects layers, nested compositions, parent / child
-- **SVG** and **Lottie** import as editable layers, **layered PSD**, **glTF** 3D objects; trace the outlines of a logo
+- **SVG** and **Lottie** import as editable layers, **layered PSD**, **glTF, OBJ, STL** 3D objects, captured 3D scenes (**Gaussian Splatting**); trace the outlines of a logo
 - **Frame-by-frame drawing**, painting and clone stamp on a video
 
 **Animation**
@@ -35,6 +35,8 @@ Free **animation and effects** software for Windows: animated titles, lower thir
 
 **3D and tracking**
 - 3D layers, camera, depth of field, **lights and shadows**, **solid relief**
+- **3D menu**: ready-made shapes, camera moves and lighting; **animated objects**, materials, environment reflections
+- **Working views** (top, front, sides, free); computed by the **graphics card**, preview prepared as soon as you pause
 - **Track a movement**, stabilise, stick an image on a moving screen, **recover the 3D camera** of a video
 
 **Artificial intelligence, on your PC**
@@ -55,7 +57,7 @@ Free **animation and effects** software for Windows: animated titles, lower thir
 
 ## Download
 
-**[Pixane Motion for Windows](../../releases)**: Windows 10 or 11, 64-bit; installer `Pixane-Motion-Setup-<version>-64bits.exe`, about 54 MB. A box offers to download the AI models of “Cut out” and “Remove an object” (378 MB); they can also be downloaded later, in the Preferences.
+**[Pixane Motion for Windows](../../releases)**: Windows 10 or 11, 64-bit; installer `Pixane-Motion-Setup-<version>-64bits.exe`, about 55 MB. A box offers to download the AI models of “Cut out” and “Remove an object” (378 MB); they can also be downloaded later, in the Preferences.
 
 Pixane Motion was tested on an **RTX 3060 Ti (8 GB) with 32 GB of RAM**. It has not been tried on many other computers yet: your feedback matters.
 

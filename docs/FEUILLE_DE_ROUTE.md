@@ -3,6 +3,37 @@
 But (Christophe, 09/12/2026) : savoir faire **tout ce que fait un logiciel d'animation et d'effets professionnel**.
 On avance par étapes ; chaque étape donne un logiciel qui marche. [x] = fait, [~] = commencé, [ ] = à faire.
 
+## Ce qui reste (relu dans le code le 30/12/2026)
+
+Le détail est dans les étapes plus bas ; l'ordre est à choisir avec chrypox.
+
+**Montage et temps**
+- Ralentis plus fluides (images intermédiaires) ; son ralenti ou accéléré sans changer la hauteur ; vitesse étirée à la souris
+- Flou de mouvement par pixels ; la force du son transformée en images clés
+
+**Compositing**
+- « Placer derrière » : un texte passe derrière une personne, un pont…
+- Masque attaché à un suivi de mouvement ; masque « ligne » pour les objets fins
+- Animation « Effet de vitesse » ; flou radial avec une zone nette ; relief d'une matière selon la taille du texte
+- Déformation par maillage ; effets calculés en 32 bits flottant
+
+**3D**
+- Calque toujours tourné vers la caméra ; texte plat et objet 3D qui s'entrecoupent
+- Fichiers glTF compressés (Draco), .spz version 4 ; scènes en taches : reflets selon l'angle, calcul par la carte graphique
+
+**IA**
+- Images et fonds créés par l'IA (moteur ComfyUI de la Suite)
+- Affiche aplatie découpée en éléments
+- Calculs de l'IA gardés avec le projet
+
+**Assistant IA**
+- Masques, détourage et suivi de mouvement ; vue d'une zone à 100 % ; lecture d'un fichier JSON par les scripts
+
+**Échanges et contenu**
+- Lottie : dégradés à plusieurs couleurs, répéteurs, animations du texte ; SVG : « use » et motifs
+- Packs Pixane, fenêtre « Contenu à télécharger », extensions
+- Panneau PROPRIÉTÉS trop étroit à la largeur de départ
+
 ## Étape 1 — ouvrir, animer, exporter
 
 - [x] Projet **.pixmot** (JSON), plusieurs compositions, Annuler / Rétablir, un seul Pixane Motion ouvert
@@ -119,8 +150,8 @@ abandonnées (décision de Christophe, 10/12/2026).
 
 - [x] Calques **3D** (position Z, rotations X / Y / Z), tri par la profondeur, coupe au plan de la caméra
 - [x] **Caméra** (zoom, profondeur de champ)
-- [ ] Caméra à deux points (point visé), vues de dessus / de côté, orientation d'un calque vers la caméra
-- [ ] **Lumières** (ponctuelle, spot, parallèle, ambiante), ombres portées
+- [x] Caméra à point visé, vues de dessus / de côté (30/12/2026) ; reste : un calque toujours tourné vers la caméra
+- [x] **Lumières** (ponctuelle, spot, parallèle, ambiante), ombres portées (10/12/2026)
 - [x] Texte et formes en **relief en volume** (calques 3D épais, côtés éclairés) (10/12/2026)
 - [x] **Objets 3D glTF** (.gltf / .glb : couleurs, textures, lumières de la scène) (10/12/2026) ; plus tard :
   Draco, ombres portées par l'objet
@@ -134,7 +165,7 @@ abandonnées (décision de Christophe, 10/12/2026).
 - [x] 2. **Animations des fichiers .glb** (30/12/2026) : squelettes, déplacements, déformations ; choix de l'animation, vitesse, boucle
 - [x] 3. (30/12/2026) **Rendu plus réaliste** : ombres portées par les objets, reflets d'un environnement (image HDR), métal et rugosité
 - [x] 4. (30/12/2026) **Vues de travail** : dessus, face, côté ; tourner autour à la souris ; caméra à point visé ; poignées de déplacement et de rotation 3D
-- [x] 5. **Calcul par la carte graphique**, pour une lecture fluide, avec le calcul actuel en secours
+- [x] 5. (30/12/2026) **Calcul par la carte graphique**, pour une lecture fluide, avec le calcul actuel en secours
 
 ## Étape 4 — effets
 
@@ -146,27 +177,27 @@ abandonnées (décision de Christophe, 10/12/2026).
       autre calque (carte de déplacement), resserrer / élargir la transparence, fissures, désintégration (éclatement en morceaux : fait le 10/12/2026)
 - [x] (10/12/2026) Générer : dégradés, damier, bruit fractal, rayons, éclair, lens flare, grille, cercle, trait
 - [x] (10/12/2026) Styles : glitch, chromatique, néon, demi-teinte, peinture, contour lumineux, échos, stroboscope
-- [ ] Temps : écho, flou de mouvement par pixels, interpolation d'images
+- [x] Temps : écho, stroboscope ; reste : flou de mouvement par pixels, images intermédiaires
 - [x] **Particules** réalistes (émetteurs, gravité, vent, tourbillons, sol, textures de fumée et de flammes, 10 modèles)
-- [ ] Plugins **OpenFX** (comme Pixane Video)
+- [x] Modules **OpenFX** (10/12/2026)
 
 ## Étape 5 — suivi et IA (moteur IA de la Suite, sur le PC)
 
 - [x] **Suivi de points** (un ou deux points : position, rotation, échelle ; stabiliser)
 - [x] Quatre coins pour remplacer un écran (suivi planaire)
 - [x] **Suivi de caméra 3D** (caméra, points de la scène, sol) (10/12/2026)
-- [ ] **Détourage par l'IA** (personne, objet, avec SAM 2 comme Pixane Video), masques qui suivent
-- [ ] Remplissage d'après le contenu (enlever un objet sur toute la durée, LaMa comme Video)
-- [ ] Rotoscopie assistée
+- [x] **Détourage par l'IA** (personne, objet, qui suit le mouvement) (10/12/2026)
+- [x] Enlever un objet sur toute la durée (10/12/2026, amélioré le 29/12/2026)
+- [x] Rotoscopie assistée par l'IA (10/12/2026)
 - [ ] Génération d'images et de fonds par l'IA (moteur ComfyUI de la Suite)
 
 ## Étape 6 — son et échanges
 
-- [ ] Son : forme d'onde, volume animé, audio vers images clés (faire bouger au rythme)
+- [x] Son : forme d'onde, volume animé, calage sur le rythme ; reste : la force du son transformée en images clés
 - [x] Import **Lottie** (Bodymovin : formes, images clés et vitesses, parents, masques, caches, slots) ; import **SVG** en formes modifiables (10/12/2026)
 - [x] Modèles de titres partagés avec Pixane Video (Fichier > Enregistrer comme modèle de titre ; Video : Montage > Titres de Pixane Motion ; valeurs publiées) (10/12/2026)
 - [ ] Plus tard : import Lottie des dégradés à plusieurs couleurs, répéteurs, animations du texte ; SVG « use » et motifs
-- [ ] Rendu en arrière-plan de plusieurs compositions ; rendu par la carte graphique
+- [x] File d'exportation en arrière-plan (26/12/2026), 3D par la carte graphique (30/12/2026)
 
 ## Idées des autres logiciels, à notre sauce (Christophe : « oui fais tout », 09/12/2026)
 
@@ -174,7 +205,7 @@ Après les 4 de l'étape 2 (comportements, duplicateur, styles de calque, propri
 vidéos d'essai, à placer dans les étapes :
 
 - [x] **Suivi planaire** (coller une image sur un mur ou un écran qui bouge en perspective) — étape 5
-- [ ] **Pinceau, clone, gomme** image par image (retouche d'une vidéo) — étape 4
+- [x] **Pinceau, clone, gomme** image par image (retouche d'une vidéo) — étape 4 (10/12/2026)
 - [x] **Calque de dessin** image par image avec pelures d'oignon (comme Grease Pencil) — étape 4
 - [x] **Enregistrer un mouvement à la souris** (le calque suit la main) et **lisser** des images clés — étape 2
 - [x] **Polices variables** (animer la graisse, la largeur, graisse lettre par lettre) — étape 2
