@@ -777,6 +777,8 @@ QVector<Propriete *> Calque::proprietes()
         l << &masque_ia_marge << &masque_ia_doux;
     if (genre == Genre::Camera) {
         l << &zoom;
+        if (vise)
+            l << &cible;
         if (profondeur_champ)
             l << &mise_au_point << &ouverture;
     }
@@ -1666,6 +1668,8 @@ QJsonObject calqueJson(const Calque &k)
         if (k.genre == Genre::Camera) {
             x["zoom"] = prop(k.zoom);
             x["profondeur_champ"] = k.profondeur_champ;
+            if (k.vise)
+                x["cible"] = prop(k.cible);
             x["mise_au_point"] = prop(k.mise_au_point);
             x["ouverture"] = prop(k.ouverture);
         }
@@ -1839,6 +1843,10 @@ Calque calqueDepuis(const QJsonObject &o)
             if (x.contains(p->id))
                 prop(*p, x[p->id]);
         k.profondeur_champ = x["profondeur_champ"].toBool();
+        if (x.contains("cible")) {
+            k.vise = true;
+            prop(k.cible, x["cible"]);
+        }
     }
     if (o.contains("lumiere")) {
         const QJsonObject x = o["lumiere"].toObject();

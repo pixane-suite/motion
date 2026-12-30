@@ -99,5 +99,10 @@ QVector3D placeCalque3D(const Composition &c, const Calque &k, double t);
 bool projeter3D(const Composition &c, const QVector3D &monde, double t, QPointF *ecran);
 // Place d'un calque (lumière, caméra…) dans l'espace
 QVector3D positionMonde(const Composition &c, const Calque &k, double t);
+// Calque -> espace, parents compris ; espace -> caméra qui filme (et son zoom)
+QMatrix4x4 matriceMonde(const Composition &c, const Calque &k, double t);
+QMatrix4x4 matriceVue(const Composition &c, double t, double *zoom);
+// Huit coins de la boîte d'un objet 3D dans l'espace (vide : fichier illisible)
+QVector<QVector3D> coinsModele(const Composition &c, const Calque &k, double t);
 
 } // namespace motion

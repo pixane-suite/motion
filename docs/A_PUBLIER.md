@@ -14,6 +14,8 @@ Une version publiée se corrige avec le numéro suivant.
   choix de l'animation, vitesse, départ, répétition.
 - **3D plus réaliste** : ombres portées par les objets, environnements qui éclairent et se reflètent (quatre prêts, ou une image
   panoramique .hdr, .jpg, .png), matières (mate, laquée, métal, miroir…), objets qui se croisent.
+- **Vues de travail 3D** : dessus, face, côtés, arrière et vue libre ; flèches et anneaux pour déplacer et tourner sur un seul axe ;
+  caméra à point visé.
 - **Scènes 3D filmées (Gaussian Splatting)** : `.ply`, `.splat` et `.spz` s'importent, se tournent et se filment avec la caméra ;
   nuages de points `.ply` aussi. « Cacher devant la caméra » enlève les taches gênantes devant le sujet.
 - **Apparition en points** : la scène arrive en points épars qui se rassemblent jusqu'à l'image complète, ou se défait de la même façon

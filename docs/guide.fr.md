@@ -864,6 +864,27 @@ L'animation joue l'objet sur place : pour qu'il avance, animez aussi la **Positi
 
 Pas encore : les fichiers compressés (Draco).
 
+### Vues de travail et poignées 3D
+
+Dès qu'il y a de la 3D, la liste **Vue** apparaît sous l'aperçu (aussi **3D > Vue de travail**) : **Caméra** (l'image
+exportée), **Dessus**, **Face**, **Côté gauche**, **Côté droit**, **Arrière** et **Libre**. Une vue de travail ne change rien au
+projet ni à l'exportation : elle montre la scène d'ailleurs, avec les caméras, ce qu'elles filment, et les lumières. Les calques
+qui ne sont pas en 3D y sont cachés.
+
+- **roulette** : avancer ou reculer ; **bouton du milieu** (ou outil Main) : glisser la vue ;
+- vue **Libre** : tirer dans le vide, ou avec le **bouton droit**, tourne autour de la scène ;
+- bouton **Toute la composition** : tout remettre dans la vue ;
+- cliquer un calque, une caméra ou une lumière le choisit ; le tirer le déplace dans le plan de la vue (vue de dessus : à
+  droite, à gauche, devant, derrière, sans changer la hauteur).
+
+**Poignées** du calque 3D choisi, dans toutes les vues : trois flèches, **rouge X** (droite), **verte Y** (vers le bas), **bleue Z**
+(vers le fond), déplacent sur un seul axe (**Maj** : de 10 en 10 pixels). Avec l'outil **Rotation**, trois anneaux des mêmes
+couleurs le tournent (**Maj** : de 15 en 15 degrés). Le chronomètre fonctionne comme d'habitude : si la valeur est animée, une
+image clé est posée.
+
+**Caméra à point visé** (menu 3D, ou **Viser un point** dans PROPRIÉTÉS de la caméra) : elle reste tournée vers son point, où
+qu'elle aille. Dans une vue de travail, la caméra et le point ont chacun leurs flèches.
+
 ### Ombres, reflets et matières
 
 **Ombres** : avec une lumière qui fait des ombres (**3D > Éclairage prêt**), les objets et les formes 3D projettent leur vraie

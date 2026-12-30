@@ -7,6 +7,8 @@
 #include "ligne_temps.h"
 #include "trace.h"
 #include "visionneuse.h"
+#include "scene3d.h"
+#include "rendu.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -512,6 +514,167 @@ int Fenetre::essaiOptions(const QString &dossier)
         verifier(lancer(QStringLiteral("3D/Mettre les calques choisis en relief")) && k()->trois_d && k()->relief.valeur.value(0) > 0, "menu 3D : calque mis en relief");
         for (int i = 0; i < 13; ++i)
             m_doc->historique.undo();
+        calme();
+    }
+    // vues de travail et poignées 3D, à la souris
+    {
+        auto bouton = [&](QEvent::Type t, QPointF p, Qt::MouseButton b, Qt::KeyboardModifiers m = Qt::NoModifier) {
+            QMouseEvent e(t, p, m_vue->mapToGlobal(p), t == QEvent::MouseMove ? Qt::NoButton : b, t == QEvent::MouseButtonRelease ? Qt::NoButton : b, m);
+            QCoreApplication::sendEvent(m_vue, &e);
+        };
+        auto tirer = [&](QPointF a, QPointF b, Qt::MouseButton q = Qt::LeftButton) {
+            bouton(QEvent::MouseButtonPress, a, q);
+            for (int i = 1; i <= 6; ++i)
+                bouton(QEvent::MouseMove, a + (b - a) * i / 6.0, q);
+            bouton(QEvent::MouseButtonRelease, b, q);
+            calme();
+        };
+        const Projet avant = m_doc->projet;
+        m_doc->allerA(0);
+        m_doc->modifier(QStringLiteral("essai"), [](Projet &p) {
+            Composition *c = p.composition(p.active);
+            c->calques.clear();
+            c->env3d.clear();
+            poserSceneDepart(*c);
+        });
+        calme();
+        using V = Visionneuse::Vue3D;
+        verifier(m_choixVue3d->isVisible() && m_choixVue3d->count() == 7, "vues de travail : la liste est là");
+        const QImage camera = m_vue->imageCourante();
+        QString cube;
+        for (const Calque &x : m_doc->comp()->calques)
+            if (x.fichier == QLatin1String("forme3d:cube"))
+                cube = x.id;
+        for (const auto &[v, n] : Visionneuse::vues3D()) {
+            m_vue->setVue3D(v);
+            m_doc->choisir(cube);
+            calme();
+            m_vue->grab().save(dossier + QStringLiteral("/vue3d-%1.png").arg(int(v)));
+        }
+        m_vue->setVue3D(V::Camera);
+        calme();
+        verifier(m_vue->imageCourante() == camera, "vues de travail : la vue Caméra n'a pas changé");
+        // chaque flèche ne bouge que son axe, et le calque suit la souris
+        bool axes = true, suit = true;
+        for (const V v : {V::Camera, V::Dessus, V::Face, V::Droite, V::Libre}) {
+            m_vue->setVue3D(v);
+            for (int i = 0; i < 3; ++i) {
+                m_doc->choisir(cube);
+                calme();
+                const auto l = m_vue->poignees3D();
+                if (l.size() != 3) {
+                    axes = false;
+                    break;
+                }
+                const QPolygonF tr = m_vue->tracePoignee(l[i]);
+                if (tr.size() != 2)
+                    continue;                                  // vue par le bout
+                auto place = [&] { return QVector3D(float(k()->position.a(0).value(0)), float(k()->position.a(0).value(1)), float(k()->position_z.a1(0))); };
+                const QVector3D p0 = place();
+                const QPointF prise = tr[0] + (tr[1] - tr[0]) * 0.8, pas = (tr[1] - tr[0]) * 0.5;
+                tirer(prise, prise + pas);
+                const QVector3D d = place() - p0;
+                for (int j = 0; j < 3; ++j)
+                    axes = axes && (j == i ? d[j] > 5 : std::abs(d[j]) < 1e-3);
+                const auto apres = m_vue->tracePoignee(m_vue->poignees3D()[i]);
+                const double ecart = apres.isEmpty() ? 99 : QLineF(apres[0], tr[0] + pas).length();
+                if (ecart > 6)
+                    std::printf("        (vue %d, axe %d : écart %.1f px)\n", int(v), i, ecart);
+                suit = suit && ecart < 6;
+                m_doc->historique.undo();
+                calme();
+            }
+        }
+        verifier(axes, "poignées 3D : chaque flèche ne bouge que son axe, annulé en une fois");
+        verifier(suit, "poignées 3D : le calque suit la souris");
+        // anneaux
+        m_vue->setOutil(Visionneuse::Outil::Rotation);
+        bool tourne = true;
+        for (const V v : {V::Camera, V::Dessus, V::Face, V::Libre}) {
+            m_vue->setVue3D(v);
+            m_doc->choisir(cube);
+            calme();
+            const auto l = m_vue->poignees3D();
+            for (int i = 0; i < l.size(); ++i) {
+                const QPolygonF tr = m_vue->tracePoignee(l[i]);
+                if (tr.size() < 60)
+                    continue;
+                auto angles = [&] { return QVector3D(float(k()->rotation_x.a1(0)), float(k()->rotation_y.a1(0)), float(k()->rotation.a1(0))); };
+                const QVector3D a0 = angles();
+                const QRectF b = tr.boundingRect();
+                double aire = 0;
+                for (int j = 0; j + 1 < tr.size(); ++j)
+                    aire += tr[j].x() * tr[j + 1].y() - tr[j + 1].x() * tr[j].y();
+                if (std::min(b.width(), b.height()) < 60 || std::abs(aire) / 2 < 5000)
+                    continue;                                  // trop de biais pour un essai exact
+                bouton(QEvent::MouseButtonPress, tr[8], Qt::LeftButton);
+                for (int j = 9; j <= 14; ++j)
+                    bouton(QEvent::MouseMove, tr[j], Qt::LeftButton);
+                bouton(QEvent::MouseButtonRelease, tr[14], Qt::LeftButton);
+                calme();
+                const QVector3D d = angles() - a0;
+                int change = 0;
+                for (int j = 0; j < 3; ++j)
+                    change += std::abs(d[j]) > 0.5;
+                if (change != 1 || std::abs(d.length() - 30) > 4) {
+                    std::printf("        (vue %d, anneau %d : %.1f %.1f %.1f)\n", int(v), i, d.x(), d.y(), d.z());
+                    tourne = false;
+                }
+                m_doc->historique.undo();
+                calme();
+            }
+        }
+        verifier(tourne, "poignées 3D : les anneaux tournent de l'angle montré");
+        m_vue->setOutil(Visionneuse::Outil::Choisir);
+        // choisir en cliquant, déplacer dans la vue de dessus : la hauteur ne change pas
+        m_vue->setVue3D(V::Dessus);
+        m_doc->choisir({});
+        calme();
+        QPointF e;
+        const Calque *kc = m_doc->comp()->calque(cube);
+        m_vue->ecran3D(placeCalque3D(*m_doc->comp(), *kc, 0), &e);
+        const auto p0 = kc->position.a(0);
+        const double z0 = kc->position_z.a1(0);
+        tirer(e, e + QPointF(20, -15));
+        verifier(m_doc->choisi() == cube, "vue de dessus : clic sur le cube");
+        verifier(k()->position.a(0).value(0) > p0.value(0) + 5 && std::abs(k()->position.a(0).value(1) - p0.value(1)) < 1e-6 && k()->position_z.a1(0) > z0 + 5,
+                 "vue de dessus : déplacé à droite et vers le fond, pas en hauteur");
+        // vue libre : tourner, avancer ; rien n'est modifié dans le projet
+        m_vue->setVue3D(V::Libre);
+        calme();
+        const Projet figer = m_doc->projet;
+        const QImage i0 = m_vue->imageCourante();
+        tirer(QPointF(m_vue->width() / 2.0, 60), QPointF(m_vue->width() / 2.0 + 120, 90), Qt::RightButton);
+        const QImage i1 = m_vue->imageCourante();
+        m_vue->zoomer(1.5);
+        verifier(i0 != i1 && i1 != m_vue->imageCourante() && figer.versJson() == m_doc->projet.versJson(), "vue libre : tourne et avance sans toucher au projet");
+        // caméra à point visé : déplacée, elle regarde toujours le point
+        m_vue->setVue3D(V::Camera);
+        verifier(commande(QStringLiteral("3D/Ajouter une caméra à point visé")) != nullptr, "caméra à point visé : commande");
+        commande(QStringLiteral("3D/Ajouter une caméra à point visé"))->trigger();
+        calme();
+        bool regarde = k()->genre == Genre::Camera && k()->vise;
+        for (const auto &x : {QVector3D(100, -400, -900), QVector3D(2500, 700, 300), QVector3D(960, -3000, 0)}) {
+            m_doc->poserPropriete(k()->id, "position", {x.x(), x.y()});
+            m_doc->poserPropriete(k()->id, "position_z", {x.z()});
+            calme();
+            QPointF q;
+            const auto v = k()->cible.a(0);
+            regarde = regarde && projeter3D(*m_doc->comp(), QVector3D(float(v[0]), float(v[1]), float(v[2])), 0, &q) &&
+                      QLineF(q, QPointF(m_doc->comp()->largeur / 2.0, m_doc->comp()->hauteur / 2.0)).length() < 0.5;
+        }
+        verifier(regarde, "caméra à point visé : le point reste au milieu de l'image");
+        const Projet relu = Projet::depuisJson(m_doc->projet.versJson());
+        verifier(relu.composition(relu.active)->calque(k()->id)->vise, "caméra à point visé : enregistrée et relue");
+        m_vue->setVue3D(V::Libre);
+        calme();
+        verifier(m_vue->poignees3D().size() == 6, "caméra à point visé : flèches de la caméra et du point");
+        grab().save(dossier + QStringLiteral("/fenetre-vue-libre.png"));
+        // plus de 3D : retour tout seul à la vue Caméra
+        m_doc->modifier(QStringLiteral("essai"), [](Projet &p) { p.composition(p.active)->calques.clear(); });
+        calme();
+        verifier(m_vue->vue3D() == V::Camera && !m_choixVue3d->isVisible(), "vues de travail : cachées sans 3D");
+        m_doc->modifier(QStringLiteral("essai"), [&](Projet &p) { p = avant; });
         calme();
     }
     // objet 3D animé : importé, choix de l'animation, vitesse, répétition

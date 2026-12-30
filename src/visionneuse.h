@@ -9,6 +9,7 @@
 #include <QHash>
 #include <QImage>
 #include <QPointF>
+#include <QVector3D>
 #include <QWidget>
 #include <functional>
 #include "trace.h"
@@ -53,6 +54,16 @@ public:
     bool aide(Aide a) const { return m_aides & a; }
     void setAide(Aide a, bool oui);
     bool plume() const { return m_modePlume; }
+    // vue de travail en 3D (visionneuse_3d.cpp) : Caméra = l'image exportée ; les autres ne servent qu'à travailler
+    enum class Vue3D { Camera, Dessus, Face, Gauche, Droite, Arriere, Libre };
+    static const QVector<QPair<Vue3D, const char *>> &vues3D();
+    void setVue3D(Vue3D v);
+    Vue3D vue3D() const { return m_vue3d; }
+    // flèche (déplacer) ou anneau (tourner) du calque 3D choisi, selon l'axe X, Y ou Z ; cible : du point visé
+    struct Poignee3D { bool anneau = false, cible = false; int axeNumero = 0; QVector3D origine, axe; };
+    QVector<Poignee3D> poignees3D() const;
+    QPolygonF tracePoignee(const Poignee3D &g) const;   // à l'écran
+    bool ecran3D(const QVector3D &p, QPointF *e) const;
     // ce que fait le bouton gauche de la souris dans l'image
     enum class Outil { Choisir, Main, Zoom, Rotation, Ancrage, Rectangle, Ellipse };
     void setOutil(Outil o);
@@ -71,6 +82,7 @@ public:
 signals:
     void zoomChange(double z);
     void outilChange();
+    void vue3DChange();
     void plumeChange();                  // plume prise ou rangée, point choisi
     void message(const QString &t);
 
@@ -89,7 +101,7 @@ protected:
 private:
     QTransform vue() const;              // composition -> écran
     QString calqueSous(QPointF ecran);
-    enum class Prise { Aucune, Deplacer, Coin, Rotation, Vue, CleTrajet, Tangente, Repere, Zone, Ancrage };
+    enum class Prise { Aucune, Deplacer, Coin, Rotation, Vue, CleTrajet, Tangente, Repere, Zone, Ancrage, Tourner3D, Glisser3D, Deplacer3D };
     Prise priseSous(QPointF ecran, int *coin, bool courber = false);
 
     Document *m_doc;
@@ -134,6 +146,33 @@ private:
     bool m_poigneesNeuves = false;       // Ctrl : les deux poignées sortent ensemble, même longueur
     int m_cleTrajet = -1, m_sens = 0;    // clé de la trajectoire tirée ; poignée : 1 sortie, -1 entrée
     QTransform repereTrajet() const;     // repère de la position du calque choisi -> écran
+    // vues de travail et poignées 3D
+    Vue3D m_vue3d = Vue3D::Camera;
+    motion::Projet m_projetVue;          // le projet filmé par la vue de travail
+    QVector3D m_centre3d, m_centreDepart;  // milieu de la vue, dans l'espace
+    double m_haut3d = 0;                 // hauteur d'espace montrée au milieu
+    double m_lacet = 35, m_tangage = -25, m_lacetDepart = 0, m_tangageDepart = 0;
+    double m_zoomAvant = 0;
+    QPointF m_decalageAvant;
+    int m_prise3d = -1, m_bouge3d = 0;
+    Poignee3D m_poignee;
+    double m_angleFait = 0;
+    void changer3D();
+    void refaireVue3D();
+    void cadrer3D();
+    const motion::Projet &projetVu() const;
+    const motion::Composition *compVue() const;
+    QVector<QVector3D> boite3D(const motion::Calque &k) const;
+    double pixelsParUnite(const QVector3D &p) const;
+    int poigneeSous(QPointF p) const;
+    bool angleAnneau(const Poignee3D &g, QPointF p, double *angle) const;
+    QString calqueSous3D(QPointF p) const;
+    bool appui3D(QMouseEvent *e);
+    bool glisse3D(QMouseEvent *e);
+    bool relache3D();
+    void roulette3D(double f, QPointF p);
+    void dessinerPoignees3D(QPainter &p);
+    void dessinerVue3D(QPainter &p, const QRectF &cadre);
     // enregistrement d'un mouvement à la souris
     void commencerEnregistrement(QPointF ecran);
     void imageEnregistree();

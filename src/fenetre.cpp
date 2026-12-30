@@ -167,6 +167,18 @@ Fenetre::Fenetre()
     h->addSpacing(8);
     h->addWidget(m_temps);
     h->addStretch();
+    // vues de travail : seulement quand la composition a de la 3D
+    m_choixVue3d = new QComboBox;
+    m_choixVue3d->setObjectName(QStringLiteral("vue3d"));
+    m_choixVue3d->setToolTip(tr("Regarder la scène 3D d'un autre côté pour travailler ; l'exportation montre toujours la vue Caméra"));
+    for (const auto &[v, n] : Visionneuse::vues3D())
+        m_choixVue3d->addItem(tr("Vue : %1").arg(QCoreApplication::translate("motion", n)), int(v));
+    connect(m_choixVue3d, &QComboBox::activated, this, [this](int i) { m_vue->setVue3D(Visionneuse::Vue3D(m_choixVue3d->itemData(i).toInt())); });
+    connect(m_vue, &Visionneuse::vue3DChange, this, &Fenetre::suivreVue3D);
+    connect(m_doc, &Document::change, this, &Fenetre::suivreVue3D);
+    connect(m_doc, &Document::compositionChange, this, &Fenetre::suivreVue3D);
+    h->addWidget(m_choixVue3d);
+    suivreVue3D();
     h->addWidget(new QLabel(tr("Aperçu")));
     m_qualite = new QComboBox;
     m_qualite->addItem(tr("Pleine qualité"), 1.0);

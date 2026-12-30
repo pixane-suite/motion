@@ -833,6 +833,26 @@ The animation plays on the spot: to make the object move forward, animate the la
 
 Not yet: compressed files (Draco).
 
+### Working views and 3D handles
+
+As soon as there is 3D, the **View** list appears below the preview (also **3D > Working view**): **Camera** (the exported
+picture), **Top**, **Front**, **Left side**, **Right side**, **Back** and **Free**. A working view changes nothing in the project
+or in the export: it shows the scene from elsewhere, with the cameras, what they film, and the lights. Layers that are not 3D
+are hidden there.
+
+- **wheel**: closer or further; **middle button** (or Hand tool): slide the view;
+- **Free** view: dragging in an empty place, or with the **right button**, turns around the scene;
+- **Whole composition** button: bring everything back into view;
+- clicking a layer, a camera or a light selects it; dragging it moves it in the plane of the view (top view: right, left,
+  forward, back, without changing the height).
+
+**Handles** of the selected 3D layer, in every view: three arrows, **red X** (right), **green Y** (down), **blue Z** (away), move
+along a single axis (**Shift**: in steps of 10 pixels). With the **Rotation** tool, three rings of the same colours turn it
+(**Shift**: in steps of 15 degrees). The stopwatch works as usual: if the value is animated, a keyframe is set.
+
+**Camera with a target** (3D menu, or **Aim at a point** in the camera's PROPERTIES): it keeps facing its point wherever it
+goes. In a working view, the camera and the point each have their own arrows.
+
 ### Shadows, reflections and materials
 
 **Shadows**: with a light that casts shadows (**3D > Ready-made lighting**), 3D objects and shapes cast their true shadow on

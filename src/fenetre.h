@@ -192,6 +192,8 @@ private:
     QToolButton *m_apercuPret;
     QToolButton *m_lecture;
     QComboBox *m_qualite;
+    QComboBox *m_choixVue3d = nullptr;
+    void suivreVue3D();
     QTimer *m_minuterie;
     LectureSon *m_son;
     QElapsedTimer m_horloge;

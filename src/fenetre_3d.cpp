@@ -6,6 +6,7 @@
 #include "modele3d.h"
 #include "rendu.h"
 #include "scene3d.h"
+#include "visionneuse.h"
 
 #include <QActionGroup>
 #include <QCheckBox>
@@ -110,6 +111,25 @@ void Fenetre::creerMenu3D()
         connect(a, &QAction::triggered, this, [d] { QSettings().setValue("camera/duree", d); });
     }
     m->addAction(tr("Ajouter une caméra"), this, [this] { nouveauCalque(int(Genre::Camera)); });
+    m->addAction(tr("Ajouter une caméra à point visé"), this, [this] {
+        if (!assurerComposition())
+            return;
+        const Composition &c = *m_doc->comp();
+        Calque k = motion::nouveauCalque(Genre::Camera, c);
+        const Calque *x = m_doc->calqueChoisi();
+        const QVector3D v = x && x->trois_d ? placeCalque3D(c, *x, m_doc->temps()) : QVector3D(c.largeur / 2.f, c.hauteur / 2.f, 0);
+        k.vise = true;
+        k.cible.valeur = {v.x(), v.y(), v.z()};
+        m_doc->modifier(tr("Ajouter une caméra à point visé"), [&](Projet &p) { p.composition(p.active)->calques.prepend(k); });
+        m_doc->choisir(k.id);
+        dire(tr("La caméra regarde toujours son point visé. Choisissez la vue Dessus ou Libre, sous l'aperçu, pour la déplacer à la souris."), 10000);
+    });
+    QMenu *vues = m->addMenu(tr("Vue de travail"));
+    for (const auto &[v, n] : Visionneuse::vues3D())
+        vues->addAction(QCoreApplication::translate("motion", n), this, [this, v = v] {
+            if (m_doc->comp())
+                m_vue->setVue3D(v);
+        });
     m->addSeparator();
     QMenu *lum = m->addMenu(tr("Éclairage prêt"));
     for (int i = 0; i < eclairages3D().size(); ++i)
@@ -134,6 +154,18 @@ void Fenetre::creerMenu3D()
     });
     env->addSeparator();
     env->addAction(tr("Régler l'environnement…"), this, &Fenetre::reglerEnvironnement3D);
+}
+
+// liste des vues, sous l'aperçu : montrée s'il y a de la 3D
+void Fenetre::suivreVue3D()
+{
+    const Composition *c = m_doc->comp();
+    const bool il_y_en_a = c && std::any_of(c->calques.begin(), c->calques.end(),
+                                           [](const Calque &k) { return k.trois_d || k.genre == Genre::Camera || k.genre == Genre::Lumiere; });
+    if (!il_y_en_a && m_vue->vue3D() != Visionneuse::Vue3D::Camera)
+        return m_vue->setVue3D(Visionneuse::Vue3D::Camera);       // revient ici
+    m_choixVue3d->setVisible(il_y_en_a);
+    m_choixVue3d->setCurrentIndex(m_choixVue3d->findData(int(m_vue->vue3D())));
 }
 
 QString Fenetre::choisirPanorama(QWidget *parent)

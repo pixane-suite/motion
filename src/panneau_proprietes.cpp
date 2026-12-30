@@ -170,7 +170,7 @@ QString PanneauProprietes::signature() const
     s += QStringLiteral("|lm%1").arg(k->largeur_max);
     if (k->genre == Genre::Modele)
         s += k->fichier + QStringLiteral("|pt%1%2|%3").arg(k->nuage).arg(k->points_sens).arg(k->points_vitesse) + k->points_couleur.name() +
-             QStringLiteral("|an%1%2").arg(k->anim3d).arg(k->anim3d_boucle) + QStringLiteral("|mt%1").arg(k->matiere3d);
+             QStringLiteral("|an%1%2").arg(k->anim3d).arg(k->anim3d_boucle) + QStringLiteral("|mt%1%2").arg(k->matiere3d).arg(k->vise);
     s += QStringLiteral("|d%1|%2").arg(k->colonnes.join('|')).arg(k->donnees.size());
     for (const Epingle &e : k->epingles)
         s += QLatin1Char('|') + e.position.id + QLatin1Char('>') + e.parent;
@@ -1620,6 +1620,30 @@ void PanneauProprietes::remplir()
     if (k.genre == Genre::Camera) {
         groupe(tr("Caméra"), &f);
         f->addRow(nomPropriete("zoom"), ligneValeur(id, "zoom", {}, 1, 1, 1000000, 1, QStringLiteral(" px")));
+        auto *vi = new QCheckBox(tr("Viser un point"));
+        vi->setObjectName(QStringLiteral("camera_vise"));
+        vi->setChecked(k.vise);
+        vi->setToolTip(tr("La caméra reste tournée vers ce point quand elle se déplace"));
+        connect(vi, &QCheckBox::toggled, this, [d, id](bool v) {
+            const Composition *c = d->comp();
+            const Calque *x = c ? c->calque(id) : nullptr;
+            if (!x)
+                return;
+            // le point au milieu de l'image : elle ne change pas
+            const QVector3D q = matriceMonde(*c, *x, d->temps()).map(QVector3D(0, 0, float(x->zoom.a1(d->temps()))));
+            surCalque(d, tr("Viser un point"), id, [&](Calque &y) {
+                y.vise = v;
+                if (v) {
+                    y.cible = Propriete{QStringLiteral("cible"), {std::round(q.x() * 10) / 10, std::round(q.y() * 10) / 10, std::round(q.z() * 10) / 10}};
+                    for (Propriete *r : {&y.rotation_x, &y.rotation_y})
+                        if (!r->animee())
+                            r->valeur = {0};
+                }
+            });
+        });
+        f->addRow(vi);
+        if (k.vise)
+            f->addRow(nomPropriete("cible"), ligneValeur(id, "cible", {}, 3, -1000000, 1000000, 1, {}));
         auto *pc = new QCheckBox(tr("Profondeur de champ"));
         pc->setChecked(k.profondeur_champ);
         pc->setToolTip(tr("Les calques 3D loin de la distance nette deviennent flous"));

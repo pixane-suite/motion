@@ -35,7 +35,10 @@ Visionneuse::Visionneuse(Document *doc, QWidget *parent) : QWidget(parent), m_do
     });
     connect(doc, &Document::tempsChange, this, qOverload<>(&QWidget::update));
     connect(doc, &Document::selectionChange, this, qOverload<>(&QWidget::update));
-    connect(doc, &Document::compositionChange, this, [this] { m_zoom = 0; m_decalage = {}; oublier(); update(); });
+    connect(doc, &Document::compositionChange, this, [this] { m_zoom = 0; m_decalage = {}; m_haut3d = 0; m_centre3d = {};
+        if (m_vue3d != Vue3D::Camera)
+            cadrer3D();
+        oublier(); update(); });
 }
 
 void Visionneuse::setQualite(double q)
@@ -49,6 +52,10 @@ void Visionneuse::setQualite(double q)
 
 void Visionneuse::ajuster()
 {
+    if (m_vue3d != Vue3D::Camera) {
+        cadrer3D();
+        return changer3D();
+    }
     m_zoom = 0;
     m_decalage = {};
     emit zoomChange(0);
@@ -57,6 +64,8 @@ void Visionneuse::ajuster()
 
 void Visionneuse::setZoom(double z)
 {
+    if (m_vue3d != Vue3D::Camera)
+        return;
     m_zoom = z;
     emit zoomChange(z);
     update();
@@ -66,6 +75,7 @@ void Visionneuse::oublier()
 {
     m_cache.clear();
     m_sansMasque = {};
+    refaireVue3D();
     m_pret.verifier(m_doc->projet);
 }
 
@@ -108,9 +118,10 @@ void Visionneuse::lecture(bool oui)
     }
     if (qEnvironmentVariableIsSet("PIXANE_SANS_AVANCE"))   // essais : comparer avec le calcul dans la fenêtre
         return;
-    m_avance.demarrer(m_doc->projet, m_doc->projet.active, qint64(c->image(m_doc->temps())), m_qualite,
+    const bool camera = m_vue3d == Vue3D::Camera;
+    m_avance.demarrer(projetVu(), m_doc->projet.active, qint64(c->image(m_doc->temps())), m_qualite,
                       [r = &m_doc->rendu](const QString &f, double t) { return r->imageVideo(f, t); },
-                      [this, id = m_doc->projet.active, q = m_qualite](qint64 n) { return m_pret.image(id, q, n); });
+                      [this, camera, id = m_doc->projet.active, q = m_qualite](qint64 n) { return camera ? m_pret.image(id, q, n) : QImage(); });
 }
 
 QTransform Visionneuse::vue() const
@@ -154,7 +165,7 @@ QImage Visionneuse::imageCourante()
         }
         return m_sansMasque;
     }
-    if (const QImage pret = m_pret.image(m_doc->projet.active, m_qualite, n); !pret.isNull()) {
+    if (const QImage pret = m_vue3d == Vue3D::Camera ? m_pret.image(m_doc->projet.active, m_qualite, n) : QImage(); !pret.isNull()) {
         QImage img;
         if (m_avance.actif())           // le fil de lecture suit, pour la suite pas encore calculée
             m_avance.prendre(n, img);
@@ -186,7 +197,9 @@ QImage Visionneuse::imageCourante()
         return i.value();
     if (m_cache.size() > 400)          // environ 400 images d'aperçu gardées
         m_cache.clear();
-    const QImage img = m_doc->rendu.image(m_doc->projet, *c, m_doc->temps(), m_qualite);
+    // vue de travail qu'on fait tourner ou glisser : image plus grossière le temps du geste
+    const double q = m_prise == Prise::Tourner3D || m_prise == Prise::Glisser3D ? std::min(0.25, m_qualite) : m_qualite;
+    const QImage img = m_doc->rendu.image(projetVu(), *compVue(), m_doc->temps(), q);
     m_cache.insert(n, img);
     return img;
 }
@@ -224,6 +237,8 @@ void Visionneuse::paintEvent(QPaintEvent *)
     p.setBrush(Qt::NoBrush);
     p.drawRect(cadre.adjusted(-0.5, -0.5, 0.5, 0.5));
 
+    if (m_vue3d != Vue3D::Camera)            // vue de travail : ses propres repères
+        return dessinerVue3D(p, cadre);
     dessinerAides(p, v, cadre);
     if (m_prise == Prise::Zone) {            // outil zoom : ce qui sera agrandi
         QColor f(coul.accent);
@@ -409,6 +424,7 @@ void Visionneuse::paintEvent(QPaintEvent *)
             p.setBrush(Qt::NoBrush);
         }
     }
+    dessinerPoignees3D(p);
     if (m_aides & Regles)
         dessinerRegles(p, v);
 }
@@ -757,6 +773,8 @@ void Visionneuse::tirerAncrage(QPointF ecran, bool libre)
 
 void Visionneuse::mousePressEvent(QMouseEvent *e)
 {
+    if (appui3D(e))
+        return;
     if (!m_consultation && m_outil != Outil::Choisir && e->button() == Qt::LeftButton && m_doc->comp()) {
         m_depart = m_coinZone = e->position();
         if (m_outil == Outil::Main) {
@@ -946,6 +964,8 @@ void Visionneuse::mousePressEvent(QMouseEvent *e)
 
 void Visionneuse::mouseMoveEvent(QMouseEvent *e)
 {
+    if (glisse3D(e))
+        return;
     if (m_consultation) {
         if (m_prise == Prise::Vue) {
             m_decalage = m_decalageDepart + (e->position() - m_depart);
@@ -1154,6 +1174,8 @@ void Visionneuse::mouseMoveEvent(QMouseEvent *e)
 
 void Visionneuse::mouseReleaseEvent(QMouseEvent *e)
 {
+    if (relache3D())
+        return;
     if (m_consultation) {
         unsetCursor();
         m_prise = Prise::Aucune;
@@ -1429,6 +1451,8 @@ void Visionneuse::dessinerRegles(QPainter &p, const QTransform &v)
 
 void Visionneuse::mouseDoubleClickEvent(QMouseEvent *e)
 {
+    if (m_vue3d != Vue3D::Camera)
+        return mousePressEvent(e);
     // double-clic sur un point de la trajectoire : poignées enlevées (trait droit)
     int coin = 0;
     if (priseSous(e->position(), &coin, true) != Prise::CleTrajet)
@@ -1489,6 +1513,8 @@ void Visionneuse::zoomerEn(double f, QPointF ecran)
     const Composition *c = m_doc->comp();
     if (!c)
         return;
+    if (m_vue3d != Vue3D::Camera)
+        return roulette3D(f, ecran);
     const double z = m_zoom > 0 ? m_zoom : vue().m11();
     // garder sous la souris le même point de la composition
     const QPointF avant = vue().inverted().map(ecran);

@@ -636,6 +636,23 @@ QMatrix4x4 monde3D(const Composition &c, const Calque &k, double t, int garde = 
 {
     QMatrix4x4 m;
     const auto a = k.ancrage.a(t), p = k.position.a(t), s = k.echelle.a(t);
+    if (k.genre == Genre::Camera && k.vise) {          // tournée vers le point visé ; ses rotations s'ajoutent
+        QVector3D o(float(p.value(0)), float(p.value(1)), float(k.position_z.a1(t)));
+        if (!k.parent.isEmpty() && garde < 64)
+            if (const Calque *pa = c.calque(k.parent); pa && pa != &k)
+                o = monde3D(c, *pa, t, garde + 1).map(o);
+        const auto v = k.cible.a(t);
+        const QVector3D d = QVector3D(float(v.value(0)), float(v.value(1)), float(v.value(2))) - o;
+        m.translate(o);
+        if (d.length() > 1e-3f) {
+            m.rotate(float(std::atan2(d.x(), d.z()) * 180 / M_PI), 0, 1, 0);
+            m.rotate(float(std::atan2(-d.y(), std::hypot(d.x(), d.z())) * 180 / M_PI), 1, 0, 0);
+        }
+        m.rotate(float(k.rotation.a1(t)), 0, 0, 1);
+        m.rotate(float(k.rotation_y.a1(t)), 0, 1, 0);
+        m.rotate(float(k.rotation_x.a1(t)), 1, 0, 0);
+        return m;
+    }
     const bool td = k.trois_d || k.genre == Genre::Camera || k.genre == Genre::Lumiere;
     m.translate(float(p.value(0)), float(p.value(1)), td ? float(k.position_z.a1(t)) : 0.f);
     m.rotate(float(rotationZ(k, t)), 0, 0, 1);
@@ -791,6 +808,22 @@ QVector3D placeCalque3D(const Composition &c, const Calque &k, double t)
 {
     const auto a = k.ancrage.a(t);
     return monde3D(c, k, t).map(QVector3D(float(a.value(0)), float(a.value(1)), 0));
+}
+
+QMatrix4x4 matriceMonde(const Composition &c, const Calque &k, double t) { return monde3D(c, k, t); }
+QMatrix4x4 matriceVue(const Composition &c, double t, double *zoom) { return vueCamera(c, t, zoom); }
+
+QVector<QVector3D> coinsModele(const Composition &c, const Calque &k, double t)
+{
+    const auto m = chargerModele(k.fichier);
+    if (!m || !m->ok())
+        return {};
+    const QMatrix4x4 p = placementModele(c, k, t, *m);
+    const QVector3D a = m->min, b = m->max;
+    QVector<QVector3D> l;
+    for (const float z : {a.z(), b.z()})
+        l << p.map(QVector3D(a.x(), a.y(), z)) << p.map(QVector3D(b.x(), a.y(), z)) << p.map(QVector3D(b.x(), b.y(), z)) << p.map(QVector3D(a.x(), b.y(), z));
+    return l;
 }
 
 QVector3D positionMonde(const Composition &c, const Calque &k, double t)

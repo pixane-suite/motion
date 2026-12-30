@@ -268,6 +268,7 @@ struct Calque {
     Propriete rotation_y{QStringLiteral("rotation_y"), {0}};
     // caméra : zoom (distance à laquelle un calque garde sa taille), profondeur de champ
     Propriete zoom{QStringLiteral("zoom"), {2666.7}};
+    bool vise = false;                  // caméra tournée vers « cible » (le point visé), où qu'elle soit
     bool profondeur_champ = false;
     Propriete mise_au_point{QStringLiteral("mise_au_point"), {2666.7}};   // distance nette (pixels)
     Propriete ouverture{QStringLiteral("ouverture"), {25}};                // flou (pixels) à deux fois la distance

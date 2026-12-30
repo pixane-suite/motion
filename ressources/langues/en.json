@@ -2600,5 +2600,20 @@
  "Métal brossé": "Brushed metal",
  "Métal poli": "Polished metal",
  "Personnelle": "Custom",
- "Les reflets viennent de l'environnement (menu 3D) ; sans environnement, d'un studio photo": "Reflections come from the environment (3D menu); without one, from a photo studio"
+ "Les reflets viennent de l'environnement (menu 3D) ; sans environnement, d'un studio photo": "Reflections come from the environment (3D menu); without one, from a photo studio",
+ "Dessus": "Top",
+ "Face": "Front",
+ "Côté gauche": "Left side",
+ "Côté droit": "Right side",
+ "Arrière": "Back",
+ "Libre": "Free",
+ "Vue de travail : %1": "Working view: %1",
+ "Vue d'office": "Default view",
+ "Vue : %1": "View: %1",
+ "Regarder la scène 3D d'un autre côté pour travailler ; l'exportation montre toujours la vue Caméra": "Look at the 3D scene from another side while working; the export always shows the Camera view",
+ "Ajouter une caméra à point visé": "Add a camera with a target",
+ "La caméra regarde toujours son point visé. Choisissez la vue Dessus ou Libre, sous l'aperçu, pour la déplacer à la souris.": "The camera always looks at its target. Choose the Top or Free view, below the preview, to move it with the mouse.",
+ "Vue de travail": "Working view",
+ "Viser un point": "Aim at a point",
+ "La caméra reste tournée vers ce point quand elle se déplace": "The camera keeps facing this point while it moves"
 }
