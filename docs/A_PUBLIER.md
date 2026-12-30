@@ -16,5 +16,6 @@ Une version publiée se corrige avec le numéro suivant.
 
 ## Corrections
 
+- **Cases à cocher** : bien visibles sur le fond des cartes, même vides, en thème sombre et en thème clair.
 - **Panneau détaché** : en changeant de disposition, PROPRIÉTÉS pouvait revenir vide ; il reprend toujours sa place.
 - **Icône à la bonne taille** : dans la barre des tâches et les raccourcis, elle est aussi grande que celles de Pixane Photo et des autres programmes.
