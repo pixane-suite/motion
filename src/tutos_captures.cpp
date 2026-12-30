@@ -134,7 +134,7 @@ protected:
             default: break;
             }
         if (e->type() == QEvent::Polish && m_attendMenu)
-            if (auto *m = qobject_cast<QMenu *>(o); m && (!m_source || m->parentWidget() == m_source || m->parentWidget() == m_source->parentWidget())) {
+            if (auto *m = qobject_cast<QMenu *>(o); m && (!m_source || m->parentWidget() == m_source || m->parentWidget() == m_source->parentWidget() || m->parentWidget() == m_f)) {
                 m->setAttribute(Qt::WA_DontShowOnScreen);
                 m_droit = m;                       // le dernier préparé (un panneau refait prépare aussi les siens)
             }
@@ -452,8 +452,10 @@ private:
                 if (!l.contains("t") && !l.contains("x"))
                     l["x"] = 140;
                 p = placeLigne(l).toPoint();
-                if (const Calque *k = calque(o["calque"].toString()))
+                if (const Calque *k = l.contains("calque") ? calque(o["calque"].toString()) : nullptr)
                     m_cibleDroit = m_ligne->rectCalque(k->id).translated(w->mapTo(m_f, QPointF(0, 0)));
+                else if (!l.contains("calque")) // la règle du temps
+                    m_cibleDroit = QRectF(p.x() - 60, 2, 120, 24).translated(w->mapTo(m_f, QPointF(0, 0)));
             }
             m_placeDroit = w->mapTo(m_f, p);
             m_source = o.contains("champ") ? nullptr : w;
