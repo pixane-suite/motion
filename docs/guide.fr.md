@@ -19,7 +19,7 @@ de travail ne sont supprimés que si vous le demandez ; vos projets et vos expor
 - **PROJET** (à gauche) : les compositions du projet (double-clic pour en ouvrir une) et les médias importés
   (double-clic pour en refaire un calque).
 - **PROPRIÉTÉS** (à droite) : tout ce qui se règle sur le calque choisi, rangé en **cartes** (Position et taille, Effets, Masques,
-  Animations…). Un clic ouvre une carte et referme les autres. Un **point de couleur** montre les cartes où quelque chose a été réglé.
+  Animations…). Un clic ouvre une carte et referme les autres. Un calque ajouté ouvre tout seul sa carte (Forme, Texte, Lumière…). Un **point de couleur** montre les cartes où quelque chose a été réglé.
   **Chercher un réglage…** (en haut) ouvre seulement ce qui contient ces lettres. Dans Effets, Masques et Animations, chaque élément est
   une ligne : un clic ouvre ses réglages, l'œil le montre ou le cache, ✕ le retire ; ⠿ se tire pour changer l'ordre des effets.
 - **LIGNE DE TEMPS** (en bas) : une ligne par calque, avec sa barre de durée.

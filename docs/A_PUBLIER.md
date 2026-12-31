@@ -10,7 +10,7 @@ Une version publiée se corrige avec le numéro suivant.
 
 - **PROPRIÉTÉS rangé en cartes** : un sujet par carte, une seule ouverte à la fois, un point de couleur là où quelque chose est réglé,
   « Chercher un réglage… » en haut. Les effets, masques et animations tiennent chacun sur une ligne ; le dernier ajouté s'ouvre tout seul ;
-  l'ordre des effets se change en tirant. Les boutons d'images clés n'apparaissent que sur les valeurs animées.
+  l'ordre des effets se change en tirant. Un calque ajouté ouvre sa carte : Forme, Texte, Lumière, Caméra, Effets… Les boutons d'images clés n'apparaissent que sur les valeurs animées.
 
 ## Optimisations
 

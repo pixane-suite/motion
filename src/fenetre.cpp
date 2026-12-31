@@ -2037,6 +2037,7 @@ void Fenetre::coller(bool aLaTete)
             nouveaux.prepend(k.id);
         }
     });
+    m_props->oublierNouveaux();
     if (!nouveaux.isEmpty())
         m_doc->choisir(nouveaux.first());
 }
@@ -2234,6 +2235,7 @@ void Fenetre::dupliquerCalque()
                 nouveaux << k.id;
             }
     });
+    m_props->oublierNouveaux();
     if (!nouveaux.isEmpty())
         m_doc->choisir(nouveaux.first());
 }
@@ -2254,6 +2256,7 @@ void Fenetre::scinderCalque()
         cc->calques[i].sortie = t;
         cc->calques.insert(i, deux);
     });
+    m_props->oublierNouveaux();
 }
 
 void Fenetre::precomposer()

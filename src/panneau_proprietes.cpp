@@ -177,6 +177,9 @@ PanneauProprietes::PanneauProprietes(Document *doc, QWidget *parent) : QScrollAr
         if (m_aRemettre > 0)
             verticalScrollBar()->setValue(m_aRemettre);
     });
+    noterNouveaux();
+    connect(doc, &Document::change, this, &PanneauProprietes::noterNouveaux);     // avant de se remplir
+    connect(doc, &Document::compositionChange, this, &PanneauProprietes::noterNouveaux);
     connect(doc, &Document::selectionChange, this, &PanneauProprietes::reconstruire);
     connect(doc, &Document::compositionChange, this, &PanneauProprietes::reconstruire);
     connect(doc, &Document::change, this, [this] {
@@ -952,6 +955,34 @@ void PanneauProprietes::groupeModulateur(const QString &id, const QString &chemi
 }
 
 // même calque : le panneau refait reste à la même hauteur (couleur changée, case cochée, calque repris…)
+// Retient les calques qui viennent d'arriver dans la composition ouverte (pas ceux d'un projet ou d'une composition qu'on ouvre)
+void PanneauProprietes::noterNouveaux()
+{
+    const Composition *c = m_doc->comp();
+    if (!c)
+        return;
+    const bool autre = c->id != m_compConnue;
+    if (autre) {
+        m_compConnue = c->id;
+        m_connus.clear();
+        m_nouveaux.clear();
+    }
+    for (const Calque &k : c->calques)
+        if (!m_connus.contains(k.id)) {
+            m_connus.insert(k.id);
+            if (!autre)
+                m_nouveaux.insert(k.id);
+        }
+}
+
+QString PanneauProprietes::carteDuCalque(const Calque &k) const
+{
+    const char *id = "contenu";                 // Forme, Texte, Couleur, Lumière, Caméra, Dessin, valeurs publiées
+    if (!m_cartes.contains(QLatin1String(id)))
+        id = k.genre == Genre::Modele ? "3d" : k.genre == Genre::Son ? "son" : k.genre == Genre::Ajustement ? "effets" : "transfo";
+    return m_cartes.contains(QLatin1String(id)) ? QLatin1String(id) : m_cartes.contains("transfo") ? QStringLiteral("transfo") : m_cartes.keys().value(0);
+}
+
 void PanneauProprietes::reconstruire()
 {
     const QString id = m_doc->choisi();
@@ -2875,6 +2906,10 @@ void PanneauProprietes::remplir()
                 m_lignes[c] = avant.value(c);
             }
         }
+    if (m_nouveaux.contains(id)) {                  // calque ajouté : on règle d'abord ce qu'il est
+        m_nouveaux.clear();
+        m_ouverte = carteDuCalque(k);
+    }
     for (const char *t : {"animations", "masques", "effets"})
         ouvrirLigne(QLatin1String(t), m_lignes.value(QLatin1String(t), 0));
     const QString defaut = m_cartes.contains("transfo") ? QStringLiteral("transfo") : m_cartes.keys().value(0);

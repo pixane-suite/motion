@@ -601,6 +601,25 @@ int Fenetre::essaiPlacement(const QString &dossier)
                 });
                 attendre();
             };
+            // calque ajouté : sa carte principale s'ouvre ; copie, coupe et choix d'un autre calque ne changent rien
+            attendre();
+            verifier(cartes() == QStringList{"contenu"}, "cartes : une forme ajoutée ouvre « Forme »");
+            for (const auto &[g, id] : QVector<QPair<Genre, QString>>{{Genre::Texte, "contenu"}, {Genre::Lumiere, "contenu"}, {Genre::Camera, "contenu"},
+                                                                      {Genre::Ajustement, "effets"}, {Genre::Nul, "transfo"}, {Genre::Forme, "contenu"}}) {
+                nouveauCalque(int(g));
+                attendre();
+                verifier(cartes() == QStringList{id}, qPrintable(QStringLiteral("cartes : calque ajouté, « %1 » ouvre %2 (%3)").arg(nomGenre(g), id, cartes().join(','))));
+            }
+            for (auto *w : m_props->widget()->findChildren<QFrame *>("carte_prop"))
+                if (auto *x = dynamic_cast<CarteProp *>(w); x && x->id == QLatin1String("calque"))
+                    x->clic();
+            attendre();
+            dupliquerCalque();
+            attendre();
+            verifier(cartes() == QStringList{"calque"}, "cartes : dupliquer garde la carte ouverte");
+            m_doc->choisir(q);
+            attendre();
+            verifier(cartes() == QStringList{"calque"}, "cartes : choisir un autre calque garde la carte ouverte");
             ajouter("lueur");
             const QString un = lignes(true).value(0);
             verifier(cartes() == QStringList{"effets"} && lignes(true).size() == 1, "cartes : l'effet ajouté est ouvert, seul");

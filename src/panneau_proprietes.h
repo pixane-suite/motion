@@ -6,6 +6,7 @@
 
 #include <QHash>
 #include <QScrollArea>
+#include <QSet>
 #include <QVector>
 
 #include <functional>
@@ -23,6 +24,7 @@ class PanneauProprietes : public QScrollArea
 public:
     explicit PanneauProprietes(Document *doc, QWidget *parent = nullptr);
     void montrer(const QString &idProp);          // défiler jusqu'à cette valeur
+    void oublierNouveaux() { m_nouveaux.clear(); } // copies, morceaux coupés : la carte ouverte ne change pas
     void devoiler(QWidget *w);                    // ouvre la carte (et la ligne) qui contient ce réglage
 
 signals:
@@ -35,6 +37,8 @@ signals:
 private:
     void reconstruire();
     void remplir();
+    void noterNouveaux();
+    QString carteDuCalque(const motion::Calque &k) const;   // carte principale : Forme, Texte, Lumière, Effets…
     QString m_montre;       // calque montré
     int m_aRemettre = -1;   // hauteur à retrouver après une reconstruction
     void groupeModulateur(const QString &id, const QString &chemin, const QString &nomValeur, int i,
@@ -55,6 +59,8 @@ private:
     CarteProp *m_carte = nullptr;
     QString m_ouverte;                  // carte ouverte (retenue d'une fois à l'autre)
     QString m_filtre;                   // « Chercher un réglage… »
+    QString m_compConnue;               // composition dont les calques sont connus
+    QSet<QString> m_connus, m_nouveaux; // calque ajouté : sa carte principale s'ouvre
     QString m_calqueCartes;             // calque montré par les cartes
     QHash<QString, int> m_lignes;       // ligne ouverte de chaque carte à liste
     QHash<QString, int> m_comptes;      // nombre de lignes de chaque carte : un ajout s'ouvre tout seul

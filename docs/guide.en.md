@@ -18,7 +18,7 @@ projects and exports are never touched.
 - **PROJECT** (left): the project's compositions (double-click to open one) and the imported media (double-click to
   make a layer from it again).
 - **PROPERTIES** (right): everything you can set on the chosen layer, sorted into **cards** (Position and size, Effects, Masks,
-  Animations…). One click opens a card and closes the others. A **coloured dot** marks the cards where something has been set.
+  Animations…). One click opens a card and closes the others. A layer you add opens its own card (Shape, Text, Light…). A **coloured dot** marks the cards where something has been set.
   **Search for a setting…** (at the top) opens only what contains those letters. In Effects, Masks and Animations, each item is one line:
   a click opens its settings, the eye shows or hides it, ✕ removes it; drag ⠿ to change the order of the effects.
 - **TIMELINE** (bottom): one row per layer, with its duration bar.
