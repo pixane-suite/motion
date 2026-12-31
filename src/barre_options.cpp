@@ -405,8 +405,8 @@ void BarreOptions::remplir()
     valeur("interlettre", 0, tr("Espacement"), T, -200, 500, 0.5, px);
 
     // ---- forme
-    valeur("taille_forme", 0, tr("Taille"), F, 0, 20000, 1, px, [calque] { return calque()->forme != GenreForme::Trace; });
-    valeur("taille_forme", 1, {}, F, 0, 20000, 1, px, [calque] { return calque()->forme != GenreForme::Trace; });
+    valeur("taille_forme", 0, tr("Largeur"), F, 0, 20000, 1, px, [calque] { return calque()->forme != GenreForme::Trace; });
+    valeur("taille_forme", 1, tr("Hauteur"), F, 0, 20000, 1, px, [calque] { return calque()->forme != GenreForme::Trace; });
     auto formeOuCalque = [parOutil, forme] { return !parOutil() || forme(); };
 
     // ---- remplissage et contour (texte, forme, prochaine forme, tracé à la plume)
@@ -511,8 +511,8 @@ void BarreOptions::remplir()
     }), Rotation, rotation);
 
     // ---- point d'ancrage
-    valeur("ancrage", 0, tr("Point d'ancrage"), Ancrage, -100000, 100000, 1, px);
-    valeur("ancrage", 1, {}, Ancrage, -100000, 100000, 1, px);
+    valeur("ancrage", 0, tr("Point d'ancrage : horizontal"), Ancrage, -100000, 100000, 1, px);
+    valeur("ancrage", 1, tr("vertical"), Ancrage, -100000, 100000, 1, px);
     {
         auto *n = new NeufPoints;
         n->setObjectName("option_neuf_points");
@@ -535,8 +535,8 @@ void BarreOptions::remplir()
     // ---- place du calque (tout ce qui se voit)
     auto place = [calque] { return calque()->genre != Genre::Son && calque()->genre != Genre::Camera && calque()->genre != Genre::Lumiere; };
     const int P = T | F | Autre;
-    valeur("position", 0, tr("Position"), P, -100000, 100000, 1, px, place);
-    valeur("position", 1, {}, P, -100000, 100000, 1, px, place);
+    valeur("position", 0, tr("Position : horizontal"), P, -100000, 100000, 1, px, place);
+    valeur("position", 1, tr("vertical"), P, -100000, 100000, 1, px, place);
     valeur("echelle", 0, tr("Échelle"), P, -100000, 100000, 1, pc, place);
     valeur("rotation", 0, tr("Angle"), P, -100000, 100000, 1, dg, place);
     valeur("opacite", 0, tr("Opacité"), P, 0, 100, 1, pc, place);

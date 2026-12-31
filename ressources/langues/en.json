@@ -1263,8 +1263,6 @@
  "Peinture (pinceau, tampon, gomme)": "Paint (brush, clone, eraser)",
  "Pinceau": "Brush",
  "Prendre la source dans une autre image de la vidéo (par exemple −0,5 s : quand l'élément à cacher n'était pas encore là)": "Take the source from another frame of the video (for example −0.5 s: when the object to hide was not there yet)",
- "Source : décalage x": "Source: x offset",
- "Source : décalage y": "Source: y offset",
  "Source : temps": "Source: time",
  "Tampon de clonage": "Clone stamp",
  "Tampon de clonage : non exporté": "Clone stamp: not exported",
@@ -2649,5 +2647,16 @@
  "Aucune animation": "No animation",
  "Quelque chose a été réglé ici": "Something has been set here",
  "Tirer pour changer l'ordre ; cliquer pour monter ou descendre": "Drag to change the order; click to move up or down",
- "Montrer / cacher": "Show / hide"
+ "Montrer / cacher": "Show / hide",
+  "Horizontal": "Horizontal",
+  "Vertical": "Vertical",
+  "Choisir la couleur": "Choose the colour",
+  "Bascule vers l'avant ou vers l'arrière": "Tilts forward or backward",
+  "Tourne vers la gauche ou vers la droite, comme une porte": "Turns left or right, like a door",
+  "Tourne à plat, comme les aiguilles d'une montre": "Turns flat, like the hands of a clock",
+  "Point d'ancrage : horizontal": "Anchor point: horizontal",
+  "vertical": "vertical",
+  "Position : horizontal": "Position: horizontal",
+  "Source : décalage horizontal": "Source: horizontal offset",
+  "Source : décalage vertical": "Source: vertical offset"
 }

@@ -38,6 +38,7 @@
 #include <QToolButton>
 #include <QToolTip>
 #include <QFormLayout>
+#include <QGridLayout>
 #include <QGroupBox>
 #include <QHash>
 #include <QHBoxLayout>
@@ -89,7 +90,7 @@ void surCalque(Document *d, const QString &titre, const QString &id, const std::
 void teinter(QPushButton *b, const QColor &c)
 {
     const QString style = QStringLiteral("QPushButton { background: %1; border: 1px solid #888; border-radius: 4px; "
-                                         "min-height: 1.4em; }").arg(c.name());
+                                         "padding: 0; min-height: 0; }").arg(c.name());
     if (b->styleSheet() != style)
         b->setStyleSheet(style);
 }
@@ -97,9 +98,45 @@ void teinter(QPushButton *b, const QColor &c)
 QPushButton *boutonCouleur(const QColor &c)
 {
     auto *b = new QPushButton;
-    b->setFixedWidth(b->fontMetrics().horizontalAdvance(QLatin1Char('M')) * 6);
+    const int h = b->fontMetrics().height();
+    b->setFixedSize(h * 2 + 8, h + 4);                     // plus basse qu'un champ : elle reste dans sa ligne
+    b->setCursor(Qt::PointingHandCursor);
+    b->setToolTip(PanneauProprietes::tr("Choisir la couleur"));
     teinter(b, c);
     return b;
+}
+
+// Rangée « nom, case de couleur » : le nom et la case au milieu de la même ligne, dans la colonne des autres réglages.
+QWidget *rangCouleur(QPushButton *b)
+{
+    auto *w = new QWidget;
+    auto *h = new QHBoxLayout(w);
+    h->setContentsMargins(0, 0, 0, 0);
+    h->addWidget(b);
+    h->addStretch();
+    w->setProperty("rang_couleur", true);                  // les captures des tutoriels visent la case
+    return w;
+}
+
+// Ce que règle chaque nombre d'une même ligne : jamais deux champs sans nom
+QStringList nomsChamps(const QString &idProp, int dims)
+{
+    if (dims < 2)
+        return {};
+    const QString p = idProp.section(QLatin1Char('/'), -1);
+    if (p == QLatin1String("echelle") || p == QLatin1String("taille_forme"))
+        return {PanneauProprietes::tr("Largeur"), PanneauProprietes::tr("Hauteur")};
+    return QStringList{PanneauProprietes::tr("Horizontal"), PanneauProprietes::tr("Vertical"), PanneauProprietes::tr("Profondeur")}.mid(0, dims);
+}
+
+QLabel *nomChamp(const QString &nom)
+{
+    auto *l = new QLabel(nom);
+    l->setObjectName("discret");
+    QFont f = l->font();
+    f.setPointSizeF(f.pointSizeF() * 0.9);
+    l->setFont(f);
+    return l;
 }
 
 // Ligne d'un réglage ; deux valeurs : toujours sous leur nom, animées ou non (les lignes restent alignées)
@@ -494,24 +531,27 @@ void PanneauProprietes::groupePoints(const Calque &k)
         if (n.isValid())
             surCalque(d, tr("Couleur des points"), id, [&](Calque &x) { x.points_couleur = n; });
     });
-    f->addRow(tr("Couleur des points"), c);
+    f->addRow(tr("Couleur des points"), rangCouleur(c));
 }
 
 QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &idProp, const QString &nom, int dims,
                                         double min, double max, double pas, const QString &unite)
 {
     Q_UNUSED(nom);
-    auto *w = new LigneValeur(dims == 2);
+    auto *w = new LigneValeur(dims >= 2);
     w->setObjectName(QStringLiteral("valeur_") + idProp);
-    auto *h = new QHBoxLayout(w);
+    auto *h = new QGridLayout(w);                          // en haut : ce que règle chaque nombre ; dessous : la ligne
     h->setContentsMargins(0, 0, 0, 0);
-    h->setSpacing(4);
+    h->setHorizontalSpacing(2);
+    h->setVerticalSpacing(1);
+    int colonne = 0;
+    auto poserBouton = [h, &colonne](QWidget *b) { h->addWidget(b, 1, colonne++, Qt::AlignVCenter); };
     auto *chrono = new QToolButton;
     chrono->setIcon(icones::icone("chrono", 18));
     chrono->setAutoRaise(true);
     chrono->setCheckable(true);
     chrono->setToolTip(tr("Animer cette valeur (images clés) ; cliquer à nouveau arrête l'animation"));
-    h->addWidget(chrono);
+    poserBouton(chrono);
     // expression : une formule calcule la valeur (au lieu des images clés)
     auto *expr = new QToolButton;
     expr->setText(QStringLiteral("="));
@@ -563,7 +603,9 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
         });
         expr->setMenu(menu);
     }
-    h->addWidget(expr);
+    poserBouton(expr);
+    const QStringList noms = nomsChamps(idProp, dims);
+    const int premiere = colonne;
     QVector<QDoubleSpinBox *> champs;
     for (int d = 0; d < dims; ++d) {
         auto *s = new QDoubleSpinBox;
@@ -578,15 +620,31 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
         }
         s->setAccelerated(true);
         new Glisseur(s, m_doc);
-        h->addWidget(s, 1);
+        if (d < noms.size()) {
+            h->addWidget(nomChamp(noms[d]), d > 1 ? 2 : 0, d > 1 ? premiere : colonne);
+            s->setAccessibleName(noms[d]);
+        }
+        if (idProp == QLatin1String("rotation_x"))
+            s->setToolTip(tr("Bascule vers l'avant ou vers l'arrière"));
+        else if (idProp == QLatin1String("rotation_y"))
+            s->setToolTip(tr("Tourne vers la gauche ou vers la droite, comme une porte"));
+        else if (idProp == QLatin1String("rotation"))
+            s->setToolTip(tr("Tourne à plat, comme les aiguilles d'une montre"));
+        if (d > 1) {                                        // la profondeur dessous : trois nombres ne tiennent pas côte à côte
+            h->addWidget(s, 3, premiere);
+        } else {
+            h->setColumnStretch(colonne, 1);
+            h->addWidget(s, 1, colonne++);
+        }
         champs.append(s);
     }
     QPushButton *couleur = nullptr;                         // « dims » 0 : une couleur (rouge, vert, bleu) au lieu de nombres
     if (dims == 0) {
         couleur = boutonCouleur(Qt::black);
-        h->addWidget(couleur);
-        h->addStretch(1);
+        poserBouton(couleur);
+        h->setColumnStretch(colonne++, 1);
     }
+    const int colonneLien = colonne++;
     auto *prec = new QToolButton, *cle = new QToolButton, *suiv = new QToolButton;
     prec->setIcon(icones::icone("cle_prec", 16));
     cle->setIcon(icones::icone("cle", 16));
@@ -597,10 +655,9 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
     suiv->setToolTip(tr("Image clé suivante"));
     for (auto *b : {chrono, expr, prec, cle, suiv})
         b->setProperty("mini", true);
-    h->setSpacing(2);
     for (auto *b : {prec, cle, suiv}) {
         b->setAutoRaise(true);
-        h->addWidget(b);
+        poserBouton(b);
     }
     Document *doc = m_doc;
     auto lire = [doc, idCalque, idProp]() -> const Propriete * {
@@ -617,7 +674,7 @@ QWidget *PanneauProprietes::ligneValeur(const QString &idCalque, const QString &
         lien->setChecked(QSettings().value("proprietes/echelle_liee", true).toBool());
         lien->setToolTip(tr("Largeur et hauteur liées : l'image garde ses proportions"));
         connect(lien, &QToolButton::toggled, this, [](bool oui) { QSettings().setValue("proprietes/echelle_liee", oui); });
-        h->insertWidget(h->indexOf(champs[1]) + 1, lien);
+        h->addWidget(lien, 1, colonneLien, Qt::AlignVCenter);
     }
     for (int rang = 0; rang < champs.size(); ++rang)
         connect(champs[rang], &QDoubleSpinBox::valueChanged, this, [doc, idCalque, idProp, champs, lien, lire, rang] {
@@ -1053,7 +1110,7 @@ void PanneauProprietes::remplir()
             if (n.isValid())
                 surCalque(d, tr("Couleur du pinceau"), id, [&](Calque &x) { x.couleur = n; });
         });
-        f->addRow(tr("Couleur"), coul);
+        f->addRow(tr("Couleur"), rangCouleur(coul));
         auto *ep = new QDoubleSpinBox;
         ep->setRange(0.5, 500);
         ep->setDecimals(1);
@@ -1099,7 +1156,7 @@ void PanneauProprietes::remplir()
                         (axe ? x.tampon_decalage.ry() : x.tampon_decalage.rx()) = v;
                     }, QStringLiteral("tampon%1").arg(axe));
                 });
-                f->addRow(axe ? tr("Source : décalage y") : tr("Source : décalage x"), sp);
+                f->addRow(axe ? tr("Source : décalage vertical") : tr("Source : décalage horizontal"), sp);
             }
             if (k.genre == Genre::Video) {
                 auto *tps = new QDoubleSpinBox;
@@ -1296,7 +1353,7 @@ void PanneauProprietes::remplir()
             });
             f->addRow(compte);
             if (k.nombre_actif) {
-                f->addRow(nomPropriete("nombre"), ligneValeur(id, "nombre", {}, 2, -1e9, 1e9, 1, {}));
+                f->addRow(nomPropriete("nombre"), ligneValeur(id, "nombre", {}, 1, -1e9, 1e9, 1, {}));
                 auto liste = [&](const QString &titre, const QStringList &choix, int Calque::*champ) {
                     auto *b = new QComboBox;
                     b->addItems(choix);
@@ -1457,7 +1514,7 @@ void PanneauProprietes::remplir()
             if (c.isValid())
                 surCalque(d, tr("Couleur"), id, [&](Calque &x) { x.couleur = c; });
         });
-        f->addRow(tr("Couleur"), coul);
+        f->addRow(tr("Couleur"), rangCouleur(coul));
         if (k.genre == Genre::Texte || k.genre == Genre::Forme) {
             auto *contour = new QCheckBox(tr("Contour"));
             contour->setChecked(k.contourner);
@@ -1468,13 +1525,7 @@ void PanneauProprietes::remplir()
                 if (c.isValid())
                     surCalque(d, tr("Couleur du contour"), id, [&](Calque &x) { x.couleur_contour = c; });
             });
-            auto *ligne = new QWidget;
-            auto *h = new QHBoxLayout(ligne);
-            h->setContentsMargins(0, 0, 0, 0);
-            h->addWidget(contour);
-            h->addWidget(cc);
-            h->addStretch();
-            f->addRow(ligne);
+            f->addRow(contour, rangCouleur(cc));
             f->addRow(nomPropriete("epaisseur"), ligneValeur(id, "epaisseur", {}, 1, 0, 500, 0.5, QStringLiteral(" px")));
             if (k.genre == Genre::Forme) {
                 f->addRow(nomPropriete("debut_trace"), ligneValeur(id, "debut_trace", {}, 1, 0, 100, 1, QStringLiteral(" %")));
@@ -1529,13 +1580,7 @@ void PanneauProprietes::remplir()
                     if (c.isValid())
                         surCalque(d, tr("Couleur du 2e contour"), id, [&](Calque &x) { x.couleur_ext = c; });
                 });
-                auto *le = new QWidget;
-                auto *he = new QHBoxLayout(le);
-                he->setContentsMargins(0, 0, 0, 0);
-                he->addWidget(ext);
-                he->addWidget(ce);
-                he->addStretch();
-                f->addRow(le);
+                f->addRow(ext, rangCouleur(ce));
                 if (k.contour_ext)
                     f->addRow(nomPropriete("epaisseur_ext"), ligneValeur(id, "epaisseur_ext", {}, 1, 0, 500, 0.5, QStringLiteral(" px")));
             }
@@ -1743,7 +1788,7 @@ void PanneauProprietes::remplir()
                 if (n.isValid())
                     surCalque(d, tr("Couleur"), id, [&](Calque &x) { x.couleur = n; });
             });
-            f->addRow(tr("Couleur"), coul);
+            f->addRow(tr("Couleur"), rangCouleur(coul));
         }
         f->addRow(info);
         if (k.nuage)
@@ -1771,7 +1816,7 @@ void PanneauProprietes::remplir()
                 if (c.isValid())
                     surCalque(d, tr("Couleur du relief"), id, [&](Calque &x) { x.couleur_relief = c; });
             });
-            f->addRow(tr("Couleur des côtés"), b);
+            f->addRow(tr("Couleur des côtés"), rangCouleur(b));
         }
     }
     if (k.genre == Genre::Lumiere) {
@@ -1790,7 +1835,7 @@ void PanneauProprietes::remplir()
             if (n.isValid())
                 surCalque(d, tr("Couleur de la lumière"), id, [&](Calque &x) { x.couleur = n; });
         });
-        f->addRow(tr("Couleur"), coul);
+        f->addRow(tr("Couleur"), rangCouleur(coul));
         f->addRow(nomPropriete("intensite"), ligneValeur(id, "intensite", {}, 1, 0, 10000, 5, QStringLiteral(" %")));
         if (k.lumiere != GenreLumiere::Ambiante)
             f->addRow(nomPropriete("cible"), ligneValeur(id, "cible", {}, 3, -1000000, 1000000, 1, {}));
@@ -2112,7 +2157,7 @@ void PanneauProprietes::remplir()
                 if (n.isValid())
                     d->poserPropriete(id, pid, {double(n.red()), double(n.green()), double(n.blue())});
             });
-            f->addRow(nomParamTexte("couleur"), b);
+            f->addRow(nomParamTexte("couleur"), rangCouleur(b));
         }
         f->addRow(nomParamTexte("force_couleur"), ligneValeur(id, pre + "force_couleur", {}, 1, 0, 100, 1, QStringLiteral(" %")));
     }
@@ -2351,13 +2396,14 @@ void PanneauProprietes::remplir()
                         if (c.isValid())
                             poser(c.name());
                     });
-                    f->addRow(nom, b);
+                    f->addRow(nom, rangCouleur(b));
                 } else {
                     const QJsonArray a = v.toArray();
                     auto *w = new QWidget;
-                    auto *h = new QHBoxLayout(w);
+                    auto *h = new QGridLayout(w);
                     h->setContentsMargins(0, 0, 0, 0);
-                    h->setSpacing(4);
+                    h->setSpacing(2);
+                    const QStringList noms = nomsChamps(pu.chemin, int(a.size()));
                     QVector<QDoubleSpinBox *> champs;
                     for (int j = 0; j < a.size(); ++j) {
                         auto *s = new QDoubleSpinBox;
@@ -2367,7 +2413,9 @@ void PanneauProprietes::remplir()
                         s->setValue(a[j].toDouble());
                         s->setKeyboardTracking(false);
                         champs.append(s);
-                        h->addWidget(s);
+                        if (j < noms.size())
+                            h->addWidget(nomChamp(noms[j]), 0, j);
+                        h->addWidget(s, 1, j);
                     }
                     for (QDoubleSpinBox *s : champs)
                         connect(s, &QDoubleSpinBox::valueChanged, this, [champs, poser] {

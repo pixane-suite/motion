@@ -196,6 +196,10 @@ private:
                     w = ch->layout()->itemAt(0)->widget();
                 if (!w)
                     continue;
+                if (w->property("rang_couleur").toBool())      // la case de couleur, pas toute la rangée
+                    w = w->findChild<QPushButton *>();
+                if (auto *b = le ? qobject_cast<QAbstractButton *>(le->widget()) : nullptr; b && b->text() == nom) // « Contour » et sa couleur
+                    return {cadre, nullptr, b};
                 if (auto *l = le ? qobject_cast<QLabel *>(le->widget()) : nullptr; l && l->text() == nom)
                     return {cadre, l, w};
                 if (auto *b = qobject_cast<QAbstractButton *>(w); b && b->text() == nom)

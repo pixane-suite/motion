@@ -16,6 +16,8 @@ Une version publiée se corrige avec le numéro suivant.
 
 ## Corrections
 
+- **PROPRIÉTÉS : chaque nombre a son nom** (Horizontal, Vertical, Largeur, Hauteur, Profondeur), aussi dans la barre d'options ; les cases de
+  couleur sont plus petites et alignées avec les autres réglages ; un compteur n'a plus de deuxième champ inutile.
 - **Règle du temps en secondes** : elle n'écrit plus que des temps où la tête de lecture peut s'arrêter (0,25 à 24 images par seconde, 0,20 à 25,
   0,10 à 30) ; avant, elle montrait 0,10 – 0,20 – 0,30 même quand aucune image n'y tombait.
 - **Cases à cocher** : bien visibles sur le fond des cartes, même vides, en thème sombre et en thème clair.
