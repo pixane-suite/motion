@@ -16,6 +16,8 @@ Une version publiée se corrige avec le numéro suivant.
 
 ## Corrections
 
+- **Enlever un élément de la vidéo (IA)** : la finition par l'IA vidéo pouvait laisser une tache de couleur à la place de l'élément ; elle est
+  maintenant repérée et refusée (moteur de Pixane Video, ia_video.inc).
 - **PROPRIÉTÉS : chaque nombre a son nom** (Horizontal, Vertical, Largeur, Hauteur, Profondeur), aussi dans la barre d'options ; les cases de
   couleur sont plus petites et alignées avec les autres réglages ; un compteur n'a plus de deuxième champ inutile.
 - **Règle du temps en secondes** : elle n'écrit plus que des temps où la tête de lecture peut s'arrêter (0,25 à 24 images par seconde, 0,20 à 25,
