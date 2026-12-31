@@ -1,4 +1,4 @@
-*Version 0.3.0 — **encore en cours** : des fonctions arrivent, et il peut rester des défauts.*
+*Version 0.4.0 — **encore en cours** : des fonctions arrivent, et il peut rester des défauts.*
 
 ## Installer
 

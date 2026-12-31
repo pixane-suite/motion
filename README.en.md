@@ -27,6 +27,7 @@ Free **animation and effects** software for Windows: animated titles, lower thir
 - **Ready-made animations**, behaviours without keyframes, **expressions**, scripts, animation **to the beat of the music**
 - **Puppet** and skeleton, duplicator, recording a movement with the mouse
 - Timeline **in seconds or in frames**, as you prefer
+- **PROPERTIES in cards**: one subject per card, search for a setting, each effect on its own line
 
 **Effects and picture**
 - **90 effects** and **75 presets**, in a **gallery** (Ctrl+G) of animated thumbnails; **OpenFX** modules from other publishers

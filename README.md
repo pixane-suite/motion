@@ -27,6 +27,7 @@ Logiciel **d'animation et d'effets** gratuit pour Windows : titres animés, band
 - **Animations prêtes à l'emploi**, comportements sans images clés, **expressions**, scripts, animation **au rythme de la musique**
 - **Marionnette** et squelette, duplicateur, enregistrement d'un mouvement à la souris
 - Ligne de temps **en secondes ou en images**, au choix
+- **PROPRIÉTÉS en cartes** : un sujet par carte, recherche d'un réglage, effets sur une ligne chacun
 
 **Effets et image**
 - **90 effets** et **75 préréglages**, dans une **galerie** (Ctrl+G) de vignettes animées ; modules **OpenFX** d'autres éditeurs
