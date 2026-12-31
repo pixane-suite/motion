@@ -388,7 +388,7 @@ int Fenetre::essaiOptions(const QString &dossier)
         temps_affiche::regler(temps_affiche::Facon::Secondes);
         verifier(noms(80).mid(0, 3) == QStringList({"0", "1", "2"}) && noms(80).contains(QStringLiteral("1:15"))
                      && noms(130).mid(0, 4) == QStringList({"0", "0" + v + "50", "1", "1" + v + "50"})
-                     && noms(700).mid(0, 3) == QStringList({"0", "0" + v + "10", "0" + v + "20"})
+                     && noms(700).mid(0, 5) == QStringList({"0", "0" + v + "25", "0" + v + "50", "0" + v + "75", "1"})
                      && temps_affiche::compteur(2.5, 24) == "2" + v + "50 s" && temps_affiche::compteur(75.5, 24) == "1:15" + v + "50 s",
                  "temps en secondes : 1, 1,50, 2");
         bool serre = false;
@@ -404,6 +404,34 @@ int Fenetre::essaiOptions(const QString &dossier)
             }
         }
         verifier(!serre, "temps en secondes : nombres et traits jamais collés");
+        // chaque trait et chaque nombre de la règle : la tête de lecture s'y arrête, et le compteur dit le même temps
+        for (const double ips : {12.0, 15.0, 23.976, 24.0, 25.0, 29.97, 30.0, 48.0, 50.0, 60.0, 120.0}) {
+            QString faux;
+            int avant = 0;
+            for (double px = 60; px <= 9000; px *= 1.1) {
+                const auto l = LigneTemps::graduations(px, ips, 0, 12, 7);
+                if (int(l.size()) < avant)
+                    faux = QStringLiteral("moins de détails à %1 px/s").arg(px);
+                avant = int(l.size());
+                for (const auto &g : l) {
+                    if (std::abs(g.temps * ips - std::round(g.temps * ips)) > 1e-6)
+                        faux = QStringLiteral("%1 s : entre deux images").arg(g.temps);
+                    if (g.nombre.contains(v) && temps_affiche::compteur(g.temps, ips) != g.nombre + (ips > 100 && g.nombre.size() - g.nombre.indexOf(v) == 3 ? "0 s" : " s"))
+                        faux = g.nombre + " / " + temps_affiche::compteur(g.temps, ips);
+                }
+            }
+            verifier(faux.isEmpty() && avant >= 12 * std::floor(ips), QStringLiteral("règle en secondes à %1 images/s : que des images %2").arg(ips).arg(faux));
+        }
+        const auto debutRegle = [](double ips, double px) {
+            QStringList l;
+            for (const auto &g : LigneTemps::graduations(px, ips, 0, 1, 7))
+                if (!g.nombre.isEmpty())
+                    l << g.nombre;
+            return l.mid(0, 4).join(' ');
+        };
+        verifier(debutRegle(25, 700) == QStringLiteral("0 0%120 0%140 0%160").replace("%1", v) && debutRegle(30, 700) == QStringLiteral("0 0%110 0%120 0%130").replace("%1", v)
+                     && debutRegle(24, 1500) == QStringLiteral("0 0%104 0%108 0%113").replace("%1", v),
+                 "règle : 0,20 à 25 images/s, 0,10 à 30, chaque image de près");
         temps_affiche::regler(temps_affiche::Facon::Numero);
         verifier(noms(80).mid(0, 3) == QStringList({"0", "24", "48"}) && temps_affiche::compteur(2.5, 24) == QLatin1String("60"), "temps en numéros d'image");
         temps_affiche::regler(temps_affiche::Facon::Images);

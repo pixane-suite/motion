@@ -109,20 +109,32 @@ QVector<LigneTemps::Graduation> LigneTemps::graduations(double pxSeconde, double
                 break;
             }
     } else if (enSecondes) {
-        // 1 – 1,50 – 2, puis 1,10 – 1,20… : parts qui s'emboîtent (centièmes de seconde)
-        int centNombre = 100, centTrait = 0;
-        for (int d : {50, 10, 5, 1}) {
-            if (d * pxSeconde / 100 >= chiffre * 8)        // « 1:15,50 »
-                centNombre = d;
-            else if (d * pxSeconde / 100 >= SERRE)
-                centTrait = d;
-        }
-        const int petit = centTrait ? centTrait : centNombre;
-        const qint64 premier = qint64(std::floor(std::max(0.0, debut))) * 100;
-        for (qint64 k = premier; k <= qint64(std::floor(fin * 100 + 1e-6)); k += petit) {
-            const bool nomme = k % centNombre == 0;
-            l.append({k / 100.0, k % 100 == 0 ? 0 : nomme || k % 50 == 0 ? 1 : 2,
-                      nomme ? temps_affiche::seconde(k / 100.0, k % 100 ? 2 : 0) : QString()});
+        // seulement des temps où la tête de lecture peut s'arrêter (une image) : 0,25 à 24 images/s, 0,20 à 25, 0,10 à 30.
+        // Parts d'une seconde qui s'emboîtent (rien ne disparaît en agrandissant), justes au centième ; de près, chaque image.
+        int partNombre = n, partTrait = 0;
+        const auto part = [&](int d) {
+            if (d * pxImage >= chiffre * 8)                // « 1:15,50 »
+                partNombre = d;
+            else if (d * pxImage >= SERRE)
+                partTrait = d;
+        };
+        int d = n;
+        for (int cent : {50, 20, 10, 25, 5, 4, 2, 1})
+            if (const int k = n * cent / 100; n * cent % 100 == 0 && k > 0 && k < d && d % k == 0)
+                part(d = k);
+        if (d > 1)
+            part(1);
+        const int petit = partTrait ? partTrait : partNombre;
+        for (qint64 s = qint64(std::floor(std::max(0.0, debut))); s <= fin; ++s) {
+            const qint64 image = std::llround(s * ips), suivante = std::llround((s + 1) * ips);   // 29,97 : l'image la plus proche
+            for (int k = 0; k < n && image + k < suivante; k += petit) {
+                const double t = (image + k) / ips;
+                if (t > fin + 1e-6)
+                    break;
+                const bool nomme = k % partNombre == 0;
+                l.append({t, k == 0 ? 0 : nomme || k * 2 == n ? 1 : 2,
+                          !nomme ? QString() : k ? temps_affiche::seconde(t, ips > 100 && std::abs(t * 100 - std::round(t * 100)) > 1e-6 ? 3 : 2) : temps_affiche::seconde(double(s), 0)});
+            }
         }
         return l;
     } else {

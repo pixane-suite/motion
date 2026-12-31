@@ -448,7 +448,8 @@ messaging, or attached to an Issue on GitHub).
 - The **small arrows** of the fields (and the wheel) also change the value; durations move by 0.1 second.
 - **Drag a value** left or right with the mouse to change it (Shift: ten times faster; Ctrl: more precise). A simple click lets you type it.
 - **Corners of a layer**, in the image: the size keeps its proportions; with **Ctrl**, width and height change separately.
-- **Time ruler**: every second is numbered (the number sits above its tick), every half second has a tick. Zoom in (Ctrl + wheel) and the parts of a second appear in between: 1.10 – 1.20…
+- **Time ruler**: every second is numbered (the number sits above its tick), every half second has a tick (when there is a frame there). Zoom in (Ctrl + wheel) and the parts of a second appear in between,
+  only where there is a frame, so where the playhead can stop: 0.25 – 0.50 at 24 frames per second, 0.20 – 0.40 at 25, 0.10 – 0.20 at 30; closest in, every frame.
   In the "Seconds and frames" display, they are the frames, down to every single one: "4 s 20 f" means 4 seconds and 20 frames.
 - **Selecting several layers** in the timeline: click the first one, **Shift + click** the last one (all those in between);
   **Ctrl + click** adds or removes one.

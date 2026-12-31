@@ -468,8 +468,9 @@ pour le lire, puis envoyez-le vous-même (courriel, messagerie, ou joint à une 
 - **Tirer une valeur** à la souris, à gauche ou à droite, la change (Maj : dix fois plus vite ; Ctrl : plus précis). Un clic simple permet de
   l'écrire.
 - **Coins d'un calque**, dans l'image : la taille garde ses proportions ; avec **Ctrl**, largeur et hauteur changent séparément.
-- **Règle du temps** : chaque seconde est numérotée (le nombre est au-dessus de son trait), chaque demi-seconde marquée d'un trait. En agrandissant (Ctrl + roulette), les
-  parties de seconde apparaissent entre les deux : 1,10 – 1,20… En affichage « Secondes et images », ce sont les images, jusqu'à une
+- **Règle du temps** : chaque seconde est numérotée (le nombre est au-dessus de son trait), chaque demi-seconde marquée d'un trait (s'il y a une image à cet endroit). En agrandissant (Ctrl + roulette), les
+  parties de seconde apparaissent entre les deux, seulement là où il y a une image, donc là où la tête de lecture peut s'arrêter :
+  0,25 – 0,50 à 24 images par seconde, 0,20 – 0,40 à 25, 0,10 – 0,20 à 30 ; de tout près, chaque image. En affichage « Secondes et images », ce sont les images, jusqu'à une
   par une : « 4 s 20 i » veut dire 4 secondes et 20 images.
 - **Choisir plusieurs calques** dans la ligne de temps : clic sur le premier, **Maj + clic** sur le dernier (tous ceux entre les
   deux) ; **Ctrl + clic** en ajoute ou en retire un.

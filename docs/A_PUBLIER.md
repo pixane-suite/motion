@@ -16,6 +16,8 @@ Une version publiée se corrige avec le numéro suivant.
 
 ## Corrections
 
+- **Règle du temps en secondes** : elle n'écrit plus que des temps où la tête de lecture peut s'arrêter (0,25 à 24 images par seconde, 0,20 à 25,
+  0,10 à 30) ; avant, elle montrait 0,10 – 0,20 – 0,30 même quand aucune image n'y tombait.
 - **Cases à cocher** : bien visibles sur le fond des cartes, même vides, en thème sombre et en thème clair.
 - **Panneau détaché** : en changeant de disposition, PROPRIÉTÉS pouvait revenir vide ; il reprend toujours sa place.
 - **Icône à la bonne taille** : dans la barre des tâches et les raccourcis, elle est aussi grande que celles de Pixane Photo et des autres programmes.
